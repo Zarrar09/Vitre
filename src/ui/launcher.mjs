@@ -95,7 +95,6 @@ export class Launcher {
     this.#el.hidden = false;
     this.#el.dataset.layout = this.#settings.get('launcher.layout');
     this.query = '';
-    this.filter = null;
     this.#marks.clear();
     this.#el.classList.remove('vt-searching');
     this.#tabsShown = this.candidates();
@@ -143,8 +142,15 @@ export class Launcher {
     this.#render({ entering: false });
   }
 
-  // Overridden by search; the base launcher shows every candidate.
-  #filtered() { return this.filter ? this.filter(this.candidates()) : this.candidates(); }
+  // Candidates, narrowed and ranked by the query when there is one. Re-run on every
+  // refresh so tabs closed or opened while searching are reflected.
+  #filtered() {
+    this.#marks.clear();
+    if (!this.query) return this.candidates();
+    const ranked = rankTabs(this.query, this.candidates());
+    for (const r of ranked) this.#marks.set(r.tab.id, r.titleIndices);
+    return ranked.map(r => r.tab);
+  }
 
   #render({ entering }) {
     const mode = this.#settings.get('launcher.layout');
@@ -242,16 +248,7 @@ export class Launcher {
 
   // Typing filters the tabs. The best match is highlighted so Enter opens it.
   #onQuery() {
-    const q = this.input.value;
-    this.query = q.trim();
-    this.#marks.clear();
-    if (this.query) {
-      const ranked = rankTabs(this.query, this.candidates());
-      for (const r of ranked) this.#marks.set(r.tab.id, r.titleIndices);
-      this.filter = () => ranked.map(r => r.tab);
-    } else {
-      this.filter = null;
-    }
+    this.query = this.input.value.trim();
     this.#el.classList.toggle('vt-searching', !!this.query);
     this.#index = this.query ? 0 : (this.candidates().length > 1 ? 1 : 0);
     this.#refresh();
