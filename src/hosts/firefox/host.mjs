@@ -74,7 +74,7 @@ export class FirefoxTabs {
       discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),
       audible: !!tab.soundPlaying,
       sharing: tab.hasAttribute('sharing'),
-      hasFormInput: !!browser?.hasBeforeUnload,
+      hasFormInput: this.#hasFormInput(tab, browser),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
     };
   }
@@ -84,6 +84,16 @@ export class FirefoxTabs {
   // saw the tab instead.
   #lastAccessed(tab) {
     return Math.max(tab.lastAccessed || 0, this.#seen.get(tab) ?? 0);
+  }
+
+  // An unloaded tab has no page, and Firefox's getter throws for it instead of saying false.
+  #hasFormInput(tab, browser) {
+    if (!browser || tab.hasAttribute('pending')) return false;
+    try {
+      return !!browser.hasBeforeUnload;
+    } catch {
+      return false;
+    }
   }
 
   #listed(tab) { return !tab.closing && !tab.hidden; }

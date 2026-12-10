@@ -30,6 +30,14 @@ function boot() {
   place();
   new win.ResizeObserver(place).observe(doc.getElementById('browser'));
 
+  // No tab bar. Firefox's own vertical tabs mode hides the tab strip the same way, and in
+  // that mode it shows the window controls in the navigation toolbar, so Vitre gets one
+  // slim row on every platform. Firefox may reset the attribute when its sidebar updates.
+  const toolbox = doc.getElementById('navigator-toolbox');
+  const hideTabStrip = () => { if (!toolbox.hasAttribute('tabs-hidden')) toolbox.setAttribute('tabs-hidden', 'true'); };
+  hideTabStrip();
+  new win.MutationObserver(hideTabStrip).observe(toolbox, { attributes: true, attributeFilter: ['tabs-hidden'] });
+
   win.vitre = mount({
     host,
     root,
