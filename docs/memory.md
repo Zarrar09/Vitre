@@ -48,4 +48,14 @@ The Vitre chrome must add under 5 MB over stock Firefox. The rules that keep it 
 
 ## Measuring
 
-`npm run bench:memory` (issue #39) opens a fixed set of pages in stock Firefox ESR and in Vitre with the same profile shape and reports the memory of the whole Firefox process tree, as the median of several samples. It counts memory each process does not share with the others, so shared libraries are not counted once per process: the private working set on Windows (the figure Task Manager shows) and proportional set size on Linux. macOS falls back to resident memory. Results are recorded here once the benchmark runs on real hardware.
+`npm run bench:memory` (issue #39) opens a fixed set of pages in stock Firefox ESR and in Vitre with the same profile shape and reports the memory of the whole Firefox process tree, as the median of several samples. It counts memory each process does not share with the others, so shared libraries are not counted once per process: the private working set on Windows (the figure Task Manager shows) and proportional set size on Linux. macOS falls back to resident memory. Each run also checks that the process tree holds the web content processes, that Vitre started in the Vitre run and not in the stock run, and that no process of the run is left once it is closed.
+
+Results from 2026-12-11 with Firefox ESR 153.9.0: 12 pages open, median of 5 samples taken 5 seconds apart after 60 seconds. Machine: AMD Ryzen 7 7800X3D (8 cores, 16 threads), 32 GB RAM, Windows 11 Pro 26H2 (build 26300).
+
+| Build | Memory (private working set) | Samples | Processes |
+| --- | --- | --- | --- |
+| Stock Firefox ESR | 2831 MB | 2686 to 2917 MB | 55 |
+| Vitre | 2904 MB | 2810 to 2976 MB | 57 |
+| Difference | 73 MB more for Vitre (2.6 percent) | | 2 more |
+
+Vitre used more memory than stock Firefox in this run, not less. The difference is smaller than the spread of samples within each run, so a single run against live websites cannot tell the two apart: with 12 pages open the prefs above showed no measurable saving. Vitre also kept more processes than stock, even though its prefs lower the content process limits and it unloads tabs beyond 10 loaded ones; the reason is not known yet.
