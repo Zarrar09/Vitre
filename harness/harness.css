@@ -1,0 +1,38 @@
+/* Styles for the fake browser window and fake pages. Vitre's own styles live in src/ui. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #1b1f2a;
+  color: #111;
+  overflow: hidden;
+}
+.hx-window {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  background: #f4f4f6;
+}
+.hx-titlebar {
+  height: 30px; flex: none;
+  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: #e9e9ee; color: #555; font-size: 12px;
+  user-select: none;
+}
+.hx-dot { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.hx-dot:nth-child(2) { background: #febc2e; }
+.hx-dot:nth-child(3) { background: #28c840; }
+.hx-title { margin-left: 8px; }
+.hx-body { position: relative; flex: 1; display: flex; min-height: 0; }
+.hx-content { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.hx-urlbar {
+  margin: 8px 12px; padding: 6px 14px; border-radius: 10px;
+  background: rgba(255,255,255,.8); color: #333; font-size: 13px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
+}
+.hx-page { flex: 1; overflow: auto; padding: 0 0 40px; }
+.hx-hero { height: 260px; display: flex; align-items: flex-end; padding: 28px 48px; color: #fff; }
+.hx-hero h1 { margin: 0; font-size: 40px; text-shadow: 0 2px 12px rgba(0,0,0,.25); }
+.hx-text { max-width: 760px; padding: 8px 48px; }
+.hx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; padding: 16px 48px; }
+.hx-card { height: 120px; border-radius: 14px; }
+.hx-unloaded { display: grid; place-items: center; height: 100%; color: #888; }
