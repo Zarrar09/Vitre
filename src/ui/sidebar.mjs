@@ -2,7 +2,7 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, icon, flip } from './dom.mjs';
+import { h, icon, flip, letterIcon } from './dom.mjs';
 import { Menu } from './menu.mjs';
 
 export class Sidebar {
@@ -67,26 +67,28 @@ export class Sidebar {
     return el;
   }
 
+  // Writes only what differs. Firefox updates a loading tab many times a second, and
+  // unchanged writes would still invalidate style for the row.
   #patchRow(el, tab) {
     const img = el.querySelector('.vt-tab-icon');
-    const src = tab.icon || '';
-    if (img.getAttribute('src') !== src) {
-      if (src) img.setAttribute('src', src); else img.removeAttribute('src');
-    }
-    el.querySelector('.vt-tab-title').textContent = tab.title || tab.url;
-    el.title = `${tab.title}\n${tab.url}`;
+    const src = tab.icon || letterIcon(tab);
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    const text = tab.title || tab.url;
+    const title = el.querySelector('.vt-tab-title');
+    if (title.textContent !== text) title.textContent = text;
+    setAttr(el, 'title', `${tab.title}\n${tab.url}`);
     el.classList.toggle('vt-pinned', tab.pinned);
     el.classList.toggle('vt-active', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);
-    el.setAttribute('aria-selected', String(tab.active));
+    setAttr(el, 'aria-selected', String(tab.active));
     const state = el.querySelector('.vt-tab-state');
     const want = tab.audible ? 'speaker' : tab.discarded ? 'sleep' : '';
     if (state.dataset.icon !== want) {
       state.dataset.icon = want;
       state.replaceChildren(...(want ? [icon(want)] : []));
     }
-    const label = [tab.title || tab.url, tab.pinned && 'pinned', tab.audible && 'playing audio', tab.discarded && 'unloaded'].filter(Boolean).join(', ');
-    el.setAttribute('aria-label', label);
+    const label = [text, tab.pinned && 'pinned', tab.audible && 'playing audio', tab.discarded && 'unloaded'].filter(Boolean).join(', ');
+    setAttr(el, 'aria-label', label);
   }
 
   // Puts every row in the right container and order, touching only rows that are out of place.
@@ -131,7 +133,10 @@ export class Sidebar {
     const tab = this.#model.get(row.dataset.id);
     const step = d => ids[Math.min(ids.length - 1, Math.max(0, i + d))];
     let handled = true;
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      const r = row.getBoundingClientRect();
+      this.#openMenu(row, r.left + 24, r.top + r.height / 2, row);
+    } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       this.moveBy(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
       requestAnimationFrame(() => this.#focusRow(row.dataset.id));
     } else switch (e.key) {
@@ -167,10 +172,30 @@ export class Sidebar {
   }
 
   #update({ added, removed, changed, moved }) {
+    // Most updates only change a title or an icon. Those patch the row and stop there:
+    // no measuring, no reordering, no animation.
+    const wrongSection = id => {
+      const row = this.#rows.get(id), tab = this.#model.get(id);
+      return row && tab && row.parentElement !== (tab.pinned ? this.pinnedEl : this.listEl);
+    };
+    const structural = added.length || removed.length || moved || changed.some(wrongSection);
+    if (!structural) {
+      for (const id of changed) {
+        const row = this.#rows.get(id), tab = this.#model.get(id);
+        if (row && tab) this.#patchRow(row, tab);
+      }
+      if (changed.length) this.#syncTabStops();
+      return;
+    }
+
     const doFlip = flip(this.listEl, this.#motion);
     const doFlipPinned = flip(this.pinnedEl, this.#motion);
+    // If the focused row goes away, focus moves to the row that takes its place.
+    const doc = this.el.ownerDocument;
+    let refocus = -1;
     for (const id of removed) {
       const row = this.#rows.get(id);
+      if (row?.contains(doc.activeElement)) refocus = [...this.#rows.keys()].indexOf(id);
       this.#rows.delete(id);
       row?.remove();
     }
@@ -182,7 +207,12 @@ export class Sidebar {
       const tab = this.#model.get(id);
       if (tab) this.#rows.set(id, this.#createRow(tab));
     }
-    if (added.length || removed.length || moved || changed.length) this.#placeRows();
+    this.#placeRows();
+    if (refocus !== -1) {
+      const ids = this.#model.list().map(t => t.id);
+      const next = ids[Math.min(refocus, ids.length - 1)];
+      if (next) this.#focusRow(next);
+    }
     doFlip();
     doFlipPinned();
     for (const id of added) {
@@ -211,45 +241,91 @@ export class Sidebar {
 
   // Drag to reorder. Rows stay in place while dragging; a line shows where the tab will land.
   // Dropping over the pinned grid pins the tab, dropping over the list unpins it.
+  // Near the top or bottom of a long list the list scrolls, and Escape cancels the drag.
   #onPointerDown(e) {
     if (e.button !== 0) return;
     const row = this.#rowFrom(e.target);
     if (!row || e.target.closest('.vt-tab-close')) return;
-    const startX = e.clientX, startY = e.clientY;
-    let drag = null;
-    const move = ev => {
-      if (!drag) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
-        drag = { id: row.dataset.id };
-        row.classList.add('vt-dragging');
-        this.el.classList.add('vt-drag-active');
-      }
-      row.style.transform = `translate(${ev.clientX - startX}px, ${ev.clientY - startY}px)`;
-      drag.target = this.#dropTarget(ev.clientX, ev.clientY, row);
+    const win = this.el.ownerDocument.defaultView;
+    const scroller = this.listEl.parentElement;
+    const inScroller = scroller.contains(row);
+    const startX = e.clientX, startY = e.clientY, startScroll = scroller.scrollTop;
+    let drag = null, x = startX, y = startY, frame = 0, maxDown = Infinity;
+
+    const position = () => {
+      const follow = inScroller ? startScroll - scroller.scrollTop : 0;
+      // A row moved below the end of the list would make the list longer, and the auto
+      // scroll would chase it forever. It may not go past the last row.
+      const dy = Math.min(y - startY - follow, maxDown);
+      row.style.transform = `translate(${x - startX}px, ${dy}px)`;
+      drag.target = this.#dropTarget(x, y, row);
       this.#showIndicator(drag.target);
     };
-    const end = ev => {
-      win.removeEventListener('pointermove', move);
-      win.removeEventListener('pointerup', end);
-      win.removeEventListener('pointercancel', end);
+    // Scrolls while the pointer rests near an edge, faster the closer it gets.
+    const autoScroll = () => {
+      frame = 0;
       if (!drag) return;
-      ev.preventDefault();
+      const r = scroller.getBoundingClientRect();
+      const edge = 40;
+      const push = y < r.top + edge ? y - (r.top + edge) : y > r.bottom - edge ? y - (r.bottom - edge) : 0;
+      if (!push) return;
+      const before = scroller.scrollTop;
+      scroller.scrollTop += Math.max(-18, Math.min(18, Math.round(push / 3)));
+      if (scroller.scrollTop === before) return;
+      position();
+      frame = win.requestAnimationFrame(autoScroll);
+    };
+    const move = ev => {
+      x = ev.clientX; y = ev.clientY;
+      if (!drag) {
+        if (Math.hypot(x - startX, y - startY) < 5) return;
+        drag = { id: row.dataset.id };
+        if (inScroller) maxDown = this.listEl.offsetHeight - (row.offsetTop - this.listEl.offsetTop) - row.offsetHeight;
+        row.classList.add('vt-dragging');
+        this.el.classList.add('vt-drag-active');
+        // Keep receiving the pointer even outside the window, so a release there ends the drag.
+        try { row.setPointerCapture(ev.pointerId); } catch { /* not supported */ }
+      }
+      position();
+      if (!frame) frame = win.requestAnimationFrame(autoScroll);
+    };
+    const finish = (ev, { drop }) => {
+      win.removeEventListener('pointermove', move);
+      win.removeEventListener('pointerup', up);
+      win.removeEventListener('pointercancel', cancel);
+      win.removeEventListener('keydown', key, true);
+      row.removeEventListener('lostpointercapture', cancel);
+      win.cancelAnimationFrame(frame);
+      frame = 0;
+      if (!drag) return;
+      ev?.preventDefault();
       row.classList.remove('vt-dragging');
       this.el.classList.remove('vt-drag-active');
       this.indicator.hidden = true;
       const settle = flip(row.parentElement, this.#motion, ':scope > .vt-dragging, :scope > [data-id]');
       row.style.transform = '';
-      if (ev.type === 'pointerup' && drag.target) this.#drop(drag.id, drag.target);
+      const target = drag.target;
+      drag = null;
+      if (drop && target) this.#drop(row.dataset.id, target);
       settle();
       // Swallow the click that follows a drag.
       const swallow = stop => stop.stopPropagation();
       this.el.addEventListener('click', swallow, { capture: true, once: true });
       setTimeout(() => this.el.removeEventListener('click', swallow, { capture: true }), 0);
     };
-    const win = this.el.ownerDocument.defaultView;
+    const up = ev => finish(ev, { drop: true });
+    const cancel = ev => finish(ev, { drop: false });
+    const key = ev => {
+      if (ev.key !== 'Escape' || !drag) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(null, { drop: false });
+    };
     win.addEventListener('pointermove', move);
-    win.addEventListener('pointerup', end);
-    win.addEventListener('pointercancel', end);
+    win.addEventListener('pointerup', up);
+    win.addEventListener('pointercancel', cancel);
+    win.addEventListener('keydown', key, true);
+    row.addEventListener('lostpointercapture', cancel);
   }
 
   #dropTarget(x, y, dragged) {
@@ -302,8 +378,13 @@ export class Sidebar {
     const row = this.#rowFrom(e.target);
     if (!row) return;
     e.preventDefault();
+    this.#openMenu(row, e.clientX, e.clientY, this.el.ownerDocument.activeElement);
+  }
+
+  #openMenu(row, x, y, returnFocus) {
     this.menu ??= new Menu(this.el.parentElement);
     const tab = this.#model.get(row.dataset.id);
+    if (!tab) return;
     const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
     this.menu.open([
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
@@ -311,7 +392,7 @@ export class Sidebar {
       { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
       'separator',
       { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
-    ], e.clientX, e.clientY);
+    ], x, y, { returnFocus, label: `Actions for ${tab.title || tab.url}` });
   }
 
   // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.
@@ -334,9 +415,16 @@ export class Sidebar {
 
   rowFor(id) { return this.#rows.get(id) ?? null; }
 
+  // True while the context menu is open, so the dock does not hide the sidebar under it.
+  get busy() { return !!this.menu?.isOpen || this.el.classList.contains('vt-drag-active'); }
+
   dispose() {
     for (const u of this.#unsubs) u();
     this.menu?.dispose();
     this.el.remove();
   }
+}
+
+function setAttr(el, name, value) {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }

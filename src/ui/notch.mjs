@@ -34,8 +34,13 @@ export class SidebarDock {
     this.edge.addEventListener('pointerleave', () => clearTimeout(this.#edgeTimer));
 
     const el = sidebar.el;
-    // While peeking, follow the pointer at window level. Enter and leave events alone miss
-    // the case where the panel slides in under a pointer that then never moves over it.
+    // Leaving the panel hides it after the delay. In Firefox, pointer events over web
+    // content never reach the browser chrome, so leaving is the one signal that always
+    // arrives; the hide check then asks :hover whether the pointer came back.
+    el.addEventListener('pointerenter', () => this.#cancelHide());
+    el.addEventListener('pointerleave', () => this.#scheduleHide());
+    // Over the chrome itself, window level tracking also covers the panel sliding in under
+    // a pointer that then never crosses its edge.
     this.onPointerMove = e => {
       if (e.buttons !== 0) return;
       const r = el.getBoundingClientRect();
@@ -81,12 +86,16 @@ export class SidebarDock {
     else win.removeEventListener('pointermove', this.onPointerMove);
   }
 
+  // Hides after the delay unless the pointer is over the panel, keyboard focus is in it,
+  // or its menu or a drag is in progress.
   #scheduleHide() {
     if (this.#state !== 'peek') return;
     this.#cancelHide();
     this.#hideTimer = setTimeout(() => {
       this.#hideTimer = 0;
-      if (this.#sidebar.el.querySelector(':focus-visible')) return;
+      const el = this.#sidebar.el;
+      if (this.#sidebar.busy) { this.#scheduleHide(); return; }
+      if (el.matches(':hover') || el.querySelector(':focus-visible')) return;
       this.hide();
     }, this.#settings.get('sidebar.hideDelay'));
   }
@@ -96,6 +105,9 @@ export class SidebarDock {
     this.#cancelHide();
     this.#set('peek', true);
     if (focus) this.#focusActive();
+    // If the pointer has already moved on (a quick brush past the notch or the edge),
+    // nothing else would ever tell us, so check once after the delay.
+    else this.#scheduleHide();
   }
 
   hide() {
@@ -128,9 +140,16 @@ export class SidebarDock {
     for (const a of el.getAnimations?.() ?? []) a.cancel();
     const to = shown ? 'none' : 'translateX(calc(-100% - var(--vt-gap) * 2))';
     el.style.transform = to;
+    // Once hidden the panel is also made invisible, so the browser stops painting it and can
+    // drop its blurred backdrop instead of keeping it in memory off screen.
+    el.style.visibility = '';
+    const settle = () => { if (this.#state === 'hidden') el.style.visibility = 'hidden'; };
     if (animate && prev !== state && from) {
       const target = getComputedStyle(el).transform;
-      this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: shown ? 'snappy' : 'gentle' });
+      const run = this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: shown ? 'snappy' : 'gentle' });
+      if (!shown) run.then(settle);
+    } else if (!shown) {
+      settle();
     }
     this.#applyOffset();
   }
