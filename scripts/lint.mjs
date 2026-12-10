@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const SKIP = new Set(['node_modules', '.git', 'dist', 'bench-results', '.vitre-profile']);
+const SKIP = new Set(['node_modules', '.git', 'dist', 'bench-results', '.vitre-profile', '.firefox', '.claude']);
 const SKIP_PATHS = ['engine/src', 'engine/cache', 'LICENSE'];
 const TEXT = new Set(['.mjs', '.js', '.css', '.html', '.md', '.json', '.yml', '.sh', '']);
 const JS = new Set(['.mjs', '.js']);
