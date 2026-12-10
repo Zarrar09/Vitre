@@ -40,7 +40,10 @@ function fakeGBrowser() {
     // Like Firefox, refuse the selected tab and about: pages.
     discardBrowser(tab) {
       if (tab.selected || tab.linkedBrowser.currentURI.spec.startsWith('about:')) return false;
-      tab.attrs.set('pending', ''); fire('TabBrowserDiscarded', tab); return true;
+      tab.attrs.set('pending', '');
+      // Like Firefox, a discarded browser has no browsing context and this getter throws.
+      Object.defineProperty(tab.linkedBrowser, 'hasBeforeUnload', { configurable: true, get() { throw new TypeError("can't access property \"currentWindowContext\", bc is null"); } });
+      fire('TabBrowserDiscarded', tab); return true;
     },
   };
   return g;
