@@ -31,6 +31,7 @@ export class Sidebar {
 
     this.el.addEventListener('click', e => this.#onClick(e));
     this.el.addEventListener('auxclick', e => this.#onAuxClick(e));
+    this.el.addEventListener('keydown', e => this.#onKeyDown(e));
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
@@ -100,11 +101,64 @@ export class Sidebar {
     this.#syncTabStops();
   }
 
-  // Exactly one tab is reachable with Tab: the active one.
+  // Roving tabindex: exactly one row is reachable with Tab. That is the focused row
+  // while focus is inside the sidebar, otherwise the active tab.
   #syncTabStops() {
-    const active = this.#model.active();
-    for (const [id, row] of this.#rows) row.tabIndex = active && id === active.id ? 0 : -1;
-    if (!active && this.#rows.size) this.#rows.values().next().value.tabIndex = 0;
+    const focused = this.#rowFrom(this.el.ownerDocument.activeElement ?? null);
+    const stop = focused?.dataset.id ?? this.#model.active()?.id ?? this.#model.list()[0]?.id;
+    for (const [id, row] of this.#rows) row.tabIndex = id === stop ? 0 : -1;
+  }
+
+  #focusRow(id) {
+    const row = this.#rows.get(id);
+    if (!row) return;
+    for (const r of this.#rows.values()) r.tabIndex = -1;
+    row.tabIndex = 0;
+    row.focus();
+    row.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  #onKeyDown(e) {
+    const row = this.#rowFrom(e.target);
+    if (!row || e.target !== row) return;
+    const ids = this.#model.list().map(t => t.id);
+    const i = ids.indexOf(row.dataset.id);
+    const tab = this.#model.get(row.dataset.id);
+    const step = d => ids[Math.min(ids.length - 1, Math.max(0, i + d))];
+    let handled = true;
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      this.moveBy(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
+      requestAnimationFrame(() => this.#focusRow(row.dataset.id));
+    } else switch (e.key) {
+      case 'ArrowDown': case 'ArrowRight': this.#focusRow(step(1)); break;
+      case 'ArrowUp': case 'ArrowLeft': this.#focusRow(step(-1)); break;
+      case 'Home': this.#focusRow(ids[0]); break;
+      case 'End': this.#focusRow(ids.at(-1)); break;
+      case 'Enter': case ' ': this.#tabs.activate(row.dataset.id); break;
+      case 'Delete': case 'Backspace': {
+        const next = ids[i + 1] ?? ids[i - 1];
+        this.#tabs.close(row.dataset.id);
+        if (next) this.#focusRow(next);
+        break;
+      }
+      case 'p': case 'P':
+        if (e.ctrlKey || e.metaKey || e.altKey) { handled = false; break; }
+        this.#tabs.pin(row.dataset.id, !tab.pinned);
+        requestAnimationFrame(() => this.#focusRow(row.dataset.id));
+        break;
+      default: handled = false;
+    }
+    if (handled) { e.preventDefault(); e.stopPropagation(); }
+  }
+
+  // Moves a tab by a number of places inside its own section (pinned or not).
+  moveBy(id, delta) {
+    const tab = this.#model.get(id);
+    if (!tab) return;
+    const section = this.#model.list().filter(t => t.pinned === tab.pinned);
+    const j = section.findIndex(t => t.id === id) + delta;
+    if (j < 0 || j >= section.length) return;
+    this.#tabs.move(id, this.#model.indexOf(section[j].id));
   }
 
   #update({ added, removed, changed, moved }) {
