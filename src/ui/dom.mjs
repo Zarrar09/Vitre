@@ -45,6 +45,32 @@ const ICONS = {
   dot: ['M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'],
 };
 
+// A stand in for a missing favicon: the site's first letter on a colour taken from its
+// name, so the same site always gets the same colour. Cached, as tabs update often.
+const letters = new Map();
+
+export function letterIcon(tab) {
+  let name = tab.title || '';
+  try {
+    const host = new URL(tab.url).hostname.replace(/^www\./, '');
+    // Punycode hosts (xn--) would show an X; the title reads better for those.
+    if (host && !(host.startsWith('xn--') && name)) name = host;
+  } catch { /* not a URL with a host */ }
+  let src = letters.get(name);
+  if (src) return src;
+  const ch = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
+  let hash = 0;
+  for (const c of name) hash = (hash * 31 + c.codePointAt(0)) >>> 0;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="hsl(${hash % 360} 52% 50%)"/>` +
+    `<text x="8" y="11.5" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle" fill="#fff">${xml(ch)}</text></svg>`;
+  src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  if (letters.size > 500) letters.clear();
+  letters.set(name, src);
+  return src;
+}
+
+function xml(s) { return s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`); }
+
 // FLIP: call before a DOM change, then call the returned function after it.
 // Children that moved slide from their old place using transform only.
 export function flip(container, motion, selector = ':scope > [data-id]') {

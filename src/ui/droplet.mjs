@@ -13,6 +13,9 @@ let filterSeq = 0;
 
 export function installDroplet(launcher, { settings, motion, root }) {
   let layer = null;
+  // Bumped by every animation, so one that was overtaken (closed while opening, or
+  // reopened while closing) leaves the items alone when its promises settle.
+  let generation = 0;
   const id = `vt-goo-${++filterSeq}`;
 
   const enabled = () => settings.get('launcher.droplet') && motion.effective === 'full';
@@ -60,6 +63,9 @@ export function installDroplet(launcher, { settings, motion, root }) {
   const at = (p, s = 1) => `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s})`;
 
   async function animateIn(items, layout) {
+    const gen = ++generation;
+    const caption = launcher.element.querySelector('.vt-ln-caption');
+    if (caption) caption.style.opacity = '';
     if (!enabled() || !layout?.items || launcher.element.dataset.layout === 'list') return fallbackIn(items);
     const c = layout.center;
     const { hub, blobs } = makeLayer(items.length, c);
@@ -79,15 +85,17 @@ export function installDroplet(launcher, { settings, motion, root }) {
       const t = el.style.transform;
       anim(el, [{ opacity: 0, transform: `${t} scale(0.82)` }, { opacity: 1, transform: `${t} scale(1)` }],
         { spring: 'snappy', delay: i * stagger + dropletMs * 0.42 })
-        .then(() => { el.style.opacity = ''; });
+        .then(() => { if (gen === generation) el.style.opacity = ''; });
     });
     await Promise.all(runs);
+    if (gen !== generation) return;
     // Fade the blob layer away under the items, then remove it and its filter work.
     await anim(mine, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
     dropLayer(mine);
   }
 
   async function animateOut(items, layout) {
+    const gen = ++generation;
     const el = launcher.element;
     if (!enabled() || !layout?.items || el.dataset.layout === 'list') return fallbackOut();
     const c = layout.center;
@@ -102,8 +110,10 @@ export function installDroplet(launcher, { settings, motion, root }) {
       { spring: 'snappy', delay: (blobs.length - 1 - i) * stagger, fill: 'forwards' }));
     runs.push(anim(hub, [{ transform: at(c, 0.55) }, { transform: at(c, 1.1) }], { spring: 'snappy', fill: 'forwards' }));
     await Promise.all(runs);
+    if (gen !== generation) return;
     await anim(mine, [{ transform: 'none', opacity: 1 }, { opacity: 0, transform: 'none' }], { spring: 'snappy', fill: 'forwards' });
     dropLayer(mine);
+    if (gen !== generation) return;
     for (const it of items) it.style.opacity = '';
     el.querySelector('.vt-ln-caption').style.opacity = '';
   }

@@ -1,7 +1,7 @@
 // The cursor tab launcher. A shortcut opens the most recently used tabs around the
 // pointer, as a circle or a list. The DOM is created on first use and reused.
 
-import { h, icon } from './dom.mjs';
+import { h, icon, letterIcon } from './dom.mjs';
 import { radialLayout, listLayout, nearestByAngle } from '../core/layout.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
 
@@ -21,6 +21,11 @@ export class Launcher {
   #closing = null;
   #unsubs = [];
   #marks = new Map();
+  #openSeq = 0;
+  #ready = false;
+  #pendingAdvance = 0;
+  // List mode shows a window of rows when there are more tabs than fit; this is its first row.
+  #listTop = 0;
 
   constructor({ model, settings, motion, root, getPointer = null, newTab = null }) {
     this.#model = model;
@@ -32,9 +37,9 @@ export class Launcher {
     this.newTab = newTab ?? (({ background } = {}) => this.#tabs.open({ url: 'about:newtab', title: 'New Tab', background }));
     this.isOpen = false;
 
-    // Remember the last pointer position. Passive, and only a number pair is stored.
+    // Remember the last pointer position and when it was seen. Passive, a few numbers only.
     const win = root.ownerDocument.defaultView;
-    this.onPointerMove = e => { this.#pointer = { x: e.clientX, y: e.clientY }; };
+    this.onPointerMove = e => { this.#pointer = { x: e.clientX, y: e.clientY, time: Date.now() }; };
     win.addEventListener('pointermove', this.onPointerMove, { passive: true });
     this.#unsubs.push(() => win.removeEventListener('pointermove', this.onPointerMove));
     this.#unsubs.push(model.on('change', diff => { if (this.isOpen && (diff.removed.length || diff.added.length)) this.#refresh(); }));
@@ -58,7 +63,8 @@ export class Launcher {
     this.hub = h('button', { class: 'vt-ln-hub vt-glass', tabindex: '-1', title: 'New tab (Shift for background)', 'aria-label': 'New tab' },
       h('span', { class: 'vt-ln-hub-plus', 'aria-hidden': 'true' }, icon('plus')), h('span', { class: 'vt-ln-hub-text' }));
     this.stage = h('div', { class: 'vt-ln-stage', id: 'vt-ln-items', role: 'listbox', 'aria-label': 'Tabs' });
-    this.panel = h('div', { class: 'vt-ln-panel vt-glass', 'aria-hidden': 'true' });
+    this.panel = h('div', { class: 'vt-ln-panel vt-glass', 'aria-hidden': 'true' },
+      h('span', { class: 'vt-ln-more vt-ln-more-up' }), h('span', { class: 'vt-ln-more vt-ln-more-down' }));
     this.caption = h('div', { class: 'vt-ln-caption vt-glass', 'aria-live': 'polite' });
     this.#el = h('div', { class: 'vt-launcher', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tab launcher', hidden: true },
       h('div', { class: 'vt-ln-backdrop' }), this.panel, this.stage, this.hub, this.caption, this.input);
@@ -66,8 +72,12 @@ export class Launcher {
 
     this.input.addEventListener('keydown', e => this.#onKey(e));
     this.input.addEventListener('input', () => this.#onQuery());
-    this.input.addEventListener('blur', () => { if (this.isOpen && !this.#el.matches(':focus-within')) setTimeout(() => this.isOpen && this.input.focus(), 0); });
+    // Pressing on the launcher must not take focus from the search field. When focus does
+    // leave, to the address bar or another window, the launcher gets out of the way.
+    this.#el.addEventListener('mousedown', e => e.preventDefault());
+    this.input.addEventListener('blur', () => { if (this.isOpen && this.#ready) this.close(); });
     this.#el.addEventListener('pointermove', e => this.#onAim(e));
+    this.#el.addEventListener('wheel', e => this.#onWheel(e), { passive: false });
     this.#el.addEventListener('click', e => this.#onClick(e));
     this.#el.addEventListener('auxclick', e => this.#onAuxClick(e));
     this.#el.addEventListener('contextmenu', e => e.preventDefault());
@@ -79,16 +89,28 @@ export class Launcher {
     return this.#model.mru().slice(0, this.#settings.get('launcher.maxItems'));
   }
 
+  // Opening may wait briefly for the pointer position over web content. Until it is shown,
+  // a hotkey press is remembered and a hold-mode release switches straight to the
+  // previous tab, so a quick tap behaves like a window switcher.
   async open() {
     if (this.isOpen) return;
     if (!this.#el) this.#build();
+    const seq = ++this.#openSeq;
     this.#closing = null;
+    this.#ready = false;
+    this.#pendingAdvance = 0;
     this.isOpen = true;
-    this.#el.classList.remove('vt-closing', 'vt-relayout');
     this.#restoreFocus = this.doc.activeElement;
     const external = this.#getPointer ? await this.#getPointer() : null;
+    if (seq !== this.#openSeq || !this.isOpen) return;
+    this.#el.classList.remove('vt-closing', 'vt-relayout');
+    for (const a of this.#el.getAnimations?.() ?? []) a.cancel();
     const box = this.#root.getBoundingClientRect();
-    const p = external ?? this.#pointer ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const own = this.#pointer;
+    // Use whichever position is newer: over web content the content process knows it,
+    // over the browser's own toolbars only the chrome window does.
+    const p = (external && (!own || (external.time ?? Infinity) >= own.time) ? external : own) ??
+      { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     this.origin = { x: p.x - box.left, y: p.y - box.top };
     this.viewport = { width: box.width, height: box.height };
 
@@ -99,15 +121,36 @@ export class Launcher {
     this.#el.classList.remove('vt-searching');
     this.#tabsShown = this.candidates();
     this.#index = this.#tabsShown.length > 1 ? 1 : 0;
-    this.#render({ entering: true });
+    this.#listTop = 0;
     this.input.value = '';
+    this.#render({ entering: true });
     this.input.focus({ preventScroll: true });
+    this.#ready = true;
+    if (this.#pendingAdvance) this.advance(this.#pendingAdvance);
     this.#root.dispatchEvent(new CustomEvent('vitre-launcher', { detail: { open: true } }));
   }
+
+  // True once the launcher is on screen and accepting input.
+  get ready() { return this.isOpen && this.#ready; }
 
   async close({ animate = true } = {}) {
     if (!this.isOpen) return;
     this.isOpen = false;
+    if (!this.#ready) {
+      // Closed before it appeared. Cancel the pending open and make sure nothing is left
+      // on screen from an earlier close that this open interrupted.
+      this.#openSeq++;
+      this.#el.hidden = true;
+      for (const el of this.#items) el.remove();
+      this.#items = [];
+      return;
+    }
+    this.#ready = false;
+    // Give focus back now, not after the animation, so typing goes to the page at once.
+    if (this.doc.activeElement === this.input) {
+      if (this.#restoreFocus?.isConnected && this.#restoreFocus !== this.input) this.#restoreFocus.focus?.({ preventScroll: true });
+      if (this.doc.activeElement === this.input) this.input.blur();
+    }
     // Let clicks reach the page while the closing animation plays.
     this.#el.classList.add('vt-closing');
     const done = animate ? this.#animateOut() : Promise.resolve();
@@ -117,7 +160,6 @@ export class Launcher {
     this.#el.hidden = true;
     for (const el of this.#items) el.remove();
     this.#items = [];
-    if (this.#restoreFocus?.isConnected && this.doc.activeElement === this.input) this.#restoreFocus.focus?.({ preventScroll: true });
     this.#root.dispatchEvent(new CustomEvent('vitre-launcher', { detail: { open: false } }));
   }
 
@@ -125,11 +167,21 @@ export class Launcher {
 
   // Hotkey pressed while open: move to the next tab, like a window switcher.
   advance(delta = 1) {
+    if (!this.#ready) { if (this.isOpen) this.#pendingAdvance += delta; return; }
     if (!this.#tabsShown.length) return;
     this.#highlight((this.#index + delta + this.#tabsShown.length) % this.#tabsShown.length);
   }
 
   pick(index = this.#index) {
+    if (!this.#ready) {
+      if (!this.isOpen) return;
+      // Released before the launcher appeared: switch without showing it.
+      const list = this.candidates();
+      const tab = list[Math.min(list.length - 1, (list.length > 1 ? 1 : 0) + this.#pendingAdvance)];
+      this.close();
+      if (tab) this.#tabs.activate(tab.id);
+      return;
+    }
     const tab = this.#tabsShown[index];
     if (tab) this.#tabs.activate(tab.id);
     this.close();
@@ -168,7 +220,8 @@ export class Launcher {
         this.stage.append(el);
       }
       const img = el.querySelector('.vt-ln-icon');
-      if (tab.icon) img.setAttribute('src', tab.icon); else img.removeAttribute('src');
+      const src = tab.icon || letterIcon(tab);
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
       setMarked(el.querySelector('.vt-ln-label'), tab.title || tab.url, this.#marks.get(tab.id));
       el.querySelector('.vt-ln-host').textContent = hostOf(tab.url);
       el.dataset.index = String(i);
@@ -182,7 +235,7 @@ export class Launcher {
     this.#items = next;
 
     if (mode === 'list') this.#placeList(); else this.#placeCircle();
-    this.#highlight(this.#index, { announce: false });
+    this.#highlight(this.#index, { announce: false, force: true });
     this.#el.classList.toggle('vt-empty', tabs.length === 0);
     if (entering) this.#animateIn();
   }
@@ -210,29 +263,52 @@ export class Launcher {
     });
   }
 
-  #placeList() {
-    const L = listLayout({ count: this.#items.length, anchor: this.origin, itemHeight: LIST_ROW, width: 320, viewport: this.viewport });
+  #placeList({ reveal = true } = {}) {
+    const count = this.#items.length;
+    const L = listLayout({ count, anchor: this.origin, itemHeight: LIST_ROW, width: 320, viewport: this.viewport });
     this.#layout = { ...L, center: this.origin };
     this.hub.hidden = true;
     this.panel.hidden = false;
     Object.assign(this.panel.style, { transform: `translate(${L.x}px, ${L.y}px)`, width: `${L.width}px`, height: `${L.height}px` });
     this.caption.style.transform = `translate(${L.x}px, ${L.y + L.height + 10}px)`;
+    // Keep the highlighted row inside the window of visible rows.
+    let top = this.#listTop;
+    if (reveal) {
+      if (this.#index < top) top = this.#index;
+      else if (this.#index >= top + L.rows) top = this.#index - L.rows + 1;
+    }
+    top = Math.max(0, Math.min(top, count - L.rows));
+    this.#listTop = top;
     this.#items.forEach((el, i) => {
-      const p = L.items[i];
+      const p = L.items[i - top];
       el.hidden = !p;
       if (p) el.style.transform = `translate(${p.x + 8}px, ${p.y}px)`;
       el.style.width = `${L.width - 16}px`;
     });
+    if (L.scrolls) this.panel.dataset.more = top > 0 && top + L.rows < count ? 'both' : top > 0 ? 'above' : 'below';
+    else delete this.panel.dataset.more;
   }
 
-  #highlight(i, { announce = true } = {}) {
+  #onWheel(e) {
+    if (!this.#ready || this.#el.dataset.layout !== 'list' || !this.#layout?.scrolls) return;
+    e.preventDefault();
+    const step = Math.sign(e.deltaY) * Math.max(1, Math.round(Math.abs(e.deltaY) / LIST_ROW));
+    if (!step) return;
+    this.#listTop += step;
+    this.#placeList({ reveal: false });
+  }
+
+  #highlight(i, { announce = true, force = false } = {}) {
     if (!this.#items.length) {
       this.input.removeAttribute('aria-activedescendant');
       this.hub.querySelector('.vt-ln-hub-text').textContent = '';
       this.caption.textContent = this.query ? `No tabs match \u201c${this.query}\u201d` : 'No tabs';
       return;
     }
-    this.#index = Math.max(0, Math.min(i, this.#items.length - 1));
+    const next = Math.max(0, Math.min(i, this.#items.length - 1));
+    // Pointer aim calls this on every move; do no DOM work when nothing changes.
+    if (next === this.#index && !force) return;
+    this.#index = next;
     this.#items.forEach((el, j) => {
       el.classList.toggle('vt-highlight', j === this.#index);
       el.setAttribute('aria-selected', String(j === this.#index));
@@ -242,7 +318,7 @@ export class Launcher {
     const tab = this.#tabsShown[this.#index];
     this.caption.textContent = tab.title || tab.url;
     this.hub.querySelector('.vt-ln-hub-text').textContent = this.query || '';
-    if (this.#el.dataset.layout === 'list') el.scrollIntoView?.({ block: 'nearest' });
+    if (this.#el.dataset.layout === 'list' && el.hidden) this.#placeList();
     if (announce) el.dispatchEvent(new CustomEvent('vitre-highlight', { bubbles: true }));
   }
 
@@ -257,6 +333,9 @@ export class Launcher {
   #onKey(e) {
     const circle = this.#el.dataset.layout !== 'list';
     const n = this.#items.length;
+    const input = this.input;
+    // Keys that also edit text only act on tabs when they would do nothing in the field.
+    const caretAtEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
     let handled = true;
     switch (e.key) {
       case 'Escape': this.close(); break;
@@ -269,9 +348,9 @@ export class Launcher {
       case 'ArrowLeft': circle ? this.#aimKey(Math.PI) : handled = false; break;
       case 'ArrowDown': circle ? this.#aimKey(Math.PI / 2) : this.advance(1); break;
       case 'ArrowUp': circle ? this.#aimKey(-Math.PI / 2) : this.advance(-1); break;
-      case 'Delete': this.closeTab(this.#index); break;
-      case 'Home': this.#highlight(0); break;
-      case 'End': this.#highlight(n - 1); break;
+      case 'Delete': if (caretAtEnd) this.closeTab(this.#index); else handled = false; break;
+      case 'Home': if (!input.value) this.#highlight(0); else handled = false; break;
+      case 'End': if (!input.value) this.#highlight(n - 1); else handled = false; break;
       default:
         if (!this.input.value && /^[1-9]$/.test(e.key) && Number(e.key) <= n) this.pick(Number(e.key) - 1);
         else handled = false;
@@ -296,17 +375,24 @@ export class Launcher {
     this.#highlight(ahead[0].i);
   }
 
-  // Pointer aim: in circle mode, moving away from the centre highlights the item in that direction.
+  // Pointer aim: in circle mode, moving away from the centre highlights the item in that
+  // direction. A short move picks from the inner ring; moving further out reaches the
+  // outer rings, so every tab can be aimed at without hitting it exactly.
   #onAim(e) {
+    if (!this.#ready) return;
     const item = e.target.closest?.('.vt-ln-item');
     if (item) { this.#highlight(Number(item.dataset.index)); return; }
     const L = this.#layout;
     if (this.#el.dataset.layout === 'list' || !L?.items?.length) return;
     const box = this.#root.getBoundingClientRect();
     const x = e.clientX - box.left - L.center.x, y = e.clientY - box.top - L.center.y;
-    if (Math.hypot(x, y) < AIM_DEADZONE) return;
-    const i = nearestByAngle(L.items.filter(p => p.ring === 0), L.center, Math.atan2(y, x));
-    if (i >= 0) this.#highlight(i);
+    const d = Math.hypot(x, y);
+    if (d < AIM_DEADZONE) return;
+    const rings = L.items.at(-1).ring + 1;
+    const ring = Math.min(rings - 1, Math.max(0, Math.round((d - L.radius) / L.ringGap)));
+    const inRing = L.items.map((p, i) => ({ ...p, i })).filter(p => p.ring === ring);
+    const j = nearestByAngle(inRing, L.center, Math.atan2(y, x));
+    if (j >= 0) this.#highlight(inRing[j].i);
   }
 
   #onClick(e) {

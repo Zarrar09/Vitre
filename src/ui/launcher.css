@@ -36,7 +36,6 @@
 .vt-ln-item {
   position: absolute; left: 0; top: 0;
   width: 56px; height: 56px;
-  will-change: transform;
 }
 .vt-ln-bubble {
   position: absolute; inset: 0;
@@ -96,6 +95,16 @@
   content: attr(data-key); font-size: 11px; color: var(--vt-text-dim); width: 12px; text-align: center;
 }
 .vt-launcher[data-layout="list"] .vt-ln-caption { display: none; }
+.vt-launcher[data-layout] .vt-ln-item[hidden] { display: none; }
+/* More rows above or below the visible ones: a small chevron at that edge. */
+.vt-ln-more {
+  position: absolute; left: 50%; width: 7px; height: 7px; margin-left: -4px; display: none;
+  border: solid var(--vt-text-dim); border-width: 0 1.5px 1.5px 0;
+}
+.vt-ln-more-up { top: 2px; transform: rotate(-135deg); }
+.vt-ln-more-down { bottom: 3px; transform: rotate(45deg); }
+.vt-ln-panel:is([data-more="above"], [data-more="both"]) .vt-ln-more-up,
+.vt-ln-panel:is([data-more="below"], [data-more="both"]) .vt-ln-more-down { display: block; }
 .vt-launcher[data-layout="list"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { display: none; }
 
 /* Search */

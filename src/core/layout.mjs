@@ -18,7 +18,8 @@ export function ringCapacities(count, { radius, perRing, ringGap }) {
 }
 
 // Places `count` items on rings around a point.
-// Returns the (possibly moved) centre and one { x, y, ring, angle } per item, in input order.
+// Returns the (possibly moved) centre, one { x, y, ring, angle } per item in input order,
+// the outer edge, and the radius and ring gap used, which pointer aim needs.
 export function radialLayout({
   count,
   center,
@@ -30,7 +31,7 @@ export function radialLayout({
   viewport,
   margin = 12,
 }) {
-  if (count <= 0) return { center: { ...center }, items: [], outer: 0 };
+  if (count <= 0) return { center: { ...center }, items: [], outer: 0, radius, ringGap };
   const caps = ringCapacities(count, { radius, perRing, ringGap });
   const outer = radius + (caps.length - 1) * ringGap + itemSize / 2;
   const c = viewport
@@ -50,7 +51,7 @@ export function radialLayout({
       items.push({ x: c.x + r * Math.cos(angle), y: c.y + r * Math.sin(angle), ring, angle });
     }
   });
-  return { center: c, items, outer };
+  return { center: c, items, outer, radius, ringGap };
 }
 
 // A vertical list that opens down and to the right of the anchor, flipping when it would overflow.
