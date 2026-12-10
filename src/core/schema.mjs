@@ -35,6 +35,7 @@ export const SCHEMA = {
   'launcher.perRing': { type: 'number', min: 4, max: 16, step: 1, default: 10, label: 'Tabs per ring' },
   'launcher.maxItems': { type: 'number', min: 4, max: 40, step: 1, default: 24, label: 'Most tabs shown' },
   'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
+  'launcher.dropletSpeed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Droplet speed' },
 
   'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs' },
   'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'Unload after' },

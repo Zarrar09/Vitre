@@ -6,6 +6,8 @@
 // the glass items, and the layer exists only while an animation runs. When the setting
 // is off, or motion is reduced, nothing here is created.
 
+import { SPRINGS, springEasing } from '../core/motion.mjs';
+
 const SVG = 'http://www.w3.org/2000/svg';
 let filterSeq = 0;
 
@@ -14,6 +16,8 @@ export function installDroplet(launcher, { settings, motion, root }) {
   const id = `vt-goo-${++filterSeq}`;
 
   const enabled = () => settings.get('launcher.droplet') && motion.effective === 'full';
+  // Every droplet animation runs at the droplet speed on top of the global speed.
+  const anim = (el, frames, opts = {}) => motion.animate(el, frames, { ...opts, speed: settings.get('launcher.dropletSpeed') });
 
   function ensureDefs() {
     const doc = root.ownerDocument;
@@ -60,25 +64,26 @@ export function installDroplet(launcher, { settings, motion, root }) {
     const c = layout.center;
     const { hub, blobs } = makeLayer(items.length, c);
     const mine = layer;
-    const timing = motion.timing('droplet');
+    // Unscaled spring length; anim() applies the global and droplet speeds to delays.
+    const dropletMs = springEasing(SPRINGS.droplet).duration;
     const stagger = Math.min(20, 180 / Math.max(1, items.length));
     for (const el of items) el.style.opacity = '0';
 
-    const runs = [motion.animate(hub, [{ transform: at(c, 0.2) }, { transform: at(c, 1.15) }, { transform: at(c, 0.55) }], { spring: 'snappy' })];
+    const runs = [anim(hub, [{ transform: at(c, 0.2) }, { transform: at(c, 1.15) }, { transform: at(c, 0.55) }], { spring: 'snappy' })];
     blobs.forEach((b, i) => {
       const p = layout.items[i];
-      runs.push(motion.animate(b, [{ transform: at(c, 0.35) }, { transform: at(p, 1) }], { spring: 'droplet', delay: i * stagger, fill: 'forwards' }));
+      runs.push(anim(b, [{ transform: at(c, 0.35) }, { transform: at(p, 1) }], { spring: 'droplet', delay: i * stagger, fill: 'forwards' }));
     });
     // Glass items take over once their drop has nearly arrived.
     items.forEach((el, i) => {
       const t = el.style.transform;
-      motion.animate(el, [{ opacity: 0, transform: `${t} scale(0.82)` }, { opacity: 1, transform: `${t} scale(1)` }],
-        { spring: 'snappy', delay: i * stagger + timing.duration * 0.42 })
+      anim(el, [{ opacity: 0, transform: `${t} scale(0.82)` }, { opacity: 1, transform: `${t} scale(1)` }],
+        { spring: 'snappy', delay: i * stagger + dropletMs * 0.42 })
         .then(() => { el.style.opacity = ''; });
     });
     await Promise.all(runs);
     // Fade the blob layer away under the items, then remove it and its filter work.
-    await motion.animate(mine, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
+    await anim(mine, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
     dropLayer(mine);
   }
 
@@ -92,12 +97,12 @@ export function installDroplet(launcher, { settings, motion, root }) {
     blobs.forEach((b, i) => { b.style.transform = at(layout.items[i]); });
     for (const it of items) it.style.opacity = '0';
     el.querySelector('.vt-ln-caption').style.opacity = '0';
-    const runs = blobs.map((b, i) => motion.animate(b,
+    const runs = blobs.map((b, i) => anim(b,
       [{ transform: at(layout.items[i], 1) }, { transform: at(c, 0.3) }],
       { spring: 'snappy', delay: (blobs.length - 1 - i) * stagger, fill: 'forwards' }));
-    runs.push(motion.animate(hub, [{ transform: at(c, 0.55) }, { transform: at(c, 1.1) }], { spring: 'snappy', fill: 'forwards' }));
+    runs.push(anim(hub, [{ transform: at(c, 0.55) }, { transform: at(c, 1.1) }], { spring: 'snappy', fill: 'forwards' }));
     await Promise.all(runs);
-    await motion.animate(mine, [{ transform: 'none', opacity: 1 }, { opacity: 0, transform: 'none' }], { spring: 'snappy', fill: 'forwards' });
+    await anim(mine, [{ transform: 'none', opacity: 1 }, { opacity: 0, transform: 'none' }], { spring: 'snappy', fill: 'forwards' });
     dropLayer(mine);
     for (const it of items) it.style.opacity = '';
     el.querySelector('.vt-ln-caption').style.opacity = '';

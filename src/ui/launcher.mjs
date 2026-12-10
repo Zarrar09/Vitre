@@ -38,6 +38,12 @@ export class Launcher {
     win.addEventListener('pointermove', this.onPointerMove, { passive: true });
     this.#unsubs.push(() => win.removeEventListener('pointermove', this.onPointerMove));
     this.#unsubs.push(model.on('change', diff => { if (this.isOpen && (diff.removed.length || diff.added.length)) this.#refresh(); }));
+    // Launcher settings apply live, even while it is open.
+    this.#unsubs.push(settings.on('*', ({ key }) => {
+      if (!this.isOpen || !['launcher.layout', 'launcher.radius', 'launcher.perRing', 'launcher.maxItems'].includes(key)) return;
+      this.#el.dataset.layout = settings.get('launcher.layout');
+      this.#refresh();
+    }));
   }
 
   get highlighted() { return this.#tabsShown[this.#index] ?? null; }
@@ -192,6 +198,8 @@ export class Launcher {
     this.#items.forEach((el, i) => {
       const p = L.items[i];
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+      el.style.width = '';
+      el.hidden = false;
       el.dataset.ring = String(p.ring);
     });
   }

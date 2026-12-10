@@ -74,14 +74,14 @@ export class Motion {
   }
 
   // Timing for a spring preset, scaled by speed. Returns null when motion is off.
-  timing(preset = 'gentle') {
+  timing(preset = 'gentle', speed = 1) {
     const eff = this.effective;
     if (eff === 'off') return null;
     if (eff === 'reduced') return { duration: 120, easing: 'ease-out' };
     const spring = typeof preset === 'string' ? SPRINGS[preset] ?? SPRINGS.gentle : preset;
     const { easing, duration } = springEasing(spring);
     return {
-      duration: Math.round(duration / this.#speed),
+      duration: Math.round(duration / (this.#speed * speed)),
       easing: this.#supportsLinear ? easing : 'cubic-bezier(0.22, 1, 0.36, 1)',
     };
   }
@@ -94,11 +94,12 @@ export class Motion {
   }
 
   // Animate an element. Always resolves, even when motion is off.
-  animate(el, frames, { spring = 'gentle', delay = 0, fill = 'none' } = {}) {
-    const timing = this.timing(spring);
+  // speed multiplies the global speed for this one animation.
+  animate(el, frames, { spring = 'gentle', delay = 0, fill = 'none', speed = 1 } = {}) {
+    const timing = this.timing(spring, speed);
     const kf = timing && this.keyframes(frames);
     if (!timing || !kf || typeof el.animate !== 'function') return Promise.resolve();
-    const anim = el.animate(kf, { ...timing, delay: this.effective === 'reduced' ? 0 : delay / this.#speed, fill });
+    const anim = el.animate(kf, { ...timing, delay: this.effective === 'reduced' ? 0 : delay / (this.#speed * speed), fill });
     return anim.finished.catch(() => {});
   }
 }
