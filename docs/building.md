@@ -24,6 +24,19 @@ This copies an autoconfig bootstrap into that Firefox folder, creates `.vitre-pr
 npm run firefox:dev -- --firefox "C:/tools/firefox-esr" --remove
 ```
 
+### Smoke test
+
+CI boots Vitre in a real Firefox ESR and checks that it works. The same two scripts run locally:
+
+```
+node scripts/fetch-firefox.mjs
+node scripts/firefox-smoke.mjs --firefox .firefox/esr/extract/core --headless --shots .firefox/shots
+```
+
+`fetch-firefox.mjs` downloads the pinned ESR build for this platform from archive.mozilla.org into `.firefox/esr` (`--dest` to change it), checks it against Mozilla's `SHA256SUMS` before anything in it runs, unpacks it without installing, and prints the folder to pass as `--firefox`. Only Windows is covered so far: there the installer is unpacked with `/ExtractDir`, which cannot take a path with spaces.
+
+`firefox-smoke.mjs` makes a throwaway profile, installs the dev loader and the UI, starts Firefox with Marionette on port 2829 (`--port` to change it) and prints a PASS or FAIL line for each check: Vitre mounts, the tab strip is hidden, the sidebar and notch exist, a new tab appears in Vitre's tab model and leaves it when closed, the launcher and the settings page open and close, and no errors from `chrome://vitre/` reached the browser console. With `--shots` it saves a screenshot of the window after each stage, plus `results.txt`, `console-errors.json` and `firefox.log`. It stops only the Firefox it started, by process id, and refuses to start if something already answers on the port, so it is safe to run next to a dev session. It exits non-zero when a check fails. In CI the screenshots are uploaded as the `firefox-smoke-windows-latest` artifact.
+
 ## 3. Fork build
 
 ```
