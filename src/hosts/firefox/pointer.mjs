@@ -10,9 +10,10 @@ export function registerPointerActor(ChromeUtils) {
   registered = true;
   try {
     ChromeUtils.registerWindowActor(ACTOR, {
-      parent: { esModuleURI: 'chrome://vitre/content/hosts/firefox/VitrePointerParent.sys.mjs' },
+      // Resolved from this module so the dev loader and the fork build both work.
+      parent: { esModuleURI: new URL('./VitrePointerParent.sys.mjs', import.meta.url).href },
       child: {
-        esModuleURI: 'chrome://vitre/content/hosts/firefox/VitrePointerChild.sys.mjs',
+        esModuleURI: new URL('./VitrePointerChild.sys.mjs', import.meta.url).href,
         events: { mousemove: { mozSystemGroup: true, passive: true } },
       },
       allFrames: false,
