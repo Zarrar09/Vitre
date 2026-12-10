@@ -1,0 +1,3 @@
+. "$topsrcdir/vitre-mozconfigs/common"
+# Apple silicon. For Intel builds use x86_64-apple-darwin.
+ac_add_options --target=aarch64-apple-darwin
