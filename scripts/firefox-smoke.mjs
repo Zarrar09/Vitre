@@ -1,0 +1,328 @@
+// Boots Vitre inside a stock Firefox ESR and checks that it works, over Marionette.
+//
+//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829]
+//
+// <dir> is the same Firefox folder that npm run firefox:dev takes; scripts/fetch-firefox.mjs
+// prints one. The script makes a throwaway profile, installs the dev loader and the UI,
+// starts Firefox with Marionette on the port, prints a PASS or FAIL line per check and saves
+// a screenshot of the browser window after each stage. With --shots it also writes the
+// results, the browser's errors and Firefox's output there. The Firefox it started is
+// stopped by process id and the profile removed, whatever happens. Exits non-zero when a
+// check fails. Use a port no other Firefox is using: it refuses to start if one answers.
+import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawn, execFileSync } from 'node:child_process';
+import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
+import { Marionette, portInUse } from './marionette.mjs';
+import { smokeOptions, vitreErrors } from './firefox-ci.mjs';
+
+let opts;
+try {
+  opts = smokeOptions(process.argv.slice(2), process.env);
+} catch (e) {
+  console.error(e.message);
+  process.exit(2);
+}
+const exe = firefoxBinary(opts.firefox);
+if (!exe) {
+  console.error(`No Firefox binary found in ${opts.firefox}`);
+  process.exit(2);
+}
+if (await portInUse(opts.port)) {
+  console.error(`Something already listens on port ${opts.port}, maybe another Firefox. Pick another --port.`);
+  process.exit(2);
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+const notes = [];
+function record(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+}
+function note(text) {
+  notes.push(text);
+  console.log(`note  ${text}`);
+}
+
+// Runs in the browser before every check. Waits for the first browser window.
+const PRELUDE = `
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 5000) => {
+  const end = Date.now() + ms;
+  for (;;) { const v = fn(); if (v || Date.now() > end) return v; await sleep(50); }
+};
+const win = await until(() => {
+  const w = Services.wm.getMostRecentWindow('navigator:browser');
+  return w && w.document.readyState === 'complete' ? w : null;
+}, 60000);
+if (!win) throw new Error('no browser window');
+const doc = win.document;
+const vitre = win.vitre;
+`;
+
+const profile = mkdtempSync(join(tmpdir(), 'vitre-smoke-'));
+let child = null;
+let exited = false;
+let client = null;
+let shotCount = 0;
+let logFd = null;
+
+async function shot(name) {
+  if (!opts.shots || !client) return;
+  const file = join(opts.shots, `${String(++shotCount).padStart(2, '0')}-${name}.png`);
+  try {
+    writeFileSync(file, await client.screenshot());
+  } catch (e) {
+    note(`screenshot ${name} failed: ${e.message.split('\n')[0]}`);
+  }
+}
+
+// Each check runs in the browser. A thrown error fails the named check instead of the run.
+async function check(name, body, judge, timeout = 30000) {
+  try {
+    const value = await client.run(PRELUDE + body, { timeout });
+    const [ok, detail] = judge(value);
+    record(name, ok, detail);
+    return ok;
+  } catch (e) {
+    record(name, false, e.message.split('\n').slice(0, 3).join(' | '));
+    return false;
+  }
+}
+
+function descendants(pid) {
+  try {
+    const rows = execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' })
+      .trim().split('\n').map(l => l.trim().split(/\s+/).map(Number));
+    const out = [];
+    const stack = [pid];
+    while (stack.length) {
+      const p = stack.pop();
+      for (const [c, pp] of rows) if (pp === p && c !== p) { out.push(c); stack.push(c); }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+// Stops the Firefox this script started, and everything it started, by process id only.
+async function stopFirefox() {
+  if (!child) return;
+  if (client) {
+    // A clean quit first, so Firefox does not report a crash next time. Best effort.
+    await Promise.race([client.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(10000)]);
+    await client.close().catch(() => {});
+    client = null;
+    for (let i = 0; i < 20 && !exited; i++) await sleep(250);
+  }
+  if (!exited) {
+    if (process.platform === 'win32') {
+      try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already gone */ }
+    } else {
+      const pids = descendants(child.pid);
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
+      for (const pid of [child.pid, ...pids]) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+    }
+    for (let i = 0; i < 40 && !exited; i++) await sleep(250);
+  }
+  child = null;
+}
+
+async function cleanup() {
+  await stopFirefox();
+  if (logFd !== null) { try { closeSync(logFd); } catch { /* closed */ } logFd = null; }
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  } catch (e) {
+    note(`could not remove the profile ${profile}: ${e.message}`);
+  }
+}
+
+// Gives up on a run that hangs, which also fails any pending Marionette command.
+let timedOut = false;
+const watchdog = setTimeout(() => {
+  timedOut = true;
+  console.error(`Giving up after ${opts.timeout}s`);
+  stopFirefox();
+  setTimeout(() => process.exit(1), 60000).unref();
+}, opts.timeout * 1000);
+process.once('SIGINT', () => { cleanup().finally(() => process.exit(130)); });
+
+async function main() {
+  if (opts.shots) mkdirSync(opts.shots, { recursive: true });
+  installLoader(opts.firefox);
+  installUi(profile);
+  writeFileSync(join(profile, 'user.js'), `${vitreUserPrefs()}
+${QUIET_PREFS}
+user_pref("marionette.port", ${opts.port});
+user_pref("app.update.auto", false);
+user_pref("app.update.disabledForTesting", true);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("datareporting.healthreport.uploadEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("devtools.console.stdout.chrome", true);
+user_pref("browser.dom.window.dump.enabled", true);
+`);
+
+  logFd = opts.shots ? openSync(join(opts.shots, 'firefox.log'), 'w') : null;
+  const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
+  console.log(`Starting ${exe}${opts.headless ? ' headless' : ''}, Marionette on port ${opts.port}`);
+  child = spawn(exe, launchArgs(profile, extra), {
+    stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
+    // Its own process group elsewhere, so the whole group can be stopped.
+    detached: process.platform !== 'win32',
+    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
+  });
+  child.once('exit', () => { exited = true; });
+  child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
+
+  client = await Marionette.connectRetry(opts.port, { timeout: 120000, alive: () => !exited && !timedOut });
+  await client.newSession({ 'moz:accessibilityChecks': false });
+  await client.setContext('chrome');
+  await client.send('WebDriver:SetWindowRect', { width: 1280, height: 800 }).catch(() => {});
+
+  const mounted = await check('Vitre mounted', `
+    await until(() => win.vitre && doc.documentElement.getAttribute('vitre') === 'true', 60000);
+    const parts = ['model', 'sidebar', 'dock', 'launcher', 'settingsPage', 'settings', 'host'];
+    return {
+      vitre: typeof win.vitre === 'object' && win.vitre !== null,
+      attr: doc.documentElement.getAttribute('vitre'),
+      missing: parts.filter(k => !win.vitre?.[k]),
+      version: Services.appinfo.version,
+      os: Services.appinfo.OS,
+    };`,
+  v => [v.vitre && v.attr === 'true' && v.missing.length === 0,
+    `Firefox ${v.version} on ${v.os}, window.vitre ${v.vitre ? 'set' : 'missing'}, vitre="${v.attr}"${v.missing.length ? `, missing ${v.missing.join(', ')}` : ''}`],
+  90000);
+  await shot('mounted');
+
+  if (mounted) {
+    await check('Tab strip hidden', `
+      const tabs = doc.getElementById('tabbrowser-tabs');
+      if (!tabs) return { found: false };
+      const r = tabs.getBoundingClientRect();
+      return { found: true, visibility: win.getComputedStyle(tabs).visibility, width: r.width, height: r.height };`,
+    v => [!v.found || v.visibility === 'collapse' || v.width === 0 || v.height === 0,
+      v.found ? `visibility ${v.visibility}, ${Math.round(v.width)}x${Math.round(v.height)}` : 'no #tabbrowser-tabs']);
+
+    await check('Sidebar and notch exist', `
+      const root = doc.getElementById('vitre-root');
+      const sidebar = root?.querySelector('.vt-sidebar');
+      const notch = root?.querySelector('.vt-notch');
+      return { root: !!root, sidebar: !!sidebar && sidebar === vitre.sidebar.el, notch: !!notch && notch === vitre.dock.notch, state: vitre.dock.state };`,
+    v => [v.root && v.sidebar && v.notch, `root ${v.root}, sidebar ${v.sidebar}, notch ${v.notch}, dock ${v.state}`]);
+
+    const opened = await check('New tab appears in the tab model', `
+      const before = new Set(vitre.model.list().map(t => t.id));
+      const size = vitre.model.size;
+      const tab = win.gBrowser.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await until(() => vitre.model.size === size + 1, 5000);
+      const added = vitre.model.list().filter(t => !before.has(t.id));
+      win.__vitreSmoke = { tab, ids: added.map(t => t.id), size };
+      // Show the sidebar so the screenshot has the new tab in it.
+      if (vitre.dock.state === 'hidden') vitre.dock.peek({ focus: true });
+      await sleep(600);
+      return { size, after: vitre.model.size, added: added.length, sidebar: vitre.dock.state };`,
+    v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
+    await shot('tab-opened');
+
+    if (opened) {
+      await check('Closed tab leaves the tab model', `
+        const { tab, ids, size } = win.__vitreSmoke;
+        delete win.__vitreSmoke;
+        win.gBrowser.removeTab(tab, { animate: false });
+        await until(() => vitre.model.size === size && !ids.some(id => vitre.model.get(id)), 5000);
+        vitre.dock.hide();
+        await sleep(400);
+        return { size, after: vitre.model.size, left: ids.filter(id => vitre.model.get(id)).length };`,
+      v => [v.after === v.size && v.left === 0, `${v.after} tabs after closing, expected ${v.size}`]);
+    }
+
+    const launcherOpen = await check('Launcher opens', `
+      await vitre.launcher.open();
+      await until(() => vitre.launcher.ready, 3000);
+      await sleep(500);
+      const el = vitre.launcher.element;
+      return { open: vitre.launcher.isOpen, ready: vitre.launcher.ready, shown: !!el && !el.hidden, items: vitre.launcher.items.length };`,
+    v => [v.open && v.ready && v.shown, `isOpen ${v.open}, ready ${v.ready}, visible ${v.shown}, ${v.items} items`]);
+    await shot('launcher-open');
+    if (launcherOpen) {
+      await check('Launcher closes', `
+        await vitre.launcher.close();
+        const el = vitre.launcher.element;
+        return { open: vitre.launcher.isOpen, hidden: !el || el.hidden };`,
+      v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
+    }
+
+    const settingsOpen = await check('Settings page opens', `
+      vitre.settingsPage.open();
+      await sleep(500);
+      const el = vitre.settingsPage.element;
+      return { open: vitre.settingsPage.isOpen, shown: !!el && !el.hidden && el.isConnected };`,
+    v => [v.open && v.shown, `isOpen ${v.open}, visible ${v.shown}`]);
+    await shot('settings-open');
+    if (settingsOpen) {
+      await check('Settings page closes', `
+        await vitre.settingsPage.close();
+        const el = vitre.settingsPage.element;
+        return { open: vitre.settingsPage.isOpen, hidden: !el || el.hidden };`,
+      v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
+    }
+    await shot('end');
+  }
+
+  // Errors only. console.error() calls from chrome code are kept by the console API
+  // storage rather than the console service, so both are read.
+  let errors = [];
+  await check('No errors from chrome://vitre/ in the browser console', `
+    const out = [];
+    for (const m of Services.console.getMessageArray() ?? []) {
+      if (m instanceof Ci.nsIScriptError) {
+        if (m.flags & (Ci.nsIScriptError.warningFlag | Ci.nsIScriptError.infoFlag)) continue;
+        let stack = '';
+        try { stack = m.stack ? String(m.stack) : ''; } catch {}
+        out.push({ kind: 'script', error: true, source: m.sourceName, line: m.lineNumber, message: m.errorMessage, stack });
+      } else if (m.logLevel === Ci.nsIConsoleMessage.error) {
+        out.push({ kind: 'message', error: true, source: '', message: m.message, stack: '' });
+      }
+    }
+    try {
+      const storage = Cc['@mozilla.org/consoleAPI-storage;1'].getService(Ci.nsIConsoleAPIStorage);
+      for (const e of storage.getEvents()) {
+        if (e.level !== 'error') continue;
+        const text = (e.arguments ?? []).map(a => { try { return a && a.message ? a.message + (a.stack ? ' ' + a.stack : '') : String(a); } catch { return '?'; } }).join(' ');
+        out.push({ kind: 'console', error: true, source: e.filename, line: e.lineNumber, message: text, stack: (e.stacktrace ?? []).map(f => f.filename + ':' + f.lineNumber).join(' ') });
+      }
+    } catch {}
+    return out;`,
+  list => {
+    errors = list;
+    const ours = vitreErrors(list);
+    for (const e of ours) console.log(`      ${e.source}:${e.line ?? ''} ${e.message}`);
+    return [ours.length === 0, `${ours.length} from Vitre, ${list.length - ours.length} other errors`];
+  });
+  if (opts.shots) writeFileSync(join(opts.shots, 'console-errors.json'), JSON.stringify(errors, null, 2) + '\n');
+}
+
+let crashed = null;
+try {
+  await main();
+} catch (e) {
+  crashed = e;
+  record('Smoke test ran to the end', false, e.message.split('\n')[0]);
+} finally {
+  clearTimeout(watchdog);
+  await cleanup();
+}
+
+const failed = results.filter(r => !r.ok);
+if (opts.shots) {
+  const lines = results.map(r => `${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
+  writeFileSync(join(opts.shots, 'results.txt'), [...lines, ...notes.map(n => `note  ${n}`), ''].join('\n'));
+}
+if (crashed?.stack) console.error(crashed.stack);
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
+process.exit(failed.length || timedOut ? 1 : 0);

@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    # Issue branches such as 31-firefox-smoke-ci run CI too.
+    branches: [main, dev, '[0-9]+-**']
   pull_request:
 
 permissions:
@@ -36,3 +37,53 @@ jobs:
           node-version: lts/*
       - run: npm run lint
       - run: npm test
+
+  firefox:
+    name: Firefox smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows only for now. macOS and Linux come later.
+        os: [windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      # Only the download is cached. It is checked against SHA256SUMS on every run.
+      - name: Cache the Firefox download
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/firefox/download
+          key: firefox-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/firefox.json') }}
+      - name: Fetch Firefox ESR
+        id: firefox
+        run: |
+          dir=$(node scripts/fetch-firefox.mjs --dest "$RUNNER_TEMP/firefox")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        env:
+          FIREFOX_DIR: ${{ steps.firefox.outputs.dir }}
+        run: node scripts/firefox-smoke.mjs --firefox "$FIREFOX_DIR" --headless --shots "$RUNNER_TEMP/firefox-shots"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-smoke-${{ matrix.os }}
+          path: ${{ runner.temp }}/firefox-shots
+          if-no-files-found: warn
