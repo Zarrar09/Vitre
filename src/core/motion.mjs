@@ -1,0 +1,104 @@
+// Motion engine: damped springs turned into Web Animations keyframes,
+// plus one global switch (full, reduced, off) that every animation obeys.
+
+export const SPRINGS = {
+  snappy: { stiffness: 420, damping: 34, mass: 1 },
+  gentle: { stiffness: 170, damping: 24, mass: 1 },
+  bouncy: { stiffness: 320, damping: 16, mass: 1 },
+  droplet: { stiffness: 260, damping: 19, mass: 1 },
+};
+
+// Simulates a spring from 0 to 1 and returns the sampled progress and its duration.
+// Uses semi implicit Euler at a fixed step, which is stable for these ranges.
+export function solveSpring({ stiffness = 170, damping = 24, mass = 1, velocity = 0 } = {}, { step = 1 / 120, maxMs = 2000, epsilon = 0.001 } = {}) {
+  let x = 0, v = velocity, t = 0;
+  const samples = [0];
+  const every = Math.max(1, Math.round((1 / 60) / step));
+  let i = 0;
+  while (t * 1000 < maxMs) {
+    const a = (-stiffness * (x - 1) - damping * v) / mass;
+    v += a * step;
+    x += v * step;
+    t += step;
+    if (++i % every === 0) samples.push(x);
+    if (Math.abs(x - 1) < epsilon && Math.abs(v) < epsilon) break;
+  }
+  samples.push(1);
+  return { samples, duration: Math.round(t * 1000) };
+}
+
+const cache = new Map();
+
+// CSS linear() easing that reproduces the spring curve. Cached per preset.
+export function springEasing(spring) {
+  const key = JSON.stringify(spring);
+  let hit = cache.get(key);
+  if (!hit) {
+    const { samples, duration } = solveSpring(spring);
+    const pts = samples.map(s => +s.toFixed(4));
+    hit = { easing: `linear(${pts.join(', ')})`, duration };
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+const MOVEMENT = new Set(['transform', 'translate', 'scale', 'rotate', 'offsetDistance']);
+
+export class Motion {
+  #mode = 'full';
+  #speed = 1;
+  #systemReduced = false;
+  #supportsLinear;
+
+  constructor({ mode = 'full', speed = 1, matchMedia = globalThis.matchMedia, supportsLinear } = {}) {
+    this.#mode = mode;
+    this.#speed = speed;
+    const mq = matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (mq) {
+      this.#systemReduced = mq.matches;
+      mq.addEventListener?.('change', e => { this.#systemReduced = e.matches; });
+    }
+    this.#supportsLinear = supportsLinear ?? (globalThis.CSS?.supports?.('animation-timing-function', 'linear(0, 1)') ?? false);
+  }
+
+  set mode(m) { this.#mode = m; }
+  get mode() { return this.#mode; }
+  set speed(s) { this.#speed = Math.min(4, Math.max(0.25, s)); }
+  get speed() { return this.#speed; }
+
+  // The mode actually in effect after the OS preference is taken into account.
+  get effective() {
+    if (this.#mode === 'off') return 'off';
+    if (this.#mode === 'reduced' || this.#systemReduced) return 'reduced';
+    return 'full';
+  }
+
+  // Timing for a spring preset, scaled by speed. Returns null when motion is off.
+  timing(preset = 'gentle') {
+    const eff = this.effective;
+    if (eff === 'off') return null;
+    if (eff === 'reduced') return { duration: 120, easing: 'ease-out' };
+    const spring = typeof preset === 'string' ? SPRINGS[preset] ?? SPRINGS.gentle : preset;
+    const { easing, duration } = springEasing(spring);
+    return {
+      duration: Math.round(duration / this.#speed),
+      easing: this.#supportsLinear ? easing : 'cubic-bezier(0.22, 1, 0.36, 1)',
+    };
+  }
+
+  // Keyframes adjusted for the mode. Reduced motion keeps opacity changes and drops movement.
+  keyframes(frames) {
+    if (this.effective !== 'reduced') return frames;
+    const kept = frames.map(f => Object.fromEntries(Object.entries(f).filter(([k]) => !MOVEMENT.has(k))));
+    return kept.some(f => Object.keys(f).some(k => k !== 'offset' && k !== 'easing')) ? kept : null;
+  }
+
+  // Animate an element. Always resolves, even when motion is off.
+  animate(el, frames, { spring = 'gentle', delay = 0, fill = 'none' } = {}) {
+    const timing = this.timing(spring);
+    const kf = timing && this.keyframes(frames);
+    if (!timing || !kf || typeof el.animate !== 'function') return Promise.resolve();
+    const anim = el.animate(kf, { ...timing, delay: this.effective === 'reduced' ? 0 : delay / this.#speed, fill });
+    return anim.finished.catch(() => {});
+  }
+}
