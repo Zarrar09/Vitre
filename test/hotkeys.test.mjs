@@ -75,3 +75,14 @@ test('conflicts are reported', () => {
   assert.equal(hk.conflictFor('Alt+Space', 'sidebar'), 'launcher');
   assert.equal(hk.conflictFor('Alt+Q'), null);
 });
+
+test('suspend stops actions until resumed', () => {
+  const { hk } = setup();
+  let n = 0;
+  hk.register('sidebar', 'hotkeys.sidebar', { onDown: () => n++ });
+  hk.suspend();
+  assert.equal(hk.handleKeyDown(ev('KeyB', { ctrlKey: true })), false);
+  hk.resume();
+  assert.equal(hk.handleKeyDown(ev('KeyB', { ctrlKey: true })), true);
+  assert.equal(n, 1);
+});

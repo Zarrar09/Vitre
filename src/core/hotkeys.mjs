@@ -78,6 +78,7 @@ export class Hotkeys {
   #bindings = new Map();
   #held = null;
   #target = null;
+  #suspended = 0;
 
   constructor({ settings, platform = 'linux' }) {
     this.#settings = settings;
@@ -116,7 +117,13 @@ export class Hotkeys {
     return null;
   }
 
+  // While suspended (for example when recording a new shortcut) no action fires.
+  suspend() { this.#suspended++; this.#held = null; }
+  resume() { this.#suspended = Math.max(0, this.#suspended - 1); }
+  get suspended() { return this.#suspended > 0; }
+
   handleKeyDown(e) {
+    if (this.#suspended) return false;
     if (e.repeat && this.#held) { e.preventDefault(); return true; }
     for (const [action, b] of this.#bindings) {
       const combo = parseCombo(this.#settings.get(b.settingKey), this.#platform);

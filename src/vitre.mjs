@@ -1,7 +1,7 @@
 // Vitre entry point. Both the dev harness and the Firefox chrome call mount().
 
 import { Settings } from './core/settings.mjs';
-import { SCHEMA, SCHEMA_VERSION, MIGRATIONS } from './core/schema.mjs';
+import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, SECTIONS } from './core/schema.mjs';
 import { Motion } from './core/motion.mjs';
 import { TabModel } from './core/tabs.mjs';
 import { applyTheme } from './ui/theme.mjs';
@@ -11,8 +11,9 @@ import { Hotkeys } from './core/hotkeys.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
+import { SettingsPage } from './ui/settings-page.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css'];
 
 export function loadStyles(doc = document, base = import.meta.url) {
   for (const path of STYLES) {
@@ -62,6 +63,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
   const sidebar = new Sidebar({ model, settings, motion, actions: {
     openLauncher: () => vitre.launcher.open(),
+    openSettings: () => vitre.settingsPage.open(),
     ...actions,
   } });
   root.append(sidebar.el);
@@ -79,13 +81,18 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
+  hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
+
+  vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root });
+  vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.dispose = () => {
     for (const u of unsubs) u();
     hotkeys.detach();
     vitre.unloader.dispose();
+    vitre.settingsPage.dispose();
     removeDroplet();
     launcher.dispose();
     vitre.dock.dispose();
