@@ -60,3 +60,28 @@
 
 .vt-sb-footer { display: flex; gap: 4px; padding: 8px 2px 0; border-top: 1px solid var(--vt-glass-rim-low); }
 .vt-svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Notch and edge reveal */
+.vt-notch {
+  position: absolute; left: 3px; top: 50%;
+  width: 6px; height: 44px; padding: 0;
+  border: 0; border-radius: 999px;
+  transform: translateY(-50%);
+  z-index: 21; cursor: pointer;
+  --vt-glass-opacity: 0.7;
+  transition: width 160ms var(--vt-ease), opacity 160ms var(--vt-ease);
+}
+.vt-notch::after {
+  /* Larger invisible hit area than the visible pill. */
+  content: ""; position: absolute; inset: -10px -8px -10px -4px;
+}
+.vt-notch[data-size="medium"] { width: 7px; height: 64px; }
+.vt-notch[data-size="large"] { width: 9px; height: 96px; }
+.vt-notch:hover, .vt-notch:focus-visible { width: 10px; }
+.vitre[data-vt-sidebar="docked"] > .vt-notch,
+.vitre[data-vt-sidebar="peek"] > .vt-notch { opacity: 0; pointer-events: none; }
+
+.vt-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; z-index: 19; }
+.vitre:not([data-vt-sidebar="hidden"]) > .vt-edge { display: none; }
+
+.vitre[data-vt-sidebar="peek"] > .vt-sidebar { --vt-glass-shadow: 0 18px 50px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.12); }

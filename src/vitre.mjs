@@ -6,6 +6,7 @@ import { Motion } from './core/motion.mjs';
 import { TabModel } from './core/tabs.mjs';
 import { applyTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
+import { SidebarDock } from './ui/notch.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css'];
 
@@ -50,9 +51,11 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   const sidebar = new Sidebar({ model, settings, motion, actions });
   root.append(sidebar.el);
   vitre.sidebar = sidebar;
+  vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
 
   vitre.dispose = () => {
     for (const u of unsubs) u();
+    vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();
     settings.dispose();
