@@ -46,6 +46,8 @@
   padding-block: 4px !important;
 }
 :root[vitre] #urlbar-background {
+  /* Same recipe as .vt-glass. The tint is worked out here so --vt-glass-min below applies. */
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-min, 0)));
   background: var(--vt-glass-tint) !important;
   backdrop-filter: blur(var(--vt-glass-blur)) saturate(var(--vt-glass-saturate));
   border: 0 !important;
@@ -58,8 +60,13 @@
 }
 :root[vitre] #urlbar[open] > #urlbar-background {
   /* The results popup is opaque enough to read over any page. */
-  --vt-glass-opacity: 0.86;
+  --vt-glass-min: 0.86;
   border-radius: var(--vt-radius) !important;
+}
+:root[vitre][data-vt-transparency="reduced"] #urlbar-background,
+:root[vitre][data-vt-blur="none"] #urlbar-background { backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) {
+  :root[vitre]:not([data-vt-transparency="full"]) #urlbar-background { backdrop-filter: none; }
 }
 :root[vitre] #nav-bar toolbarbutton .toolbarbutton-icon,
 :root[vitre] #nav-bar toolbarbutton .toolbarbutton-badge-stack {

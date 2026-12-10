@@ -8,7 +8,6 @@
   padding: 10px 8px;
   z-index: 20;
   user-select: none;
-  will-change: transform;
 }
 .vt-sb-header { display: flex; align-items: center; gap: 6px; padding: 2px 6px 10px; }
 .vt-sb-brand { flex: 1; font-weight: 650; font-size: 13px; letter-spacing: 0.04em; color: var(--vt-text-dim); }
@@ -68,7 +67,7 @@
   border: 0; border-radius: 999px;
   transform: translateY(-50%);
   z-index: 21; cursor: pointer;
-  --vt-glass-opacity: 0.7;
+  --vt-glass-min: 0.7;
   transition: width 160ms var(--vt-ease), opacity 160ms var(--vt-ease);
 }
 .vt-notch::after {
@@ -106,7 +105,7 @@
   position: absolute; left: 0; top: 0; z-index: 60;
   min-width: 190px; padding: 5px;
   display: flex; flex-direction: column;
-  --vt-glass-opacity: 0.78;
+  --vt-glass-min: 0.78;
 }
 .vt-menu[hidden] { display: none; }
 .vt-menu-item {

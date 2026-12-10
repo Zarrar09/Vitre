@@ -13,8 +13,10 @@
   --vt-glass-blur: 28px;
   --vt-glass-saturate: 180%;
   --vt-glass-opacity: 0.52;
+  /* Lowest tint a surface may use. Raised to near solid by reduced transparency. */
+  --vt-glass-floor: 0;
   --vt-glass-rgb: 255 255 255;
-  --vt-glass-tint: rgb(var(--vt-glass-rgb) / var(--vt-glass-opacity));
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor)));
   --vt-glass-rim: rgb(255 255 255 / 0.65);
   --vt-glass-rim-low: rgb(255 255 255 / 0.18);
   --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05) 38%, rgb(255 255 255 / 0) 60%);
@@ -62,8 +64,11 @@
   --vt-selected: rgb(255 255 255 / 0.16);
 }
 
-/* A glass surface. Use on any floating Vitre panel. */
+/* A glass surface. Use on any floating Vitre panel.
+   The tint is worked out on the surface itself, so a surface can ask for a minimum
+   tint with --vt-glass-min (menus and dialogs stay readable over busy pages). */
 .vt-glass {
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-min, 0)));
   position: relative;
   background: var(--vt-glass-tint);
   -webkit-backdrop-filter: blur(var(--vt-glass-blur)) saturate(var(--vt-glass-saturate));
@@ -86,11 +91,27 @@
   z-index: -1;
 }
 
-/* Reduced transparency: solid surfaces, no blur. Follows the OS or the setting. */
+/* Reduced transparency: solid surfaces and no backdrop work at all, which also spares the
+   GPU memory a blurred backdrop needs. Follows the OS unless the setting says otherwise.
+   These rules use their own variable and selectors because the theme writes the user's
+   blur and tint as inline values, which a plain override could never beat. */
 @media (prefers-reduced-transparency: reduce) {
-  .vitre:not([data-vt-transparency="full"]), .vitre-tokens:not([data-vt-transparency="full"]) { --vt-glass-opacity: 0.97; --vt-glass-blur: 0px; }
+  .vitre:not([data-vt-transparency="full"]), .vitre-tokens:not([data-vt-transparency="full"]) { --vt-glass-floor: 0.97; }
+  .vitre:not([data-vt-transparency="full"]) .vt-glass,
+  .vitre-tokens:not([data-vt-transparency="full"]) .vt-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-opacity: 0.97; --vt-glass-blur: 0px; }
+.vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-floor: 0.97; }
+.vitre[data-vt-transparency="reduced"] .vt-glass,
+.vitre-tokens[data-vt-transparency="reduced"] .vt-glass,
+.vitre[data-vt-blur="none"] .vt-glass,
+.vitre-tokens[data-vt-blur="none"] .vt-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Windows high contrast and other forced colour modes: system colours, visible edges. */
+@media (forced-colors: active) {
+  .vt-glass { background: Canvas; border: 1px solid CanvasText; backdrop-filter: none; box-shadow: none; }
+  .vt-glass::before { display: none; }
+  .vitre :focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+}
 
 /* Shared controls */
 .vitre button { font: inherit; color: inherit; }

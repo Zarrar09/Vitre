@@ -8,7 +8,12 @@ export function applyTheme(root, t = {}) {
     s.setProperty('--vt-accent', t.accent);
     s.setProperty('--vt-accent-contrast', contrastText(t.accent));
   }
-  if (t.blur != null) s.setProperty('--vt-glass-blur', `${clamp(t.blur, 0, 80)}px`);
+  if (t.blur != null) {
+    const blur = clamp(t.blur, 0, 80);
+    s.setProperty('--vt-glass-blur', `${blur}px`);
+    // With no blur there is no reason to pay for a backdrop filter at all.
+    setAttr(root, 'data-vt-blur', blur === 0 ? 'none' : null);
+  }
   if (t.opacity != null) s.setProperty('--vt-glass-opacity', String(clamp(t.opacity, 0.05, 1)));
   if (t.radius != null) {
     s.setProperty('--vt-radius', `${clamp(t.radius, 0, 32)}px`);
@@ -16,6 +21,15 @@ export function applyTheme(root, t = {}) {
   }
   if (t.theme) setAttr(root, 'data-vt-theme', t.theme === 'system' ? null : t.theme);
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
+}
+
+const PROPS = ['--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-sm'];
+const ATTRS = ['data-vt-theme', 'data-vt-transparency', 'data-vt-blur'];
+
+// Undoes applyTheme, for when Vitre is unmounted.
+export function clearTheme(root) {
+  for (const p of PROPS) root.style.removeProperty(p);
+  for (const a of ATTRS) root.removeAttribute(a);
 }
 
 function setAttr(el, name, value) {
