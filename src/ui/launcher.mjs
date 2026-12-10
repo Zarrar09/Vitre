@@ -3,6 +3,7 @@
 
 import { h, icon } from './dom.mjs';
 import { radialLayout, listLayout, nearestByAngle } from '../core/layout.mjs';
+import { rankTabs } from '../core/fuzzy.mjs';
 
 const ITEM_SIZE = 56;
 const LIST_ROW = 40;
@@ -19,6 +20,7 @@ export class Launcher {
   #restoreFocus = null;
   #closing = null;
   #unsubs = [];
+  #marks = new Map();
 
   constructor({ model, settings, motion, root, getPointer = null }) {
     this.#model = model;
@@ -55,6 +57,7 @@ export class Launcher {
     this.#root.append(this.#el);
 
     this.input.addEventListener('keydown', e => this.#onKey(e));
+    this.input.addEventListener('input', () => this.#onQuery());
     this.input.addEventListener('blur', () => { if (this.isOpen && !this.#el.matches(':focus-within')) setTimeout(() => this.isOpen && this.input.focus(), 0); });
     this.#el.addEventListener('pointermove', e => this.#onAim(e));
     this.#el.addEventListener('click', e => this.#onClick(e));
@@ -82,6 +85,10 @@ export class Launcher {
 
     this.#el.hidden = false;
     this.#el.dataset.layout = this.#settings.get('launcher.layout');
+    this.query = '';
+    this.filter = null;
+    this.#marks.clear();
+    this.#el.classList.remove('vt-searching');
     this.#tabsShown = this.candidates();
     this.#index = this.#tabsShown.length > 1 ? 1 : 0;
     this.#render({ entering: true });
@@ -144,7 +151,7 @@ export class Launcher {
       }
       const img = el.querySelector('.vt-ln-icon');
       if (tab.icon) img.setAttribute('src', tab.icon); else img.removeAttribute('src');
-      el.querySelector('.vt-ln-label').textContent = tab.title || tab.url;
+      setMarked(el.querySelector('.vt-ln-label'), tab.title || tab.url, this.#marks.get(tab.id));
       el.querySelector('.vt-ln-host').textContent = hostOf(tab.url);
       el.dataset.index = String(i);
       el.id = `vt-ln-${tab.id}`;
@@ -217,6 +224,23 @@ export class Launcher {
     this.hub.querySelector('.vt-ln-hub-text').textContent = this.query || '';
     if (this.#el.dataset.layout === 'list') el.scrollIntoView?.({ block: 'nearest' });
     if (announce) el.dispatchEvent(new CustomEvent('vitre-highlight', { bubbles: true }));
+  }
+
+  // Typing filters the tabs. The best match is highlighted so Enter opens it.
+  #onQuery() {
+    const q = this.input.value;
+    this.query = q.trim();
+    this.#marks.clear();
+    if (this.query) {
+      const ranked = rankTabs(this.query, this.candidates());
+      for (const r of ranked) this.#marks.set(r.tab.id, r.titleIndices);
+      this.filter = () => ranked.map(r => r.tab);
+    } else {
+      this.filter = null;
+    }
+    this.#el.classList.toggle('vt-searching', !!this.query);
+    this.#index = this.query ? 0 : (this.candidates().length > 1 ? 1 : 0);
+    this.#refresh();
   }
 
   #onKey(e) {
@@ -317,6 +341,27 @@ export class Launcher {
     for (const u of this.#unsubs) u();
     this.#el?.remove();
   }
+}
+
+// Writes text into el with matched characters wrapped in <mark>.
+function setMarked(el, text, indices) {
+  if (!indices?.length) { el.textContent = text; return; }
+  const set = new Set(indices);
+  const doc = el.ownerDocument;
+  const parts = [];
+  let buf = '', inMark = false;
+  const flush = () => {
+    if (!buf) return;
+    if (inMark) { const m = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark'); m.textContent = buf; parts.push(m); }
+    else parts.push(doc.createTextNode(buf));
+    buf = '';
+  };
+  [...text].forEach((ch, i) => {
+    if (set.has(i) !== inMark) { flush(); inMark = !inMark; }
+    buf += ch;
+  });
+  flush();
+  el.replaceChildren(...parts);
 }
 
 function hostOf(url) {

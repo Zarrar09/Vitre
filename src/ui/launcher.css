@@ -94,3 +94,10 @@
 }
 .vt-launcher[data-layout="list"] .vt-ln-caption { display: none; }
 .vt-launcher[data-layout="list"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { display: none; }
+
+/* Search */
+.vt-ln-label mark { background: none; color: var(--vt-accent); font-weight: 700; }
+.vt-launcher.vt-searching .vt-ln-item { transition: transform 260ms var(--vt-ease), opacity 200ms; }
+.vitre[data-vt-motion="off"] .vt-launcher .vt-ln-item,
+.vitre[data-vt-motion="reduced"] .vt-launcher .vt-ln-item { transition: none; }
+.vt-launcher.vt-empty .vt-ln-hub { display: none; }

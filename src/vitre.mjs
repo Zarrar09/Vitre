@@ -43,9 +43,10 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
     transparency: settings.get('appearance.transparency'),
   });
   theme();
+  root.dataset.vtMotion = motion.effective;
   const unsubs = [
     settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) theme(); }),
-    settings.on('motion.mode', v => { motion.mode = v; }),
+    settings.on('motion.mode', v => { motion.mode = v; root.dataset.vtMotion = motion.effective; }),
     settings.on('motion.speed', v => { motion.speed = v; }),
   ];
 
