@@ -32,6 +32,9 @@ export class Sidebar {
     this.el.addEventListener('click', e => this.#onClick(e));
     this.el.addEventListener('auxclick', e => this.#onAuxClick(e));
     this.el.addEventListener('keydown', e => this.#onKeyDown(e));
+    this.el.addEventListener('pointerdown', e => this.#onPointerDown(e));
+    this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
+    this.el.append(this.indicator);
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
@@ -202,6 +205,95 @@ export class Sidebar {
     if (e.button !== 1) return;
     const row = this.#rowFrom(e.target);
     if (row) { e.preventDefault(); this.#tabs.close(row.dataset.id); }
+  }
+
+  // Drag to reorder. Rows stay in place while dragging; a line shows where the tab will land.
+  // Dropping over the pinned grid pins the tab, dropping over the list unpins it.
+  #onPointerDown(e) {
+    if (e.button !== 0) return;
+    const row = this.#rowFrom(e.target);
+    if (!row || e.target.closest('.vt-tab-close')) return;
+    const startX = e.clientX, startY = e.clientY;
+    let drag = null;
+    const move = ev => {
+      if (!drag) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+        drag = { id: row.dataset.id };
+        row.classList.add('vt-dragging');
+        this.el.classList.add('vt-drag-active');
+      }
+      row.style.transform = `translate(${ev.clientX - startX}px, ${ev.clientY - startY}px)`;
+      drag.target = this.#dropTarget(ev.clientX, ev.clientY, row);
+      this.#showIndicator(drag.target);
+    };
+    const end = ev => {
+      win.removeEventListener('pointermove', move);
+      win.removeEventListener('pointerup', end);
+      win.removeEventListener('pointercancel', end);
+      if (!drag) return;
+      ev.preventDefault();
+      row.classList.remove('vt-dragging');
+      this.el.classList.remove('vt-drag-active');
+      this.indicator.hidden = true;
+      const settle = flip(row.parentElement, this.#motion, ':scope > .vt-dragging, :scope > [data-id]');
+      row.style.transform = '';
+      if (ev.type === 'pointerup' && drag.target) this.#drop(drag.id, drag.target);
+      settle();
+      // Swallow the click that follows a drag.
+      const swallow = stop => stop.stopPropagation();
+      this.el.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => this.el.removeEventListener('click', swallow, { capture: true }), 0);
+    };
+    const win = this.el.ownerDocument.defaultView;
+    win.addEventListener('pointermove', move);
+    win.addEventListener('pointerup', end);
+    win.addEventListener('pointercancel', end);
+  }
+
+  #dropTarget(x, y, dragged) {
+    const pr = this.pinnedEl.getBoundingClientRect();
+    const lr = this.listEl.getBoundingClientRect();
+    const overPinned = !this.pinnedEl.hidden ? (y <= pr.bottom + 4) : (y < lr.top - 4);
+    const container = overPinned ? this.pinnedEl : this.listEl;
+    const rows = [...container.children].filter(r => r !== dragged && r.dataset.id);
+    let index = rows.length, before = null;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].getBoundingClientRect();
+      const hit = overPinned
+        ? (y < r.top || (y <= r.bottom && x < r.left + r.width / 2))
+        : y < r.top + r.height / 2;
+      if (hit) { index = i; before = rows[i]; break; }
+    }
+    return { pinned: overPinned, index, before, after: before ? null : rows.at(-1) ?? null, container };
+  }
+
+  #showIndicator(t) {
+    const host = this.el.getBoundingClientRect();
+    const ref = t.before ?? t.after;
+    const ind = this.indicator;
+    ind.hidden = false;
+    ind.classList.toggle('vt-vertical', t.pinned);
+    if (!ref) {
+      const r = t.container.getBoundingClientRect();
+      Object.assign(ind.style, { left: `${r.left - host.left}px`, top: `${r.top - host.top}px`, width: t.pinned ? '' : `${r.width}px`, height: '' });
+      return;
+    }
+    const r = ref.getBoundingClientRect();
+    if (t.pinned) {
+      const x = (t.before ? r.left - 3 : r.right + 3) - host.left;
+      Object.assign(ind.style, { left: `${x - 1}px`, top: `${r.top - host.top}px`, height: `${r.height}px`, width: '' });
+    } else {
+      const y = (t.before ? r.top - 1 : r.bottom + 1) - host.top;
+      Object.assign(ind.style, { left: `${r.left - host.left}px`, top: `${y - 1}px`, width: `${r.width}px`, height: '' });
+    }
+  }
+
+  #drop(id, { pinned, index }) {
+    const tab = this.#model.get(id);
+    if (!tab) return;
+    if (tab.pinned !== pinned) this.#tabs.pin(id, pinned);
+    const pinnedCount = this.#model.pinned().filter(t => t.id !== id).length;
+    this.#tabs.move(id, pinned ? index : pinnedCount + index);
   }
 
   rowFor(id) { return this.#rows.get(id) ?? null; }

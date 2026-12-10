@@ -85,3 +85,18 @@
 .vitre:not([data-vt-sidebar="hidden"]) > .vt-edge { display: none; }
 
 .vitre[data-vt-sidebar="peek"] > .vt-sidebar { --vt-glass-shadow: 0 18px 50px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.12); }
+
+/* Drag to reorder */
+.vt-tab.vt-dragging {
+  z-index: 5;
+  background: var(--vt-selected);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  opacity: 0.92;
+}
+.vt-drag-active .vt-tab:not(.vt-dragging):hover { background: transparent; }
+.vt-drop-indicator {
+  position: absolute; height: 2px; border-radius: 2px;
+  background: var(--vt-accent); pointer-events: none; z-index: 6;
+}
+.vt-drop-indicator.vt-vertical { width: 2px; height: 40px; }
+.vt-drop-indicator[hidden] { display: none; }
