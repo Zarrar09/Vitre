@@ -13,3 +13,27 @@
 #vitre-root > .vt-settings { pointer-events: auto; }
 
 #tabbrowser-tabbox { transition: margin-inline-start 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* No tab bar. The tab strip and its buttons collapse; the toolbar that held them stays as a
+   slim, draggable title bar so the window controls keep working on every platform. */
+:root[vitre] #tabbrowser-tabs,
+:root[vitre] #TabsToolbar #new-tab-button,
+:root[vitre] #TabsToolbar #alltabs-button,
+:root[vitre] #TabsToolbar #firefox-view-button,
+:root[vitre] #tabs-newtab-button,
+:root[vitre] #TabsToolbar .titlebar-spacer[type="pre-tabs"],
+:root[vitre] #TabsToolbar .titlebar-spacer[type="post-tabs"] {
+  visibility: collapse !important;
+}
+:root[vitre] #TabsToolbar {
+  min-height: 0 !important;
+}
+:root[vitre] #TabsToolbar > .toolbar-items {
+  /* Empty, draggable space where the tabs were. */
+  flex: 1;
+  min-height: 28px;
+  -moz-window-dragging: drag;
+}
+/* Firefox's own vertical tabs and sidebar launcher are replaced by Vitre's sidebar. */
+:root[vitre] #sidebar-main,
+:root[vitre] #vertical-tabs { display: none !important; }
