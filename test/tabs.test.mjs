@@ -69,3 +69,36 @@ test('model built over existing tabs seeds mru from lastAccessed', () => {
   const m = new TabModel(h.tabs);
   assert.deepEqual(m.mru().map(x => x.id), [a, b]);
 });
+
+test('a single tab update does not re-read every tab', () => {
+  const { h } = setup();
+  const a = h.tabs.open({ url: 'a' });
+  h.tabs.open({ url: 'b', background: true });
+  let reads = 0;
+  const list = h.tabs.list.bind(h.tabs);
+  h.tabs.list = () => { reads++; return list(); };
+  const m = new TabModel(h.tabs);
+  reads = 0;
+  const events = [];
+  m.on('change', e => events.push(e));
+  h.tabs.patch(a, { title: 'Alpha' });
+  assert.equal(reads, 0);
+  assert.equal(m.get(a).title, 'Alpha');
+  assert.deepEqual(events.map(e => e.changed), [[a]]);
+  // An update that changes nothing is not passed on.
+  h.tabs.patch(a, { title: 'Alpha' });
+  assert.equal(events.length, 1);
+  // Pinning can move the tab, so it takes the full path.
+  h.tabs.pin(a, true);
+  assert.ok(reads > 0);
+  assert.equal(m.get(a).pinned, true);
+});
+
+test('the active tab leads the mru even when another tab has the same time', () => {
+  const h = createMockHost({ now: () => 5, platform: 'linux' });
+  const a = h.tabs.open({ url: 'a' });
+  const b = h.tabs.open({ url: 'b' });
+  const m = new TabModel(h.tabs);
+  assert.equal(m.mru()[0].id, b);
+  assert.equal(m.previous().id, a);
+});

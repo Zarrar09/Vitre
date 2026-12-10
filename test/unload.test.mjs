@@ -73,3 +73,25 @@ test('scheduler uses one timer and unloads on time', async () => {
   assert.equal(timers.t, null, 'disabled scheduler sets no timer');
   sched.dispose();
 });
+
+test('a tab the browser refuses to unload does not keep the timer busy', () => {
+  let now = 0;
+  const timers = { t: null, setTimeout(fn, ms) { this.t = { fn, at: now + ms }; return 1; }, clearTimeout() { this.t = null; } };
+  const host = createMockHost({ now: () => now, platform: 'linux' });
+  const model = new TabModel(host.tabs);
+  const settings = new Settings(host.prefs, SCHEMA);
+  const stubborn = host.tabs.open({ url: 'about:config' });
+  const other = host.tabs.open({ url: 'b' });
+  const discard = host.tabs.discard.bind(host.tabs);
+  host.tabs.discard = id => (id === stubborn ? false : discard(id));
+  const sched = new UnloadScheduler({ model, settings, now: () => now, timers });
+  now = 30 * MIN;
+  assert.deepEqual(sched.run(), [], 'refused tab is not reported as unloaded');
+  assert.equal(timers.t, null, 'no retry loop for the refused tab');
+  // Once the tab is used again it becomes a candidate again.
+  host.tabs.activate(stubborn);
+  host.tabs.activate(other);
+  sched.run();
+  assert.ok(timers.t, 'the tab is watched again after being used');
+  sched.dispose();
+});

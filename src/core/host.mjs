@@ -6,6 +6,10 @@
 //   prefs: PrefStore
 //   now(): number            milliseconds, replaceable in tests
 //   platform: 'mac' | 'win' | 'linux'
+//   pointer(): Promise<{ x, y, time } | null>    optional: last pointer position in the
+//                                               root's client coordinates and when it was seen
+//   files: { save(name, text), open() }          optional: native save and open dialogs;
+//                                               open() resolves to the file text or null
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
@@ -14,7 +18,7 @@
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
-//   discard(id)                             unload the tab, keep its entry
+//   discard(id): boolean                    unload the tab, keep its entry; false if refused
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
 //
 // TabInfo
@@ -156,9 +160,10 @@ export class MockTabs {
 
   discard(id) {
     const tab = this.#tabs.find(t => t.id === id);
-    if (!tab || tab.active || tab.discarded) return;
+    if (!tab || tab.active || tab.discarded) return false;
     tab.discarded = true;
     this.#events.emit('update', { ...tab });
+    return true;
   }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.

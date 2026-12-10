@@ -6,10 +6,11 @@ export function isProtected(tab, { protectPinned = true } = {}) {
 }
 
 // Returns ids to unload, least recently used first.
-export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, protectPinned = true }) {
+// skip: ids that are loaded but must not be picked, such as tabs the browser refused to unload.
+export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, protectPinned = true, skip = null }) {
   const loaded = tabs.filter(t => !t.discarded);
   const candidates = loaded
-    .filter(t => !isProtected(t, { protectPinned }))
+    .filter(t => !isProtected(t, { protectPinned }) && !skip?.has(t.id))
     .sort((a, b) => a.lastAccessed - b.lastAccessed);
   const out = new Set();
   for (const t of candidates) {
@@ -28,20 +29,24 @@ export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, protect
 }
 
 // Milliseconds until the next loaded, unprotected tab crosses the idle limit, or null if none.
-export function nextCheckDelay(tabs, { now, unloadAfterMs, protectPinned = true }) {
+export function nextCheckDelay(tabs, { now, unloadAfterMs, protectPinned = true, skip = null }) {
   let soonest = Infinity;
   for (const t of tabs) {
-    if (t.discarded || isProtected(t, { protectPinned })) continue;
+    if (t.discarded || isProtected(t, { protectPinned }) || skip?.has(t.id)) continue;
     soonest = Math.min(soonest, t.lastAccessed + unloadAfterMs - now);
   }
   return soonest === Infinity ? null : Math.max(1000, Math.ceil(soonest));
 }
 
+// Browsers can refuse to unload a tab (Firefox keeps about: pages and tabs with an
+// unload prompt). A refused tab is left alone until it is used again, which is when its
+// lastAccessed changes. Without this the timer would fire every second for that tab.
 export class UnloadScheduler {
   #model; #settings; #now; #timers;
   #timer = null;
   #unsubs = [];
   #pending = false;
+  #refused = new Map(); // id -> lastAccessed when the browser refused
 
   constructor({ model, settings, now = () => Date.now(), timers = globalThis }) {
     this.#model = model;
@@ -69,17 +74,37 @@ export class UnloadScheduler {
     queueMicrotask(() => { this.#pending = false; this.run(); });
   }
 
+  #skip(tabs) {
+    const skip = new Set();
+    for (const t of tabs) {
+      if (!this.#refused.has(t.id)) continue;
+      if (this.#refused.get(t.id) === t.lastAccessed && !t.discarded) skip.add(t.id);
+      else this.#refused.delete(t.id);
+    }
+    for (const id of this.#refused.keys()) if (!this.#model.get(id)) this.#refused.delete(id);
+    return skip;
+  }
+
+  // Unloads what the policy picks and returns the ids that were actually unloaded.
   run() {
     this.#timers.clearTimeout(this.#timer);
     this.#timer = null;
     if (!this.#settings.get('memory.unload')) return [];
     const opts = this.#opts();
     const tabs = this.#model.list();
-    const ids = selectUnloads(tabs, opts);
-    for (const id of ids) this.#model.host.discard(id);
-    const delay = nextCheckDelay(this.#model.list(), opts);
+    const ids = selectUnloads(tabs, { ...opts, skip: this.#skip(tabs) });
+    const done = [];
+    for (const id of ids) {
+      const before = this.#model.get(id);
+      this.#model.host.discard(id);
+      const after = this.#model.get(id);
+      if (after && !after.discarded) this.#refused.set(id, before.lastAccessed);
+      else done.push(id);
+    }
+    const now = this.#model.list();
+    const delay = nextCheckDelay(now, { ...opts, skip: this.#skip(now) });
     if (delay != null) this.#timer = this.#timers.setTimeout(() => this.run(), delay);
-    return ids;
+    return done;
   }
 
   dispose() {
