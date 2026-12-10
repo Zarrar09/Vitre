@@ -1,0 +1,50 @@
+// Every Vitre setting. The settings page is generated from this table,
+// so a new entry here gets a control with no extra code.
+
+export const SCHEMA_VERSION = 1;
+
+export const SECTIONS = [
+  ['appearance', 'Appearance'],
+  ['motion', 'Motion'],
+  ['sidebar', 'Sidebar'],
+  ['launcher', 'Tab launcher'],
+  ['memory', 'Memory'],
+  ['hotkeys', 'Shortcuts'],
+];
+
+export const SCHEMA = {
+  'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
+  'appearance.accent': { type: 'color', default: '#0a84ff', label: 'Accent colour' },
+  'appearance.blur': { type: 'number', min: 0, max: 80, step: 1, default: 28, unit: 'px', label: 'Glass blur' },
+  'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass tint' },
+  'appearance.radius': { type: 'number', min: 0, max: 32, step: 1, default: 16, unit: 'px', label: 'Corner radius' },
+  'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'system', label: 'Transparency', help: 'Reduced uses solid surfaces with no blur.' },
+
+  'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations', help: 'The system reduced motion setting is always respected.' },
+  'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },
+
+  'sidebar.autoHide': { type: 'boolean', default: true, label: 'Hide to a notch', help: 'Collapse the sidebar to a small notch when the pointer leaves it.' },
+  'sidebar.hideDelay': { type: 'number', min: 0, max: 3000, step: 50, default: 450, unit: 'ms', label: 'Hide delay' },
+  'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at screen edge', help: 'Push the pointer against the left edge to show the sidebar.' },
+  'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 264, unit: 'px', label: 'Width' },
+  'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
+
+  'launcher.layout': { type: 'enum', values: ['circle', 'list'], default: 'circle', label: 'Layout' },
+  'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Trigger', help: 'Hold: release the shortcut to switch to the highlighted tab.' },
+  'launcher.radius': { type: 'number', min: 90, max: 320, step: 5, default: 150, unit: 'px', label: 'Circle radius' },
+  'launcher.perRing': { type: 'number', min: 4, max: 16, step: 1, default: 10, label: 'Tabs per ring' },
+  'launcher.maxItems': { type: 'number', min: 4, max: 40, step: 1, default: 24, label: 'Most tabs shown' },
+  'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
+
+  'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs' },
+  'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'Unload after' },
+  'memory.maxLoaded': { type: 'number', min: 0, max: 100, step: 1, default: 10, label: 'Most loaded tabs', help: '0 means no limit.' },
+  'memory.protectPinned': { type: 'boolean', default: true, label: 'Keep pinned tabs loaded' },
+
+  'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', label: 'Open tab launcher' },
+  'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
+  'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
+  'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },
+};
+
+export const MIGRATIONS = [];
