@@ -84,3 +84,17 @@
 }
 .vt-st-btn:hover { background: var(--vt-selected); }
 .vt-st-danger { color: #ff453a; }
+
+/* Theme presets */
+.vt-st-presets { flex-direction: column; align-items: stretch; gap: 10px; }
+.vt-st-presetlist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.vt-st-preset {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 6px; border: 0; border-radius: var(--vt-radius-sm);
+  background: transparent; font: inherit; font-size: 12px; cursor: pointer;
+}
+.vt-st-preset:hover { background: var(--vt-hover); }
+.vt-st-preset[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--vt-accent); }
+.vt-st-preview { position: relative; display: block; width: 100%; height: 54px; border-radius: 10px; overflow: hidden; }
+.vt-st-preview-glass { position: absolute; left: 8px; top: 8px; bottom: 8px; width: 38%; }
+.vt-st-theme-share { display: flex; gap: 8px; justify-content: flex-end; }

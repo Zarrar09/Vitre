@@ -3,6 +3,7 @@
 
 import { h, icon } from './dom.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
+import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
 
 const SWATCHES = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
 
@@ -37,7 +38,7 @@ export class SettingsPage {
       this.body,
       h('footer', { class: 'vt-st-footer' },
         h('button', { class: 'vt-st-btn', text: 'Export', onclick: () => this.#export() }),
-        h('button', { class: 'vt-st-btn', text: 'Import', onclick: () => this.importInput.click() }),
+        h('button', { class: 'vt-st-btn', text: 'Import', onclick: () => { this.importMode = null; this.importInput.click(); } }),
         this.status,
         h('button', { class: 'vt-st-btn vt-st-danger', text: 'Reset all', onclick: () => this.#resetAll() }),
         this.importInput));
@@ -54,6 +55,7 @@ export class SettingsPage {
       if (!keys.length) continue;
       const section = h('section', { class: 'vt-st-section', 'data-section': id },
         h('h3', { text: title }),
+        id === 'appearance' ? this.#presetsRow() : null,
         ...keys.map(k => this.#row(k, schema[k])));
       this.body.append(section);
     }
@@ -159,7 +161,50 @@ export class SettingsPage {
     };
   }
 
+  // Theme presets with a live preview swatch, plus sharing a theme as a file.
+  #presetsRow() {
+    const cards = Object.entries(PRESETS).map(([name, p]) => {
+      const v = p.values;
+      const dark = v['appearance.theme'] === 'dark';
+      const preview = h('span', { class: 'vt-st-preview', style: {
+        background: dark ? 'linear-gradient(135deg,#2b2d42,#11121a)' : 'linear-gradient(135deg,#ffb88c,#de6262 60%,#6a82fb)',
+      } }, h('span', { class: 'vt-st-preview-glass', style: {
+        background: dark ? `rgb(28 28 34 / ${v['appearance.opacity']})` : `rgb(255 255 255 / ${v['appearance.opacity']})`,
+        backdropFilter: `blur(${v['appearance.blur'] / 3}px)`,
+        borderRadius: `${v['appearance.radius'] / 2}px`,
+        boxShadow: `inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 0 ${v['appearance.accent']}`,
+        borderLeft: `3px solid ${v['appearance.accent']}`,
+      } }));
+      return h('button', { class: 'vt-st-preset', type: 'button', 'data-preset': name, 'aria-pressed': 'false', onclick: () => applyPreset(this.#settings, name) },
+        preview, h('span', { text: p.label }));
+    });
+    this.presetCards = cards;
+    const row = h('div', { class: 'vt-st-row vt-st-presets', 'data-search': 'theme preset clear frost midnight solid share' },
+      h('div', { class: 'vt-st-presetlist', role: 'group', 'aria-label': 'Theme presets' }, ...cards),
+      h('div', { class: 'vt-st-theme-share' },
+        h('button', { class: 'vt-st-btn', type: 'button', text: 'Share theme', onclick: () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported') }),
+        h('button', { class: 'vt-st-btn', type: 'button', text: 'Load theme', onclick: () => { this.importMode = 'theme'; this.importInput.click(); } })));
+    queueMicrotask(() => this.#syncPresets());
+    return row;
+  }
+
+  #syncPresets() {
+    const cur = currentPreset(this.#settings);
+    for (const c of this.presetCards ?? []) c.setAttribute('aria-pressed', String(c.dataset.preset === cur));
+  }
+
+  #download(data, filename, message) {
+    const doc = this.#root.ownerDocument;
+    const a = doc.createElementNS('http://www.w3.org/1999/xhtml', 'a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    this.status.textContent = message;
+  }
+
   #sync(key) {
+    if (key.startsWith('appearance.')) this.#syncPresets();
     const c = this.#controls.get(key);
     if (!c) return;
     c.update(this.#settings.get(key));
@@ -181,22 +226,18 @@ export class SettingsPage {
   }
 
   #export() {
-    const json = JSON.stringify(this.#settings.export(), null, 2);
-    const doc = this.#root.ownerDocument;
-    const a = doc.createElementNS('http://www.w3.org/1999/xhtml', 'a');
-    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    a.download = 'vitre-settings.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    this.status.textContent = 'Settings exported';
+    this.#download(this.#settings.export(), 'vitre-settings.json', 'Settings exported');
   }
 
   async #importFile(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const mode = this.importMode;
+    this.importMode = null;
     try {
-      const { applied, rejected } = this.#settings.import(JSON.parse(await file.text()));
+      const data = JSON.parse(await file.text());
+      const { applied, rejected } = mode === 'theme' ? importTheme(this.#settings, data) : this.#settings.import(data);
       this.status.textContent = `Imported ${applied.length} setting${applied.length === 1 ? '' : 's'}${rejected.length ? `, skipped ${rejected.length}` : ''}`;
     } catch {
       this.status.textContent = 'That file is not a Vitre settings file';
