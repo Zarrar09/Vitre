@@ -1,0 +1,92 @@
+name: Release
+
+# Builds Vitre from the pinned Firefox ESR source on each platform when a v* tag is pushed,
+# or by hand. A Firefox build needs about 40 GB of disk and two to three hours, so larger
+# runners are expected; set the runner labels in the matrix below to match your plan.
+# Signing is left to the maintainer: add the secrets and a signing step before publishing.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            runner: ubuntu-latest
+          - target: windows
+            runner: windows-latest
+          - target: macos
+            runner: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Free disk space
+        if: matrix.target == 'linux'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Fetch Firefox ESR source
+        run: npm run engine:fetch
+      - name: Import Vitre
+        run: npm run engine:import
+      - name: Bootstrap toolchain
+        working-directory: engine/src
+        run: ./mach --no-interactive bootstrap --application-choice browser
+      - name: Build
+        working-directory: engine/src
+        env:
+          MOZCONFIG: vitre-mozconfigs/${{ matrix.target }}
+        run: ./mach build
+      - name: Package
+        working-directory: engine/src
+        env:
+          MOZCONFIG: vitre-mozconfigs/${{ matrix.target }}
+        run: ./mach package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitre-${{ matrix.target }}
+          path: |
+            engine/src/obj-vitre/dist/*.tar.*
+            engine/src/obj-vitre/dist/*.zip
+            engine/src/obj-vitre/dist/*.dmg
+            engine/src/obj-vitre/dist/install/sea/*.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/*/* --repo "${{ github.repository }}" --title "Vitre ${{ github.ref_name }}" --generate-notes --draft

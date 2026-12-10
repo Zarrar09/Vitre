@@ -30,7 +30,9 @@ npm test         # unit tests
 npm run lint     # lint
 ```
 
-The dev harness runs the real Vitre UI against a mock browser so the interface can be built in any browser. See [docs/architecture.md](docs/architecture.md) for how the same code runs inside Firefox.
+The dev harness runs the real Vitre UI against a mock browser so the interface can be built in any browser. To run it inside Firefox ESR or build the fork, see [docs/building.md](docs/building.md). [docs/architecture.md](docs/architecture.md) explains how the same code runs in both places, [docs/memory.md](docs/memory.md) covers the memory work, and [docs/guide.md](docs/guide.md) is the user guide.
+
+![The Vitre tab launcher](docs/images/launcher.jpg)
 
 ## Repository layout
 
