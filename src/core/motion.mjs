@@ -49,6 +49,9 @@ export class Motion {
   #speed = 1;
   #systemReduced = false;
   #supportsLinear;
+  #listeners = new Set();
+  #mq = null;
+  #onMq = null;
 
   constructor({ mode = 'full', speed = 1, matchMedia = globalThis.matchMedia, supportsLinear } = {}) {
     this.#mode = mode;
@@ -56,12 +59,29 @@ export class Motion {
     const mq = matchMedia?.('(prefers-reduced-motion: reduce)');
     if (mq) {
       this.#systemReduced = mq.matches;
-      mq.addEventListener?.('change', e => { this.#systemReduced = e.matches; });
+      this.#mq = mq;
+      this.#onMq = e => this.#change(() => { this.#systemReduced = e.matches; });
+      mq.addEventListener?.('change', this.#onMq);
     }
     this.#supportsLinear = supportsLinear ?? (globalThis.CSS?.supports?.('animation-timing-function', 'linear(0, 1)') ?? false);
   }
 
-  set mode(m) { this.#mode = m; }
+  // Runs fn and tells listeners if the effective mode changed.
+  #change(fn) {
+    const before = this.effective;
+    fn();
+    if (this.effective !== before) for (const l of [...this.#listeners]) l(this.effective);
+  }
+
+  // fn(effective) whenever the mode in effect changes, from the setting or from the OS.
+  onChange(fn) { this.#listeners.add(fn); return () => this.#listeners.delete(fn); }
+
+  dispose() {
+    this.#mq?.removeEventListener?.('change', this.#onMq);
+    this.#listeners.clear();
+  }
+
+  set mode(m) { this.#change(() => { this.#mode = m; }); }
   get mode() { return this.#mode; }
   set speed(s) { this.#speed = Math.min(4, Math.max(0.25, s)); }
   get speed() { return this.#speed; }

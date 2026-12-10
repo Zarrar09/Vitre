@@ -37,7 +37,7 @@ test('normalize and format', () => {
 });
 
 function setup(platform = 'win') {
-  const s = new Settings(new MemoryPrefs(), SCHEMA);
+  const s = new Settings(new MemoryPrefs(), SCHEMA, { platform });
   return { s, hk: new Hotkeys({ settings: s, platform }) };
 }
 

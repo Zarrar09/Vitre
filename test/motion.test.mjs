@@ -54,3 +54,19 @@ test('animate resolves when motion is off or element cannot animate', async () =
   m.mode = 'full';
   await m.animate({}, [{ opacity: 0 }, { opacity: 1 }]);
 });
+
+test('onChange reports the effective mode from the setting and from the OS', () => {
+  let handler = null;
+  const mq = { matches: false, addEventListener: (_t, fn) => { handler = fn; }, removeEventListener: () => { handler = null; } };
+  const m = new Motion({ matchMedia: () => mq, supportsLinear: true });
+  const seen = [];
+  m.onChange(e => seen.push(e));
+  m.mode = 'full';
+  handler({ matches: true });
+  m.mode = 'off';
+  m.mode = 'reduced';
+  handler({ matches: false });
+  assert.deepEqual(seen, ['reduced', 'off', 'reduced']);
+  m.dispose();
+  assert.equal(handler, null);
+});

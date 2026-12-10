@@ -15,8 +15,13 @@ export function validate(def, value) {
     case 'number': {
       const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
       if (typeof n !== 'number' || !Number.isFinite(n)) return { ok: false };
-      let v = Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, n));
-      if (def.step) v = Math.round(v / def.step) * def.step;
+      const lo = def.min ?? -Infinity, hi = def.max ?? Infinity;
+      let v = Math.min(hi, Math.max(lo, n));
+      // Snap to the step grid that starts at min, then clamp again in case max is off grid.
+      if (def.step) {
+        const base = Number.isFinite(lo) ? lo : 0;
+        v = Math.min(hi, Math.max(lo, base + Math.round((v - base) / def.step) * def.step));
+      }
       return { ok: true, value: +v.toFixed(6) };
     }
     case 'enum':
@@ -32,20 +37,27 @@ export function validate(def, value) {
   }
 }
 
+// A schema entry has a default, and may override it per platform with
+// defaults: { mac, win, linux }, for example where a shortcut is taken by the OS.
 export class Settings {
   #prefs;
   #schema;
+  #platform;
   #events = new Emitter();
   #unsubs = [];
 
-  constructor(prefs, schema, { version = 1, migrations = [] } = {}) {
+  constructor(prefs, schema, { version = 1, migrations = [], platform = 'linux' } = {}) {
     this.#prefs = prefs;
     this.#schema = schema;
+    this.#platform = platform;
     this.version = version;
     this.#migrate(migrations);
     for (const key of Object.keys(schema)) {
-      this.#unsubs.push(prefs.on(key, () => this.#events.emit(key, this.get(key))));
-      this.#unsubs.push(prefs.on(key, () => this.#events.emit('*', { key, value: this.get(key) })));
+      this.#unsubs.push(prefs.on(key, () => {
+        const value = this.get(key);
+        this.#events.emit(key, value);
+        this.#events.emit('*', { key, value });
+      }));
     }
   }
 
@@ -70,20 +82,27 @@ export class Settings {
     return d;
   }
 
+  // The default on this platform.
+  defaultOf(key) {
+    const d = this.def(key);
+    return d.defaults?.[this.#platform] ?? d.default;
+  }
+
   get(key) {
     const d = this.def(key);
     const raw = this.#prefs.get(key);
-    if (raw === undefined) return d.default;
+    if (raw === undefined) return this.defaultOf(key);
     const r = validate(d, raw);
-    return r.ok ? r.value : d.default;
+    return r.ok ? r.value : this.defaultOf(key);
   }
 
   // Returns the stored value, or throws if the value cannot be coerced.
+  // Setting the default clears the pref, so a later change of default reaches the user.
   set(key, value) {
     const d = this.def(key);
     const r = validate(d, value);
     if (!r.ok) throw new TypeError(`Invalid value for ${key}: ${JSON.stringify(value)}`);
-    this.#prefs.set(key, Object.is(r.value, d.default) ? undefined : r.value);
+    this.#prefs.set(key, Object.is(r.value, this.defaultOf(key)) ? undefined : r.value);
     return r.value;
   }
 
@@ -91,7 +110,7 @@ export class Settings {
 
   resetAll() { for (const k of Object.keys(this.#schema)) this.reset(k); }
 
-  isDefault(key) { return Object.is(this.get(key), this.def(key).default); }
+  isDefault(key) { return Object.is(this.get(key), this.defaultOf(key)); }
 
   all() { return Object.fromEntries(Object.keys(this.#schema).map(k => [k, this.get(k)])); }
 

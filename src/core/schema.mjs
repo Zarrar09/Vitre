@@ -42,7 +42,8 @@ export const SCHEMA = {
   'memory.maxLoaded': { type: 'number', min: 0, max: 100, step: 1, default: 10, label: 'Most loaded tabs', help: '0 means no limit.' },
   'memory.protectPinned': { type: 'boolean', default: true, label: 'Keep pinned tabs loaded' },
 
-  'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', label: 'Open tab launcher' },
+  // GNOME and KDE both keep Alt+Space for themselves (window menu, KRunner), so Linux gets another default.
+  'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', defaults: { linux: 'Ctrl+Alt+Space' }, label: 'Open tab launcher' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },

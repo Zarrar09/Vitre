@@ -89,3 +89,35 @@ test('schema entries are well formed', () => {
     assert.ok(validate(def, def.default).ok, `${key} default is valid`);
   }
 });
+
+test('numbers snap to the step grid that starts at min and stay in range', () => {
+  const def = { type: 'number', min: 0.05, max: 1, step: 0.1 };
+  assert.equal(validate(def, 0.48).value, 0.45);
+  assert.equal(validate(def, 1).value, 0.95);
+  assert.equal(validate(def, 0).value, 0.05);
+  assert.equal(validate({ type: 'number', min: 0, max: 10, step: 3 }, 10).value, 9);
+});
+
+test('a platform can have its own default', () => {
+  const linux = new Settings(new MemoryPrefs(), SCHEMA, { platform: 'linux' });
+  const win = new Settings(new MemoryPrefs(), SCHEMA, { platform: 'win' });
+  assert.equal(linux.get('hotkeys.launcher'), 'Ctrl+Alt+Space');
+  assert.equal(win.get('hotkeys.launcher'), 'Alt+Space');
+  assert.equal(linux.isDefault('hotkeys.launcher'), true);
+  // Setting the platform default stores nothing, so it is still a default.
+  const prefs = new MemoryPrefs();
+  const s = new Settings(prefs, SCHEMA, { platform: 'linux' });
+  s.set('hotkeys.launcher', 'Ctrl+Alt+Space');
+  assert.equal(prefs.get('hotkeys.launcher'), undefined);
+  s.set('hotkeys.launcher', 'Alt+Space');
+  assert.equal(prefs.get('hotkeys.launcher'), 'Alt+Space');
+});
+
+test('one pref change emits one key event and one wildcard event', () => {
+  const { s } = make();
+  const seen = [];
+  s.on('launcher.radius', v => seen.push(['key', v]));
+  s.on('*', e => seen.push(['*', e.key, e.value]));
+  s.set('launcher.radius', 200);
+  assert.deepEqual(seen, [['key', 200], ['*', 'launcher.radius', 200]]);
+});
