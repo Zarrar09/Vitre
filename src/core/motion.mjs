@@ -5,12 +5,12 @@ export const SPRINGS = {
   snappy: { stiffness: 420, damping: 34, mass: 1 },
   gentle: { stiffness: 170, damping: 24, mass: 1 },
   bouncy: { stiffness: 320, damping: 16, mass: 1 },
-  droplet: { stiffness: 260, damping: 19, mass: 1 },
+  droplet: { stiffness: 380, damping: 24, mass: 1 },
 };
 
 // Simulates a spring from 0 to 1 and returns the sampled progress and its duration.
 // Uses semi implicit Euler at a fixed step, which is stable for these ranges.
-export function solveSpring({ stiffness = 170, damping = 24, mass = 1, velocity = 0 } = {}, { step = 1 / 120, maxMs = 2000, epsilon = 0.001 } = {}) {
+export function solveSpring({ stiffness = 170, damping = 24, mass = 1, velocity = 0 } = {}, { step = 1 / 120, maxMs = 2000, epsilon = 0.004 } = {}) {
   let x = 0, v = velocity, t = 0;
   const samples = [0];
   const every = Math.max(1, Math.round((1 / 60) / step));

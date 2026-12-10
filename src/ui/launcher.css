@@ -101,3 +101,16 @@
 .vitre[data-vt-motion="off"] .vt-launcher .vt-ln-item,
 .vitre[data-vt-motion="reduced"] .vt-launcher .vt-ln-item { transition: none; }
 .vt-launcher.vt-empty .vt-ln-hub { display: none; }
+
+/* Droplet layer, present only while the droplet animation runs */
+.vt-goo-defs { position: absolute; width: 0; height: 0; }
+.vt-goo { position: absolute; inset: 0; pointer-events: none; opacity: 0.9; }
+.vt-goo-blob {
+  position: absolute; left: 0; top: 0;
+  width: 56px; height: 56px; border-radius: 50%;
+  background: rgb(var(--vt-glass-rgb) / 0.95);
+  will-change: transform;
+}
+.vt-goo-hub { width: 46px; height: 46px; }
+.vt-launcher.vt-closing, .vt-launcher.vt-closing * { pointer-events: none !important; }
+.vt-launcher.vt-closing .vt-ln-backdrop { opacity: 0; transition: opacity 160ms; }

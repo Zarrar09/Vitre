@@ -76,6 +76,7 @@ export class Launcher {
     if (!this.#el) this.#build();
     this.#closing = null;
     this.isOpen = true;
+    this.#el.classList.remove('vt-closing');
     this.#restoreFocus = this.doc.activeElement;
     const external = this.#getPointer ? await this.#getPointer() : null;
     const box = this.#root.getBoundingClientRect();
@@ -100,6 +101,8 @@ export class Launcher {
   async close({ animate = true } = {}) {
     if (!this.isOpen) return;
     this.isOpen = false;
+    // Let clicks reach the page while the closing animation plays.
+    this.#el.classList.add('vt-closing');
     const done = animate ? this.#animateOut() : Promise.resolve();
     this.#closing = done;
     await done;
@@ -312,7 +315,7 @@ export class Launcher {
     if (tab) this.#tabs.close(tab.id);
   }
 
-  // Hooks for the droplet animation, replaced in droplet.mjs.
+  // Animation hooks. droplet.mjs installs the droplet and the plain fallback.
   #animateIn() {
     if (this.animateIn) return this.animateIn(this.#items, this.#layout);
     this.#motion.animate(this.#el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });

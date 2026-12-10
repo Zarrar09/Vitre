@@ -9,6 +9,7 @@ import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
 import { Launcher } from './ui/launcher.mjs';
+import { installDroplet } from './ui/droplet.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css'];
 
@@ -61,6 +62,7 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
 
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer });
   vitre.launcher = launcher;
+  const removeDroplet = installDroplet(launcher, { settings, motion, root });
 
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
   hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
@@ -74,6 +76,7 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   vitre.dispose = () => {
     for (const u of unsubs) u();
     hotkeys.detach();
+    removeDroplet();
     launcher.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
