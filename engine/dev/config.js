@@ -2,16 +2,16 @@
 // Installed into the Firefox install folder by `npm run firefox:dev`.
 //
 // It does nothing unless the profile has chrome/vitre/chrome.manifest, so other
-// profiles using the same Firefox stay stock. The manifest maps chrome://vitre/
-// to the working tree, and every new browser window gets the Vitre boot module.
+// profiles using the same Firefox stay stock. The manifest maps chrome://vitre/ to the
+// copy of the UI in the profile, and every new browser window gets the Vitre boot module.
 try {
   (function () {
-    const { interfaces: Ci, manager: Cm } = Components;
-    const manifest = Services.dirsvc.get("UChrm", Ci.nsIFile);
+    const dirs = Cc["@mozilla.org/file/directory_service;1"].getService(Ci.nsIProperties);
+    const manifest = dirs.get("UChrm", Ci.nsIFile);
     manifest.append("vitre");
     manifest.append("chrome.manifest");
     if (!manifest.exists()) return;
-    Cm.QueryInterface(Ci.nsIComponentRegistrar).autoRegister(manifest);
+    Components.manager.QueryInterface(Ci.nsIComponentRegistrar).autoRegister(manifest);
 
     const BOOT = "chrome://vitre/content/hosts/firefox/boot.mjs";
     const observer = {
@@ -24,8 +24,10 @@ try {
         doc.documentElement.append(script);
       },
     };
-    Services.obs.addObserver(observer, "browser-delayed-startup-finished");
+    Cc["@mozilla.org/observer-service;1"].getService(Ci.nsIObserverService)
+      .addObserver(observer, "browser-delayed-startup-finished");
   })();
 } catch (e) {
-  Components.utils.reportError(e);
+  // Report to the browser console; which reporter exists depends on the Firefox version.
+  try { console.error("Vitre dev loader:", e); } catch (_) { Components.utils.reportError(e); }
 }

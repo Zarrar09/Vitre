@@ -3,15 +3,18 @@
 //   npm run bench:memory -- --firefox <Firefox ESR install folder> [--wait 60] [--samples 5]
 //
 // For each run it starts Firefox with a fresh profile and a fixed list of pages, waits for
-// them to settle, then samples the resident memory of the whole process tree several times
-// and keeps the median. The Vitre run uses the dev loader and Vitre's prefs. A markdown
-// report is written to bench-results/.
-import { mkdirSync, rmSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs';
+// them to settle, then samples the memory of the whole process tree several times and keeps
+// the median. The Vitre run uses the dev loader and Vitre's prefs. A markdown report is
+// written to bench-results/.
+//
+// What is measured is memory each process does not share with others, so shared libraries
+// are not counted once per process: the private working set on Windows (what Task Manager
+// shows), proportional set size on Linux. macOS has no cheap equivalent, so it uses RSS.
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { ROOT, ENGINE } from './engine-lib.mjs';
+import { ROOT } from './engine-lib.mjs';
+import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
 
 const PAGES = [
   'https://en.wikipedia.org/wiki/Glass',
@@ -34,52 +37,71 @@ const firefoxDir = opt('--firefox', process.env.VITRE_FIREFOX);
 const waitS = Number(opt('--wait', 60));
 const samples = Number(opt('--samples', 5));
 if (!firefoxDir) { console.error('Pass --firefox <Firefox ESR install folder>.'); process.exit(1); }
-const exe = ['firefox.exe', 'firefox', '../MacOS/firefox'].map(f => join(firefoxDir, f)).find(existsSync);
+const exe = firefoxBinary(firefoxDir);
 if (!exe) { console.error(`No Firefox binary in ${firefoxDir}`); process.exit(1); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const METRIC = { win32: 'private working set', linux: 'proportional set size' }[process.platform] ?? 'resident set size';
 
-// [{ pid, ppid, rss }] with rss in bytes.
+// [{ pid, ppid, bytes }] for every process on the machine.
 function processes() {
   if (process.platform === 'win32') {
     const out = execFileSync('powershell', ['-NoProfile', '-Command',
-      'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId),$($_.WorkingSetSize)" }'], { encoding: 'utf8' });
-    return out.trim().split(/\r?\n/).map(l => l.split(',').map(Number)).map(([pid, ppid, rss]) => ({ pid, ppid, rss }));
+      'Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { "$($_.IDProcess),$($_.CreatingProcessID),$($_.WorkingSetPrivate)" }'], { encoding: 'utf8' });
+    return out.trim().split(/\r?\n/).map(l => l.split(',').map(Number)).filter(([pid]) => pid > 0).map(([pid, ppid, bytes]) => ({ pid, ppid, bytes }));
   }
   const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,rss='], { encoding: 'utf8' });
-  return out.trim().split('\n').map(l => l.trim().split(/\s+/).map(Number)).map(([pid, ppid, rss]) => ({ pid, ppid, rss: rss * 1024 }));
+  return out.trim().split('\n').map(l => l.trim().split(/\s+/).map(Number)).map(([pid, ppid, rss]) => ({ pid, ppid, bytes: linuxPss(pid) ?? rss * 1024 }));
 }
 
-function treeRss(rootPid) {
+// Proportional set size in bytes, or null where it cannot be read.
+function linuxPss(pid) {
+  if (process.platform !== 'linux') return null;
+  try {
+    const m = /^Pss:\s+(\d+) kB/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'));
+    return m ? Number(m[1]) * 1024 : null;
+  } catch {
+    return null;
+  }
+}
+
+function tree(rootPid) {
   const all = processes();
   const kids = new Map();
   for (const p of all) kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), p]);
-  let total = 0, count = 0;
+  const out = [];
   const stack = all.filter(p => p.pid === rootPid);
   while (stack.length) {
     const p = stack.pop();
-    total += p.rss; count++;
-    stack.push(...(kids.get(p.pid) ?? []));
+    out.push(p);
+    stack.push(...(kids.get(p.pid) ?? []).filter(k => k.pid !== p.pid));
   }
-  return { total, count };
+  return out;
 }
 
 function median(xs) { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; }
 
+// Closes Firefox and everything it started.
+async function stop(child) {
+  if (process.platform === 'win32') {
+    try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already gone */ }
+  } else {
+    const pids = tree(child.pid).map(p => p.pid);
+    child.kill('SIGTERM');
+    await sleep(3000);
+    for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+  }
+  await sleep(2000);
+}
+
 function makeProfile(dir, vitre) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  // Same base for both runs: no first run pages, no session restore prompts.
-  let prefs = [
-    'user_pref("browser.aboutwelcome.enabled", false);',
-    'user_pref("browser.startup.homepage_override.mstone", "ignore");',
-    'user_pref("datareporting.policy.firstRunURL", "");',
-    'user_pref("browser.shell.checkDefaultBrowser", false);',
-  ].join('\n');
+  // Same base for both runs, so the only difference is Vitre and its prefs.
+  let prefs = QUIET_PREFS;
   if (vitre) {
-    prefs += '\n' + readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').replace(/^pref\(/gm, 'user_pref(');
-    mkdirSync(join(dir, 'chrome', 'vitre'), { recursive: true });
-    writeFileSync(join(dir, 'chrome', 'vitre', 'chrome.manifest'), `content vitre ${pathToFileURL(join(ROOT, 'src')).href}/\n`);
+    prefs += '\n' + vitreUserPrefs();
+    installUi(dir);
   }
   writeFileSync(join(dir, 'user.js'), prefs + '\n');
 }
@@ -88,26 +110,24 @@ async function run(label, vitre) {
   const profile = join(ROOT, 'bench-results', `profile-${label}`);
   makeProfile(profile, vitre);
   console.log(`${label}: opening ${PAGES.length} pages, waiting ${waitS}s`);
-  const child = spawn(exe, ['-profile', profile, '-no-remote', ...PAGES], { stdio: 'ignore' });
+  const child = spawn(exe, launchArgs(profile, PAGES), { stdio: 'ignore' });
   await sleep(waitS * 1000);
   const values = [];
   let procs = 0;
   for (let i = 0; i < samples; i++) {
-    const { total, count } = treeRss(child.pid);
-    values.push(total);
-    procs = count;
+    const list = tree(child.pid);
+    values.push(list.reduce((sum, p) => sum + p.bytes, 0));
+    procs = list.length;
     await sleep(5000);
   }
-  child.kill();
-  await sleep(3000);
+  await stop(child);
+  if (!procs) throw new Error(`${label}: no Firefox processes were found. Is another Firefox using this install?`);
   return { label, mb: median(values) / 1048576, procs };
 }
 
 mkdirSync(join(ROOT, 'bench-results'), { recursive: true });
 // The loader only acts on profiles with the Vitre manifest, so it can stay installed for both runs.
-mkdirSync(join(firefoxDir, 'defaults', 'pref'), { recursive: true });
-copyFileSync(join(ENGINE, 'dev', 'config.js'), join(firefoxDir, 'config.js'));
-copyFileSync(join(ENGINE, 'dev', 'config-prefs.js'), join(firefoxDir, 'defaults', 'pref', 'config-prefs.js'));
+installLoader(firefoxDir);
 
 const stock = await run('stock', false);
 const vitre = await run('vitre', true);
@@ -115,7 +135,7 @@ const saving = (1 - vitre.mb / stock.mb) * 100;
 const date = new Date().toISOString().slice(0, 10);
 const report = `# Memory benchmark ${date}
 
-| Build | Resident memory | Processes |
+| Build | Memory (${METRIC}) | Processes |
 | --- | --- | --- |
 | Stock Firefox ESR | ${stock.mb.toFixed(0)} MB | ${stock.procs} |
 | Vitre | ${vitre.mb.toFixed(0)} MB | ${vitre.procs} |
