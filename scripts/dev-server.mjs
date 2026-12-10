@@ -20,7 +20,10 @@ const TYPES = {
 
 const server = createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (path === '/') path = '/harness/index.html';
+  if (path === '/') {
+    res.writeHead(302, { location: '/harness/' }).end();
+    return;
+  }
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(ROOT, path));
   if (!file.startsWith(normalize(ROOT)) || file.split(sep).includes('.git')) {
