@@ -68,6 +68,7 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
 
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
   hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
+  hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const t = model.active(); if (t) sidebar.unload(t.id); } });
   hotkeys.register('launcher', 'hotkeys.launcher', {
     onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },

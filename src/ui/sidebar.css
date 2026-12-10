@@ -100,3 +100,19 @@
 }
 .vt-drop-indicator.vt-vertical { width: 2px; height: 40px; }
 .vt-drop-indicator[hidden] { display: none; }
+
+/* Context menu */
+.vt-menu {
+  position: absolute; left: 0; top: 0; z-index: 60;
+  min-width: 190px; padding: 5px;
+  display: flex; flex-direction: column;
+  --vt-glass-opacity: 0.78;
+}
+.vt-menu[hidden] { display: none; }
+.vt-menu-item {
+  text-align: start; padding: 7px 10px; border: 0; border-radius: 7px;
+  background: transparent; font-size: 13px; cursor: default;
+}
+.vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-accent); color: var(--vt-accent-contrast); box-shadow: none; }
+.vt-menu-item[disabled] { opacity: 0.4; }
+.vt-menu-sep { height: 1px; margin: 4px 6px; background: var(--vt-glass-rim-low); }

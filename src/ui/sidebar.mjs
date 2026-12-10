@@ -3,6 +3,7 @@
 // never rebuilt as a whole.
 
 import { h, icon, flip } from './dom.mjs';
+import { Menu } from './menu.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion;
@@ -33,6 +34,7 @@ export class Sidebar {
     this.el.addEventListener('auxclick', e => this.#onAuxClick(e));
     this.el.addEventListener('keydown', e => this.#onKeyDown(e));
     this.el.addEventListener('pointerdown', e => this.#onPointerDown(e));
+    this.el.addEventListener('contextmenu', e => this.#onContextMenu(e));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
 
@@ -296,10 +298,45 @@ export class Sidebar {
     this.#tabs.move(id, pinned ? index : pinnedCount + index);
   }
 
+  #onContextMenu(e) {
+    const row = this.#rowFrom(e.target);
+    if (!row) return;
+    e.preventDefault();
+    this.menu ??= new Menu(this.el.parentElement);
+    const tab = this.#model.get(row.dataset.id);
+    const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
+    this.menu.open([
+      { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
+      { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
+      { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
+      'separator',
+      { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
+    ], e.clientX, e.clientY);
+  }
+
+  // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.
+  unload(id) {
+    const tab = this.#model.get(id);
+    if (!tab || tab.discarded) return;
+    if (tab.active) {
+      const prev = this.#model.mru().find(t => t.id !== id);
+      if (!prev) return;
+      this.#tabs.activate(prev.id);
+    }
+    this.#tabs.discard(id);
+  }
+
+  unloadOthers(keepId) {
+    for (const t of this.#model.list()) {
+      if (t.id !== keepId && !t.active && !t.discarded && !t.audible && !t.sharing) this.#tabs.discard(t.id);
+    }
+  }
+
   rowFor(id) { return this.#rows.get(id) ?? null; }
 
   dispose() {
     for (const u of this.#unsubs) u();
+    this.menu?.dispose();
     this.el.remove();
   }
 }
