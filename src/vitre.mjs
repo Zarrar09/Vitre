@@ -28,7 +28,9 @@ export function loadStyles(doc = document, base = import.meta.url) {
 
 // host: see src/core/host.mjs. root: element that holds the Vitre UI.
 // content: element that holds web content, offset when the sidebar is docked.
-export function mount({ host, root, content = null, styles = true, actions = {} }) {
+// themeTargets: extra elements that should carry the theme variables, such as the
+// Firefox document element so the address bar can use the same glass tokens.
+export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [] }) {
   if (styles) loadStyles(root.ownerDocument);
   root.classList.add('vitre');
 
@@ -36,14 +38,18 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   const motion = new Motion({ mode: settings.get('motion.mode'), speed: settings.get('motion.speed') });
   const model = new TabModel(host.tabs);
 
-  const theme = () => applyTheme(root, {
-    theme: settings.get('appearance.theme'),
-    accent: settings.get('appearance.accent'),
-    blur: settings.get('appearance.blur'),
-    opacity: settings.get('appearance.opacity'),
-    radius: settings.get('appearance.radius'),
-    transparency: settings.get('appearance.transparency'),
-  });
+  for (const el of themeTargets) el.classList.add('vitre-tokens');
+  const theme = () => {
+    const values = {
+      theme: settings.get('appearance.theme'),
+      accent: settings.get('appearance.accent'),
+      blur: settings.get('appearance.blur'),
+      opacity: settings.get('appearance.opacity'),
+      radius: settings.get('appearance.radius'),
+      transparency: settings.get('appearance.transparency'),
+    };
+    for (const el of [root, ...themeTargets]) applyTheme(el, values);
+  };
   theme();
   root.dataset.vtMotion = motion.effective;
   const unsubs = [

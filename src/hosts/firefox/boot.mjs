@@ -34,6 +34,7 @@ function boot() {
     host,
     root,
     content,
+    themeTargets: [doc.documentElement],
     actions: {
       newTab: ({ background = false } = {}) => (background ? host.tabs.open({ background: true }) : win.BrowserCommands?.openTab?.() ?? host.tabs.open({})),
       openSettings: () => win.vitre?.openSettings?.(),

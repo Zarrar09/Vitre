@@ -37,3 +37,31 @@
 /* Firefox's own vertical tabs and sidebar launcher are replaced by Vitre's sidebar. */
 :root[vitre] #sidebar-main,
 :root[vitre] #vertical-tabs { display: none !important; }
+
+/* Compact glass address bar, using the same tokens as the sidebar. */
+:root[vitre] #nav-bar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding-block: 4px !important;
+}
+:root[vitre] #urlbar-background {
+  background: var(--vt-glass-tint) !important;
+  backdrop-filter: blur(var(--vt-glass-blur)) saturate(var(--vt-glass-saturate));
+  border: 0 !important;
+  border-radius: var(--vt-radius-sm) !important;
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low) !important;
+}
+:root[vitre] #urlbar[focused] > #urlbar-background,
+:root[vitre] #urlbar[open] > #urlbar-background {
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), 0 0 0 2px var(--vt-accent), var(--vt-glass-shadow) !important;
+}
+:root[vitre] #urlbar[open] > #urlbar-background {
+  /* The results popup is opaque enough to read over any page. */
+  --vt-glass-opacity: 0.86;
+  border-radius: var(--vt-radius) !important;
+}
+:root[vitre] #nav-bar toolbarbutton .toolbarbutton-icon,
+:root[vitre] #nav-bar toolbarbutton .toolbarbutton-badge-stack {
+  border-radius: var(--vt-radius-sm) !important;
+}

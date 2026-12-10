@@ -1,7 +1,7 @@
 /* Vitre liquid glass design tokens.
    Every Vitre surface reads these variables. Settings change them at runtime through theme.mjs. */
 
-.vitre {
+.vitre, .vitre-tokens {
   --vt-accent: #0a84ff;
   --vt-accent-contrast: #fff;
   --vt-radius: 16px;
@@ -28,14 +28,15 @@
 
   --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --vt-duration: 240ms;
-
+}
+.vitre {
   font-family: var(--vt-font);
   color: var(--vt-text);
 }
 
 /* Dark theme: follows the OS unless forced with data-vt-theme. */
 @media (prefers-color-scheme: dark) {
-  .vitre:not([data-vt-theme="light"]) {
+  .vitre:not([data-vt-theme="light"]), .vitre-tokens:not([data-vt-theme="light"]) {
     --vt-glass-rgb: 28 28 34;
     --vt-glass-opacity: 0.5;
     --vt-glass-rim: rgb(255 255 255 / 0.22);
@@ -48,7 +49,7 @@
     --vt-selected: rgb(255 255 255 / 0.16);
   }
 }
-.vitre[data-vt-theme="dark"] {
+.vitre[data-vt-theme="dark"], .vitre-tokens[data-vt-theme="dark"] {
   --vt-glass-rgb: 28 28 34;
   --vt-glass-opacity: 0.5;
   --vt-glass-rim: rgb(255 255 255 / 0.22);
@@ -87,9 +88,9 @@
 
 /* Reduced transparency: solid surfaces, no blur. Follows the OS or the setting. */
 @media (prefers-reduced-transparency: reduce) {
-  .vitre:not([data-vt-transparency="full"]) { --vt-glass-opacity: 0.97; --vt-glass-blur: 0px; }
+  .vitre:not([data-vt-transparency="full"]), .vitre-tokens:not([data-vt-transparency="full"]) { --vt-glass-opacity: 0.97; --vt-glass-blur: 0px; }
 }
-.vitre[data-vt-transparency="reduced"] { --vt-glass-opacity: 0.97; --vt-glass-blur: 0px; }
+.vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-opacity: 0.97; --vt-glass-blur: 0px; }
 
 /* Shared controls */
 .vitre button { font: inherit; color: inherit; }
