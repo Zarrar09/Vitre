@@ -25,10 +25,10 @@ const vitre = mount({
   root: document.getElementById('vitre-root'),
   content: document.getElementById('hx-content'),
   actions: {
-    newTab: () => {
+    newTab: ({ background = false } = {}) => {
       const s = sites[n++ % sites.length];
       const url = s.url.replace('://', `://${n}.`);
-      host.tabs.open({ url, title: `${s.title} ${n}`, icon: faviconFor(url) });
+      host.tabs.open({ url, title: `${s.title} ${n}`, icon: faviconFor(url), background });
     },
   },
 });

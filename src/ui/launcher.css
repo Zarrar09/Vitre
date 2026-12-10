@@ -11,14 +11,17 @@
 
 .vt-ln-hub {
   position: absolute; left: 0; top: 0;
-  min-width: 18px; height: 18px; padding: 0 6px;
-  border-radius: 999px;
+  min-width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 999px;
   display: grid; place-items: center;
-  font-size: 13px; font-weight: 600;
-  pointer-events: none;
+  font-size: 13px; font-weight: 600; color: var(--vt-text);
+  cursor: pointer;
 }
+.vt-ln-hub-plus { display: grid; color: var(--vt-text-dim); }
+.vt-ln-hub:hover .vt-ln-hub-plus { color: var(--vt-accent); }
+.vt-ln-hub:has(.vt-ln-hub-text:not(:empty)) .vt-ln-hub-plus { display: none; }
 .vt-ln-hub[hidden] { display: none; }
-.vt-ln-hub:has(.vt-ln-hub-text:not(:empty)) { height: 30px; padding: 0 14px; }
+.vt-ln-hub:has(.vt-ln-hub-text:not(:empty)) { padding: 0 14px; pointer-events: none; }
 .vt-ln-caption {
   position: absolute; left: 0; top: 0;
   max-width: 420px; padding: 7px 14px;
@@ -97,7 +100,7 @@
 
 /* Search */
 .vt-ln-label mark { background: none; color: var(--vt-accent); font-weight: 700; }
-.vt-launcher.vt-searching .vt-ln-item { transition: transform 260ms var(--vt-ease), opacity 200ms; }
+.vt-launcher.vt-relayout .vt-ln-item { transition: transform 260ms var(--vt-ease), opacity 200ms; }
 .vitre[data-vt-motion="off"] .vt-launcher .vt-ln-item,
 .vitre[data-vt-motion="reduced"] .vt-launcher .vt-ln-item { transition: none; }
 .vt-launcher.vt-empty .vt-ln-hub { display: none; }

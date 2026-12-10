@@ -22,13 +22,14 @@ export class Launcher {
   #unsubs = [];
   #marks = new Map();
 
-  constructor({ model, settings, motion, root, getPointer = null }) {
+  constructor({ model, settings, motion, root, getPointer = null, newTab = null }) {
     this.#model = model;
     this.#tabs = model.host;
     this.#settings = settings;
     this.#motion = motion;
     this.#root = root;
     this.#getPointer = getPointer;
+    this.newTab = newTab ?? (({ background } = {}) => this.#tabs.open({ url: 'about:newtab', title: 'New Tab', background }));
     this.isOpen = false;
 
     // Remember the last pointer position. Passive, and only a number pair is stored.
@@ -36,7 +37,7 @@ export class Launcher {
     this.onPointerMove = e => { this.#pointer = { x: e.clientX, y: e.clientY }; };
     win.addEventListener('pointermove', this.onPointerMove, { passive: true });
     this.#unsubs.push(() => win.removeEventListener('pointermove', this.onPointerMove));
-    this.#unsubs.push(model.on('change', diff => { if (this.isOpen && diff.removed.length) this.#refresh(); }));
+    this.#unsubs.push(model.on('change', diff => { if (this.isOpen && (diff.removed.length || diff.added.length)) this.#refresh(); }));
   }
 
   get highlighted() { return this.#tabsShown[this.#index] ?? null; }
@@ -48,7 +49,8 @@ export class Launcher {
       class: 'vt-ln-input', type: 'text', autocomplete: 'off', spellcheck: 'false',
       'aria-label': 'Filter tabs', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'vt-ln-items',
     });
-    this.hub = h('div', { class: 'vt-ln-hub vt-glass', 'aria-hidden': 'true' }, h('span', { class: 'vt-ln-hub-text' }));
+    this.hub = h('button', { class: 'vt-ln-hub vt-glass', tabindex: '-1', title: 'New tab (Shift for background)', 'aria-label': 'New tab' },
+      h('span', { class: 'vt-ln-hub-plus', 'aria-hidden': 'true' }, icon('plus')), h('span', { class: 'vt-ln-hub-text' }));
     this.stage = h('div', { class: 'vt-ln-stage', id: 'vt-ln-items', role: 'listbox', 'aria-label': 'Tabs' });
     this.panel = h('div', { class: 'vt-ln-panel vt-glass', 'aria-hidden': 'true' });
     this.caption = h('div', { class: 'vt-ln-caption vt-glass', 'aria-live': 'polite' });
@@ -76,7 +78,7 @@ export class Launcher {
     if (!this.#el) this.#build();
     this.#closing = null;
     this.isOpen = true;
-    this.#el.classList.remove('vt-closing');
+    this.#el.classList.remove('vt-closing', 'vt-relayout');
     this.#restoreFocus = this.doc.activeElement;
     const external = this.#getPointer ? await this.#getPointer() : null;
     const box = this.#root.getBoundingClientRect();
@@ -129,6 +131,7 @@ export class Launcher {
   }
 
   #refresh() {
+    this.#el.classList.add('vt-relayout');
     this.#tabsShown = this.#filtered();
     this.#index = Math.min(this.#index, Math.max(0, this.#tabsShown.length - 1));
     this.#render({ entering: false });
@@ -252,12 +255,16 @@ export class Launcher {
     let handled = true;
     switch (e.key) {
       case 'Escape': this.close(); break;
-      case 'Enter': this.pick(); break;
+      case 'Enter':
+        if ((e.ctrlKey || e.metaKey) && !this.query) this.openNew({ background: e.shiftKey });
+        else this.pick();
+        break;
       case 'Tab': this.advance(e.shiftKey ? -1 : 1); break;
       case 'ArrowRight': circle ? this.#aimKey(0) : handled = false; break;
       case 'ArrowLeft': circle ? this.#aimKey(Math.PI) : handled = false; break;
       case 'ArrowDown': circle ? this.#aimKey(Math.PI / 2) : this.advance(1); break;
       case 'ArrowUp': circle ? this.#aimKey(-Math.PI / 2) : this.advance(-1); break;
+      case 'Delete': this.closeTab(this.#index); break;
       case 'Home': this.#highlight(0); break;
       case 'End': this.#highlight(n - 1); break;
       default:
@@ -298,6 +305,7 @@ export class Launcher {
   }
 
   #onClick(e) {
+    if (e.target.closest?.('.vt-ln-hub')) { this.openNew({ background: e.shiftKey }); return; }
     const item = e.target.closest?.('.vt-ln-item');
     if (!item) { this.close(); return; }
     if (e.target.closest('.vt-ln-close')) { this.closeTab(Number(item.dataset.index)); return; }
@@ -310,9 +318,18 @@ export class Launcher {
     if (item) { e.preventDefault(); this.closeTab(Number(item.dataset.index)); }
   }
 
+  // Closes a tab and keeps the launcher open; the ring closes the gap.
   closeTab(index) {
     const tab = this.#tabsShown[index];
-    if (tab) this.#tabs.close(tab.id);
+    if (!tab) return;
+    this.#tabs.close(tab.id);
+    if (!this.#model.size) this.close();
+  }
+
+  // New tab from the centre. With background, the launcher stays open and gains the tab.
+  openNew({ background = false } = {}) {
+    this.newTab({ background });
+    if (!background) this.close();
   }
 
   // Animation hooks. droplet.mjs installs the droplet and the plain fallback.

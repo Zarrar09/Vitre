@@ -60,7 +60,7 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   vitre.sidebar = sidebar;
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
 
-  const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer });
+  const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;
   const removeDroplet = installDroplet(launcher, { settings, motion, root });
 
