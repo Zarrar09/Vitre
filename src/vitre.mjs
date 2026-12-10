@@ -8,8 +8,9 @@ import { applyTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
+import { Launcher } from './ui/launcher.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css'];
 
 export function loadStyles(doc = document, base = import.meta.url) {
   for (const path of STYLES) {
@@ -49,19 +50,30 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   ];
 
   const vitre = { host, root, content, settings, motion, model };
-  const sidebar = new Sidebar({ model, settings, motion, actions });
+  const sidebar = new Sidebar({ model, settings, motion, actions: {
+    openLauncher: () => vitre.launcher.open(),
+    ...actions,
+  } });
   root.append(sidebar.el);
   vitre.sidebar = sidebar;
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
 
+  const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer });
+  vitre.launcher = launcher;
+
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
   hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
+  hotkeys.register('launcher', 'hotkeys.launcher', {
+    onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
+    onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
+  });
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
   vitre.dispose = () => {
     for (const u of unsubs) u();
     hotkeys.detach();
+    launcher.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();
