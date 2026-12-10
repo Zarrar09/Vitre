@@ -126,7 +126,8 @@ export class MockTabs {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab || tab.active) return;
     for (const t of this.#tabs) {
-      if (t.active) { t.active = false; this.#events.emit('update', { ...t }); }
+      // A tab stops being used when it is deactivated, so idle time counts from then.
+      if (t.active) { t.active = false; t.lastAccessed = this.#now(); this.#events.emit('update', { ...t }); }
     }
     tab.active = true;
     tab.discarded = false;

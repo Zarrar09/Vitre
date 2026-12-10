@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { selectUnloads, nextCheckDelay, isProtected, UnloadScheduler } from '../src/core/unload.mjs';
+import { createMockHost } from '../src/core/host.mjs';
+import { TabModel } from '../src/core/tabs.mjs';
+import { Settings } from '../src/core/settings.mjs';
+import { SCHEMA } from '../src/core/schema.mjs';
+
+const MIN = 60_000;
+const tab = (id, lastAccessed, extra = {}) => ({
+  id, lastAccessed, active: false, pinned: false, discarded: false, audible: false, sharing: false, hasFormInput: false, ...extra,
+});
+
+test('idle tabs past the limit are unloaded oldest first', () => {
+  const tabs = [tab('a', 0), tab('b', 50 * MIN), tab('c', 10 * MIN), tab('d', 100 * MIN, { active: true })];
+  assert.deepEqual(selectUnloads(tabs, { now: 100 * MIN, unloadAfterMs: 20 * MIN }), ['a', 'c', 'b']);
+});
+
+test('every protection rule holds', () => {
+  const old = 0, now = 1000 * MIN;
+  const tabs = [
+    tab('active', old, { active: true }),
+    tab('audio', old, { audible: true }),
+    tab('cam', old, { sharing: true }),
+    tab('form', old, { hasFormInput: true }),
+    tab('pinned', old, { pinned: true }),
+    tab('plain', old),
+  ];
+  assert.deepEqual(selectUnloads(tabs, { now, unloadAfterMs: MIN }), ['plain']);
+  assert.deepEqual(selectUnloads(tabs, { now, unloadAfterMs: MIN, protectPinned: false }), ['pinned', 'plain']);
+  assert.equal(isProtected(tab('x', 0, { pinned: true }), { protectPinned: false }), false);
+});
+
+test('already unloaded tabs are skipped', () => {
+  assert.deepEqual(selectUnloads([tab('a', 0, { discarded: true })], { now: 99 * MIN, unloadAfterMs: MIN }), []);
+});
+
+test('max loaded unloads least recently used fresh tabs', () => {
+  const tabs = [tab('a', 1), tab('b', 2), tab('c', 3), tab('d', 4, { active: true }), tab('e', 5, { audible: true })];
+  // 5 loaded, limit 3: two must go, protected d and e stay.
+  assert.deepEqual(selectUnloads(tabs, { now: 10, unloadAfterMs: 20 * MIN, maxLoaded: 3 }), ['a', 'b']);
+  // Limit lower than protected count unloads everything it may.
+  assert.deepEqual(selectUnloads(tabs, { now: 10, unloadAfterMs: 20 * MIN, maxLoaded: 1 }), ['a', 'b', 'c']);
+  assert.deepEqual(selectUnloads(tabs, { now: 10, unloadAfterMs: 20 * MIN, maxLoaded: 0 }), []);
+});
+
+test('nextCheckDelay finds the next tab to go idle', () => {
+  const tabs = [tab('a', 0), tab('b', 5 * MIN), tab('c', 0, { active: true })];
+  assert.equal(nextCheckDelay(tabs, { now: 10 * MIN, unloadAfterMs: 20 * MIN }), 10 * MIN);
+  assert.equal(nextCheckDelay([tab('c', 0, { active: true })], { now: 0, unloadAfterMs: MIN }), null);
+  assert.equal(nextCheckDelay([tab('a', 0)], { now: 99 * MIN, unloadAfterMs: MIN }), 1000);
+});
+
+test('scheduler uses one timer and unloads on time', async () => {
+  let now = 0;
+  const timers = { t: null, setTimeout(fn, ms) { this.t = { fn, at: now + ms }; return 1; }, clearTimeout() { this.t = null; } };
+  const host = createMockHost({ now: () => now, platform: 'linux' });
+  const model = new TabModel(host.tabs);
+  const settings = new Settings(host.prefs, SCHEMA);
+  const a = host.tabs.open({ url: 'a' });
+  const b = host.tabs.open({ url: 'b' });
+  const sched = new UnloadScheduler({ model, settings, now: () => now, timers });
+  assert.equal(timers.t.at, 20 * MIN, 'a went idle at 0 when b opened');
+  now = timers.t.at;
+  timers.t.fn();
+  assert.equal(host.tabs.get(a).discarded, true);
+  assert.equal(host.tabs.get(b).discarded, false);
+  assert.equal(timers.t, null, 'nothing left to schedule');
+  settings.set('memory.unload', false);
+  await Promise.resolve();
+  host.tabs.activate(a);
+  await Promise.resolve();
+  assert.equal(timers.t, null, 'disabled scheduler sets no timer');
+  sched.dispose();
+});

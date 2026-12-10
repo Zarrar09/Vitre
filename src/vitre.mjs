@@ -10,6 +10,7 @@ import { SidebarDock } from './ui/notch.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
+import { UnloadScheduler } from './core/unload.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css'];
 
@@ -52,6 +53,7 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   ];
 
   const vitre = { host, root, content, settings, motion, model };
+  vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
   const sidebar = new Sidebar({ model, settings, motion, actions: {
     openLauncher: () => vitre.launcher.open(),
     ...actions,
@@ -76,6 +78,7 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   vitre.dispose = () => {
     for (const u of unsubs) u();
     hotkeys.detach();
+    vitre.unloader.dispose();
     removeDroplet();
     launcher.dispose();
     vitre.dock.dispose();
