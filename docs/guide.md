@@ -9,8 +9,9 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 Pinned tabs sit in a grid at the top. Other tabs are listed below them, most recently opened last.
 
 - **Click** a tab to switch to it. **Middle click** or the close button closes it.
-- **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it.
-- **Right click** a tab to pin it, unload it, unload every other tab, or close it.
+- **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag.
+- **Right click** a tab, or focus it and press the Menu key or Shift+F10, to pin it, unload it, unload every other tab, or close it.
+- Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
 
 ### Hiding to the notch
@@ -21,24 +22,24 @@ By default the sidebar hides itself, leaving a small notch at the left edge. Bri
 - pushing the pointer against the left edge of the window, or
 - clicking the notch or pressing its shortcut.
 
-It hides again shortly after the pointer leaves. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
+It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
 
 ## The tab launcher
 
 ![The tab launcher in circle mode](images/launcher.jpg)
 
-Press **Alt+Space** and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Space then Enter flips between two tabs.
+Press **Alt+Space** (Ctrl+Alt+Space on Linux, where the desktop uses Alt+Space for the window menu) and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Space then Enter flips between two tabs.
 
 - **Pick** a tab by clicking it, moving the pointer towards it, using the arrow keys or Tab, or pressing its number (1 to 9).
 - **Type** to filter. Matching tabs gather around the cursor and the best match is highlighted.
 - **Press Alt+Space again** to move to the next tab.
-- **Delete** or middle click closes the highlighted tab without leaving the launcher.
+- **Delete** or middle click closes the highlighted tab without leaving the launcher. While you are typing a filter, Delete edits the text unless the cursor is at the end of it.
 - **Click the centre** for a new tab. Hold Shift to open it in the background and keep the launcher open.
 - **Escape** or a click outside closes the launcher.
 
 In **hold** mode (Settings, Tab launcher, Trigger), keep Alt held while you aim and release it to switch.
 
-The launcher can also be a **list** next to the pointer instead of a circle. The droplet animation, where tabs flow out of the cursor and merge back like water, can be slowed down or turned off.
+The launcher can also be a **list** next to the pointer instead of a circle. When there are more tabs than fit, the list scrolls with the mouse wheel and follows the highlight, and small arrows show there is more above or below. The droplet animation, where tabs flow out of the cursor and merge back like water, can be slowed down or turned off.
 
 ## Settings
 
@@ -46,12 +47,12 @@ The launcher can also be a **list** next to the pointer instead of a circle. The
 
 Open settings with the gear at the bottom of the sidebar or **Mod+,**. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour, glass blur and tint, corner radius, and reduced transparency for solid surfaces.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour, glass blur and tint, corner radius, and transparency. Transparency follows your system's reduce transparency setting unless you choose Full or Reduced; Reduced makes every surface solid and turns off the blur, which also saves graphics memory. Windows high contrast themes are respected.
 - **Motion:** full, reduced or no animation, and overall speed. Your system's reduced motion setting is always respected.
 - **Sidebar:** hide to a notch, hide delay, edge reveal, width and notch size.
 - **Tab launcher:** circle or list, radius, tabs per ring, most tabs shown, droplet animation and its speed, and toggle or hold trigger.
 - **Memory:** unload idle tabs, after how long, the most tabs kept loaded, and whether pinned tabs stay loaded.
-- **Shortcuts:** click a shortcut and press the new keys. Clashes are flagged.
+- **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 
 Use **Export** and **Import** to move your settings between machines, and **Share theme** and **Load theme** to swap just the look.
 
@@ -61,7 +62,7 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 
 | Action | Default |
 | --- | --- |
-| Open the tab launcher | Alt+Space |
+| Open the tab launcher | Alt+Space (Ctrl+Alt+Space on Linux) |
 | Show or hide the sidebar | Mod+B |
 | Open Vitre settings | Mod+, |
 | Unload the current tab | Mod+Shift+U |
@@ -71,10 +72,11 @@ Inside the launcher:
 | Key | Action |
 | --- | --- |
 | Arrows, Tab, Shift+Tab | Move the highlight |
-| 1 to 9 | Switch to that tab |
+| Home, End | First or last tab, when the filter is empty |
+| 1 to 9 | Switch to that tab, when the filter is empty |
 | Enter | Switch to the highlighted tab |
 | Mod+Enter | New tab (Shift for background) |
-| Delete | Close the highlighted tab |
+| Delete | Close the highlighted tab (with the cursor at the end of the filter) |
 | Escape | Close the launcher |
 
 Inside the sidebar, with a tab focused:
@@ -86,7 +88,8 @@ Inside the sidebar, with a tab focused:
 | Delete | Close the tab |
 | P | Pin or unpin |
 | Alt+Up, Alt+Down | Move the tab |
-| Escape | Hide the sidebar when it is peeking |
+| Menu key, Shift+F10 | Open the tab's menu |
+| Escape | Hide the sidebar when it is peeking, or cancel a drag |
 
 ## Memory
 

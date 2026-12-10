@@ -48,4 +48,4 @@ The Vitre chrome must add under 5 MB over stock Firefox. The rules that keep it 
 
 ## Measuring
 
-`npm run bench:memory` (issue #39) opens a fixed set of pages in stock Firefox ESR and in Vitre with the same profile shape and reports total resident memory. Results are recorded here once the benchmark runs on real hardware.
+`npm run bench:memory` (issue #39) opens a fixed set of pages in stock Firefox ESR and in Vitre with the same profile shape and reports the memory of the whole Firefox process tree, as the median of several samples. It counts memory each process does not share with the others, so shared libraries are not counted once per process: the private working set on Windows (the figure Task Manager shows) and proportional set size on Linux. macOS falls back to resident memory. Results are recorded here once the benchmark runs on real hardware.

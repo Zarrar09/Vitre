@@ -18,7 +18,7 @@ Download Firefox ESR 153 from mozilla.org and extract or install it somewhere yo
 npm run firefox:dev -- --firefox "C:/tools/firefox-esr"
 ```
 
-This copies an autoconfig bootstrap into that Firefox folder, creates `.vitre-profile` with Vitre's prefs, and launches Firefox with Vitre loaded from your working tree. Restart Firefox to pick up changes. The bootstrap does nothing for other profiles, and this removes it:
+This copies an autoconfig bootstrap into that Firefox folder, creates `.vitre-profile` with Vitre's prefs, copies `src/` into the profile's `chrome/vitre` folder, and launches Firefox with Vitre loaded. Run the command again to pick up changes: it refreshes the copy before launching. The copy is needed because web pages run in sandboxed processes that may only read a few places, the profile's chrome folder among them, and part of Vitre runs inside every page. The bootstrap does nothing for profiles without that folder, and this removes it:
 
 ```
 npm run firefox:dev -- --firefox "C:/tools/firefox-esr" --remove

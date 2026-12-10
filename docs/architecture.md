@@ -42,7 +42,7 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 
 `engine/firefox.json` pins the Firefox ESR version. Two paths load Vitre into Firefox:
 
-- **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against the working tree and loads the entry module into every browser window of a stock Firefox ESR install. No compile step, so changes show up on the next window.
+- **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads the entry module into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
 - **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load it. This is the release path.
 
 ## Memory budget
