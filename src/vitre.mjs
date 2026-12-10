@@ -7,6 +7,7 @@ import { TabModel } from './core/tabs.mjs';
 import { applyTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
+import { Hotkeys } from './core/hotkeys.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css'];
 
@@ -53,8 +54,14 @@ export function mount({ host, root, content = null, styles = true, actions = {} 
   vitre.sidebar = sidebar;
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
 
+  const hotkeys = new Hotkeys({ settings, platform: host.platform });
+  hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
+  hotkeys.attach(root.ownerDocument.defaultView);
+  vitre.hotkeys = hotkeys;
+
   vitre.dispose = () => {
     for (const u of unsubs) u();
+    hotkeys.detach();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();

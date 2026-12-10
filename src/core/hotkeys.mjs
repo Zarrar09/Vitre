@@ -1,0 +1,167 @@
+// Rebindable shortcuts. Combos are strings such as "Alt+Space" or "Mod+Shift+U".
+// Mod means Cmd on macOS and Ctrl elsewhere. Keys are read from KeyboardEvent.code
+// so Alt combos still work on layouts where Alt changes the typed character.
+
+const MODS = ['Mod', 'Ctrl', 'Alt', 'Shift', 'Meta'];
+const CODE_KEYS = {
+  Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', Escape: 'Escape', Tab: 'Tab', Backspace: 'Backspace', Delete: 'Delete',
+  ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight',
+  Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']',
+  Backslash: '\\', Backquote: '`', Equal: '=', Minus: '-',
+};
+
+export function parseCombo(str, platform = 'linux') {
+  if (!str) return null;
+  const parts = str.split('+');
+  // A trailing "+" key would be written "Mod++"; not supported, keep combos simple.
+  const key = parts.pop();
+  if (!key) return null;
+  const c = { ctrl: false, alt: false, shift: false, meta: false, key: key.length === 1 ? key.toUpperCase() : key };
+  for (const p of parts) {
+    if (!MODS.includes(p)) return null;
+    if (p === 'Mod') c[platform === 'mac' ? 'meta' : 'ctrl'] = true;
+    else c[p.toLowerCase()] = true;
+  }
+  return c;
+}
+
+export function keyFromEvent(e) {
+  if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
+  if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
+  if (/^F([1-9]|1[0-2])$/.test(e.code)) return e.code;
+  if (CODE_KEYS[e.code]) return CODE_KEYS[e.code];
+  if (e.key && e.key.length === 1) return e.key.toUpperCase();
+  return e.key;
+}
+
+export function isModifierKey(e) {
+  return ['Control', 'Alt', 'Shift', 'Meta', 'OS', 'AltGraph'].includes(e.key);
+}
+
+// Canonical string for an event, using Mod for the platform's primary modifier.
+export function comboFromEvent(e, platform = 'linux') {
+  if (isModifierKey(e)) return null;
+  const mods = [];
+  const primary = platform === 'mac' ? e.metaKey : e.ctrlKey;
+  if (primary) mods.push('Mod');
+  if (platform === 'mac' && e.ctrlKey) mods.push('Ctrl');
+  if (platform !== 'mac' && e.metaKey) mods.push('Meta');
+  if (e.altKey) mods.push('Alt');
+  if (e.shiftKey) mods.push('Shift');
+  return [...mods, keyFromEvent(e)].join('+');
+}
+
+export function matches(e, combo) {
+  if (!combo) return false;
+  return e.ctrlKey === combo.ctrl && e.altKey === combo.alt && e.shiftKey === combo.shift &&
+    e.metaKey === combo.meta && keyFromEvent(e) === combo.key;
+}
+
+// Normalised form so "Ctrl+Shift+U" and "Shift+Mod+U" compare equal on the same platform.
+export function normalize(str, platform = 'linux') {
+  const c = parseCombo(str, platform);
+  if (!c) return '';
+  return [c.ctrl && 'Ctrl', c.meta && 'Meta', c.alt && 'Alt', c.shift && 'Shift', c.key].filter(Boolean).join('+');
+}
+
+const MAC_SYMBOLS = { Ctrl: '\u2303', Meta: '\u2318', Alt: '\u2325', Shift: '\u21e7', Space: 'Space', Enter: '\u21a9', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192' };
+
+export function formatCombo(str, platform = 'linux') {
+  const n = normalize(str, platform);
+  if (!n) return '';
+  if (platform === 'mac') return n.split('+').map(p => MAC_SYMBOLS[p] ?? p).join('');
+  return n.replace('Meta', 'Win');
+}
+
+export class Hotkeys {
+  #settings; #platform;
+  #bindings = new Map();
+  #held = null;
+  #target = null;
+
+  constructor({ settings, platform = 'linux' }) {
+    this.#settings = settings;
+    this.#platform = platform;
+  }
+
+  get platform() { return this.#platform; }
+
+  // onDown(event) runs on the combo. onRelease(event) runs when any key of a held combo is released.
+  register(action, settingKey, { onDown, onRelease } = {}) {
+    this.#bindings.set(action, { settingKey, onDown, onRelease });
+  }
+
+  comboFor(action) {
+    const b = this.#bindings.get(action);
+    return b ? this.#settings.get(b.settingKey) : '';
+  }
+
+  // Actions that share a combo. Returns [[combo, [actions...]], ...].
+  conflicts() {
+    const by = new Map();
+    for (const [action, b] of this.#bindings) {
+      const n = normalize(this.#settings.get(b.settingKey), this.#platform);
+      if (!n) continue;
+      by.set(n, [...(by.get(n) ?? []), action]);
+    }
+    return [...by].filter(([, list]) => list.length > 1);
+  }
+
+  // Which other action already uses a combo, for warnings while rebinding.
+  conflictFor(combo, except) {
+    const n = normalize(combo, this.#platform);
+    for (const [action, b] of this.#bindings) {
+      if (action !== except && n && normalize(this.#settings.get(b.settingKey), this.#platform) === n) return action;
+    }
+    return null;
+  }
+
+  handleKeyDown(e) {
+    if (e.repeat && this.#held) { e.preventDefault(); return true; }
+    for (const [action, b] of this.#bindings) {
+      const combo = parseCombo(this.#settings.get(b.settingKey), this.#platform);
+      if (!matches(e, combo)) continue;
+      e.preventDefault();
+      e.stopPropagation();
+      this.#held = b.onRelease ? { action, combo } : null;
+      b.onDown?.(e);
+      return true;
+    }
+    return false;
+  }
+
+  handleKeyUp(e) {
+    if (!this.#held) return false;
+    const { action, combo } = this.#held;
+    const k = keyFromEvent(e);
+    const released = k === combo.key ||
+      (combo.alt && e.key === 'Alt') || (combo.ctrl && e.key === 'Control') ||
+      (combo.meta && e.key === 'Meta') || (combo.shift && e.key === 'Shift');
+    if (!released) return false;
+    this.#held = null;
+    this.#bindings.get(action)?.onRelease?.(e);
+    return true;
+  }
+
+  // Cancels a pending hold, for example when the launcher closes another way.
+  release() { this.#held = null; }
+
+  attach(target) {
+    this.detach();
+    this.#target = target;
+    this.onKeyDown = e => this.handleKeyDown(e);
+    this.onKeyUp = e => this.handleKeyUp(e);
+    this.onBlur = () => this.release();
+    target.addEventListener('keydown', this.onKeyDown, true);
+    target.addEventListener('keyup', this.onKeyUp, true);
+    target.addEventListener('blur', this.onBlur);
+  }
+
+  detach() {
+    if (!this.#target) return;
+    this.#target.removeEventListener('keydown', this.onKeyDown, true);
+    this.#target.removeEventListener('keyup', this.onKeyUp, true);
+    this.#target.removeEventListener('blur', this.onBlur);
+    this.#target = null;
+  }
+}
