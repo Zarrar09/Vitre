@@ -4,7 +4,7 @@ import { Settings } from './core/settings.mjs';
 import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, SECTIONS } from './core/schema.mjs';
 import { Motion } from './core/motion.mjs';
 import { TabModel } from './core/tabs.mjs';
-import { applyTheme } from './ui/theme.mjs';
+import { applyTheme, clearTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
@@ -35,7 +35,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   if (styles) loadStyles(root.ownerDocument);
   root.classList.add('vitre');
 
-  const settings = new Settings(host.prefs, SCHEMA, { version: SCHEMA_VERSION, migrations: MIGRATIONS });
+  const settings = new Settings(host.prefs, SCHEMA, { version: SCHEMA_VERSION, migrations: MIGRATIONS, platform: host.platform });
   const motion = new Motion({ mode: settings.get('motion.mode'), speed: settings.get('motion.speed') });
   const model = new TabModel(host.tabs);
 
@@ -55,8 +55,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   root.dataset.vtMotion = motion.effective;
   const unsubs = [
     settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) theme(); }),
-    settings.on('motion.mode', v => { motion.mode = v; root.dataset.vtMotion = motion.effective; }),
+    settings.on('motion.mode', v => { motion.mode = v; }),
     settings.on('motion.speed', v => { motion.speed = v; }),
+    // Also follows the OS reduced motion setting while running.
+    motion.onChange(effective => { root.dataset.vtMotion = effective; }),
   ];
 
   const vitre = { host, root, content, settings, motion, model };
@@ -85,7 +87,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root });
+  vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root, files: host.files ?? null });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.dispose = () => {
@@ -99,6 +101,11 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     sidebar.dispose();
     model.dispose();
     settings.dispose();
+    motion.dispose();
+    for (const el of [root, ...themeTargets]) clearTheme(el);
+    for (const el of themeTargets) el.classList.remove('vitre-tokens');
+    delete root.dataset.vtMotion;
+    delete root.dataset.vtSidebar;
     root.classList.remove('vitre');
   };
   return vitre;

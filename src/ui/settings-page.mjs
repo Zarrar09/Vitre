@@ -3,23 +3,29 @@
 
 import { h, icon } from './dom.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
+import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
 
 const SWATCHES = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
 
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
+
 export class SettingsPage {
-  #settings; #sections; #hotkeys; #motion; #root;
+  #settings; #sections; #hotkeys; #motion; #root; #files;
   #el = null;
   #controls = new Map();
   #unsubs = [];
   #restoreFocus = null;
 
-  constructor({ settings, sections, hotkeys, motion, root }) {
+  // files: optional host file dialogs ({ save(name, text), open() }). Without them the
+  // page falls back to a download link and a file input, which work in a normal page.
+  constructor({ settings, sections, hotkeys, motion, root, files = null }) {
     this.#settings = settings;
     this.#sections = sections;
     this.#hotkeys = hotkeys;
     this.#motion = motion;
     this.#root = root;
+    this.#files = files;
     this.isOpen = false;
   }
 
@@ -38,7 +44,7 @@ export class SettingsPage {
       this.body,
       h('footer', { class: 'vt-st-footer' },
         h('button', { class: 'vt-st-btn', text: 'Export', onclick: () => this.#export() }),
-        h('button', { class: 'vt-st-btn', text: 'Import', onclick: () => { this.importMode = null; this.importInput.click(); } }),
+        h('button', { class: 'vt-st-btn', text: 'Import', onclick: () => this.#import(null) }),
         this.status,
         h('button', { class: 'vt-st-btn vt-st-danger', text: 'Reset all', onclick: () => this.#resetAll() }),
         this.importInput));
@@ -47,6 +53,7 @@ export class SettingsPage {
     this.panel = panel;
     this.#el.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !e.target.closest('.vt-st-recording')) { e.stopPropagation(); this.close(); }
+      else if (e.key === 'Tab') this.#trapFocus(e);
     });
 
     const schema = this.#settings.schema;
@@ -156,7 +163,12 @@ export class SettingsPage {
         if (btn.classList.contains('vt-st-recording')) return;
         btn.textContent = v ? formatCombo(v, platform) : 'Not set';
         const clash = v && this.#hotkeys?.conflictFor(v, action);
-        warn.textContent = clash ? `Also used by ${this.#settings.schema[`hotkeys.${clash}`]?.label ?? clash}` : '';
+        // Taking over a Firefox shortcut is allowed; say which one, once the user chose it.
+        const firefox = v && !this.#settings.isDefault(key) ? browserShortcutFor(v, platform) : null;
+        warn.textContent = clash
+          ? `Also used by ${this.#settings.schema[`hotkeys.${clash}`]?.label ?? clash}`
+          : firefox ? `Replaces Firefox: ${firefox}` : '';
+        warn.classList.toggle('vt-st-note', !clash && !!firefox);
       },
     };
   }
@@ -183,7 +195,7 @@ export class SettingsPage {
       h('div', { class: 'vt-st-presetlist', role: 'group', 'aria-label': 'Theme presets' }, ...cards),
       h('div', { class: 'vt-st-theme-share' },
         h('button', { class: 'vt-st-btn', type: 'button', text: 'Share theme', onclick: () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported') }),
-        h('button', { class: 'vt-st-btn', type: 'button', text: 'Load theme', onclick: () => { this.importMode = 'theme'; this.importInput.click(); } })));
+        h('button', { class: 'vt-st-btn', type: 'button', text: 'Load theme', onclick: () => this.#import('theme') })));
     queueMicrotask(() => this.#syncPresets());
     return row;
   }
@@ -193,10 +205,19 @@ export class SettingsPage {
     for (const c of this.presetCards ?? []) c.setAttribute('aria-pressed', String(c.dataset.preset === cur));
   }
 
-  #download(data, filename, message) {
+  async #download(data, filename, message) {
+    const text = JSON.stringify(data, null, 2);
+    if (this.#files) {
+      try {
+        if (await this.#files.save(filename, text)) this.status.textContent = message;
+      } catch {
+        this.status.textContent = 'Could not save the file';
+      }
+      return;
+    }
     const doc = this.#root.ownerDocument;
     const a = doc.createElementNS('http://www.w3.org/1999/xhtml', 'a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -229,19 +250,46 @@ export class SettingsPage {
     this.#download(this.#settings.export(), 'vitre-settings.json', 'Settings exported');
   }
 
+  // mode 'theme' imports only appearance values; null imports every setting.
+  async #import(mode) {
+    if (!this.#files) {
+      this.importMode = mode;
+      this.importInput.click();
+      return;
+    }
+    let text;
+    try { text = await this.#files.open(); } catch { this.status.textContent = 'Could not open the file'; return; }
+    if (text != null) this.importText(text, mode);
+  }
+
   async #importFile(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     const mode = this.importMode;
     this.importMode = null;
+    this.importText(await file.text(), mode);
+  }
+
+  // Applies a settings or theme file and reports what happened in the status line.
+  importText(text, mode = null) {
     try {
-      const data = JSON.parse(await file.text());
+      const data = JSON.parse(text);
       const { applied, rejected } = mode === 'theme' ? importTheme(this.#settings, data) : this.#settings.import(data);
       this.status.textContent = `Imported ${applied.length} setting${applied.length === 1 ? '' : 's'}${rejected.length ? `, skipped ${rejected.length}` : ''}`;
     } catch {
-      this.status.textContent = 'That file is not a Vitre settings file';
+      this.status.textContent = mode === 'theme' ? 'That file is not a Vitre theme' : 'That file is not a Vitre settings file';
     }
+  }
+
+  // The panel is modal: Tab and Shift+Tab cycle inside it.
+  #trapFocus(e) {
+    const items = [...this.panel.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items.at(-1);
+    const active = this.#root.ownerDocument.activeElement;
+    if (e.shiftKey && (active === first || !this.panel.contains(active))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (active === last || !this.panel.contains(active))) { e.preventDefault(); first.focus(); }
   }
 
   #resetAll() {
