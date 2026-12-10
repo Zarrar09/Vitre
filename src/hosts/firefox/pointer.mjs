@@ -24,16 +24,26 @@ export function registerPointerActor(ChromeUtils) {
   }
 }
 
-// Returns { x, y } in the browser window's client coordinates, or null.
+// Turns a position reported by the content actor into the chrome window's client
+// coordinates. Content pixels are scaled by page zoom; device pixels are not.
+export function toClient(p, { ratio, innerScreenX, innerScreenY }) {
+  const scale = (p.ratio || 1) / (ratio || 1);
+  return { x: p.screenX * scale - innerScreenX, y: p.screenY * scale - innerScreenY, time: p.time ?? 0 };
+}
+
+// Returns { x, y, time } in the browser window's client coordinates, or null.
 export async function requestPointer(win) {
   const browser = win.gBrowser?.selectedBrowser;
   const actor = browser?.browsingContext?.currentWindowGlobal?.getActor?.(ACTOR);
   if (!actor) return null;
+  let timer;
   try {
-    const p = await Promise.race([actor.sendQuery('pointer'), new Promise(r => win.setTimeout(() => r(null), 60))]);
+    const p = await Promise.race([actor.sendQuery('pointer'), new Promise(r => { timer = win.setTimeout(() => r(null), 60); })]);
     if (!p) return null;
-    return { x: p.screenX - win.mozInnerScreenX, y: p.screenY - win.mozInnerScreenY };
+    return toClient(p, { ratio: win.devicePixelRatio, innerScreenX: win.mozInnerScreenX, innerScreenY: win.mozInnerScreenY });
   } catch {
     return null;
+  } finally {
+    win.clearTimeout(timer);
   }
 }

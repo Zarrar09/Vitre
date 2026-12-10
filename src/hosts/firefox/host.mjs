@@ -19,6 +19,7 @@ const TAB_EVENTS = {
 export class FirefoxTabs {
   #win; #gBrowser;
   #ids = new WeakMap();
+  #seen = new WeakMap();
   #byId = new Map();
   #seq = 0;
   #events = new Emitter();
@@ -35,7 +36,8 @@ export class FirefoxTabs {
     }
     // URL changes do not fire a tab event; a tabs progress listener catches them.
     const progress = {
-      onLocationChange: browser => {
+      onLocationChange: (browser, webProgress) => {
+        if (webProgress && webProgress.isTopLevel === false) return;
         const tab = this.#gBrowser.getTabForBrowser(browser);
         if (tab) this.#emit('update', tab);
       },
@@ -49,6 +51,7 @@ export class FirefoxTabs {
     if (!id) {
       id = `f${++this.#seq}`;
       this.#ids.set(tab, id);
+      this.#seen.set(tab, Date.now());
       this.#byId.set(id, new WeakRef(tab));
     }
     return id;
@@ -72,9 +75,18 @@ export class FirefoxTabs {
       audible: !!tab.soundPlaying,
       sharing: tab.hasAttribute('sharing'),
       hasFormInput: !!browser?.hasBeforeUnload,
-      lastAccessed: tab.selected ? Date.now() : tab.lastAccessed,
+      lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
     };
   }
+
+  // A tab opened in the background and never selected reports lastAccessed 0, which would
+  // make it look idle since 1970 and get it unloaded at once. Count from when Vitre first
+  // saw the tab instead.
+  #lastAccessed(tab) {
+    return Math.max(tab.lastAccessed || 0, this.#seen.get(tab) ?? 0);
+  }
+
+  #listed(tab) { return !tab.closing && !tab.hidden; }
 
   #emit(type, tab) {
     if (type === 'close') this.#byId.delete(this.#ids.get(tab));
@@ -82,7 +94,7 @@ export class FirefoxTabs {
   }
 
   list() {
-    return [...this.#gBrowser.tabs].filter(t => !t.closing && !t.hidden).map(t => this.#info(t));
+    return [...this.#gBrowser.tabs].filter(t => this.#listed(t)).map(t => this.#info(t));
   }
 
   get(id) {
@@ -106,11 +118,19 @@ export class FirefoxTabs {
     if (tab) this.#gBrowser.selectedTab = tab;
   }
 
+  // index counts listed tabs only, as list() does. Firefox counts hidden tabs too, so the
+  // index is turned into a position in gBrowser.tabs next to the listed tab it refers to.
   move(id, index) {
     const tab = this.#tab(id);
     if (!tab) return;
-    // Newer Firefox takes an options object; older ESR takes a plain index.
-    try { this.#gBrowser.moveTabTo(tab, { tabIndex: index }); } catch { this.#gBrowser.moveTabTo(tab, index); }
+    const all = [...this.#gBrowser.tabs];
+    const rest = all.filter(t => t !== tab);
+    const listed = rest.filter(t => this.#listed(t));
+    if (!listed.length) return;
+    const i = Math.max(0, index);
+    const at = i < listed.length ? rest.indexOf(listed[i]) : rest.indexOf(listed.at(-1)) + 1;
+    if (all.indexOf(tab) === at) return;
+    this.#gBrowser.moveTabTo(tab, { tabIndex: at });
   }
 
   pin(id, pinned) {
@@ -119,9 +139,12 @@ export class FirefoxTabs {
     if (pinned) this.#gBrowser.pinTab(tab); else this.#gBrowser.unpinTab(tab);
   }
 
+  // Firefox refuses some tabs (about: pages, tabs with an unload prompt). Report what happened.
   discard(id) {
     const tab = this.#tab(id);
-    if (tab && !tab.selected) this.#gBrowser.discardBrowser(tab);
+    if (!tab || tab.selected) return false;
+    this.#gBrowser.discardBrowser(tab);
+    return tab.hasAttribute('pending') || tab.hasAttribute('discarded');
   }
 
   on(type, fn) { return this.#events.on(type, fn); }
@@ -160,11 +183,47 @@ export class FirefoxPrefs {
   dispose() { this.#prefs.removeObserver(this.#prefix, this.#observer); }
 }
 
+// Native save and open dialogs. A download link or file input in the browser chrome is not
+// a reliable way to move files, so settings export and import go through nsIFilePicker.
+export class FirefoxFiles {
+  #win;
+
+  constructor(win) { this.#win = win; }
+
+  async #pick(mode, name) {
+    const win = this.#win;
+    const Ci = win.Ci ?? win.Components.interfaces;
+    const Cc = win.Cc ?? win.Components.classes;
+    const fp = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
+    const save = mode === 'save';
+    fp.init(win.browsingContext, save ? 'Save Vitre file' : 'Open Vitre file', save ? Ci.nsIFilePicker.modeSave : Ci.nsIFilePicker.modeOpen);
+    fp.appendFilter('JSON', '*.json');
+    if (name) fp.defaultString = name;
+    const result = await new Promise(resolve => fp.open(resolve));
+    return result === Ci.nsIFilePicker.returnCancel ? null : fp.file.path;
+  }
+
+  // Resolves to true when written, false when the dialog was cancelled.
+  async save(name, text) {
+    const path = await this.#pick('save', name);
+    if (!path) return false;
+    await this.#win.IOUtils.writeUTF8(path, text);
+    return true;
+  }
+
+  // Resolves to the file text, or null when the dialog was cancelled.
+  async open() {
+    const path = await this.#pick('open');
+    return path ? this.#win.IOUtils.readUTF8(path) : null;
+  }
+}
+
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   return {
     tabs: new FirefoxTabs(win),
     prefs: new FirefoxPrefs(win.Services),
+    files: new FirefoxFiles(win),
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),
