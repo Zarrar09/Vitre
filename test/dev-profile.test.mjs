@@ -30,7 +30,7 @@ test('the loader goes in and comes out of a Firefox folder', () => {
 
 test('user prefs and launch arguments', () => {
   assert.ok(vitreUserPrefs().split('\n').filter(l => l.startsWith('pref(')).length === 0);
-  assert.match(vitreUserPrefs(), /user_pref\("dom\.ipc\.processCount", 4\)/);
+  assert.match(vitreUserPrefs(), /user_pref\("browser\.tabs\.unloadOnLowMemory", true\)/);
   const a = launchArgs('/p', ['https://example.com/']);
   assert.deepEqual(a.slice(0, 3), ['-profile', '/p', '-no-remote']);
   assert.equal(a.at(-1), 'https://example.com/');

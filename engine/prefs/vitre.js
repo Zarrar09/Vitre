@@ -1,18 +1,16 @@
-// Vitre default preferences. Low memory comes first; every pref states its reason.
+// Vitre default preferences. Low memory matters, but never at the cost of security or speed;
+// every pref states its reason.
 // Installed as browser/app/profile/vitre.js in the fork build and as a user.js in the dev loader.
-// Effects are measured by `npm run bench:memory` (issue #39); keep only what earns its place.
+// Effects are measured by `npm run bench:memory` and written down in docs/memory.md (issues #39
+// and #62); keep only what earns its place.
 
 // Content processes ------------------------------------------------------------
-// Fewer shared web content processes. Default is 8. Each process carries its own
-// JS runtime and caches, so this is the largest single saving. Trade off: one
-// heavy page can slow others sharing its process.
-pref("dom.ipc.processCount", 4);
-// With site isolation each site gets its own process; allow only one per site
-// instead of several. Trade off: less parallelism within one busy site.
-pref("dom.ipc.processCount.webIsolated", 1);
-// Do not keep a spare content process warm for the next tab. Trade off: opening
-// a tab to a new site takes a few more milliseconds.
-pref("dom.ipc.processPrelaunch.enabled", false);
+// None. Vitre keeps Firefox's process defaults and full site isolation. Measured in #62:
+// dom.ipc.processCount only counts shared web processes, which site isolation does not use;
+// dom.ipc.processCount.webIsolated 1 saved a few MB a tab at the cost of tabs of one site
+// slowing each other; and turning off dom.ipc.processPrelaunch.enabled saved the spare
+// processes (about 26 MB) but made every tab to a new site about 30 ms slower.
+// Vitre saves memory by unloading tabs the user is not using (src/core/unload.mjs).
 
 // Tab unloading -----------------------------------------------------------------
 // Let Firefox unload tabs when the OS reports low memory (off by default on Linux).
@@ -20,21 +18,21 @@ pref("dom.ipc.processPrelaunch.enabled", false);
 pref("browser.tabs.unloadOnLowMemory", true);
 
 // History and caches --------------------------------------------------------------
-// Keep at most 2 fully rendered pages for instant back and forward (default up to 8).
-// Trade off: going back further reloads from the network or disk cache.
-pref("browser.sessionhistory.max_total_viewers", 2);
-// Shorter back history per tab (default 50).
+// Firefox's own sizes stay for the pages kept for instant back and forward
+// (browser.sessionhistory.max_total_viewers; fewer means going back reloads the page) and
+// for the memory cache (browser.cache.memory.capacity; Firefox already caps it at 32 MB).
+// Shorter back history per tab (default 50). Each entry is kept in the session data.
 pref("browser.sessionhistory.max_entries", 25);
 // Remember fewer closed tabs for undo (default 25). Each keeps its session data in memory.
 pref("browser.sessionstore.max_tabs_undo", 10);
-// Cap the in memory network cache at 32 MB instead of sizing it from total RAM.
-pref("browser.cache.memory.capacity", 32768);
-// Cap decoded image memory at 512 MB.
+// Cap decoded image memory at 512 MB (default 2 GB or a quarter of RAM, whichever is less).
+// Only reached on image heavy pages; images past the cap are decoded again when shown.
 pref("image.mem.surfacecache.max_size_kb", 524288);
 
 // Speculative work ----------------------------------------------------------------
-// Do not open connections or prefetch pages the user has not asked for. Each one
-// costs sockets, buffers and sometimes a whole content process.
+// Do not open connections or prefetch pages the user has not asked for. A privacy
+// default: the saving in memory is a few sockets and buffers. Trade off: a page opened
+// from the address bar or a bookmark waits for its connection to be set up.
 pref("network.predictor.enabled", false);
 pref("network.prefetch-next", false);
 pref("browser.urlbar.speculativeConnect.enabled", false);
