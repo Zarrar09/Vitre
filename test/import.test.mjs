@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { importInto, replaceBlock, setNsisDefines, INSTALLER_BRANDING } from '../scripts/import.mjs';
+import { ENGINE } from '../scripts/engine-lib.mjs';
 
 const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
 
@@ -43,7 +44,7 @@ test('import copies UI, patches browser files and is idempotent', () => {
   assert.ok(xhtml.indexOf('boot.mjs') < xhtml.indexOf('</head>'));
   const prefs = readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8');
   assert.ok(prefs.startsWith('pref("a", 1);'));
-  assert.ok(prefs.includes('dom.ipc.processCount'));
+  assert.ok(prefs.includes(readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trim()));
   assert.equal(readFileSync(join(dir, 'browser/branding/vitre/configure.sh'), 'utf8').includes('Vitre'), true);
   assert.ok(existsSync(join(dir, 'browser/branding/vitre/default16.png')));
   assert.ok(!existsSync(join(dir, 'browser/branding/vitre/README.md')));
