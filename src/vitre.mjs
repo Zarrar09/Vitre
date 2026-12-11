@@ -15,9 +15,11 @@ import { SettingsPage } from './ui/settings-page.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
 import { Switcher } from './ui/switcher.mjs';
+import { Search } from './core/search.mjs';
+import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css'];
 
 export function loadStyles(doc = document, base = import.meta.url) {
   for (const path of STYLES) {
@@ -98,6 +100,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onDown: e => switcher.press(e.shiftKey),
     onRelease: () => switcher.commit(),
   });
+  // One search across tabs, bookmarks and history, issue #52.
+  vitre.search = new SearchLauncher({
+    search: new Search({ model, bookmarks: host.bookmarks ?? null, history: host.history ?? null }),
+    settings, motion, root,
+    actions: {
+      activate: id => host.tabs.activate(id),
+      open: (url, { background = false } = {}) => host.tabs.open({ url, background }),
+    },
+  });
+  hotkeys.register('search', 'hotkeys.search', { onDown: () => vitre.search.toggle() });
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
@@ -129,6 +141,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     removeDroplet();
     launcher.dispose();
     switcher.dispose();
+    vitre.search.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();

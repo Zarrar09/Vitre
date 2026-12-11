@@ -64,6 +64,16 @@ In **hold** mode (Settings, Tab launcher, Trigger), keep Alt held while you aim 
 
 The launcher can also be a **list** next to the pointer instead of a circle. When there are more tabs than fit, the list scrolls with the mouse wheel and follows the highlight, and small arrows show there is more above or below. The droplet animation, where tabs flow out of the cursor and merge back like water, can be slowed down or turned off.
 
+## Search
+
+Press **Mod+Shift+F** to search everything at once: your open tabs, your bookmarks and the pages in your history, in a large panel laid out like an app launcher. Open tabs show as soon as you type; bookmarks and history follow a moment later. A page shows up once: an open tab is not listed again as a bookmark or in history.
+
+- **Arrows** move the highlight; in the grid, Left and Right move between tiles. **Tab** and **Shift+Tab** move it too.
+- **Enter** switches to an open tab, or opens a bookmark or page in a new tab. **Shift+Enter**, **Ctrl+click** or a middle click opens it in the background.
+- **Escape**, a click outside or Mod+Shift+F again closes the panel.
+
+Under Search in settings, **Layout** switches between large tiles and a list. History is matched the same way as in Firefox's address bar: each word you type has to start a word in the page's title or address.
+
 ## Settings
 
 ![Vitre settings](images/settings.jpg)
@@ -90,6 +100,7 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Open Vitre settings | Mod+, |
 | Unload the current tab | Mod+Shift+U |
 | Switch to the last used tab | Ctrl+Tab |
+| Search tabs, bookmarks and history | Mod+Shift+F |
 
 **Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 

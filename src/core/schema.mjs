@@ -9,6 +9,7 @@ export const SECTIONS = [
   ['motion', 'Motion'],
   ['sidebar', 'Sidebar'],
   ['launcher', 'Tab launcher'],
+  ['search', 'Search'],
   ['tabs', 'Tabs'],
   ['memory', 'Memory'],
   ['hotkeys', 'Shortcuts'],
@@ -38,6 +39,8 @@ export const SCHEMA = {
   // Set by the section's own heading, so it is not on the settings page.
   'sidebar.bookmarksFolded': { type: 'boolean', default: false, hidden: true, label: 'Fold the bookmarks section' },
 
+  'search.layout': { type: 'enum', values: ['grid', 'list'], default: 'grid', label: 'Layout', help: 'Grid shows large tiles, like an app launcher.' },
+
   'launcher.layout': { type: 'enum', values: ['circle', 'list'], default: 'circle', label: 'Layout' },
   'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Trigger', help: 'Hold: release the shortcut to switch to the highlighted tab.' },
   'launcher.radius': { type: 'number', min: 90, max: 320, step: 5, default: 150, unit: 'px', label: 'Circle radius' },
@@ -56,6 +59,7 @@ export const SCHEMA = {
 
   // GNOME and KDE both keep Alt+Space for themselves (window menu, KRunner), so Linux gets another default.
   'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', defaults: { linux: 'Ctrl+Alt+Space' }, label: 'Open tab launcher' },
+  'hotkeys.search': { type: 'hotkey', default: 'Mod+Shift+F', label: 'Search tabs, bookmarks and history' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },

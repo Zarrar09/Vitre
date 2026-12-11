@@ -304,9 +304,41 @@ export class FirefoxBookmarks {
     return this.#tabs.open({ url: node.url, background, index, pinned });
   }
 
+  // Places' own matching, the same as for bookmarks in the address bar.
+  async search(query, limit = 20) {
+    const found = await this.#places.bookmarks.search(query);
+    return found.filter(r => r.url).slice(0, limit).map(r => this.#node(r));
+  }
+
   on(type, fn) { return this.#events.on(type, fn); }
 
   dispose() { this.#places.observers.removeListener(BOOKMARK_TOPICS, this.#listener); }
+}
+
+// Visited pages through Places' own matching, as the address bar finds them: each word of
+// the query must start a word of the title or URL. Read only, best first by frecency.
+export class FirefoxHistory {
+  #places; #ac;
+
+  constructor(PlacesUtils, Ci) {
+    this.#places = PlacesUtils;
+    this.#ac = Ci.mozIPlacesAutoComplete;
+  }
+
+  async search(query, limit = 20) {
+    if (!String(query ?? '').trim()) return [];
+    const db = await this.#places.promiseLargeCacheDBConnection();
+    const rows = await db.executeCached(`
+      SELECT h.url, h.title FROM moz_places h
+      WHERE h.hidden = 0 AND h.visit_count > 0 AND h.frecency <> 0
+        AND AUTOCOMPLETE_MATCH(:query, h.url, h.title, NULL, h.visit_count, h.typed, 0, NULL, :match, :behavior, NULL)
+      ORDER BY h.frecency DESC
+      LIMIT :limit`, { query, match: this.#ac.MATCH_BOUNDARY, behavior: this.#ac.BEHAVIOR_HISTORY, limit });
+    return rows.map(row => {
+      const url = row.getResultByName('url');
+      return { url, title: row.getResultByName('title') ?? '', icon: /^(https?|file|ftp):/.test(url) ? `page-icon:${url}` : '' };
+    });
+  }
 }
 
 export function createFirefoxHost(win) {
@@ -316,6 +348,7 @@ export function createFirefoxHost(win) {
   return {
     tabs,
     bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs) : undefined,
+    history: win.PlacesUtils ? new FirefoxHistory(win.PlacesUtils, win.Ci) : undefined,
     prefs,
     release: firefoxRelease(win, prefs),
     // The pref and bookmark observers live in services that outlive the window. Left in
