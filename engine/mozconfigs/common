@@ -22,3 +22,13 @@ mk_add_options AUTOCLOBBER=1
 
 # Telemetry reporting is off unless MOZ_TELEMETRY_REPORTING is set, which Vitre never does.
 unset MOZ_TELEMETRY_REPORTING
+
+# Google services need keys licensed to Vitre; Mozilla's keys are for Firefox only. Without
+# them Safe Browsing (phishing and malware protection) and Google location lookups stay off.
+# To turn them on, put each key in a file and point these variables at it before building.
+if [ -n "$VITRE_SAFEBROWSING_KEYFILE" ]; then
+  ac_add_options --with-google-safebrowsing-api-keyfile="$VITRE_SAFEBROWSING_KEYFILE"
+fi
+if [ -n "$VITRE_LOCATION_KEYFILE" ]; then
+  ac_add_options --with-google-location-service-api-keyfile="$VITRE_LOCATION_KEYFILE"
+fi

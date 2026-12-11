@@ -4,11 +4,11 @@
 //   npm run engine:fetch            fetch and extract
 //   npm run engine:fetch -- --force re-extract even if engine/src is current
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join, basename, relative } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawnSync } from 'node:child_process';
-import { CACHE, SRC, readPin, verifyFile, sha256File } from './engine-lib.mjs';
+import { CACHE, ENGINE, SRC, readPin, verifyFile, sha256File } from './engine-lib.mjs';
 
 const pin = readPin();
 const force = process.argv.includes('--force');
@@ -46,7 +46,9 @@ const staging = SRC + '.extracting';
 rmSync(staging, { recursive: true, force: true });
 mkdirSync(staging, { recursive: true });
 console.log('Extracting, this takes a few minutes');
-const tar = spawnSync('tar', ['-xf', archive, '-C', staging, '--strip-components=1'], { stdio: 'inherit' });
+// Relative paths: GNU tar, which Git for Windows puts first on the path, reads C:\... as a
+// remote host. Both archive and staging folder sit under engine/.
+const tar = spawnSync('tar', ['-xf', relative(ENGINE, archive), '-C', relative(ENGINE, staging), '--strip-components=1'], { cwd: ENGINE, stdio: 'inherit' });
 if (tar.status !== 0) throw new Error('tar failed');
 rmSync(SRC, { recursive: true, force: true });
 renameSync(staging, SRC);

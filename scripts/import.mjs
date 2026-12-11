@@ -25,6 +25,29 @@ export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, af
   return `${text.slice(0, at)}${after ? '\n' : ''}${wrapped}${after ? '' : '\n'}${text.slice(at)}`;
 }
 
+// Installer strings. The unofficial branding Vitre starts from calls the product "Mozilla
+// Developer Preview" by mozilla.org. Only these defines change; the rest of branding.nsi
+// (layout, colours) stays as Firefox has it, so new defines in a later ESR keep working.
+export const INSTALLER_BRANDING = {
+  BrandFullNameInternal: 'Vitre',
+  BrandFullName: 'Vitre',
+  CompanyName: 'Vitre',
+  URLInfoAbout: 'https://github.com/Zarrar09/Vitre',
+  HelpLink: 'https://github.com/Zarrar09/Vitre/issues',
+  URLManualDownload: 'https://github.com/Zarrar09/Vitre/releases',
+  URLSystemRequirements: 'https://github.com/Zarrar09/Vitre#readme',
+};
+
+// Sets the quoted value of each !define in an NSIS file. Throws when one is missing.
+export function setNsisDefines(text, values, file = 'branding.nsi') {
+  for (const [key, value] of Object.entries(values)) {
+    const re = new RegExp(`^(!define\\s+${key}\\s+)"[^"]*"`, 'm');
+    if (!re.test(text)) throw new Error(`${file} has no !define ${key}`);
+    text = text.replace(re, (_, head) => `${head}"${value}"`);
+  }
+  return text;
+}
+
 function escape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 function listFiles(dir, base = dir) {
@@ -64,6 +87,8 @@ export function importInto(engine, { log = console.log } = {}) {
   rmSync(brand, { recursive: true, force: true });
   cpSync(join(engine, 'browser', 'branding', 'unofficial'), brand, { recursive: true });
   cpSync(join(ENGINE, 'branding', 'vitre'), brand, { recursive: true, filter: src => !src.endsWith('README.md') });
+  const nsi = join(brand, 'branding.nsi');
+  writeFileSync(nsi, setNsisDefines(readFileSync(nsi, 'utf8'), INSTALLER_BRANDING, 'browser/branding/vitre/branding.nsi'));
   log('branding: browser/branding/vitre');
 
   // 5. mozconfigs.

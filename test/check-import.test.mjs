@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { importInto } from '../scripts/import.mjs';
+import { importInto, INSTALLER_BRANDING } from '../scripts/import.mjs';
 import { checkAnchors, checkResult } from '../scripts/check-import.mjs';
 
 function fakeEngine() {
@@ -13,11 +13,19 @@ function fakeEngine() {
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
+  w('browser/branding/unofficial/branding.nsi', Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "x"`).join('\n') + '\n');
   return dir;
 }
 
 test('a tree with the anchors passes before the import', () => {
   assert.deepEqual(checkAnchors(fakeEngine()), []);
+});
+
+test('a missing installer define is reported before the import', () => {
+  const dir = fakeEngine();
+  writeFileSync(join(dir, 'browser/branding/unofficial/branding.nsi'), '!define BrandFullName "x"\n');
+  const problems = checkAnchors(dir);
+  assert.ok(problems.some(p => p.includes('branding.nsi: no !define CompanyName')));
 });
 
 test('a moved anchor is reported with the file and the anchor', () => {
