@@ -14,6 +14,18 @@ Pinned tabs sit in a grid at the top. Other tabs are listed below them, most rec
 - Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
 
+### Bookmarks
+
+Below the tabs, the sidebar shows your bookmarks toolbar folder. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
+
+- **Click** a folder to open or close it. **Click** a bookmark to open it in a new tab; **Ctrl+click** or **middle click** opens it in the background.
+- **Drag a tab** onto the section to bookmark it. Drop it on a folder to put it inside, or between two bookmarks to put it there.
+- **Drag a bookmark** into the tab list to open it at that place, pinned if you drop it on the pinned tabs. Escape cancels the drag.
+- With the keyboard: **Up** and **Down** move between rows, **Right** opens a folder and **Left** closes it or goes to its parent, **Enter** opens the bookmark.
+- Click the **Bookmarks** heading to fold the section away. Under Sidebar in settings you can show the bookmarks menu or other bookmarks folder instead, or hide the section.
+
+Bookmarks cost no memory until you look at them: a folder's contents are read when you open it and let go when you close it, and nothing is read while the section is folded or hidden.
+
 ### Hiding to the notch
 
 By default the sidebar hides itself, leaving a small notch at the left edge. Bring it back by:
@@ -23,6 +35,17 @@ By default the sidebar hides itself, leaving a small notch at the left edge. Bri
 - clicking the notch or pressing its shortcut.
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
+
+## The address bar
+
+There is no toolbar either: the page starts at the top of the window. Only your profile, extensions and the menu stay at the top right as small glass buttons, next to the window buttons. On Windows, drag the window by the gap at the left of the window buttons.
+
+The address bar comes in over the top of the page when you want it:
+
+- press **Ctrl+L**, **Alt+D** or **F6** (Cmd+L on macOS),
+- rest the pointer on the top edge of the window, or click it.
+
+Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. To keep a toolbar that is always visible instead, set **Address bar** to Always under Layout in settings.
 
 ## The tab launcher
 
@@ -66,6 +89,9 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Show or hide the sidebar | Mod+B |
 | Open Vitre settings | Mod+, |
 | Unload the current tab | Mod+Shift+U |
+| Switch to the last used tab | Ctrl+Tab |
+
+**Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 
 Inside the launcher:
 
@@ -94,3 +120,9 @@ Inside the sidebar, with a tab focused:
 ## Memory
 
 Vitre unloads tabs you are not using after 20 minutes, and keeps at most 10 tabs loaded, least recently used first. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+
+## New releases
+
+Vitre builds have Firefox's own updater turned off, because Mozilla's update servers only serve Firefox. Instead, once a day Vitre asks GitHub for its latest release. When a newer one is out, a small notice appears in the bottom right corner with a link to the release page. **Later** hides the notice until the next release.
+
+The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under Updates. With it off, Vitre makes no request at all.

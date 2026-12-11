@@ -5,11 +5,14 @@ export const SCHEMA_VERSION = 1;
 
 export const SECTIONS = [
   ['appearance', 'Appearance'],
+  ['layout', 'Layout'],
   ['motion', 'Motion'],
   ['sidebar', 'Sidebar'],
   ['launcher', 'Tab launcher'],
+  ['tabs', 'Tabs'],
   ['memory', 'Memory'],
   ['hotkeys', 'Shortcuts'],
+  ['updates', 'Updates'],
 ];
 
 export const SCHEMA = {
@@ -20,6 +23,8 @@ export const SCHEMA = {
   'appearance.radius': { type: 'number', min: 0, max: 32, step: 1, default: 16, unit: 'px', label: 'Corner radius' },
   'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'system', label: 'Transparency', help: 'Reduced uses solid surfaces with no blur.' },
 
+  'layout.addressBar': { type: 'enum', values: ['auto hide', 'always'], default: 'auto hide', label: 'Address bar', help: 'Auto hide keeps the page full height until Ctrl+L, Alt+D, F6 or the top edge brings the bar in.' },
+
   'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations', help: 'The system reduced motion setting is always respected.' },
   'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },
 
@@ -28,6 +33,10 @@ export const SCHEMA = {
   'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at screen edge', help: 'Push the pointer against the left edge to show the sidebar.' },
   'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 264, unit: 'px', label: 'Width' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
+  'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Show bookmarks', help: 'A bookmarks section below the tabs.' },
+  'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Bookmarks folder', help: 'Which bookmarks folder the section shows.' },
+  // Set by the section's own heading, so it is not on the settings page.
+  'sidebar.bookmarksFolded': { type: 'boolean', default: false, hidden: true, label: 'Fold the bookmarks section' },
 
   'launcher.layout': { type: 'enum', values: ['circle', 'list'], default: 'circle', label: 'Layout' },
   'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Trigger', help: 'Hold: release the shortcut to switch to the highlighted tab.' },
@@ -36,6 +45,9 @@ export const SCHEMA = {
   'launcher.maxItems': { type: 'number', min: 4, max: 40, step: 1, default: 24, label: 'Most tabs shown' },
   'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
   'launcher.dropletSpeed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Droplet speed' },
+
+  'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent: hold Ctrl and press Tab to step through tabs, most recently used first. Firefox: leave Ctrl+Tab to Firefox.' },
+  'hotkeys.switchTabs': { type: 'hotkey', default: 'Ctrl+Tab', label: 'Switch to recent tab', help: 'Hold the modifier and press again to step on. Add Shift to go back.' },
 
   'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs' },
   'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'Unload after' },
@@ -47,6 +59,8 @@ export const SCHEMA = {
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },
+
+  'updates.check': { type: 'boolean', default: true, label: 'Tell me about new releases', help: 'Once a day Vitre asks GitHub for the latest release. When this is off, Vitre makes no request.' },
 };
 
 export const MIGRATIONS = [];

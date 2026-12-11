@@ -265,6 +265,68 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.after === v.size && v.left === 0, `${v.after} tabs after closing, expected ${v.size}`]);
     }
 
+    // Real key presses, so Firefox's own Ctrl+Tab handling would show up as well. The strip
+    // order is first, a, b and the recently used order first, b, a: Firefox's next tab is a,
+    // Vitre's is b.
+    await client.run(PRELUDE + `
+      const g = win.gBrowser;
+      const sys = Services.scriptSecurityManager.getSystemPrincipal();
+      const first = g.selectedTab;
+      const a = g.addTab('about:blank', { triggeringPrincipal: sys });
+      const b = g.addTab('about:blank', { triggeringPrincipal: sys });
+      g.selectedTab = b; await sleep(150);
+      g.selectedTab = first; await sleep(300);
+      win.__vitreCtrlTab = { first, a, b };
+      win.focus();`).catch(() => {});
+    await client.send('WebDriver:PerformActions', { actions: [{ type: 'key', id: 'keyboard', actions: [
+      { type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }, { type: 'keyUp', value: '\uE009' },
+    ] }] }).then(() => client.send('WebDriver:ReleaseActions')).catch(() => {});
+    await check('Ctrl+Tab switches to the last used tab', `
+      const { first, a, b } = win.__vitreCtrlTab;
+      delete win.__vitreCtrlTab;
+      await sleep(300);
+      const active = win.gBrowser.selectedTab;
+      const result = active === b ? 'last used' : active === a ? 'next in the strip' : active === first ? 'same' : 'other';
+      win.gBrowser.selectedTab = first;
+      for (const t of [a, b]) win.gBrowser.removeTab(t, { animate: false });
+      return { result };`,
+    v => [v.result === 'last used', `switched to the ${v.result} tab`]);
+
+    // The address bar is hidden until Ctrl+L, and Escape sends it away again.
+    const keys = list => client.send('WebDriver:PerformActions', { actions: [{ type: 'key', id: 'keyboard', actions: list }] })
+      .then(() => client.send('WebDriver:ReleaseActions')).catch(() => {});
+    const urlbarState = `
+      const root = doc.documentElement;
+      return { mode: root.dataset.vtAddressbar ?? null, shown: root.dataset.vtUrlbar === 'shown',
+        focused: doc.activeElement?.id === 'urlbar-input', top: Math.round(win.gBrowser.selectedBrowser.getBoundingClientRect().top),
+        opacity: win.getComputedStyle(doc.getElementById('urlbar')).opacity };`;
+    await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: 'l' }, { type: 'keyUp', value: 'l' }, { type: 'keyUp', value: '\uE009' }]);
+    const barIn = await check('Ctrl+L brings the address bar in', `await sleep(400);${urlbarState}`,
+      v => [v.mode === 'auto' && v.shown && v.focused && v.opacity === '1', `mode ${v.mode}, shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}`]);
+    await shot('address-bar');
+    if (barIn) {
+      for (let i = 0; i < 2; i++) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+      await check('Escape sends it away and the page starts at the top', `await sleep(400);${urlbarState}`,
+        v => [!v.shown && !v.focused && v.opacity === '0' && v.top === 0, `shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}, page top ${v.top}px`]);
+    }
+
+    // The sidebar's bookmarks section reads Firefox's own bookmarks and follows changes.
+    await check('Bookmarks section follows Firefox bookmarks', `
+      const b = PlacesUtils.bookmarks;
+      const folder = await b.insert({ parentGuid: b.toolbarGuid, type: b.TYPE_FOLDER, title: 'Vitre smoke folder' });
+      await b.insert({ parentGuid: folder.guid, url: 'https://example.org/', title: 'Vitre smoke bookmark' });
+      const section = win.vitre.sidebar.bookmarks;
+      const row = title => [...section.treeEl.querySelectorAll('.vt-bm-row')].find(el => el.textContent === title);
+      for (let i = 0; i < 40 && !row('Vitre smoke folder'); i++) await sleep(100);
+      row('Vitre smoke folder')?.click();
+      for (let i = 0; i < 40 && !row('Vitre smoke bookmark'); i++) await sleep(100);
+      const result = { shown: !section.el.hidden, folder: !!row('Vitre smoke folder'), opened: !!row('Vitre smoke bookmark') };
+      await b.remove(folder.guid);
+      for (let i = 0; i < 40 && row('Vitre smoke folder'); i++) await sleep(100);
+      result.removed = !row('Vitre smoke folder');
+      return result;`,
+      v => [v.shown && v.folder && v.opened && v.removed, `shown ${v.shown}, folder row ${v.folder}, opened ${v.opened}, gone after removal ${v.removed}`]);
+
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
       await until(() => vitre.launcher.ready, 3000);
@@ -294,6 +356,26 @@ user_pref("browser.dom.window.dump.enabled", true);
         const el = vitre.settingsPage.element;
         return { open: vitre.settingsPage.isOpen, hidden: !el || el.hidden };`,
       v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
+    }
+
+    // The release check itself is off in test profiles, so the notice is shown directly.
+    const noticeShown = await check('Release notice shows', `
+      vitre.notice.show({ version: '999.0.0', url: 'https://github.com/Zarrar09/Vitre/releases/tag/v999.0.0' });
+      await sleep(100);
+      const el = vitre.notice.el;
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.right - 12, r.top + r.height / 2);
+      return { shown: vitre.notice.isOpen && r.width > 0, text: el.textContent, hit: !!hit && el.contains(hit),
+        inside: r.right <= innerWidth && r.bottom <= innerHeight };`,
+    v => [v.shown && v.hit && v.inside && v.text.includes('999.0.0'), `visible ${v.shown}, clickable ${v.hit}, in window ${v.inside}, "${v.text}"`]);
+    await shot('release-notice');
+    if (noticeShown) {
+      await check('Release notice Later hides it for that release', `
+        vitre.notice.close.click();
+        const dismissed = vitre.host.prefs.get('state.updateDismissed');
+        vitre.host.prefs.set('state.updateDismissed', undefined);
+        return { hidden: !vitre.notice.isOpen, dismissed };`,
+      v => [v.hidden && v.dismissed === '999.0.0', `hidden ${v.hidden}, remembered ${v.dismissed}`]);
     }
     await shot('end');
   }

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Vitre mark: a glass pane with the sidebar on its left. Every icon size is rendered from
+       this file by scripts/render-branding.mjs. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8cff"/>
+      <stop offset="0.55" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="pane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.50"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="60" fill="url(#bg)"/>
+  <path d="M68 8H188A60 60 0 0 1 248 68V92C176 118 88 112 8 140V68A60 60 0 0 1 68 8Z" fill="url(#shine)"/>
+  <rect x="46" y="54" width="46" height="148" rx="18" fill="#ffffff" fill-opacity="0.92"/>
+  <rect x="106" y="54" width="104" height="148" rx="22" fill="url(#pane)" stroke="#ffffff" stroke-opacity="0.7" stroke-width="5"/>
+</svg>

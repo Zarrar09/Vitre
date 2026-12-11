@@ -17,6 +17,8 @@ function fakeEngine() {
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/default16.png', 'png');
   w('browser/branding/unofficial/branding.nsi', NSI);
+  w('toolkit/mozapps/installer/windows/nsis/setup.ico', 'generic icon');
+  w('other-licenses/7zstub/firefox/7zSD.Win32.sfx', 'stub');
   return dir;
 }
 

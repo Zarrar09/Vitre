@@ -54,6 +54,8 @@ export const QUIET_PREFS = [
   'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.shell.checkDefaultBrowser", false);',
   'user_pref("browser.tabs.warnOnClose", false);',
+  // No release check from test and benchmark profiles.
+  'user_pref("vitre.updates.check", "false");',
 ].join('\n');
 
 // Arguments that keep the launched process alive for as long as the browser runs. On

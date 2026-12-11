@@ -12,8 +12,12 @@ import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
+import { UpdateChecker } from './core/updates.mjs';
+import { UpdateNotice } from './ui/update-notice.mjs';
+import { Switcher } from './ui/switcher.mjs';
+import { AddressBar } from './ui/addressbar.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css'];
 
 export function loadStyles(doc = document, base = import.meta.url) {
   for (const path of STYLES) {
@@ -31,7 +35,8 @@ export function loadStyles(doc = document, base = import.meta.url) {
 // content: element that holds web content, offset when the sidebar is docked.
 // themeTargets: extra elements that should carry the theme variables, such as the
 // Firefox document element so the address bar can use the same glass tokens.
-export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [] }) {
+// addressBar: the host's address bar parts, see src/ui/addressbar.mjs. Optional.
+export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [], addressBar = null }) {
   if (styles) loadStyles(root.ownerDocument);
   root.classList.add('vitre');
 
@@ -63,7 +68,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const vitre = { host, root, content, settings, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
-  const sidebar = new Sidebar({ model, settings, motion, actions: {
+  const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, actions: {
     openLauncher: () => vitre.launcher.open(),
     openSettings: () => vitre.settingsPage.open(),
     ...actions,
@@ -84,19 +89,46 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
+  // Ctrl+Tab in recently used order. Off in Firefox order, so the key falls through to Firefox.
+  const switcher = new Switcher({ model, settings, motion, root });
+  vitre.switcher = switcher;
+  hotkeys.register('switchTabs', 'hotkeys.switchTabs', {
+    hold: true,
+    when: () => switcher.enabled,
+    onDown: e => switcher.press(e.shiftKey),
+    onRelease: () => switcher.commit(),
+  });
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
   vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root, files: host.files ?? null });
   vitre.openSettings = () => vitre.settingsPage.open();
 
+  vitre.updates = new UpdateChecker({
+    settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
+    onFound: release => vitre.notice.show(release),
+    onClear: () => vitre.notice.hide(),
+  });
+  vitre.notice = new UpdateNotice({
+    root,
+    openRelease: url => host.tabs.open({ url }),
+    onDismiss: version => vitre.updates.dismiss(version),
+  });
+  vitre.updates.start();
+
+  vitre.addressBar = addressBar ? new AddressBar({ settings, root, ...addressBar }) : null;
+
   vitre.dispose = () => {
     for (const u of unsubs) u();
+    vitre.addressBar?.dispose();
+    vitre.updates.dispose();
+    vitre.notice.dispose();
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
     removeDroplet();
     launcher.dispose();
+    switcher.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();

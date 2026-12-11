@@ -9,6 +9,12 @@ Firefox needs a full branding folder (icons, installer art, manifests). Instead 
 | `locales/en-US/brand.properties` | Older string bundle form of the same names |
 | `pref/firefox-branding.js` | Branding prefs such as the default home page |
 
-## Icons
+## Icons and images
 
-Until Vitre has its own artwork the unofficial Firefox icons are used. Place replacements here with the same file names as `browser/branding/unofficial` (for example `default16.png` to `default256.png`, `firefox.ico`, `firefox.icns`) and the import step will copy them over.
+Every image here is rendered from the SVG mark in `engine/branding/art` (`vitre.svg`, and `vitre-private.svg` for private browsing) by:
+
+```
+node scripts/render-branding.mjs --firefox <Firefox or Vitre folder>
+```
+
+It writes the app and window icons (`firefox.ico`, `default16.png` to `default256.png` and the rest), the Start menu tiles, the about dialog logo and wordmark, and the installer icon and images (`setup.ico`, `wizHeader.bmp`, `wizWatermark.bmp`). The import puts `setup.ico` where the installer wizard reads it, and the installer step puts it on a copy of the self extracting stub, whose own icon is Firefox's. The rendered files are committed, so a build never needs the script; rerun it after changing the art. File names follow `browser/branding/unofficial`, so anything not rendered here (macOS art for now) still comes from there.

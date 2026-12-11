@@ -1,0 +1,116 @@
+// Collects a Windows release from the local build: the installer and the portable zip under
+// release names, with SHA256SUMS, in dist/release/v<version>. The version is read from the
+// build itself, so the files can never be named after a version that was not built.
+//
+//   npm run release                  collect, hash and report signatures
+//   npm run release -- --publish     also open a draft GitHub release with tag v<version>
+//
+// A draft is invisible to users and to the release notice until it is published on GitHub.
+// docs/releasing.md has the whole checklist.
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { spawnSync } from 'node:child_process';
+import { ROOT, SRC } from './engine-lib.mjs';
+import { signatureStatus } from './sign.mjs';
+import { parseVersion } from '../src/core/updates.mjs';
+
+// "153.9.0", or "153.9.0-1" when the build's vitre.revision default pref is above 0.
+export function builtVersion(applicationIni, builtPrefs) {
+  const version = /^Version=(.+)$/m.exec(applicationIni)?.[1]?.trim();
+  if (!version) throw new Error('application.ini has no Version line');
+  const revision = Number(/^pref\("vitre\.revision",\s*"(\d+)"\);/m.exec(builtPrefs)?.[1] ?? 0);
+  const full = revision > 0 ? `${version}-${revision}` : version;
+  if (!parseVersion(full)) throw new Error(`Not a release version: ${full}`);
+  return full;
+}
+
+export function releaseNames(version) {
+  return { installer: `Vitre-${version}-win64-setup.exe`, zip: `Vitre-${version}-win64.zip` };
+}
+
+// The format sha256sum -c reads: hash, two spaces, name.
+export function sha256sums(entries) {
+  return entries.map(({ name, hash }) => `${hash}  ${name}\n`).join('');
+}
+
+export function hashFile(path) {
+  return new Promise((done, fail) => {
+    const h = createHash('sha256');
+    createReadStream(path).on('data', d => h.update(d)).on('error', fail).on('end', () => done(h.digest('hex')));
+  });
+}
+
+// The installer and zip the build made, for this version of the engine.
+export function buildOutputs(dist, engineVersion) {
+  const zips = readdirSync(dist).filter(f => f.startsWith(`vitre-${engineVersion}.`) && /\.win64\.zip$/.test(f));
+  const sea = join(dist, 'install', 'sea');
+  const installers = existsSync(sea) ? readdirSync(sea).filter(f => f.startsWith(`vitre-${engineVersion}.`) && f.endsWith('.installer.exe')) : [];
+  if (zips.length !== 1) throw new Error(`Expected one vitre-${engineVersion} zip in ${dist}, found ${zips.length}. Run npm run engine:build.`);
+  if (installers.length !== 1) throw new Error(`Expected one vitre-${engineVersion} installer in ${sea}, found ${installers.length}. Run npm run engine:build.`);
+  return { zip: join(dist, zips[0]), installer: join(sea, installers[0]) };
+}
+
+export function publishArgs(version, files, notesFile, target) {
+  return ['release', 'create', `v${version}`, ...files, '--draft', '--title', `Vitre ${version}`, '--notes-file', notesFile, '--target', target];
+}
+
+function git(...args) {
+  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false } } });
+  const dist = join(SRC, 'obj-vitre', 'dist');
+  const ini = join(dist, 'bin', 'application.ini');
+  if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build first.`);
+  const iniText = readFileSync(ini, 'utf8');
+  const version = builtVersion(iniText, readFileSync(join(dist, 'bin', 'browser', 'defaults', 'preferences', 'firefox.js'), 'utf8'));
+  const engineVersion = /^Version=(.+)$/m.exec(iniText)[1].trim();
+  const outputs = buildOutputs(dist, engineVersion);
+  const names = releaseNames(version);
+
+  const out = join(ROOT, 'dist', 'release', `v${version}`);
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const files = [[outputs.installer, names.installer], [outputs.zip, names.zip]].map(([from, name]) => {
+    copyFileSync(from, join(out, name));
+    return join(out, name);
+  });
+  const entries = [];
+  for (const f of files) entries.push({ name: basename(f), hash: await hashFile(f) });
+  writeFileSync(join(out, 'SHA256SUMS'), sha256sums(entries));
+
+  console.log(`Vitre ${version} (Firefox ESR ${engineVersion}) in ${out}`);
+  for (const e of entries) console.log(`  ${e.name}  sha256 ${e.hash}`);
+  const status = process.platform === 'win32' ? signatureStatus([files[0]])[files[0]] : 'unknown';
+  if (status === 'Valid') console.log('  the installer is signed and Windows trusts the signature');
+  else if (status === 'NotSigned') console.log('  the installer is NOT signed: Windows will warn about an unknown publisher');
+  else console.log(`  installer signature: ${status} (a test certificate shows as UnknownError)`);
+
+  if (!values.publish) return;
+  if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('The working tree has changes. Commit them before publishing.');
+  const head = git('rev-parse', 'HEAD');
+  git('fetch', '-q', 'origin', 'main');
+  if (spawnSync('git', ['merge-base', '--is-ancestor', head, 'origin/main'], { cwd: ROOT }).status !== 0) {
+    throw new Error('HEAD is not on origin/main. Releases are built from main.');
+  }
+  const notes = join(out, 'NOTES.md');
+  writeFileSync(notes, [
+    `Vitre ${version}, on Firefox ESR ${engineVersion}.`, '',
+    'Download the installer, or the zip to run Vitre without installing it.', '',
+    status === 'Valid' ? 'The installer is signed.' : 'This build is not signed yet, so Windows warns about an unknown publisher.', '',
+    '```', sha256sums(entries).trimEnd(), '```', '',
+  ].join('\n'));
+  const r = spawnSync('gh', publishArgs(version, [...files, join(out, 'SHA256SUMS')], notes, head), { cwd: ROOT, stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('gh release create failed');
+  console.log('Draft release created. Review it on GitHub and publish it there.');
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  main().catch(e => { console.error(e.message); process.exit(1); });
+}

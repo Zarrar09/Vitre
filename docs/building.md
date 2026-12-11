@@ -54,11 +54,11 @@ It runs these steps in order and stops at the first one that fails:
 | `bootstrap` | `mach bootstrap` downloads the compilers, Rust and the Windows SDK into `~/.mozbuild` (once per machine) |
 | `build` | `mach build` with `vitre-mozconfigs/<platform>` |
 | `package` | `mach package`: a zip on Windows, a tarball on Linux, in `engine/src/obj-vitre/dist` |
-| `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea` |
+| `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea`, from a copy of Mozilla's self extracting stub with Vitre's icon |
 
 `--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
 
-The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
+The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The program icons are the exception: mach does not see a changed icon, so the build step deletes the resource files that hold them whenever the branding is newer. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
 
 Check a build with the smoke test. `--built` installs nothing, because the UI and prefs are part of the build, and adds a check that the build carries Vitre's name, prefs, boot script and profile folder:
 
@@ -83,7 +83,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 ### Release builds in CI
 
-`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up.
+`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up. [releasing.md](releasing.md) has the release checklist and the signing setup.
 
 ## Moving to a new ESR
 

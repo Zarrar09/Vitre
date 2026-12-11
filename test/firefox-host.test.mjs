@@ -1,7 +1,8 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
 
@@ -27,9 +28,10 @@ function fakeGBrowser() {
     addTabsProgressListener(l) { this.progress = l; },
     removeTabsProgressListener() { this.progress = null; },
     getTabForBrowser(b) { return this.tabs.find(t => t.linkedBrowser === b); },
-    addTrustedTab(url, { index } = {}) {
+    // Firefox's own option names: anything else is ignored there, so it is ignored here too.
+    addTrustedTab(url, { tabIndex } = {}) {
       const tab = new FakeTab(url);
-      this.tabs.splice(index ?? this.tabs.length, 0, tab);
+      this.tabs.splice(tabIndex ?? this.tabs.length, 0, tab);
       fire('TabOpen', tab);
       return tab;
     },
@@ -74,6 +76,16 @@ test('tabs map onto gBrowser and emit host events', () => {
   tabs.close(a);
   assert.equal(model.size, 1);
   assert.equal(tabs.get(a), null);
+  tabs.dispose();
+});
+
+test('a tab opens at the asked position', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const a = tabs.open({ url: 'https://a.example/' });
+  const b = tabs.open({ url: 'https://b.example/' });
+  const c = tabs.open({ url: 'https://c.example/', index: 0, background: true });
+  assert.deepEqual(tabs.list().map(t => t.id), [c, a, b]);
   tabs.dispose();
 });
 
@@ -180,4 +192,23 @@ test('prefs store JSON under vitre.* and notify', () => {
   assert.equal(p.get('launcher.radius', 'dflt'), 'dflt');
   assert.deepEqual(seen, [180, undefined]);
   p.dispose();
+});
+
+test('the release source names this build and asks GitHub without credentials', async () => {
+  const requests = [];
+  const win = {
+    Services: { appinfo: { version: '153.9.0' } },
+    fetch: async (url, options) => { requests.push({ url, options }); return { ok: url === RELEASES_API, json: async () => ({ tag_name: 'v154.0.0' }) }; },
+  };
+  const prefs = rev => ({ get: (k, f) => (k === 'revision' ? rev : f) });
+  assert.equal(firefoxRelease(win, prefs(undefined)).version, '153.9.0');
+  assert.equal(firefoxRelease(win, prefs(2)).version, '153.9.0-2');
+  assert.equal(firefoxRelease(win, prefs('junk')).version, '153.9.0');
+  assert.equal(firefoxRelease(win, prefs(-1)).version, '153.9.0');
+  const source = firefoxRelease(win, prefs(0));
+  assert.deepEqual(await source.latest(), { tag_name: 'v154.0.0' });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.credentials, 'omit');
+  win.fetch = async () => ({ ok: false, status: 404 });
+  assert.equal(await source.latest(), null);
 });

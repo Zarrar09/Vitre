@@ -38,15 +38,35 @@ function boot() {
   hideTabStrip();
   new win.MutationObserver(hideTabStrip).observe(toolbox, { attributes: true, attributeFilter: ['tabs-hidden'] });
 
+  // Firefox's own urlbar, hidden until Ctrl+L, Alt+D, F6 or the top edge (issue #46).
+  // Firefox already focuses it on those keys; the site info and permission panels count as
+  // still using the bar while they are open.
+  const urlbar = doc.getElementById('urlbar');
+  const addressBar = {
+    target: doc.documentElement,
+    bar: urlbar,
+    input: doc.getElementById('urlbar-input'),
+    popupOpen: () => urlbar.hasAttribute('open'),
+    busy: () => [...doc.querySelectorAll('panel, menupopup')].some(p => p.state === 'open' && p.anchorNode && urlbar.contains(p.anchorNode)),
+    leave: () => win.gBrowser.selectedBrowser.focus(),
+  };
+
   win.vitre = mount({
     host,
     root,
     content,
     themeTargets: [doc.documentElement],
+    addressBar,
     actions: {
       newTab: ({ background = false } = {}) => (background ? host.tabs.open({ background: true }) : win.BrowserCommands?.openTab?.() ?? host.tabs.open({})),
     },
   });
+  doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
+  win.addEventListener('unload', () => {
+    win.vitre?.dispose();
+    host.dispose();
+    win.vitre = null;
+  }, { once: true });
   doc.documentElement.setAttribute('vitre', 'true');
 }
 
