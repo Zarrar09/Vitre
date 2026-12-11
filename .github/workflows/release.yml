@@ -1,14 +1,19 @@
 name: Release
 
-# Builds Vitre from the pinned Firefox ESR source on each platform when a v* tag is pushed,
-# or by hand. A Firefox build needs about 40 GB of disk and two to three hours, so larger
-# runners are expected; set the runner labels in the matrix below to match your plan.
-# Signing is left to the maintainer: add the secrets and a signing step before publishing.
+# Builds Vitre from the pinned Firefox ESR source in CI. Started by hand only.
+#
+# A Firefox build needs about 40 GB of disk and several hours on 4 cores. The standard
+# runners of a private repository have 2 cores and a 6 hour limit, which is not enough, so
+# release builds currently run locally with `npm run engine:build` (see docs/building.md).
+# Use this workflow with larger runners or once the repository is public; set the runner
+# labels in the matrix to match. Signing is left to the maintainer.
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish as a draft, such as v0.1.0. Leave empty to only build.
+        required: false
 
 permissions:
   contents: write
@@ -26,8 +31,6 @@ jobs:
             runner: ubuntu-latest
           - target: windows
             runner: windows-latest
-          - target: macos
-            runner: macos-latest
     defaults:
       run:
         shell: bash
@@ -80,7 +83,7 @@ jobs:
   publish:
     name: Publish release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -89,4 +92,4 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/*/* --repo "${{ github.repository }}" --title "Vitre ${{ github.ref_name }}" --generate-notes --draft
+        run: gh release create "${{ inputs.tag }}" dist/*/* --repo "${{ github.repository }}" --title "Vitre ${{ inputs.tag }}" --target "${{ github.sha }}" --generate-notes --draft

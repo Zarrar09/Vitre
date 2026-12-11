@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { ROOT, ENGINE } from './engine-lib.mjs';
 
 // On macOS the folder is Firefox.app/Contents/Resources and the binary lives in MacOS.
+// A Vitre build names its binary vitre.
 export function firefoxBinary(dir) {
-  return ['firefox.exe', 'firefox', '../MacOS/firefox'].map(f => join(dir, f)).find(existsSync) ?? null;
+  return ['firefox.exe', 'firefox', '../MacOS/firefox', 'vitre.exe', 'vitre'].map(f => join(dir, f)).find(existsSync) ?? null;
 }
 
 // Writes config.js and its pref file into the Firefox folder. The loader does nothing for a

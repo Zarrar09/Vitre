@@ -14,13 +14,13 @@ import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
 const BEGIN = '# vitre-begin';
 const END = '# vitre-end';
 
-export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, after = true } = {}) {
+export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, after = true, file } = {}) {
   const wrapped = `${begin}\n${block}\n${end}`;
   const re = new RegExp(`${escape(begin)}[\\s\\S]*?${escape(end)}`);
   if (re.test(text)) return text.replace(re, wrapped);
   if (!anchor) return `${text.replace(/\n*$/, '\n')}${wrapped}\n`;
   const i = text.indexOf(anchor);
-  if (i === -1) throw new Error(`Anchor not found: ${anchor}`);
+  if (i === -1) throw new Error(`Anchor not found${file ? ` in ${file}` : ''}: ${anchor}`);
   const at = after ? i + anchor.length : i;
   return `${text.slice(0, at)}${after ? '\n' : ''}${wrapped}${after ? '' : '\n'}${text.slice(at)}`;
 }
@@ -44,13 +44,13 @@ export function importInto(engine, { log = console.log } = {}) {
   const files = listFiles(dest);
   const jarPath = join(engine, 'browser', 'base', 'jar.mn');
   const entries = files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`).join('\n');
-  writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:' }));
+  writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:', file: 'browser/base/jar.mn' }));
   log(`ui: ${files.length} files into browser/base/content/vitre`);
 
   // 2. Load the boot module from browser.xhtml.
   const xhtml = join(engine, 'browser', 'base', 'content', 'browser.xhtml');
   const tag = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
-  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), tag, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false }));
+  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), tag, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
   log('ui: boot module added to browser.xhtml');
 
   // 3. Default prefs appended to firefox.js.

@@ -22,7 +22,8 @@ test('replaceBlock inserts once and replaces on rerun', () => {
   const b = replaceBlock(a, 'two', { anchor: 'anchor' });
   assert.equal(b.match(/vitre-begin/g).length, 1);
   assert.ok(b.includes('two') && !b.includes('one'));
-  assert.throws(() => replaceBlock('x', 'y', { anchor: 'missing' }), /Anchor not found/);
+  assert.throws(() => replaceBlock('x', 'y', { anchor: 'missing' }), /Anchor not found: missing/);
+  assert.throws(() => replaceBlock('x', 'y', { anchor: 'missing', file: 'a/b.mn' }), /Anchor not found in a\/b\.mn: missing/);
 });
 
 test('import copies UI, patches browser files and is idempotent', () => {

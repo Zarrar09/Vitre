@@ -1,6 +1,7 @@
 // Boots Vitre inside a stock Firefox ESR and checks that it works, over Marionette.
 //
 //   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829]
+//   node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
 //
 // <dir> is the same Firefox folder that npm run firefox:dev takes; scripts/fetch-firefox.mjs
 // prints one. The script makes a throwaway profile, installs the dev loader and the UI,
@@ -9,6 +10,9 @@
 // results, the browser's errors and Firefox's output there. The Firefox it started is
 // stopped by process id and the profile removed, whatever happens. Exits non-zero when a
 // check fails. Use a port no other Firefox is using: it refuses to start if one answers.
+//
+// With --built, <dir> holds a Vitre build instead. The UI and prefs are part of the build,
+// so nothing is installed, and an extra check makes sure the build carries Vitre branding.
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -153,9 +157,11 @@ process.once('SIGINT', () => { cleanup().finally(() => process.exit(130)); });
 
 async function main() {
   if (opts.shots) mkdirSync(opts.shots, { recursive: true });
-  installLoader(opts.firefox);
-  installUi(profile);
-  writeFileSync(join(profile, 'user.js'), `${vitreUserPrefs()}
+  if (!opts.built) {
+    installLoader(opts.firefox);
+    installUi(profile);
+  }
+  writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
 ${QUIET_PREFS}
 user_pref("marionette.port", ${opts.port});
 user_pref("app.update.auto", false);
@@ -198,6 +204,20 @@ user_pref("browser.dom.window.dump.enabled", true);
     `Firefox ${v.version} on ${v.os}, window.vitre ${v.vitre ? 'set' : 'missing'}, vitre="${v.attr}"${v.missing.length ? `, missing ${v.missing.join(', ')}` : ''}`],
   90000);
   await shot('mounted');
+
+  if (opts.built) {
+    await check('Built as Vitre', `
+      const brand = new Localization(['branding/brand.ftl'], true);
+      return {
+        name: Services.appinfo.name,
+        vendor: Services.appinfo.vendor,
+        brand: brand.formatValueSync('brand-short-name'),
+        prefs: Services.prefs.getDefaultBranch('').getBoolPref('toolkit.legacyUserProfileCustomizations.stylesheets', false),
+        boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"]'),
+      };`,
+    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot,
+      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, boot script ${v.boot ? 'in browser.xhtml' : 'missing'}`]);
+  }
 
   if (mounted) {
     await check('Tab strip hidden', `
