@@ -5,7 +5,7 @@
 //   npm run engine:import -- --engine <dir>  any Firefox source tree
 //
 // Then build:  MOZCONFIG=vitre-mozconfigs/<windows|macos|linux> ./mach build
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -39,6 +39,10 @@ export const INSTALLER_BRANDING = {
 };
 
 // Sets the quoted value of each !define in an NSIS file. Throws when one is missing.
+// The icon of the installer wizard. NSIS takes it from the toolkit, not from the branding,
+// and the toolkit's is a generic Mozilla one.
+export const NSIS_SETUP_ICON = 'toolkit/mozapps/installer/windows/nsis/setup.ico';
+
 export function setNsisDefines(text, values, file = 'branding.nsi') {
   for (const [key, value] of Object.entries(values)) {
     const re = new RegExp(`^(!define\\s+${key}\\s+)"[^"]*"`, 'm');
@@ -89,7 +93,9 @@ export function importInto(engine, { log = console.log } = {}) {
   cpSync(join(ENGINE, 'branding', 'vitre'), brand, { recursive: true, filter: src => !src.endsWith('README.md') });
   const nsi = join(brand, 'branding.nsi');
   writeFileSync(nsi, setNsisDefines(readFileSync(nsi, 'utf8'), INSTALLER_BRANDING, 'browser/branding/vitre/branding.nsi'));
-  log('branding: browser/branding/vitre');
+  mkdirSync(join(engine, NSIS_SETUP_ICON, '..'), { recursive: true });
+  copyFileSync(join(ENGINE, 'branding', 'vitre', 'setup.ico'), join(engine, NSIS_SETUP_ICON));
+  log('branding: browser/branding/vitre, installer icon');
 
   // 5. mozconfigs.
   cpSync(join(ENGINE, 'mozconfigs'), join(engine, 'vitre-mozconfigs'), { recursive: true });

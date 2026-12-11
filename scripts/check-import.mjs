@@ -9,7 +9,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
-import { INSTALLER_BRANDING } from './import.mjs';
+import { INSTALLER_BRANDING, NSIS_SETUP_ICON } from './import.mjs';
+import { MOZILLA_STUB } from './build-engine.mjs';
 
 const JAR = 'browser/base/jar.mn';
 const XHTML = 'browser/base/content/browser.xhtml';
@@ -60,6 +61,9 @@ export function checkAnchors(engine) {
       if (nsi !== null && !NSIS_DEFINE(key).test(nsi)) problems.push(`${UNOFFICIAL}/branding.nsi: no !define ${key}, the import sets the installer branding there`);
     }
   }
+  for (const [rel, why] of [[NSIS_SETUP_ICON, 'the import replaces it with the Vitre icon'], [MOZILLA_STUB, 'the installer step copies it with the Vitre icon']]) {
+    if (!existsSync(join(engine, rel))) problems.push(`${rel}: file not found, ${why}`);
+  }
   return problems;
 }
 
@@ -100,6 +104,11 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
     for (const [key, value] of Object.entries(INSTALLER_BRANDING)) {
       if (nsi !== null && NSIS_DEFINE(key).exec(nsi)?.[1] !== value) problems.push(`${BRAND}/branding.nsi: ${key} is not "${value}"`);
     }
+  }
+
+  const icon = join(engine, NSIS_SETUP_ICON);
+  if (!existsSync(icon) || !readFileSync(icon).equals(readFileSync(join(engineDir, 'branding', 'vitre', 'setup.ico')))) {
+    problems.push(`${NSIS_SETUP_ICON}: not the Vitre installer icon`);
   }
 
   return problems;

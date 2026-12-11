@@ -8,12 +8,13 @@
 //
 // Steps: fetch, import, bootstrap, build, package, installer (Windows only).
 // On Windows mach runs inside MozillaBuild's shell, which has to be installed first.
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { ROOT, SRC } from './engine-lib.mjs';
+import { setExeIcon } from './exe-icon.mjs';
 
 export const STEPS = ['fetch', 'import', 'bootstrap', 'build', 'package', 'installer'];
 
@@ -59,12 +60,17 @@ export const MACH = {
   bootstrap: ['--no-interactive', 'bootstrap', '--application-choice', 'browser'],
   build: ['build'],
   package: ['package'],
-  installer: dist => installerArgs(readdirSync(dist)),
+  installer: dist => installerArgs(readdirSync(dist), 'obj-vitre', VITRE_STUB),
 };
+
+// Mozilla's self extracting stub carries Firefox's installer icon. The installer step uses a
+// copy with Vitre's icon instead. Paths are relative to the source tree.
+export const MOZILLA_STUB = 'other-licenses/7zstub/firefox/7zSD.Win32.sfx';
+export const VITRE_STUB = 'obj-vitre/vitre-7zSD.Win32.sfx';
 
 // The Windows installer wraps the package zip with setup.exe and the self extracting stub,
 // as Mozilla's release automation does. Paths are relative to the source tree.
-export function installerArgs(distFiles, objdir = 'obj-vitre') {
+export function installerArgs(distFiles, objdir = 'obj-vitre', stub = MOZILLA_STUB) {
   const zip = distFiles.find(f => /^vitre-.+\.win64(-aarch64)?\.zip$/.test(f) && !f.includes('xpt_artifacts'));
   if (!zip) throw new Error('No Vitre package zip in dist. Run the package step first.');
   return [
@@ -73,7 +79,7 @@ export function installerArgs(distFiles, objdir = 'obj-vitre') {
     '--setupexe', `${objdir}/browser/installer/windows/instgen/setup.exe`,
     '--package', `${objdir}/dist/${zip}`,
     '--package-name', 'vitre',
-    '--sfx-stub', 'other-licenses/7zstub/firefox/7zSD.Win32.sfx',
+    '--sfx-stub', stub,
     '-o', `${objdir}/dist/install/sea/${zip.replace(/\.zip$/, '.installer.exe')}`,
   ];
 }
@@ -95,6 +101,19 @@ export function machCommand(args, { platform = process.platform, mozillabuild = 
 
 function quote(arg) {
   return /^[\w.,/=:-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`;
+}
+
+// The Windows resource files that hold branding icons (vitre.exe, private_browsing.exe and
+// the desktop launcher, all under browser/app) do not list the icons as dependencies, so
+// an incremental build keeps the old icons. These are the ones older than the branding.
+export function staleResources(appObjdir, brandingDir) {
+  if (!existsSync(appObjdir) || !existsSync(brandingDir)) return [];
+  const files = readdirSync(brandingDir, { recursive: true }).map(f => statSync(join(brandingDir, f))).filter(st => st.isFile());
+  const newest = Math.max(0, ...files.map(st => st.mtimeMs));
+  return readdirSync(appObjdir, { recursive: true })
+    .filter(f => f.endsWith('.res'))
+    .map(f => join(appObjdir, f))
+    .filter(f => statSync(f).mtimeMs < newest);
 }
 
 // Files in dist worth reporting once the package and installer steps have run.
@@ -141,7 +160,17 @@ async function main() {
       else if (step === 'import') run('import', process.execPath, [join(ROOT, 'scripts', 'import.mjs')], { cwd: ROOT });
       else {
         const dist = join(SRC, 'obj-vitre', 'dist');
-        if (step === 'installer') mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
+        if (step === 'build') {
+          for (const res of staleResources(join(SRC, 'obj-vitre', 'browser', 'app'), join(SRC, 'browser', 'branding', 'vitre'))) {
+            rmSync(res);
+            console.log(`branding changed, rebuilding ${res}`);
+          }
+        }
+        if (step === 'installer') {
+          mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
+          copyFileSync(join(SRC, MOZILLA_STUB), join(SRC, VITRE_STUB));
+          setExeIcon(join(SRC, VITRE_STUB), join(SRC, 'browser', 'branding', 'vitre', 'setup.ico'));
+        }
         const machArgs = typeof MACH[step] === 'function' ? MACH[step](dist) : MACH[step];
         const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild });
         run(step, command, args, { cwd: SRC, env });

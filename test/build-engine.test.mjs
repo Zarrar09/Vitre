@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs } from '../scripts/build-engine.mjs';
+import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs, staleResources, MOZILLA_STUB } from '../scripts/build-engine.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
   assert.deepEqual(stepsToRun({}, 'win32'), STEPS);
@@ -68,4 +68,24 @@ test('the installer wraps the package zip, not the symbols zip', () => {
   assert.equal(args[args.indexOf('--package-name') + 1], 'vitre');
   assert.equal(args[args.indexOf('-o') + 1], 'obj-vitre/dist/install/sea/vitre-153.9.0.en-US.win64.installer.exe');
   assert.throws(() => installerArgs(['bin']), /package step first/);
+});
+
+test('resource files older than the branding are rebuilt', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vitre-res-'));
+  const w = (p, when) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), 'x'); utimesSync(join(dir, p), when, when); };
+  w('app/vitre.exe.res', 1000);
+  w('app/pbproxy/private_browsing.exe.res', 3000);
+  w('app/vitre.exe', 1000);
+  w('branding/firefox.ico', 2000);
+  w('branding/content/about.png', 1500);
+  const stale = staleResources(join(dir, 'app'), join(dir, 'branding'));
+  assert.deepEqual(stale, [join(dir, 'app', 'vitre.exe.res')]);
+  assert.deepEqual(staleResources(join(dir, 'missing'), join(dir, 'branding')), []);
+});
+
+test('the installer uses the stub it is given', () => {
+  const args = installerArgs(['vitre-153.9.0.en-US.win64.zip'], 'obj-vitre', 'obj-vitre/vitre-7zSD.Win32.sfx');
+  assert.equal(args[args.indexOf('--sfx-stub') + 1], 'obj-vitre/vitre-7zSD.Win32.sfx');
+  const plain = installerArgs(['vitre-153.9.0.en-US.win64.zip']);
+  assert.equal(plain[plain.indexOf('--sfx-stub') + 1], MOZILLA_STUB);
 });

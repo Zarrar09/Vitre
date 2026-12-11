@@ -52,7 +52,7 @@ test('the mark nests in a scene without clashing ids', () => {
 test('the plan covers every Windows branding file once', () => {
   const files = plan('<svg/>', '<svg/>').map(p => p.file);
   assert.equal(new Set(files).size, files.length);
-  for (const f of ['firefox.ico', 'default16.png', 'default256.png', 'wizWatermark.bmp', 'wizHeader.bmp', 'pbmode.ico', 'VisualElements_150.png', 'content/about-logo.png', 'content/about-wordmark.svg']) {
+  for (const f of ['firefox.ico', 'setup.ico', 'msix/Assets/LargeTile.scale-200.png', 'default16.png', 'default256.png', 'wizWatermark.bmp', 'wizHeader.bmp', 'pbmode.ico', 'VisualElements_150.png', 'content/about-logo.png', 'content/about-wordmark.svg']) {
     assert.ok(files.includes(f), f);
   }
 });

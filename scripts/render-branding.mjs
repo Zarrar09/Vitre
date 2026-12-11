@@ -5,7 +5,8 @@
 //
 // A headless Firefox draws each SVG onto a canvas at the exact size, which keeps the alpha
 // channel and the vector sharpness at 16 pixels. This script then packs the pixels into the
-// formats Windows wants: .ico for the app and window icons, 24 bit .bmp for the installer.
+// formats Windows wants: .ico for the app, window and installer icons, 24 bit .bmp for the
+// installer pictures.
 // The rendered files are committed, so a build never needs this script. Rerun it after
 // changing the art.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -34,9 +35,10 @@ export function placeMark(svg, x, y, size, prefix = 'm') {
   return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 256 256">${inner}</svg>`;
 }
 
-// A picture with a background and the mark, for the installer and the about dialog.
+// A picture with a background and the mark, for the installer, the about dialog and the
+// Start menu tiles (background 'none' keeps it transparent).
 export function scene(mark, { width, height, x, y, size, background }) {
-  const bg = background === 'white'
+  const bg = background === 'none' ? '' : background === 'white'
     ? '<rect width="100%" height="100%" fill="#ffffff"/>'
     : `<defs><linearGradient id="scene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#scene)"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${bg}${placeMark(mark, x, y, size)}</svg>`;
@@ -137,6 +139,7 @@ export function plan(mark, privateMark) {
     ...['firefox.ico', 'firefox64.ico', 'document.ico'].map(file => ({ file, kind: 'ico', svg: mark, sizes: [16, 32, 48, 256] })),
     ...['newtab.ico', 'newwindow.ico'].map(file => ({ file, kind: 'ico', svg: mark, sizes: [16, 32] })),
     { file: 'pbmode.ico', kind: 'ico', svg: privateMark, sizes: [256] },
+    { file: 'setup.ico', kind: 'ico', svg: mark, sizes: [16, 32, 48, 256] },
     png('VisualElements_150.png', mark, 300),
     png('VisualElements_70.png', mark, 142),
     png('PrivateBrowsing_150.png', privateMark, 300),
@@ -149,9 +152,31 @@ export function plan(mark, privateMark) {
     { file: 'wizWatermark.bmp', kind: 'bmp', svg: scene(mark, { width: 164, height: 314, x: 32, y: 72, size: 100 }), width: 164, height: 314 },
     { file: 'wizHeader.bmp', kind: 'bmp', svg: scene(mark, { width: 150, height: 57, x: 99, y: 6, size: 45, background: 'white' }), width: 150, height: 57 },
     { file: 'wizHeaderRTL.bmp', kind: 'bmp', svg: scene(mark, { width: 150, height: 57, x: 6, y: 6, size: 45, background: 'white' }), width: 150, height: 57 },
+    ...msixAssets(mark),
     { file: 'content/about-logo.svg', kind: 'text', text: mark },
     { file: 'content/about-wordmark.svg', kind: 'text', text: wordmark() },
     { file: 'content/firefox-wordmark.svg', kind: 'text', text: wordmark() },
+  ];
+}
+
+// The tiles and logos of an MSIX package, at the sizes browser/branding/unofficial/msix has.
+// Tiles show the mark at half their height, logos fill their square.
+export function msixAssets(mark) {
+  const tile = (name, w, h) => ({ file: `msix/Assets/${name}`, kind: 'png', width: w, height: h,
+    svg: scene(mark, { width: w, height: h, x: (w - h / 2) / 2, y: h / 4, size: h / 2, background: 'none' }) });
+  const logo = (name, size) => ({ file: `msix/Assets/${name}`, kind: 'png', svg: mark, width: size, height: size });
+  return [
+    tile('SmallTile.scale-200.png', 142, 142),
+    tile('MedTile.scale-200.png', 300, 300),
+    tile('Square150x150Logo.scale-200.png', 300, 300),
+    tile('LargeTile.scale-200.png', 620, 620),
+    tile('Wide310x150Logo.scale-200.png', 620, 300),
+    logo('Square44x44Logo.scale-200.png', 88),
+    logo('Square44x44Logo.targetsize-256.png', 256),
+    logo('Square44x44Logo.altform-unplated_targetsize-256.png', 256),
+    logo('Square44x44Logo.altform-lightunplated_targetsize-256.png', 256),
+    logo('StoreLogo.scale-200.png', 100),
+    logo('Document44x44.png', 44),
   ];
 }
 
