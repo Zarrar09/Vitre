@@ -295,6 +295,26 @@ user_pref("browser.dom.window.dump.enabled", true);
         return { open: vitre.settingsPage.isOpen, hidden: !el || el.hidden };`,
       v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
     }
+
+    // The release check itself is off in test profiles, so the notice is shown directly.
+    const noticeShown = await check('Release notice shows', `
+      vitre.notice.show({ version: '999.0.0', url: 'https://github.com/Zarrar09/Vitre/releases/tag/v999.0.0' });
+      await sleep(100);
+      const el = vitre.notice.el;
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.right - 12, r.top + r.height / 2);
+      return { shown: vitre.notice.isOpen && r.width > 0, text: el.textContent, hit: !!hit && el.contains(hit),
+        inside: r.right <= innerWidth && r.bottom <= innerHeight };`,
+    v => [v.shown && v.hit && v.inside && v.text.includes('999.0.0'), `visible ${v.shown}, clickable ${v.hit}, in window ${v.inside}, "${v.text}"`]);
+    await shot('release-notice');
+    if (noticeShown) {
+      await check('Release notice Later hides it for that release', `
+        vitre.notice.close.click();
+        const dismissed = vitre.host.prefs.get('state.updateDismissed');
+        vitre.host.prefs.set('state.updateDismissed', undefined);
+        return { hidden: !vitre.notice.isOpen, dismissed };`,
+      v => [v.hidden && v.dismissed === '999.0.0', `hidden ${v.hidden}, remembered ${v.dismissed}`]);
+    }
     await shot('end');
   }
 

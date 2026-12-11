@@ -1,7 +1,8 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
 
@@ -180,4 +181,23 @@ test('prefs store JSON under vitre.* and notify', () => {
   assert.equal(p.get('launcher.radius', 'dflt'), 'dflt');
   assert.deepEqual(seen, [180, undefined]);
   p.dispose();
+});
+
+test('the release source names this build and asks GitHub without credentials', async () => {
+  const requests = [];
+  const win = {
+    Services: { appinfo: { version: '153.9.0' } },
+    fetch: async (url, options) => { requests.push({ url, options }); return { ok: url === RELEASES_API, json: async () => ({ tag_name: 'v154.0.0' }) }; },
+  };
+  const prefs = rev => ({ get: (k, f) => (k === 'revision' ? rev : f) });
+  assert.equal(firefoxRelease(win, prefs(undefined)).version, '153.9.0');
+  assert.equal(firefoxRelease(win, prefs(2)).version, '153.9.0-2');
+  assert.equal(firefoxRelease(win, prefs('junk')).version, '153.9.0');
+  assert.equal(firefoxRelease(win, prefs(-1)).version, '153.9.0');
+  const source = firefoxRelease(win, prefs(0));
+  assert.deepEqual(await source.latest(), { tag_name: 'v154.0.0' });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.credentials, 'omit');
+  win.fetch = async () => ({ ok: false, status: 404 });
+  assert.equal(await source.latest(), null);
 });

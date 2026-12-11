@@ -12,6 +12,8 @@ import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
+import { UpdateChecker } from './core/updates.mjs';
+import { UpdateNotice } from './ui/update-notice.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css'];
 
@@ -90,8 +92,22 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root, files: host.files ?? null });
   vitre.openSettings = () => vitre.settingsPage.open();
 
+  vitre.updates = new UpdateChecker({
+    settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
+    onFound: release => vitre.notice.show(release),
+    onClear: () => vitre.notice.hide(),
+  });
+  vitre.notice = new UpdateNotice({
+    root,
+    openRelease: url => host.tabs.open({ url }),
+    onDismiss: version => vitre.updates.dismiss(version),
+  });
+  vitre.updates.start();
+
   vitre.dispose = () => {
     for (const u of unsubs) u();
+    vitre.updates.dispose();
+    vitre.notice.dispose();
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();

@@ -10,6 +10,7 @@ export const SECTIONS = [
   ['launcher', 'Tab launcher'],
   ['memory', 'Memory'],
   ['hotkeys', 'Shortcuts'],
+  ['updates', 'Updates'],
 ];
 
 export const SCHEMA = {
@@ -47,6 +48,8 @@ export const SCHEMA = {
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },
+
+  'updates.check': { type: 'boolean', default: true, label: 'Tell me about new releases', help: 'Once a day Vitre asks GitHub for the latest release. When this is off, Vitre makes no request.' },
 };
 
 export const MIGRATIONS = [];

@@ -94,3 +94,9 @@ Inside the sidebar, with a tab focused:
 ## Memory
 
 Vitre unloads tabs you are not using after 20 minutes, and keeps at most 10 tabs loaded, least recently used first. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+
+## New releases
+
+Vitre builds have Firefox's own updater turned off, because Mozilla's update servers only serve Firefox. Instead, once a day Vitre asks GitHub for its latest release. When a newer one is out, a small notice appears in the bottom right corner with a link to the release page. **Later** hides the notice until the next release.
+
+The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under Updates. With it off, Vitre makes no request at all.
