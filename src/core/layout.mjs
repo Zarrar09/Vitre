@@ -79,6 +79,18 @@ export function listLayout({
   return { x, y, width, height, rows, flipX, flipY, items, scrolls: count > rows };
 }
 
+// A row of overlapping page cards centred on the anchor, as many as fit across the viewport.
+// Returns the row box, how many cards fit, and each card's top left corner.
+export function stackLayout({ count, anchor, cardWidth = 220, cardHeight = 172, step = 136, viewport, margin = 16 }) {
+  const fit = Math.max(1, Math.floor((viewport.width - margin * 2 - cardWidth) / step) + 1);
+  const cols = Math.max(0, Math.min(count, fit));
+  const width = cols ? cardWidth + (cols - 1) * step : 0;
+  const x = clamp(anchor.x - width / 2, margin, viewport.width - width - margin);
+  const y = clamp(anchor.y - cardHeight / 2, margin, viewport.height - cardHeight - margin);
+  const items = Array.from({ length: cols }, (_, i) => ({ x: x + i * step, y }));
+  return { x, y, width, height: cardHeight, cols, items, scrolls: count > cols };
+}
+
 // Index of the item nearest to a direction from the centre, for arrow keys and pointer aim.
 export function nearestByAngle(items, center, angle) {
   let best = -1, bestDiff = Infinity;

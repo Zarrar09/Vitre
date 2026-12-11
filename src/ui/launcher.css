@@ -63,8 +63,8 @@
   opacity: 0; transition: opacity 120ms;
 }
 .vt-launcher:not([data-layout="list"]) .vt-ln-item.vt-highlight[data-key]::before { opacity: 1; }
-.vt-launcher:not([data-layout="list"]) .vt-ln-label,
-.vt-launcher:not([data-layout="list"]) .vt-ln-host { display: none; }
+.vt-launcher:is([data-layout="circle"], [data-layout="ring"]) .vt-ln-label,
+.vt-launcher:is([data-layout="circle"], [data-layout="ring"]) .vt-ln-host { display: none; }
 .vt-ln-close {
   position: absolute; left: -4px; top: -4px; z-index: 2;
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
@@ -106,6 +106,57 @@
 .vt-ln-panel:is([data-more="above"], [data-more="both"]) .vt-ln-more-up,
 .vt-ln-panel:is([data-more="below"], [data-more="both"]) .vt-ln-more-down { display: block; }
 .vt-launcher[data-layout="list"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { display: none; }
+
+/* Tight ring: icon bubbles packed close around the pointer */
+.vt-launcher[data-layout="ring"] .vt-ln-item { width: 40px; height: 40px; }
+.vt-launcher[data-layout="ring"] .vt-ln-icon { width: 20px; height: 20px; border-radius: 5px; }
+.vt-launcher[data-layout="ring"] .vt-ln-item.vt-highlight .vt-ln-bubble { transform: scale(1.22); }
+.vt-launcher[data-layout="ring"] .vt-ln-close { left: -7px; top: -7px; width: 17px; height: 17px; }
+.vt-launcher[data-layout="ring"] .vt-ln-close .vt-svg { width: 10px; height: 10px; }
+.vt-launcher[data-layout="ring"] .vt-ln-item[data-key]::before { right: -7px; top: -7px; width: 15px; height: 15px; font-size: 9px; }
+.vt-launcher[data-layout="ring"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { bottom: 3px; width: 4px; height: 4px; }
+.vt-launcher[data-layout="ring"] .vt-goo-blob { width: 40px; height: 40px; }
+
+/* Cards: a stack of page previews. Opaque instead of blurred: a blur behind each of several
+   overlapping cards would cost far more to draw, and see-through cards show the labels of
+   the cards under them. */
+.vt-ln-shot { display: none; }
+.vt-launcher[data-layout="cards"] .vt-ln-item {
+  width: 220px; height: 172px; padding: 6px;
+  display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 7px 8px;
+  border-radius: var(--vt-radius);
+  background: rgb(var(--vt-glass-rgb));
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), var(--vt-glass-shadow);
+  transition: transform 200ms var(--vt-ease), box-shadow 160ms var(--vt-ease);
+}
+.vt-launcher[data-layout="cards"] .vt-ln-item.vt-highlight {
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), 0 0 0 2.5px var(--vt-accent), var(--vt-glass-shadow);
+}
+.vt-launcher[data-layout="cards"] .vt-ln-shot {
+  flex: 0 0 100%; height: 130px;
+  display: grid; place-items: center; overflow: hidden;
+  border-radius: calc(var(--vt-radius) - 6px);
+  background: var(--vt-hover);
+}
+.vt-ln-shot-icon { width: 40px; height: 40px; border-radius: 10px; opacity: 0.6; }
+.vt-ln-canvas { display: block; width: 100%; height: 100%; }
+.vt-launcher[data-layout="cards"] .vt-ln-bubble {
+  position: static; width: auto; height: auto; margin-inline-start: 4px;
+  background: none; box-shadow: none; backdrop-filter: none; border-radius: 0;
+}
+.vt-launcher[data-layout="cards"] .vt-ln-bubble::before,
+.vt-launcher[data-layout="cards"] .vt-ln-item .vt-ln-bubble::after { display: none; }
+.vt-launcher[data-layout="cards"] .vt-ln-item.vt-highlight .vt-ln-bubble { transform: none; box-shadow: none; }
+.vt-launcher[data-layout="cards"] .vt-ln-icon { width: 16px; height: 16px; border-radius: 4px; }
+.vt-launcher[data-layout="cards"] .vt-ln-label {
+  flex: 1; min-width: 0; padding-inline-end: 6px;
+  font-size: 12.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.vt-launcher[data-layout="cards"] :is(.vt-ln-host, .vt-ln-caption, .vt-ln-hub) { display: none; }
+.vt-launcher[data-layout="cards"] .vt-ln-item.vt-after { flex-direction: row-reverse; }
+.vt-launcher[data-layout="cards"] .vt-ln-item.vt-after .vt-ln-label { text-align: end; padding-inline: 6px 0; }
+.vt-launcher[data-layout="cards"] .vt-ln-item.vt-after .vt-ln-bubble { margin-inline: 0 4px; }
+.vt-launcher[data-layout="cards"] .vt-ln-item.vt-discarded .vt-ln-shot-icon { opacity: 0.35; }
 
 /* Search */
 .vt-ln-label mark { background: none; color: var(--vt-accent); font-weight: 700; }

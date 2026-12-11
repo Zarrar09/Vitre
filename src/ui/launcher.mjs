@@ -1,13 +1,21 @@
 // The cursor tab launcher. A shortcut opens the most recently used tabs around the
-// pointer, as a circle or a list. The DOM is created on first use and reused.
+// pointer, as a circle, a tight ring of icons, a list or a stack of page cards. The DOM is
+// created on first use and reused.
 
 import { h, icon, letterIcon } from './dom.mjs';
-import { radialLayout, listLayout, nearestByAngle } from '../core/layout.mjs';
+import { radialLayout, listLayout, stackLayout, nearestByAngle } from '../core/layout.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
 
 const ITEM_SIZE = 56;
 const LIST_ROW = 40;
 const AIM_DEADZONE = 34;
+// The tight ring: small icon bubbles packed close, so many tabs sit near the pointer.
+const RING = { radius: 64, perRing: 9, ringGap: 50, itemSize: 52 };
+// Page cards and the preview inside each, in CSS pixels.
+const CARD = { width: 220, height: 172, step: 136, shotWidth: 208, shotHeight: 130 };
+// Layouts that place tabs around the pointer, aimed at by direction.
+const RADIAL = new Set(['circle', 'ring']);
+const XHTML = 'http://www.w3.org/1999/xhtml';
 
 export class Launcher {
   #model; #tabs; #settings; #motion; #root; #getPointer;
@@ -24,8 +32,11 @@ export class Launcher {
   #openSeq = 0;
   #ready = false;
   #pendingAdvance = 0;
-  // List mode shows a window of rows when there are more tabs than fit; this is its first row.
+  // List and cards show a window of tabs when there are more than fit; this is its first one.
   #listTop = 0;
+  // The open whose page previews are being drawn, and whether to look again when done.
+  #filling = 0;
+  #refill = false;
 
   constructor({ model, settings, motion, root, getPointer = null, newTab = null }) {
     this.#model = model;
@@ -234,19 +245,23 @@ export class Launcher {
     for (const el of old.values()) el.remove();
     this.#items = next;
 
-    if (mode === 'list') this.#placeList(); else this.#placeCircle();
+    if (mode === 'list') this.#placeList();
+    else if (mode === 'cards') this.#placeCards();
+    else this.#placeCircle(mode === 'ring');
     this.#highlight(this.#index, { announce: false, force: true });
     this.#el.classList.toggle('vt-empty', tabs.length === 0);
     if (entering) this.#animateIn();
   }
 
-  #placeCircle() {
+  #placeCircle(tight = false) {
     const L = radialLayout({
       count: this.#items.length,
       center: this.origin,
-      radius: this.#settings.get('launcher.radius'),
-      perRing: this.#settings.get('launcher.perRing'),
-      itemSize: ITEM_SIZE + 24,
+      ...(tight ? RING : {
+        radius: this.#settings.get('launcher.radius'),
+        perRing: this.#settings.get('launcher.perRing'),
+        itemSize: ITEM_SIZE + 24,
+      }),
       viewport: this.viewport,
     });
     this.#layout = L;
@@ -258,6 +273,7 @@ export class Launcher {
       const p = L.items[i];
       el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
       el.style.width = '';
+      el.style.zIndex = '';
       el.hidden = false;
       el.dataset.ring = String(p.ring);
     });
@@ -284,14 +300,95 @@ export class Launcher {
       el.hidden = !p;
       if (p) el.style.transform = `translate(${p.x + 8}px, ${p.y}px)`;
       el.style.width = `${L.width - 16}px`;
+      el.style.zIndex = '';
     });
     if (L.scrolls) this.panel.dataset.more = top > 0 && top + L.rows < count ? 'both' : top > 0 ? 'above' : 'below';
     else delete this.panel.dataset.more;
   }
 
+  // A row of overlapping cards near the pointer, with as many as fit across the window.
+  #placeCards({ reveal = true } = {}) {
+    const count = this.#items.length;
+    const L = stackLayout({ count, anchor: this.origin, cardWidth: CARD.width, cardHeight: CARD.height, step: CARD.step, viewport: this.viewport });
+    this.#layout = { ...L, center: this.origin };
+    this.hub.hidden = true;
+    this.panel.hidden = true;
+    let top = this.#listTop;
+    if (reveal) {
+      if (this.#index < top) top = this.#index;
+      else if (this.#index >= top + L.cols) top = this.#index - L.cols + 1;
+    }
+    top = Math.max(0, Math.min(top, count - L.cols));
+    this.#listTop = top;
+    this.#items.forEach((el, i) => {
+      const shown = !!L.items[i - top];
+      el.hidden = !shown;
+      el.style.width = '';
+      if (shown && !el.querySelector('.vt-ln-shot')) {
+        const src = el.querySelector('.vt-ln-icon').getAttribute('src');
+        el.prepend(h('span', { class: 'vt-ln-shot', 'aria-hidden': 'true' }, h('img', { class: 'vt-ln-shot-icon', alt: '', draggable: 'false', src })));
+      }
+    });
+    this.#stack();
+    this.#fillPreviews();
+  }
+
+  // The cards overlap. The highlighted one comes to the front at full size, and the others
+  // fall back by their distance from it. Cards after it show their title on the right, the
+  // side their neighbour leaves uncovered.
+  #stack() {
+    const L = this.#layout, top = this.#listTop;
+    this.#items.forEach((el, i) => {
+      const p = L.items[i - top];
+      if (!p) return;
+      const d = Math.abs(i - this.#index);
+      el.style.zIndex = String(100 - d);
+      el.classList.toggle('vt-after', i > this.#index);
+      el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${d ? 0.92 : 1})`;
+    });
+  }
+
+  // Pictures of the pages on the cards in view, one at a time once the cards are up, so
+  // opening stays instant. Each lives in its card and goes when the launcher closes, and an
+  // unloaded tab keeps its icon: drawing it would mean loading it again.
+  async #fillPreviews() {
+    if (!this.#tabs.preview) return;
+    const seq = this.#openSeq;
+    if (this.#filling === seq) { this.#refill = true; return; }
+    this.#filling = seq;
+    try {
+      do {
+        this.#refill = false;
+        for (const el of this.#items) {
+          if (!this.isOpen || seq !== this.#openSeq || this.#el.dataset.layout !== 'cards') return;
+          if (el.hidden || el.dataset.shot) continue;
+          el.dataset.shot = 'pending';
+          const dpr = this.doc.defaultView.devicePixelRatio || 1;
+          const canvas = this.doc.createElementNS(XHTML, 'canvas');
+          canvas.className = 'vt-ln-canvas';
+          canvas.width = Math.round(CARD.shotWidth * dpr);
+          canvas.height = Math.round(CARD.shotHeight * dpr);
+          const drawn = await this.#tabs.preview(el.dataset.id, canvas).catch(() => false);
+          if (drawn && el.isConnected) el.querySelector('.vt-ln-shot')?.replaceChildren(canvas);
+          el.dataset.shot = drawn ? 'drawn' : 'none';
+        }
+      } while (this.#refill);
+    } finally {
+      if (this.#filling === seq) this.#filling = 0;
+    }
+  }
+
   #onWheel(e) {
-    if (!this.#ready || this.#el.dataset.layout !== 'list' || !this.#layout?.scrolls) return;
+    const layout = this.#el.dataset.layout;
+    if (!this.#ready || (layout !== 'list' && layout !== 'cards') || !this.#layout?.scrolls) return;
     e.preventDefault();
+    if (layout === 'cards') {
+      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (!Math.sign(d)) return;
+      this.#listTop += Math.sign(d);
+      this.#placeCards({ reveal: false });
+      return;
+    }
     const step = Math.sign(e.deltaY) * Math.max(1, Math.round(Math.abs(e.deltaY) / LIST_ROW));
     if (!step) return;
     this.#listTop += step;
@@ -318,7 +415,9 @@ export class Launcher {
     const tab = this.#tabsShown[this.#index];
     this.caption.textContent = tab.title || tab.url;
     this.hub.querySelector('.vt-ln-hub-text').textContent = this.query || '';
-    if (this.#el.dataset.layout === 'list' && el.hidden) this.#placeList();
+    const layout = this.#el.dataset.layout;
+    if (layout === 'list' && el.hidden) this.#placeList();
+    else if (layout === 'cards') { if (el.hidden) this.#placeCards(); else this.#stack(); }
     if (announce) el.dispatchEvent(new CustomEvent('vitre-highlight', { bubbles: true }));
   }
 
@@ -331,7 +430,8 @@ export class Launcher {
   }
 
   #onKey(e) {
-    const circle = this.#el.dataset.layout !== 'list';
+    const circle = RADIAL.has(this.#el.dataset.layout);
+    const cards = this.#el.dataset.layout === 'cards';
     const n = this.#items.length;
     const input = this.input;
     // Keys that also edit text only act on tabs when they would do nothing in the field.
@@ -344,8 +444,8 @@ export class Launcher {
         else this.pick();
         break;
       case 'Tab': this.advance(e.shiftKey ? -1 : 1); break;
-      case 'ArrowRight': circle ? this.#aimKey(0) : handled = false; break;
-      case 'ArrowLeft': circle ? this.#aimKey(Math.PI) : handled = false; break;
+      case 'ArrowRight': circle ? this.#aimKey(0) : cards ? this.advance(1) : handled = false; break;
+      case 'ArrowLeft': circle ? this.#aimKey(Math.PI) : cards ? this.advance(-1) : handled = false; break;
       case 'ArrowDown': circle ? this.#aimKey(Math.PI / 2) : this.advance(1); break;
       case 'ArrowUp': circle ? this.#aimKey(-Math.PI / 2) : this.advance(-1); break;
       case 'Delete': if (caretAtEnd) this.closeTab(this.#index); else handled = false; break;
@@ -383,7 +483,7 @@ export class Launcher {
     const item = e.target.closest?.('.vt-ln-item');
     if (item) { this.#highlight(Number(item.dataset.index)); return; }
     const L = this.#layout;
-    if (this.#el.dataset.layout === 'list' || !L?.items?.length) return;
+    if (!RADIAL.has(this.#el.dataset.layout) || !L?.items?.length) return;
     const box = this.#root.getBoundingClientRect();
     const x = e.clientX - box.left - L.center.x, y = e.clientY - box.top - L.center.y;
     const d = Math.hypot(x, y);

@@ -64,7 +64,9 @@ Press **Alt+Space** (Ctrl+Alt+Space on Linux, where the desktop uses Alt+Space f
 
 In **hold** mode (Settings, Tab launcher, Trigger), keep Alt held while you aim and release it to switch.
 
-The launcher can also be a **list** next to the pointer instead of a circle. When there are more tabs than fit, the list scrolls with the mouse wheel and follows the highlight, and small arrows show there is more above or below. The droplet animation, where tabs flow out of the cursor and merge back like water, can be slowed down or turned off.
+The launcher can also be a **list** next to the pointer instead of a circle. When there are more tabs than fit, the list scrolls with the mouse wheel and follows the highlight, and small arrows show there is more above or below.
+
+Two more layouts are under Settings, Tab launcher, Layout. **Ring** packs the tabs close around the pointer as icons only, with the highlighted tab's title below. **Cards** shows a stack of page previews next to the pointer, the highlighted card at the front; Left and Right move along the stack and the mouse wheel moves it when there are more cards than fit. A tab that has been unloaded to save memory shows its icon instead of a preview, because drawing it would mean loading it again. Previews are drawn only while the launcher is open and are thrown away when it closes. The droplet animation, where tabs flow out of the cursor and merge back like water, can be slowed down or turned off.
 
 ## Search
 

@@ -133,6 +133,20 @@ export class FirefoxTabs {
     if (tab) this.#gBrowser.selectedTab = tab;
   }
 
+  // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An
+  // unloaded tab has no page to draw, and a page the thumbnail actor does not cover is skipped.
+  async preview(id, canvas) {
+    const tab = this.#tab(id);
+    const browser = tab?.linkedBrowser;
+    if (!browser || tab.hasAttribute('pending') || !browser.browsingContext?.currentWindowGlobal) return false;
+    try {
+      await this.#win.PageThumbs.captureTabPreviewThumbnail(browser, canvas);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // index counts listed tabs only, as list() does. Firefox counts hidden tabs too, so the
   // index is turned into a position in gBrowser.tabs next to the listed tab it refers to.
   move(id, index) {

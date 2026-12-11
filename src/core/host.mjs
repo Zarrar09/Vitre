@@ -24,6 +24,8 @@
 //   move(id, index)
 //   pin(id, pinned)
 //   discard(id): boolean                    unload the tab, keep its entry; false if refused
+//   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
+//                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
 //
 // TabInfo
