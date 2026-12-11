@@ -28,9 +28,10 @@ function fakeGBrowser() {
     addTabsProgressListener(l) { this.progress = l; },
     removeTabsProgressListener() { this.progress = null; },
     getTabForBrowser(b) { return this.tabs.find(t => t.linkedBrowser === b); },
-    addTrustedTab(url, { index } = {}) {
+    // Firefox's own option names: anything else is ignored there, so it is ignored here too.
+    addTrustedTab(url, { tabIndex } = {}) {
       const tab = new FakeTab(url);
-      this.tabs.splice(index ?? this.tabs.length, 0, tab);
+      this.tabs.splice(tabIndex ?? this.tabs.length, 0, tab);
       fire('TabOpen', tab);
       return tab;
     },
@@ -75,6 +76,16 @@ test('tabs map onto gBrowser and emit host events', () => {
   tabs.close(a);
   assert.equal(model.size, 1);
   assert.equal(tabs.get(a), null);
+  tabs.dispose();
+});
+
+test('a tab opens at the asked position', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const a = tabs.open({ url: 'https://a.example/' });
+  const b = tabs.open({ url: 'https://b.example/' });
+  const c = tabs.open({ url: 'https://c.example/', index: 0, background: true });
+  assert.deepEqual(tabs.list().map(t => t.id), [c, a, b]);
   tabs.dispose();
 });
 

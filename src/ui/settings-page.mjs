@@ -58,7 +58,7 @@ export class SettingsPage {
 
     const schema = this.#settings.schema;
     for (const [id, title] of this.#sections) {
-      const keys = Object.keys(schema).filter(k => k.startsWith(`${id}.`));
+      const keys = Object.keys(schema).filter(k => k.startsWith(`${id}.`) && !schema[k].hidden);
       if (!keys.length) continue;
       const section = h('section', { class: 'vt-st-section', 'data-section': id },
         h('h3', { text: title }),

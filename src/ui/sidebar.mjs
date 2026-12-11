@@ -1,9 +1,11 @@
-// The vertical tab sidebar. Pinned tabs sit in an icon grid, the rest in rows.
+// The vertical tab sidebar. Pinned tabs sit in an icon grid, the rest in rows,
+// and the browser's bookmarks in a section below them.
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
 import { h, icon, flip, letterIcon } from './dom.mjs';
 import { Menu } from './menu.mjs';
+import { BookmarkSection } from './bookmarks.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion;
@@ -11,12 +13,21 @@ export class Sidebar {
   #unsubs = [];
   #actions;
 
-  constructor({ model, settings, motion, actions = {} }) {
+  // bookmarks: the host's BookmarkHost, or null for no bookmarks section.
+  constructor({ model, settings, motion, actions = {}, bookmarks = null }) {
     this.#model = model;
     this.#tabs = model.host;
     this.#settings = settings;
     this.#motion = motion;
     this.#actions = actions;
+    if (bookmarks) {
+      this.bookmarks = new BookmarkSection({ host: bookmarks, settings, hooks: {
+        tabTarget: (x, y) => this.#tabAreaTarget(x, y),
+        showIndicator: t => this.#showIndicator(t),
+        open: (id, t) => this.#openBookmark(id, t),
+        dragging: on => this.el.classList.toggle('vt-drag-active', on),
+      } });
+    }
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
@@ -26,6 +37,7 @@ export class Sidebar {
         h('button', { class: 'vt-icon-button vt-sb-new', title: 'New tab', 'aria-label': 'New tab', onclick: () => this.#newTab() }, icon('plus'))),
       this.pinnedEl,
       h('div', { class: 'vt-sb-scroll' }, this.listEl),
+      this.bookmarks?.el,
       h('div', { class: 'vt-sb-footer' },
         h('button', { class: 'vt-icon-button', title: 'Tab launcher', 'aria-label': 'Open tab launcher', onclick: e => this.#actions.openLauncher?.(e) }, icon('orbit')),
         h('button', { class: 'vt-icon-button', title: 'Vitre settings', 'aria-label': 'Open Vitre settings', onclick: () => this.#actions.openSettings?.() }, icon('gear'))));
@@ -264,7 +276,7 @@ export class Sidebar {
     // Scrolls while the pointer rests near an edge, faster the closer it gets.
     const autoScroll = () => {
       frame = 0;
-      if (!drag) return;
+      if (!drag || drag.target?.bookmark) return;
       const r = scroller.getBoundingClientRect();
       const edge = 40;
       const push = y < r.top + edge ? y - (r.top + edge) : y > r.bottom - edge ? y - (r.bottom - edge) : 0;
@@ -302,6 +314,7 @@ export class Sidebar {
       row.classList.remove('vt-dragging');
       this.el.classList.remove('vt-drag-active');
       this.indicator.hidden = true;
+      this.bookmarks?.clearTarget();
       const settle = flip(row.parentElement, this.#motion, ':scope > .vt-dragging, :scope > [data-id]');
       row.style.transform = '';
       const target = drag.target;
@@ -329,6 +342,8 @@ export class Sidebar {
   }
 
   #dropTarget(x, y, dragged) {
+    const mark = dragged && this.bookmarks?.target(x, y);
+    if (mark) return mark;
     const pr = this.pinnedEl.getBoundingClientRect();
     const lr = this.listEl.getBoundingClientRect();
     const overPinned = !this.pinnedEl.hidden ? (y <= pr.bottom + 4) : (y < lr.top - 4);
@@ -346,6 +361,9 @@ export class Sidebar {
   }
 
   #showIndicator(t) {
+    if (t?.bookmark) { this.bookmarks.showTarget(t, this.indicator, this.el.getBoundingClientRect()); return; }
+    this.bookmarks?.clearTarget();
+    if (!t) { this.indicator.hidden = true; return; }
     const host = this.el.getBoundingClientRect();
     const ref = t.before ?? t.after;
     const ind = this.indicator;
@@ -366,12 +384,28 @@ export class Sidebar {
     }
   }
 
-  #drop(id, { pinned, index }) {
+  #drop(id, target) {
+    const { pinned, index } = target;
     const tab = this.#model.get(id);
     if (!tab) return;
+    if (target.bookmark) { this.bookmarks.bookmarkTab(tab, target); return; }
     if (tab.pinned !== pinned) this.#tabs.pin(id, pinned);
     const pinnedCount = this.#model.pinned().filter(t => t.id !== id).length;
     this.#tabs.move(id, pinned ? index : pinnedCount + index);
+  }
+
+  // Where a bookmark dragged to x, y would open among the tabs, or null outside the tab area.
+  #tabAreaTarget(x, y) {
+    const box = this.el.getBoundingClientRect();
+    const sr = this.listEl.parentElement.getBoundingClientRect();
+    const top = this.pinnedEl.hidden ? sr.top : this.pinnedEl.getBoundingClientRect().top;
+    if (x < box.left || x > box.right || y < top - 4 || y > sr.bottom) return null;
+    return this.#dropTarget(x, y, null);
+  }
+
+  #openBookmark(id, { pinned, index }) {
+    const pinnedCount = this.#model.pinned().length;
+    return this.bookmarks.open(id, { pinned, index: pinned ? index : pinnedCount + index });
   }
 
   #onContextMenu(e) {
@@ -420,6 +454,7 @@ export class Sidebar {
 
   dispose() {
     for (const u of this.#unsubs) u();
+    this.bookmarks?.dispose();
     this.menu?.dispose();
     this.el.remove();
   }

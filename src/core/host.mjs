@@ -12,10 +12,11 @@
 //                                               open() resolves to the file text or null
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
+//   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
-//   open({ url, background, index }): id
+//   open({ url, background, index, pinned }): id
 //   close(id)
 //   activate(id)
 //   move(id, index)
@@ -26,6 +27,19 @@
 // TabInfo
 //   { id, url, title, icon, pinned, active, discarded, loading, audible, sharing, hasFormInput, lastAccessed }
 //   loading is true while the tab's page is still loading.
+//
+// BookmarkHost
+//   roots: { toolbar, menu, other }         folder ids of the built in roots
+//   children(folderId): Promise<BookmarkNode[]>   one level, in order; [] when empty or gone
+//   get(id): Promise<BookmarkNode | null>
+//   insert({ parentId, url, title, index }): Promise<id>   index omitted means the end
+//   open(id, { background, index, pinned }): Promise<tab id | null>   opens a bookmark in a new tab
+//   on('change', fn): unsubscribe           fn({ folders, removed }): ids of folders whose
+//                                           children changed, and ids of removed items
+//
+// BookmarkNode
+//   { id, parentId, index, type: 'bookmark' | 'folder' | 'separator', title, url, icon, childCount }
+//   icon is a URL the browser already has cached (page-icon: in Firefox), or ''.
 //
 // PrefStore
 //   get(key, fallback)
@@ -180,6 +194,90 @@ export class MockTabs {
   on(type, fn) { return this.#events.on(type, fn); }
 }
 
+let nextBookmark = 1;
+
+// In memory BookmarkHost. Holds a tree of plain objects; seed() fills it with sample data.
+export class MockBookmarks {
+  #items = new Map();
+  #events = new Emitter();
+  #tabs;
+  roots = { toolbar: 'toolbar', menu: 'menu', other: 'other' };
+
+  constructor({ tabs = null } = {}) {
+    this.#tabs = tabs;
+    for (const id of Object.values(this.roots)) this.#items.set(id, { id, parentId: '', type: 'folder', title: id, url: '', icon: '', kids: [] });
+  }
+
+  #node(item) {
+    const parent = this.#items.get(item.parentId);
+    return {
+      id: item.id, parentId: item.parentId, index: parent ? parent.kids.indexOf(item.id) : 0,
+      type: item.type, title: item.title, url: item.url, icon: item.icon,
+      childCount: item.kids ? item.kids.length : 0,
+    };
+  }
+
+  async children(folderId) {
+    const folder = this.#items.get(folderId);
+    return folder?.kids ? folder.kids.map(id => this.#node(this.#items.get(id))) : [];
+  }
+
+  async get(id) {
+    const item = this.#items.get(id);
+    return item ? this.#node(item) : null;
+  }
+
+  // Synchronous insert used by insert() and seed(). type is 'bookmark', 'folder' or 'separator'.
+  add({ parentId, type = 'bookmark', url = '', title = '', icon = '', index } = {}) {
+    const parent = this.#items.get(parentId);
+    if (!parent?.kids) throw new Error(`No folder ${parentId}`);
+    const id = `b${nextBookmark++}`;
+    this.#items.set(id, { id, parentId, type, title, url, icon, kids: type === 'folder' ? [] : null });
+    const at = index == null || index < 0 ? parent.kids.length : Math.min(index, parent.kids.length);
+    parent.kids.splice(at, 0, id);
+    this.#events.emit('change', { folders: [parentId], removed: [] });
+    return id;
+  }
+
+  async insert(info) { return this.add({ ...info, type: 'bookmark' }); }
+
+  remove(id) {
+    const item = this.#items.get(id);
+    if (!item || !item.parentId) return;
+    const removed = [];
+    const drop = it => { removed.push(it.id); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
+    drop(item);
+    const parent = this.#items.get(item.parentId);
+    parent.kids.splice(parent.kids.indexOf(id), 1);
+    this.#events.emit('change', { folders: [item.parentId], removed });
+  }
+
+  rename(id, title) {
+    const item = this.#items.get(id);
+    if (!item) return;
+    item.title = title;
+    this.#events.emit('change', { folders: [item.parentId], removed: [] });
+  }
+
+  async open(id, { background = false, index, pinned = false } = {}) {
+    const item = this.#items.get(id);
+    if (!item?.url || !this.#tabs) return null;
+    return this.#tabs.open({ url: item.url, title: item.title, icon: item.icon, background, index, pinned });
+  }
+
+  // tree: [{ title, url, icon } | { title, children: [...] } | { separator: true }]
+  seed(tree, parentId = this.roots.toolbar) {
+    for (const n of tree) {
+      if (n.separator) this.add({ parentId, type: 'separator' });
+      else if (n.children) this.seed(n.children, this.add({ parentId, type: 'folder', title: n.title }));
+      else this.add({ parentId, url: n.url, title: n.title, icon: n.icon ?? '' });
+    }
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+}
+
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
-  return { tabs: new MockTabs({ now }), prefs: new MemoryPrefs(storage), now, platform };
+  const tabs = new MockTabs({ now });
+  return { tabs, bookmarks: new MockBookmarks({ tabs }), prefs: new MemoryPrefs(storage), now, platform };
 }

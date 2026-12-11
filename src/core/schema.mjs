@@ -33,6 +33,10 @@ export const SCHEMA = {
   'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at screen edge', help: 'Push the pointer against the left edge to show the sidebar.' },
   'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 264, unit: 'px', label: 'Width' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
+  'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Show bookmarks', help: 'A bookmarks section below the tabs.' },
+  'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Bookmarks folder', help: 'Which bookmarks folder the section shows.' },
+  // Set by the section's own heading, so it is not on the settings page.
+  'sidebar.bookmarksFolded': { type: 'boolean', default: false, hidden: true, label: 'Fold the bookmarks section' },
 
   'launcher.layout': { type: 'enum', values: ['circle', 'list'], default: 'circle', label: 'Layout' },
   'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Trigger', help: 'Hold: release the shortcut to switch to the highlighted tab.' },

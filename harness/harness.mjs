@@ -18,6 +18,15 @@ host.tabs.on('close', show);
 const sites = sampleSites();
 sites.forEach((s, i) => host.tabs.open({ url: s.url, title: s.title, icon: faviconFor(s.url), background: i > 0, pinned: i < 3 }));
 host.tabs.patch(host.tabs.list()[5].id, { audible: true });
+host.bookmarks.seed([
+  { title: 'Reading', children: [
+    { title: 'MDN Web Docs', url: 'https://developer.mozilla.org/', icon: faviconFor('https://developer.mozilla.org/') },
+    { title: 'Web.dev', url: 'https://web.dev/', icon: faviconFor('https://web.dev/') },
+    { title: 'Specs', children: [{ title: 'HTML Standard', url: 'https://html.spec.whatwg.org/' }] },
+  ] },
+  { separator: true },
+  ...sites.slice(0, 4).map(s => ({ title: s.title, url: s.url, icon: faviconFor(s.url) })),
+]);
 
 let n = 0;
 const vitre = mount({
