@@ -139,3 +139,23 @@ test('dispose removes the strip and the marks', () => {
   assert.equal(target.dataset.vtUrlbar, undefined);
   assert.equal(target.dataset.vtAddressbar, undefined);
 });
+
+test('keyboard only leaves out the top edge, focus still brings the bar in', async () => {
+  const { input, target, ab } = setup({ mode: 'keyboard only' });
+  assert.equal(target.dataset.vtAddressbar, 'auto');
+  assert.equal(ab.strip.hidden, true);
+  input.focus();
+  assert.equal(target.dataset.vtUrlbar, 'shown');
+  input.blur();
+  await tick();
+  assert.equal(target.dataset.vtUrlbar, undefined);
+});
+
+test('the position setting marks where the bar comes in, live', () => {
+  const { target, settings, ab } = setup();
+  assert.equal(target.dataset.vtAddressbarAt, 'top');
+  settings.set('layout.addressBarPosition', 'centre');
+  assert.equal(target.dataset.vtAddressbarAt, 'centre');
+  ab.dispose();
+  assert.equal(target.dataset.vtAddressbarAt, undefined);
+});

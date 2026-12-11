@@ -44,7 +44,8 @@ export class SidebarDock {
     this.onPointerMove = e => {
       if (e.buttons !== 0) return;
       const r = el.getBoundingClientRect();
-      const inside = e.clientX <= r.right + 16 && e.clientY >= r.top - 16 && e.clientY <= r.bottom + 16;
+      const across = this.#right ? e.clientX >= r.left - 16 : e.clientX <= r.right + 16;
+      const inside = across && e.clientY >= r.top - 16 && e.clientY <= r.bottom + 16;
       if (inside) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
     };
     el.addEventListener('focusin', () => this.#cancelHide());
@@ -56,7 +57,9 @@ export class SidebarDock {
     this.#unsubs.push(settings.on('sidebar.autoHide', () => this.#fromSettings(true)));
     this.#unsubs.push(settings.on('sidebar.notchSize', () => this.#applyNotchSize()));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyOffset()));
+    this.#unsubs.push(settings.on('sidebar.side', () => this.#applySide()));
     this.#applyNotchSize();
+    this.#applySide(false);
     this.#fromSettings(false);
   }
 
@@ -70,10 +73,24 @@ export class SidebarDock {
     this.notch.dataset.size = this.#settings.get('sidebar.notchSize');
   }
 
+  get #right() { return this.#settings.get('sidebar.side') === 'right'; }
+
+  // The sidebar, the notch and the edge strip sit on the left or right edge (issue #57).
+  #applySide(live = true) {
+    this.#root.dataset.vtSide = this.#right ? 'right' : 'left';
+    if (!live) return;
+    this.#set(this.#state, false);
+    this.#motion.animate(this.#sidebar.el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
+  }
+
   #applyOffset() {
     if (!this.#content) return;
     const docked = this.#state === 'docked';
-    this.#content.style.marginInlineStart = docked ? `calc(${this.#settings.get('sidebar.width')}px + var(--vt-gap) * 2)` : '';
+    // The panel's own width, padding included, so the page starts clear of it.
+    const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
+    const offset = docked ? `calc(${width}px + var(--vt-gap) * 2)` : '';
+    this.#content.style.marginInlineStart = this.#right ? '' : offset;
+    this.#content.style.marginInlineEnd = this.#right ? offset : '';
   }
 
   #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; }
@@ -138,7 +155,7 @@ export class SidebarDock {
 
     const from = animate ? getComputedStyle(el).transform : null;
     for (const a of el.getAnimations?.() ?? []) a.cancel();
-    const to = shown ? 'none' : 'translateX(calc(-100% - var(--vt-gap) * 2))';
+    const to = shown ? 'none' : `translateX(calc(${this.#right ? '' : '-'}100% ${this.#right ? '+' : '-'} var(--vt-gap) * 2))`;
     el.style.transform = to;
     // Once hidden the panel is also made invisible, so the browser stops painting it and can
     // drop its blurred backdrop instead of keeping it in memory off screen.

@@ -161,3 +161,9 @@
 }
 .vt-bm-ghost > img { width: 16px; height: 16px; border-radius: 4px; flex: none; }
 .vitre[data-vt-motion="off"] .vt-bm :is(.vt-svg, .vt-bm-row) { transition: none; }
+
+/* Sidebar on the right (sidebar.side, issue #57) */
+.vitre[data-vt-side="right"] > .vt-sidebar { left: auto; right: var(--vt-gap); }
+.vitre[data-vt-side="right"] > .vt-notch { left: auto; right: 3px; }
+.vitre[data-vt-side="right"] > .vt-notch::after { inset: -10px -4px -10px -8px; }
+.vitre[data-vt-side="right"] > .vt-edge { left: auto; right: 0; }

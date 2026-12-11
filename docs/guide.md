@@ -36,6 +36,8 @@ By default the sidebar hides itself, leaving a small notch at the left edge. Bri
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
 
+Under Sidebar in settings, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
+
 ## The address bar
 
 There is no toolbar either: the page starts at the top of the window. Only your profile, extensions and the menu stay at the top right as small glass buttons, next to the window buttons. On Windows, drag the window by the gap at the left of the window buttons.
@@ -45,7 +47,7 @@ The address bar comes in over the top of the page when you want it:
 - press **Ctrl+L**, **Alt+D** or **F6** (Cmd+L on macOS),
 - rest the pointer on the top edge of the window, or click it.
 
-Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. To keep a toolbar that is always visible instead, set **Address bar** to Always under Layout in settings.
+Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. Under Layout in settings, **Address bar** set to Always keeps a toolbar that is always visible instead, and Keyboard only leaves out the top edge so only the keys bring the bar in. **Address bar position** can bring it in at the centre of the window instead of the top.
 
 ## The tab launcher
 
