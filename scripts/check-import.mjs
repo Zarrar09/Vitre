@@ -9,12 +9,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
+import { INSTALLER_BRANDING } from './import.mjs';
 
 const JAR = 'browser/base/jar.mn';
 const XHTML = 'browser/base/content/browser.xhtml';
 const PREFS = 'browser/app/profile/firefox.js';
 const UNOFFICIAL = 'browser/branding/unofficial';
 const BRAND = 'browser/branding/vitre';
+const NSIS_DEFINE = key => new RegExp(`^!define\\s+${key}\\s+"([^"]*)"`, 'm');
 export const BOOT_TAG = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
 
 function listFiles(dir, base = dir) {
@@ -52,6 +54,12 @@ export function checkAnchors(engine) {
   }
   read(engine, PREFS, problems);
   if (!existsSync(join(engine, UNOFFICIAL))) problems.push(`${UNOFFICIAL}: folder not found, the Vitre branding is copied from it`);
+  else {
+    const nsi = read(engine, `${UNOFFICIAL}/branding.nsi`, problems);
+    for (const key of Object.keys(INSTALLER_BRANDING)) {
+      if (nsi !== null && !NSIS_DEFINE(key).test(nsi)) problems.push(`${UNOFFICIAL}/branding.nsi: no !define ${key}, the import sets the installer branding there`);
+    }
+  }
   return problems;
 }
 
@@ -87,6 +95,12 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
 
   if (!existsSync(join(engine, BRAND))) problems.push(`${BRAND}: folder not found`);
   else if (!existsSync(join(engine, BRAND, 'configure.sh'))) problems.push(`${BRAND}/configure.sh: file not found`);
+  else {
+    const nsi = read(engine, `${BRAND}/branding.nsi`, problems);
+    for (const [key, value] of Object.entries(INSTALLER_BRANDING)) {
+      if (nsi !== null && NSIS_DEFINE(key).exec(nsi)?.[1] !== value) problems.push(`${BRAND}/branding.nsi: ${key} is not "${value}"`);
+    }
+  }
 
   return problems;
 }

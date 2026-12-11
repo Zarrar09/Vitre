@@ -14,15 +14,38 @@ import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
 const BEGIN = '# vitre-begin';
 const END = '# vitre-end';
 
-export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, after = true } = {}) {
+export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, after = true, file } = {}) {
   const wrapped = `${begin}\n${block}\n${end}`;
   const re = new RegExp(`${escape(begin)}[\\s\\S]*?${escape(end)}`);
   if (re.test(text)) return text.replace(re, wrapped);
   if (!anchor) return `${text.replace(/\n*$/, '\n')}${wrapped}\n`;
   const i = text.indexOf(anchor);
-  if (i === -1) throw new Error(`Anchor not found: ${anchor}`);
+  if (i === -1) throw new Error(`Anchor not found${file ? ` in ${file}` : ''}: ${anchor}`);
   const at = after ? i + anchor.length : i;
   return `${text.slice(0, at)}${after ? '\n' : ''}${wrapped}${after ? '' : '\n'}${text.slice(at)}`;
+}
+
+// Installer strings. The unofficial branding Vitre starts from calls the product "Mozilla
+// Developer Preview" by mozilla.org. Only these defines change; the rest of branding.nsi
+// (layout, colours) stays as Firefox has it, so new defines in a later ESR keep working.
+export const INSTALLER_BRANDING = {
+  BrandFullNameInternal: 'Vitre',
+  BrandFullName: 'Vitre',
+  CompanyName: 'Vitre',
+  URLInfoAbout: 'https://github.com/Zarrar09/Vitre',
+  HelpLink: 'https://github.com/Zarrar09/Vitre/issues',
+  URLManualDownload: 'https://github.com/Zarrar09/Vitre/releases',
+  URLSystemRequirements: 'https://github.com/Zarrar09/Vitre#readme',
+};
+
+// Sets the quoted value of each !define in an NSIS file. Throws when one is missing.
+export function setNsisDefines(text, values, file = 'branding.nsi') {
+  for (const [key, value] of Object.entries(values)) {
+    const re = new RegExp(`^(!define\\s+${key}\\s+)"[^"]*"`, 'm');
+    if (!re.test(text)) throw new Error(`${file} has no !define ${key}`);
+    text = text.replace(re, (_, head) => `${head}"${value}"`);
+  }
+  return text;
 }
 
 function escape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -44,13 +67,13 @@ export function importInto(engine, { log = console.log } = {}) {
   const files = listFiles(dest);
   const jarPath = join(engine, 'browser', 'base', 'jar.mn');
   const entries = files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`).join('\n');
-  writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:' }));
+  writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:', file: 'browser/base/jar.mn' }));
   log(`ui: ${files.length} files into browser/base/content/vitre`);
 
   // 2. Load the boot module from browser.xhtml.
   const xhtml = join(engine, 'browser', 'base', 'content', 'browser.xhtml');
   const tag = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
-  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), tag, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false }));
+  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), tag, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
   log('ui: boot module added to browser.xhtml');
 
   // 3. Default prefs appended to firefox.js.
@@ -64,6 +87,8 @@ export function importInto(engine, { log = console.log } = {}) {
   rmSync(brand, { recursive: true, force: true });
   cpSync(join(engine, 'browser', 'branding', 'unofficial'), brand, { recursive: true });
   cpSync(join(ENGINE, 'branding', 'vitre'), brand, { recursive: true, filter: src => !src.endsWith('README.md') });
+  const nsi = join(brand, 'branding.nsi');
+  writeFileSync(nsi, setNsisDefines(readFileSync(nsi, 'utf8'), INSTALLER_BRANDING, 'browser/branding/vitre/branding.nsi'));
   log('branding: browser/branding/vitre');
 
   // 5. mozconfigs.

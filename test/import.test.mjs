@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { importInto, replaceBlock } from '../scripts/import.mjs';
+import { importInto, replaceBlock, setNsisDefines, INSTALLER_BRANDING } from '../scripts/import.mjs';
+import { ENGINE } from '../scripts/engine-lib.mjs';
+
+const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
 
 function fakeEngine() {
   const dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'));
@@ -13,6 +16,7 @@ function fakeEngine() {
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/default16.png', 'png');
+  w('browser/branding/unofficial/branding.nsi', NSI);
   return dir;
 }
 
@@ -22,7 +26,8 @@ test('replaceBlock inserts once and replaces on rerun', () => {
   const b = replaceBlock(a, 'two', { anchor: 'anchor' });
   assert.equal(b.match(/vitre-begin/g).length, 1);
   assert.ok(b.includes('two') && !b.includes('one'));
-  assert.throws(() => replaceBlock('x', 'y', { anchor: 'missing' }), /Anchor not found/);
+  assert.throws(() => replaceBlock('x', 'y', { anchor: 'missing' }), /Anchor not found: missing/);
+  assert.throws(() => replaceBlock('x', 'y', { anchor: 'missing', file: 'a/b.mn' }), /Anchor not found in a\/b\.mn: missing/);
 });
 
 test('import copies UI, patches browser files and is idempotent', () => {
@@ -39,11 +44,24 @@ test('import copies UI, patches browser files and is idempotent', () => {
   assert.ok(xhtml.indexOf('boot.mjs') < xhtml.indexOf('</head>'));
   const prefs = readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8');
   assert.ok(prefs.startsWith('pref("a", 1);'));
-  assert.ok(prefs.includes('dom.ipc.processCount'));
+  assert.ok(prefs.includes(readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trim()));
   assert.equal(readFileSync(join(dir, 'browser/branding/vitre/configure.sh'), 'utf8').includes('Vitre'), true);
   assert.ok(existsSync(join(dir, 'browser/branding/vitre/default16.png')));
   assert.ok(!existsSync(join(dir, 'browser/branding/vitre/README.md')));
   assert.ok(existsSync(join(dir, 'vitre-mozconfigs/windows')));
+  const nsi = readFileSync(join(dir, 'browser/branding/vitre/branding.nsi'), 'utf8');
+  assert.ok(nsi.includes('!define BrandFullName "Vitre"'));
+  assert.ok(nsi.includes('!define CompanyName "Vitre"'));
+  assert.ok(nsi.includes('!define Channel "unofficial"'));
+  assert.ok(!nsi.includes('Mozilla Developer Preview'));
+  // The unofficial branding is left as it was.
+  assert.equal(readFileSync(join(dir, 'browser/branding/unofficial/branding.nsi'), 'utf8'), NSI);
+});
+
+test('setNsisDefines changes only the named defines and refuses missing ones', () => {
+  const text = '# c\n!define A "x"\n!define   B  "y"\n!define C "z"\n';
+  assert.equal(setNsisDefines(text, { A: 'one', B: '$1 two' }), '# c\n!define A "one"\n!define   B  "$1 two"\n!define C "z"\n');
+  assert.throws(() => setNsisDefines(text, { D: 'd' }, 'f.nsi'), /f\.nsi has no !define D/);
 });
 
 test('import refuses a folder that is not a Firefox tree', () => {

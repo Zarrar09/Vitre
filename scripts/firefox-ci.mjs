@@ -50,6 +50,7 @@ export function smokeOptions(argv, env = {}) {
   const v = parse(argv, {
     firefox: { type: 'string' },
     headless: { type: 'boolean', default: false },
+    built: { type: 'boolean', default: false },
     shots: { type: 'string' },
     port: { type: 'string', default: '2829' },
     timeout: { type: 'string', default: '300' },
@@ -60,7 +61,7 @@ export function smokeOptions(argv, env = {}) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`--port must be a number from 1024 to 65535, not ${v.port}`);
   const timeout = Number(v.timeout);
   if (!(timeout > 0)) throw new Error(`--timeout must be a number of seconds, not ${v.timeout}`);
-  return { firefox: resolve(firefox), headless: v.headless, shots: v.shots ? resolve(v.shots) : null, port, timeout };
+  return { firefox: resolve(firefox), headless: v.headless, built: v.built, shots: v.shots ? resolve(v.shots) : null, port, timeout };
 }
 
 // Options for fetch-firefox.mjs.
@@ -73,9 +74,10 @@ export function fetchOptions(argv, root) {
 }
 
 // Browser console entries that came from Vitre: errors (not warnings) whose source, text or
-// stack points into chrome://vitre/, and anything the dev loader reported. Entries are
-// { error, source, message, stack } as firefox-smoke.mjs collects them.
+// stack points into the Vitre UI (chrome://vitre/ under the dev loader, and
+// chrome://browser/content/vitre/ in a Vitre build), and anything the dev loader reported.
+// Entries are { error, source, message, stack } as firefox-smoke.mjs collects them.
 export function vitreErrors(entries) {
-  const ours = s => typeof s === 'string' && (s.includes('chrome://vitre/') || s.includes('Vitre dev loader'));
+  const ours = s => typeof s === 'string' && (s.includes('chrome://vitre/') || s.includes('chrome://browser/content/vitre/') || s.includes('Vitre dev loader'));
   return entries.filter(e => e.error && (ours(e.source) || ours(e.message) || ours(e.stack)));
 }

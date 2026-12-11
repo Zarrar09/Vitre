@@ -26,6 +26,11 @@ test('the loader goes in and comes out of a Firefox folder', () => {
   assert.equal(existsSync(join(ff, 'config.js')), false);
   mkdirSync(join(ff, 'empty'));
   assert.equal(firefoxBinary(join(ff, 'empty')), null);
+  // A Vitre build.
+  const built = join(ff, 'built');
+  mkdirSync(built);
+  writeFileSync(join(built, process.platform === 'win32' ? 'vitre.exe' : 'vitre'), '');
+  assert.match(firefoxBinary(built), /vitre(\.exe)?$/);
 });
 
 test('user prefs and launch arguments', () => {

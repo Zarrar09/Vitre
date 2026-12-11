@@ -43,9 +43,10 @@ test('checksum lookup refuses a file listed with two different checksums', () =>
 });
 
 test('smoke test options', () => {
-  assert.deepEqual(smokeOptions(['--firefox', 'ff']), { firefox: resolve('ff'), headless: false, shots: null, port: 2829, timeout: 300 });
+  assert.deepEqual(smokeOptions(['--firefox', 'ff']), { firefox: resolve('ff'), headless: false, built: false, shots: null, port: 2829, timeout: 300 });
+  assert.equal(smokeOptions(['--firefox', 'ff', '--built']).built, true);
   assert.deepEqual(smokeOptions(['--firefox', 'ff', '--headless', '--shots', 'out', '--port', '2900', '--timeout', '60']),
-    { firefox: resolve('ff'), headless: true, shots: resolve('out'), port: 2900, timeout: 60 });
+    { firefox: resolve('ff'), headless: true, built: false, shots: resolve('out'), port: 2900, timeout: 60 });
   assert.equal(smokeOptions(['--firefox=ff', '--port=3000']).port, 3000);
   assert.equal(smokeOptions([], { VITRE_FIREFOX: 'env-ff' }).firefox, resolve('env-ff'));
   assert.throws(() => smokeOptions([]), /--firefox/);
@@ -67,10 +68,11 @@ test('only Vitre errors fail the console check', () => {
     { error: true, source: 'chrome://vitre/content/ui/sidebar.mjs', message: 'TypeError: x is undefined' },
     { error: true, source: 'chrome://browser/content/browser.js', message: 'unrelated', stack: 'f@chrome://vitre/content/core/tabs.mjs:3:1' },
     { error: true, source: 'C:\\ff\\config.js', message: 'Vitre dev loader: boom' },
+    { error: true, source: 'chrome://browser/content/vitre/ui/launcher.mjs', message: 'built: boom' },
     { error: true, source: 'chrome://browser/content/browser-init.js', message: 'NS_ERROR_ILLEGAL_VALUE', stack: '' },
     { error: false, source: 'chrome://vitre/content/ui/glass.css', message: 'Unknown property' },
     { error: true, source: null, message: null },
   ];
-  assert.deepEqual(vitreErrors(entries).map(e => e.message), ['TypeError: x is undefined', 'unrelated', 'Vitre dev loader: boom']);
+  assert.deepEqual(vitreErrors(entries).map(e => e.message), ['TypeError: x is undefined', 'unrelated', 'Vitre dev loader: boom', 'built: boom']);
   assert.deepEqual(vitreErrors([]), []);
 });
