@@ -58,3 +58,78 @@
 :root[vitre] #nav-bar toolbarbutton .toolbarbutton-badge-stack {
   border-radius: var(--vt-radius-sm) !important;
 }
+
+/* Address bar hidden until wanted (issue #46, src/ui/addressbar.mjs). The toolbox floats
+   over the page, so the page starts at the top of the window. Firefox's urlbar comes in
+   at the top centre while data-vt-urlbar="shown"; profile, extensions, the menu and the
+   window controls stay at the top right as small glass buttons. */
+:root[vitre][data-vt-addressbar="auto"] #navigator-toolbox {
+  position: fixed !important;
+  top: 0;
+  inset-inline: 0;
+  z-index: 20;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none;
+  -moz-window-dragging: no-drag;
+}
+:root[vitre][data-vt-addressbar="auto"] #nav-bar {
+  pointer-events: none;
+  -moz-window-dragging: no-drag;
+  padding-block: 6px !important;
+  padding-inline-end: 6px !important;
+}
+:root[vitre][data-vt-addressbar="auto"] :is(#PersonalToolbar, #back-button, #forward-button, #stop-reload-button, #home-button,
+  #nav-bar toolbarspring, #vertical-spacer, #taskbar-tabs-favicon, #nav-bar > .titlebar-spacer) {
+  display: none !important;
+}
+:root[vitre][data-vt-addressbar="auto"] #nav-bar-customization-target { justify-content: flex-end; }
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(toolbarbutton, toolbaritem, .titlebar-buttonbox-container) { pointer-events: auto; }
+
+/* The small glass buttons. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar toolbarbutton:not(.titlebar-button) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container {
+  background-color: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), 0.6)) !important;
+  backdrop-filter: blur(var(--vt-glass-blur)) saturate(var(--vt-glass-saturate));
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow);
+}
+:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container {
+  align-self: center;
+  margin-inline-start: 6px;
+  border-radius: var(--vt-radius-sm);
+  overflow: hidden;
+  /* The padding is a handle for moving the window, since there is no title bar. */
+  padding-inline-start: 10px;
+  -moz-window-dragging: drag;
+}
+:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
+  padding-block: 8px !important;
+  padding-inline: 14px !important;
+}
+
+/* The address bar itself floats in at the top centre. */
+/* Centred with auto margins: Firefox draws the urlbar in the top layer, where a transform
+   on its container would not move it. */
+:root[vitre][data-vt-addressbar="auto"] #urlbar-container {
+  position: fixed !important;
+  top: 6px;
+  inset-inline: 0;
+  width: min(720px, 56vw) !important;
+  margin: 0 auto !important;
+}
+:root[vitre][data-vt-addressbar="auto"] #urlbar {
+  transition: opacity 140ms ease-out, translate 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root[vitre][data-vt-addressbar="auto"]:not([data-vt-urlbar="shown"]) #urlbar {
+  opacity: 0;
+  translate: 0 -14px;
+  pointer-events: none;
+}
+:root[vitre][data-vt-addressbar="auto"] #urlbar-background {
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[vitre][data-vt-addressbar="auto"] #urlbar { transition: none; }
+}
+#vitre-root > .vt-topstrip:not([hidden]) { pointer-events: auto; }

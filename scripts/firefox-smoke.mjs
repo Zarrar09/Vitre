@@ -292,6 +292,24 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { result };`,
     v => [v.result === 'last used', `switched to the ${v.result} tab`]);
 
+    // The address bar is hidden until Ctrl+L, and Escape sends it away again.
+    const keys = list => client.send('WebDriver:PerformActions', { actions: [{ type: 'key', id: 'keyboard', actions: list }] })
+      .then(() => client.send('WebDriver:ReleaseActions')).catch(() => {});
+    const urlbarState = `
+      const root = doc.documentElement;
+      return { mode: root.dataset.vtAddressbar ?? null, shown: root.dataset.vtUrlbar === 'shown',
+        focused: doc.activeElement?.id === 'urlbar-input', top: Math.round(win.gBrowser.selectedBrowser.getBoundingClientRect().top),
+        opacity: win.getComputedStyle(doc.getElementById('urlbar')).opacity };`;
+    await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: 'l' }, { type: 'keyUp', value: 'l' }, { type: 'keyUp', value: '\uE009' }]);
+    const barIn = await check('Ctrl+L brings the address bar in', `await sleep(400);${urlbarState}`,
+      v => [v.mode === 'auto' && v.shown && v.focused && v.opacity === '1', `mode ${v.mode}, shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}`]);
+    await shot('address-bar');
+    if (barIn) {
+      for (let i = 0; i < 2; i++) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+      await check('Escape sends it away and the page starts at the top', `await sleep(400);${urlbarState}`,
+        v => [!v.shown && !v.focused && v.opacity === '0' && v.top === 0, `shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}, page top ${v.top}px`]);
+    }
+
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
       await until(() => vitre.launcher.ready, 3000);

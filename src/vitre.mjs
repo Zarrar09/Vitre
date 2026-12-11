@@ -15,6 +15,7 @@ import { SettingsPage } from './ui/settings-page.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
 import { Switcher } from './ui/switcher.mjs';
+import { AddressBar } from './ui/addressbar.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css'];
 
@@ -34,7 +35,8 @@ export function loadStyles(doc = document, base = import.meta.url) {
 // content: element that holds web content, offset when the sidebar is docked.
 // themeTargets: extra elements that should carry the theme variables, such as the
 // Firefox document element so the address bar can use the same glass tokens.
-export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [] }) {
+// addressBar: the host's address bar parts, see src/ui/addressbar.mjs. Optional.
+export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [], addressBar = null }) {
   if (styles) loadStyles(root.ownerDocument);
   root.classList.add('vitre');
 
@@ -114,8 +116,11 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   vitre.updates.start();
 
+  vitre.addressBar = addressBar ? new AddressBar({ settings, root, ...addressBar }) : null;
+
   vitre.dispose = () => {
     for (const u of unsubs) u();
+    vitre.addressBar?.dispose();
     vitre.updates.dispose();
     vitre.notice.dispose();
     hotkeys.detach();
