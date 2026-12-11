@@ -8,7 +8,7 @@
 //
 // Steps: fetch, import, bootstrap, build, package, installer (Windows only).
 // On Windows mach runs inside MozillaBuild's shell, which has to be installed first.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -59,8 +59,24 @@ export const MACH = {
   bootstrap: ['--no-interactive', 'bootstrap', '--application-choice', 'browser'],
   build: ['build'],
   package: ['package'],
-  installer: ['build', 'installer'],
+  installer: dist => installerArgs(readdirSync(dist)),
 };
+
+// The Windows installer wraps the package zip with setup.exe and the self extracting stub,
+// as Mozilla's release automation does. Paths are relative to the source tree.
+export function installerArgs(distFiles, objdir = 'obj-vitre') {
+  const zip = distFiles.find(f => /^vitre-.+\.win64(-aarch64)?\.zip$/.test(f) && !f.includes('xpt_artifacts'));
+  if (!zip) throw new Error('No Vitre package zip in dist. Run the package step first.');
+  return [
+    'repackage', 'installer',
+    '--tag', 'browser/installer/windows/app.tag',
+    '--setupexe', `${objdir}/browser/installer/windows/instgen/setup.exe`,
+    '--package', `${objdir}/dist/${zip}`,
+    '--package-name', 'vitre',
+    '--sfx-stub', 'other-licenses/7zstub/firefox/7zSD.Win32.sfx',
+    '-o', `${objdir}/dist/install/sea/${zip.replace(/\.zip$/, '.installer.exe')}`,
+  ];
+}
 
 // How to start mach with these arguments. On Windows it runs through MozillaBuild's bash,
 // with the environment its start-shell.bat sets up, so the login profile puts MozillaBuild's
@@ -124,7 +140,10 @@ async function main() {
       if (step === 'fetch') run('fetch', process.execPath, [join(ROOT, 'scripts', 'fetch-engine.mjs')], { cwd: ROOT });
       else if (step === 'import') run('import', process.execPath, [join(ROOT, 'scripts', 'import.mjs')], { cwd: ROOT });
       else {
-        const { command, args, env } = machCommand(MACH[step], { mozillabuild: opts.mozillabuild });
+        const dist = join(SRC, 'obj-vitre', 'dist');
+        if (step === 'installer') mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
+        const machArgs = typeof MACH[step] === 'function' ? MACH[step](dist) : MACH[step];
+        const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild });
         run(step, command, args, { cwd: SRC, env });
       }
     }

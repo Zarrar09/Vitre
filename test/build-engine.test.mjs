@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor } from '../scripts/build-engine.mjs';
+import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs } from '../scripts/build-engine.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
   assert.deepEqual(stepsToRun({}, 'win32'), STEPS);
@@ -59,4 +59,13 @@ test('artifacts lists packages and installers from dist', () => {
   const names = artifacts(obj).map(f => f.replaceAll('\\', '/').split('/').pop()).sort();
   assert.deepEqual(names, ['vitre-153.9.0.en-US.win64.installer.exe', 'vitre-153.9.0.en-US.win64.zip']);
   assert.deepEqual(artifacts(join(obj, 'missing')), []);
+});
+
+test('the installer wraps the package zip, not the symbols zip', () => {
+  const args = installerArgs(['vitre-153.9.0.en-US.win64.xpt_artifacts.zip', 'vitre-153.9.0.en-US.win64.zip', 'bin']);
+  assert.deepEqual(args.slice(0, 2), ['repackage', 'installer']);
+  assert.equal(args[args.indexOf('--package') + 1], 'obj-vitre/dist/vitre-153.9.0.en-US.win64.zip');
+  assert.equal(args[args.indexOf('--package-name') + 1], 'vitre');
+  assert.equal(args[args.indexOf('-o') + 1], 'obj-vitre/dist/install/sea/vitre-153.9.0.en-US.win64.installer.exe');
+  assert.throws(() => installerArgs(['bin']), /package step first/);
 });
