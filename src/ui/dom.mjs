@@ -43,6 +43,8 @@ const ICONS = {
   sleep: ['M4 4h4l-4 5h4', 'M9 9h3l-3 3.5h3'],
   pin: ['M6 2.5h4l-.5 4 2 2H4.5l2-2z', 'M8 8.5V14'],
   dot: ['M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2z'],
+  chevron: ['M6 4l4 4-4 4'],
+  folder: ['M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z'],
 };
 
 // A stand in for a missing favicon: the site's first letter on a colour taken from its

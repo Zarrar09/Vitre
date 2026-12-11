@@ -310,6 +310,23 @@ user_pref("browser.dom.window.dump.enabled", true);
         v => [!v.shown && !v.focused && v.opacity === '0' && v.top === 0, `shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}, page top ${v.top}px`]);
     }
 
+    // The sidebar's bookmarks section reads Firefox's own bookmarks and follows changes.
+    await check('Bookmarks section follows Firefox bookmarks', `
+      const b = PlacesUtils.bookmarks;
+      const folder = await b.insert({ parentGuid: b.toolbarGuid, type: b.TYPE_FOLDER, title: 'Vitre smoke folder' });
+      await b.insert({ parentGuid: folder.guid, url: 'https://example.org/', title: 'Vitre smoke bookmark' });
+      const section = win.vitre.sidebar.bookmarks;
+      const row = title => [...section.treeEl.querySelectorAll('.vt-bm-row')].find(el => el.textContent === title);
+      for (let i = 0; i < 40 && !row('Vitre smoke folder'); i++) await sleep(100);
+      row('Vitre smoke folder')?.click();
+      for (let i = 0; i < 40 && !row('Vitre smoke bookmark'); i++) await sleep(100);
+      const result = { shown: !section.el.hidden, folder: !!row('Vitre smoke folder'), opened: !!row('Vitre smoke bookmark') };
+      await b.remove(folder.guid);
+      for (let i = 0; i < 40 && row('Vitre smoke folder'); i++) await sleep(100);
+      result.removed = !row('Vitre smoke folder');
+      return result;`,
+      v => [v.shown && v.folder && v.opened && v.removed, `shown ${v.shown}, folder row ${v.folder}, opened ${v.opened}, gone after removal ${v.removed}`]);
+
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
       await until(() => vitre.launcher.ready, 3000);

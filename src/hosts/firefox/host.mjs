@@ -117,7 +117,8 @@ export class FirefoxTabs {
   }
 
   open({ url = 'about:newtab', background = false, index, pinned = false } = {}) {
-    const tab = this.#gBrowser.addTrustedTab(url, { index, inBackground: background, pinned });
+    // Firefox calls the position tabIndex; an index option would be ignored.
+    const tab = this.#gBrowser.addTrustedTab(url, { tabIndex: index, inBackground: background, pinned });
     if (!background) this.#gBrowser.selectedTab = tab;
     return this.#id(tab);
   }
@@ -245,13 +246,85 @@ export function firefoxRelease(win, prefs) {
   };
 }
 
+// Bookmarks through PlacesUtils, so sync, import and the Library window all see the same
+// data. Folders are fetched one level at a time when asked for; icons are page-icon: URLs,
+// which Firefox answers from its favicon cache without fetching anything.
+const BOOKMARK_TOPICS = ['bookmark-added', 'bookmark-removed', 'bookmark-moved', 'bookmark-title-changed', 'bookmark-url-changed'];
+
+export class FirefoxBookmarks {
+  #places; #tabs; #events = new Emitter(); #listener;
+
+  constructor(PlacesUtils, tabs) {
+    this.#places = PlacesUtils;
+    this.#tabs = tabs;
+    const b = PlacesUtils.bookmarks;
+    this.roots = { toolbar: b.toolbarGuid, menu: b.menuGuid, other: b.unfiledGuid };
+    this.#listener = events => {
+      const folders = new Set(), removed = [];
+      for (const e of events) {
+        if (e.isTagging) continue;
+        if (e.parentGuid) folders.add(e.parentGuid);
+        if (e.oldParentGuid) folders.add(e.oldParentGuid);
+        if (e.type === 'bookmark-removed') removed.push(e.guid);
+      }
+      if (folders.size || removed.length) this.#events.emit('change', { folders: [...folders], removed });
+    };
+    PlacesUtils.observers.addListener(BOOKMARK_TOPICS, this.#listener);
+  }
+
+  #node(r) {
+    const b = this.#places.bookmarks;
+    const url = r.url ? String(r.url.href ?? r.url) : '';
+    const type = r.type === b.TYPE_FOLDER ? 'folder' : r.type === b.TYPE_SEPARATOR ? 'separator' : 'bookmark';
+    const icon = /^(https?|file|ftp):/.test(url) ? `page-icon:${url}` : '';
+    return { id: r.guid, parentId: r.parentGuid, index: r.index, type, title: r.title ?? '', url, icon, childCount: r.childCount ?? 0 };
+  }
+
+  async children(folderId) {
+    const out = [];
+    await this.#places.bookmarks.fetch({ parentGuid: folderId }, r => out.push(this.#node(r)));
+    return out.sort((x, y) => x.index - y.index);
+  }
+
+  async get(id) {
+    const r = await this.#places.bookmarks.fetch(id);
+    return r ? this.#node(r) : null;
+  }
+
+  async insert({ parentId, url, title = '', index }) {
+    const b = this.#places.bookmarks;
+    const r = await b.insert({ parentGuid: parentId, url, title, index: index ?? b.DEFAULT_INDEX });
+    return r.guid;
+  }
+
+  // Bookmarklets and place: queries do not open as pages, so they are skipped.
+  async open(id, { background = false, index, pinned = false } = {}) {
+    const node = await this.get(id);
+    if (!node?.url || /^(javascript|place):/i.test(node.url)) return null;
+    return this.#tabs.open({ url: node.url, background, index, pinned });
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+
+  dispose() { this.#places.observers.removeListener(BOOKMARK_TOPICS, this.#listener); }
+}
+
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
+  const tabs = new FirefoxTabs(win);
   return {
-    tabs: new FirefoxTabs(win),
+    tabs,
+    bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs) : undefined,
     prefs,
     release: firefoxRelease(win, prefs),
+    // The pref and bookmark observers live in services that outlive the window. Left in
+    // place they would keep a closed window, and all of Vitre in it, in memory.
+    dispose() {
+      tabs.dispose();
+      prefs.dispose();
+      this.bookmarks?.dispose();
+    },
     files: new FirefoxFiles(win),
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',

@@ -68,7 +68,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const vitre = { host, root, content, settings, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
-  const sidebar = new Sidebar({ model, settings, motion, actions: {
+  const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, actions: {
     openLauncher: () => vitre.launcher.open(),
     openSettings: () => vitre.settingsPage.open(),
     ...actions,

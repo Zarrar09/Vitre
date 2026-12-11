@@ -62,6 +62,11 @@ function boot() {
     },
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
+  win.addEventListener('unload', () => {
+    win.vitre?.dispose();
+    host.dispose();
+    win.vitre = null;
+  }, { once: true });
   doc.documentElement.setAttribute('vitre', 'true');
 }
 

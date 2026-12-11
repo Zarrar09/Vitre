@@ -14,6 +14,18 @@ Pinned tabs sit in a grid at the top. Other tabs are listed below them, most rec
 - Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
 
+### Bookmarks
+
+Below the tabs, the sidebar shows your bookmarks toolbar folder. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
+
+- **Click** a folder to open or close it. **Click** a bookmark to open it in a new tab; **Ctrl+click** or **middle click** opens it in the background.
+- **Drag a tab** onto the section to bookmark it. Drop it on a folder to put it inside, or between two bookmarks to put it there.
+- **Drag a bookmark** into the tab list to open it at that place, pinned if you drop it on the pinned tabs. Escape cancels the drag.
+- With the keyboard: **Up** and **Down** move between rows, **Right** opens a folder and **Left** closes it or goes to its parent, **Enter** opens the bookmark.
+- Click the **Bookmarks** heading to fold the section away. Under Sidebar in settings you can show the bookmarks menu or other bookmarks folder instead, or hide the section.
+
+Bookmarks cost no memory until you look at them: a folder's contents are read when you open it and let go when you close it, and nothing is read while the section is folded or hidden.
+
 ### Hiding to the notch
 
 By default the sidebar hides itself, leaving a small notch at the left edge. Bring it back by:
