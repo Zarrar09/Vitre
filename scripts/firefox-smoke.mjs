@@ -207,16 +207,20 @@ user_pref("browser.dom.window.dump.enabled", true);
 
   if (opts.built) {
     await check('Built as Vitre', `
-      const brand = new Localization(['branding/brand.ftl'], true);
+      // brand.ftl only holds terms, which Fluent cannot format on their own; the string
+      // bundle carries the same names.
+      const brand = Services.strings.createBundle('chrome://branding/locale/brand.properties');
       return {
         name: Services.appinfo.name,
         vendor: Services.appinfo.vendor,
-        brand: brand.formatValueSync('brand-short-name'),
+        brand: brand.GetStringFromName('brandShortName'),
         prefs: Services.prefs.getDefaultBranch('').getBoolPref('toolkit.legacyUserProfileCustomizations.stylesheets', false),
         boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"]'),
+        // Where profiles go when none is given. It must be Vitre's own, never Firefox's.
+        profiles: Services.dirsvc.get('DefProfRt', Ci.nsIFile).path,
       };`,
-    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot,
-      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, boot script ${v.boot ? 'in browser.xhtml' : 'missing'}`]);
+    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && /[\\/]vitre[\\/]profiles$/i.test(v.profiles),
+      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, boot script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}`]);
   }
 
   if (mounted) {
