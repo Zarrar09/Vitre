@@ -1,0 +1,64 @@
+// Helpers shared by the dev loader and the memory benchmark: installing the autoconfig
+// loader into a Firefox folder, preparing a profile, and finding the Firefox binary.
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, ENGINE } from './engine-lib.mjs';
+
+// On macOS the folder is Firefox.app/Contents/Resources and the binary lives in MacOS.
+// A Vitre build names its binary vitre.
+export function firefoxBinary(dir) {
+  return ['firefox.exe', 'firefox', '../MacOS/firefox', 'vitre.exe', 'vitre'].map(f => join(dir, f)).find(existsSync) ?? null;
+}
+
+// Writes config.js and its pref file into the Firefox folder. The loader does nothing for a
+// profile without chrome/vitre/chrome.manifest, so other profiles stay stock.
+export function installLoader(firefoxDir) {
+  const prefDir = join(firefoxDir, 'defaults', 'pref');
+  mkdirSync(prefDir, { recursive: true });
+  copyFileSync(join(ENGINE, 'dev', 'config.js'), join(firefoxDir, 'config.js'));
+  copyFileSync(join(ENGINE, 'dev', 'config-prefs.js'), join(prefDir, 'config-prefs.js'));
+}
+
+export function removeLoader(firefoxDir) {
+  rmSync(join(firefoxDir, 'config.js'), { force: true });
+  rmSync(join(firefoxDir, 'defaults', 'pref', 'config-prefs.js'), { force: true });
+}
+
+// Vitre's engine prefs as user prefs, for a profile used with stock Firefox.
+export function vitreUserPrefs() {
+  return readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').replace(/^pref\(/gm, 'user_pref(');
+}
+
+// Copies the UI into <profile>/chrome/vitre/src and maps chrome://vitre/ to it.
+//
+// The copy matters: web content runs in sandboxed processes that may only read a few
+// places, and the profile's chrome folder is one of them (for userContent.css). The
+// pointer actor's content module is loaded there, so pointing chrome://vitre/ at the
+// working tree would work in the browser window but fail inside every web page.
+export function installUi(profile) {
+  const dir = join(profile, 'chrome', 'vitre');
+  rmSync(join(dir, 'src'), { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  cpSync(join(ROOT, 'src'), join(dir, 'src'), { recursive: true });
+  writeFileSync(join(dir, 'chrome.manifest'), 'content vitre src/\n');
+  return dir;
+}
+
+// Base prefs for a scripted run: no first run pages, default browser checks or prompts.
+export const QUIET_PREFS = [
+  'user_pref("browser.aboutwelcome.enabled", false);',
+  'user_pref("browser.startup.homepage_override.mstone", "ignore");',
+  'user_pref("startup.homepage_welcome_url", "");',
+  'user_pref("startup.homepage_welcome_url.additional", "");',
+  'user_pref("datareporting.policy.firstRunURL", "");',
+  'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
+  'user_pref("browser.shell.checkDefaultBrowser", false);',
+  'user_pref("browser.tabs.warnOnClose", false);',
+].join('\n');
+
+// Arguments that keep the launched process alive for as long as the browser runs. On
+// Windows, firefox.exe is a launcher that starts the real browser and exits, unless told
+// to wait; without this the process tree cannot be found or closed.
+export function launchArgs(profile, extra = []) {
+  return ['-profile', profile, '-no-remote', ...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...extra];
+}

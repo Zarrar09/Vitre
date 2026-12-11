@@ -1,0 +1,158 @@
+// Builds Vitre from the pinned Firefox ESR source: from a fresh clone to a package and,
+// on Windows, an installer. Each step runs only after the one before it worked.
+//
+//   npm run engine:build                        every step
+//   npm run engine:build -- --from build        resume at a step
+//   npm run engine:build -- --only package      one step
+//   npm run engine:build -- --mozillabuild D:/mozilla-build   (Windows, default C:/mozilla-build)
+//
+// Steps: fetch, import, bootstrap, build, package, installer (Windows only).
+// On Windows mach runs inside MozillaBuild's shell, which has to be installed first.
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { spawnSync } from 'node:child_process';
+import { ROOT, SRC } from './engine-lib.mjs';
+
+export const STEPS = ['fetch', 'import', 'bootstrap', 'build', 'package', 'installer'];
+
+export function targetFor(platform = process.platform) {
+  return { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform] ?? null;
+}
+
+// The steps to run for --from or --only, in order. Throws on unknown names.
+export function stepsToRun({ from, only } = {}, platform = process.platform) {
+  const all = STEPS.filter(s => s !== 'installer' || platform === 'win32');
+  for (const name of [from, only]) {
+    if (name && !STEPS.includes(name)) throw new Error(`Unknown step ${name}. Steps: ${STEPS.join(', ')}`);
+  }
+  if (from && only) throw new Error('Pass --from or --only, not both.');
+  if (only) {
+    if (!all.includes(only)) throw new Error(`The ${only} step only runs on Windows.`);
+    return [only];
+  }
+  return from ? all.slice(all.indexOf(from)) : all;
+}
+
+export function buildOptions(argv, platform = process.platform) {
+  let v;
+  try {
+    v = parseArgs({
+      args: argv,
+      strict: true,
+      allowPositionals: false,
+      options: {
+        from: { type: 'string' },
+        only: { type: 'string' },
+        mozillabuild: { type: 'string', default: 'C:/mozilla-build' },
+      },
+    }).values;
+  } catch (e) {
+    throw new Error(e.message);
+  }
+  return { steps: stepsToRun(v, platform), mozillabuild: resolve(v.mozillabuild) };
+}
+
+// The mach arguments for each step that runs mach.
+export const MACH = {
+  bootstrap: ['--no-interactive', 'bootstrap', '--application-choice', 'browser'],
+  build: ['build'],
+  package: ['package'],
+  installer: dist => installerArgs(readdirSync(dist)),
+};
+
+// The Windows installer wraps the package zip with setup.exe and the self extracting stub,
+// as Mozilla's release automation does. Paths are relative to the source tree.
+export function installerArgs(distFiles, objdir = 'obj-vitre') {
+  const zip = distFiles.find(f => /^vitre-.+\.win64(-aarch64)?\.zip$/.test(f) && !f.includes('xpt_artifacts'));
+  if (!zip) throw new Error('No Vitre package zip in dist. Run the package step first.');
+  return [
+    'repackage', 'installer',
+    '--tag', 'browser/installer/windows/app.tag',
+    '--setupexe', `${objdir}/browser/installer/windows/instgen/setup.exe`,
+    '--package', `${objdir}/dist/${zip}`,
+    '--package-name', 'vitre',
+    '--sfx-stub', 'other-licenses/7zstub/firefox/7zSD.Win32.sfx',
+    '-o', `${objdir}/dist/install/sea/${zip.replace(/\.zip$/, '.installer.exe')}`,
+  ];
+}
+
+// How to start mach with these arguments. On Windows it runs through MozillaBuild's bash,
+// with the environment its start-shell.bat sets up, so the login profile puts MozillaBuild's
+// Python and tools on the path while keeping the Windows path (for Node and git).
+export function machCommand(args, { platform = process.platform, mozillabuild = 'C:/mozilla-build', env = process.env } = {}) {
+  const target = targetFor(platform);
+  const shared = { ...env, MOZCONFIG: `vitre-mozconfigs/${target}` };
+  if (platform !== 'win32') return { command: './mach', args, env: shared };
+  const dir = mozillabuild.replaceAll('/', '\\').replace(/\\*$/, '\\');
+  return {
+    command: join(mozillabuild, 'msys2', 'usr', 'bin', 'bash.exe'),
+    args: ['--login', '-c', `./mach ${args.map(quote).join(' ')}`],
+    env: { ...shared, MOZILLABUILD: dir, MSYSTEM: 'MSYS', MSYS2_PATH_TYPE: 'inherit', CHERE_INVOKING: '1' },
+  };
+}
+
+function quote(arg) {
+  return /^[\w.,/=:-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`;
+}
+
+// Files in dist worth reporting once the package and installer steps have run.
+export function artifacts(objdir) {
+  const dist = join(objdir, 'dist');
+  const found = [];
+  for (const dir of [dist, join(dist, 'install', 'sea')]) {
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir)) if (/\.(zip|tar\.\w+|dmg|exe|msi)$/.test(f)) found.push(join(dir, f));
+  }
+  return found;
+}
+
+function run(label, command, args, options) {
+  console.log(`\n== ${label}`);
+  const started = Date.now();
+  const r = spawnSync(command, args, { stdio: 'inherit', ...options });
+  const minutes = ((Date.now() - started) / 60000).toFixed(1);
+  if (r.error) throw new Error(`${label} could not start: ${r.error.message}`);
+  if (r.status !== 0) throw new Error(`${label} failed with exit code ${r.status} after ${minutes} min`);
+  console.log(`== ${label} done in ${minutes} min`);
+}
+
+async function main() {
+  let opts;
+  try {
+    opts = buildOptions(process.argv.slice(2));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
+  if (!targetFor()) {
+    console.error(`There is no Vitre build for ${process.platform}`);
+    process.exit(2);
+  }
+  if (process.platform === 'win32' && opts.steps.some(s => MACH[s]) && !existsSync(join(opts.mozillabuild, 'start-shell.bat'))) {
+    console.error(`MozillaBuild is not installed at ${opts.mozillabuild}. Install it from https://wiki.mozilla.org/MozillaBuild or pass --mozillabuild <folder>.`);
+    process.exit(2);
+  }
+  console.log(`Steps: ${opts.steps.join(', ')}`);
+  try {
+    for (const step of opts.steps) {
+      if (step === 'fetch') run('fetch', process.execPath, [join(ROOT, 'scripts', 'fetch-engine.mjs')], { cwd: ROOT });
+      else if (step === 'import') run('import', process.execPath, [join(ROOT, 'scripts', 'import.mjs')], { cwd: ROOT });
+      else {
+        const dist = join(SRC, 'obj-vitre', 'dist');
+        if (step === 'installer') mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
+        const machArgs = typeof MACH[step] === 'function' ? MACH[step](dist) : MACH[step];
+        const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild });
+        run(step, command, args, { cwd: SRC, env });
+      }
+    }
+  } catch (e) {
+    console.error(`\n${e.message}`);
+    process.exit(1);
+  }
+  const files = artifacts(join(SRC, 'obj-vitre'));
+  if (files.length) console.log(`\nBuilt:\n${files.map(f => `  ${f}`).join('\n')}`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await main();

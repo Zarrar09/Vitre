@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vitre dev harness</title>
+  <link rel="stylesheet" href="./harness.css">
+</head>
+<body>
+  <div class="hx-window" id="hx-window">
+    <div class="hx-titlebar">
+      <span class="hx-dot"></span><span class="hx-dot"></span><span class="hx-dot"></span>
+      <span class="hx-title">Vitre dev harness</span>
+    </div>
+    <div class="hx-body" id="vitre-root">
+      <main class="hx-content" id="hx-content">
+        <div class="hx-urlbar" id="hx-urlbar">about:blank</div>
+        <article class="hx-page" id="hx-page"></article>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="./harness.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+// Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FirefoxTabs, FirefoxPrefs } from '../src/hosts/firefox/host.mjs';
+import { toClient } from '../src/hosts/firefox/pointer.mjs';
+import { TabModel } from '../src/core/tabs.mjs';
+
+class FakeTab extends EventTarget {
+  constructor(url) {
+    super();
+    this.attrs = new Map();
+    this.label = url; this.image = ''; this.pinned = false; this.selected = false;
+    this.closing = false; this.hidden = false; this.isConnected = true; this.soundPlaying = false;
+    this.lastAccessed = 1;
+    this.linkedBrowser = { currentURI: { spec: url }, hasBeforeUnload: false };
+  }
+  hasAttribute(n) { return this.attrs.has(n); }
+}
+
+function fakeGBrowser() {
+  const container = new EventTarget();
+  const fire = (type, tab) => { const e = new Event(type); Object.defineProperty(e, 'target', { value: tab }); container.dispatchEvent(e); };
+  const g = {
+    tabs: [], tabContainer: container, progress: null,
+    get selectedTab() { return this.tabs.find(t => t.selected); },
+    set selectedTab(tab) { for (const t of this.tabs) t.selected = t === tab; fire('TabSelect', tab); },
+    addTabsProgressListener(l) { this.progress = l; },
+    removeTabsProgressListener() { this.progress = null; },
+    getTabForBrowser(b) { return this.tabs.find(t => t.linkedBrowser === b); },
+    addTrustedTab(url, { index } = {}) {
+      const tab = new FakeTab(url);
+      this.tabs.splice(index ?? this.tabs.length, 0, tab);
+      fire('TabOpen', tab);
+      return tab;
+    },
+    removeTab(tab) { tab.closing = true; fire('TabClose', tab); this.tabs.splice(this.tabs.indexOf(tab), 1); tab.isConnected = false; },
+    moveTabTo(tab, { tabIndex }) { this.tabs.splice(this.tabs.indexOf(tab), 1); this.tabs.splice(tabIndex, 0, tab); fire('TabMove', tab); },
+    pinTab(tab) { tab.pinned = true; fire('TabPinned', tab); },
+    unpinTab(tab) { tab.pinned = false; fire('TabUnpinned', tab); },
+    // Like Firefox, refuse the selected tab and about: pages.
+    discardBrowser(tab) {
+      if (tab.selected || tab.linkedBrowser.currentURI.spec.startsWith('about:')) return false;
+      tab.attrs.set('pending', '');
+      // Like Firefox, a discarded browser has no browsing context and this getter throws.
+      Object.defineProperty(tab.linkedBrowser, 'hasBeforeUnload', { configurable: true, get() { throw new TypeError("can't access property \"currentWindowContext\", bc is null"); } });
+      fire('TabBrowserDiscarded', tab); return true;
+    },
+  };
+  return g;
+}
+
+test('tabs map onto gBrowser and emit host events', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  const a = tabs.open({ url: 'https://a.example/' });
+  const b = tabs.open({ url: 'https://b.example/', background: true });
+  assert.equal(model.size, 2);
+  assert.equal(model.active().id, a);
+  tabs.activate(b);
+  assert.equal(model.active().id, b);
+  tabs.discard(a);
+  assert.equal(model.get(a).discarded, true);
+  tabs.discard(b);
+  assert.equal(model.get(b).discarded, false, 'selected tab is never discarded');
+  tabs.move(b, 0);
+  assert.deepEqual(model.list().map(t => t.id), [b, a]);
+  tabs.pin(a, true);
+  assert.equal(model.get(a).pinned, true);
+  const browser = gBrowser.tabs.find(t => t.label === 'https://a.example/').linkedBrowser;
+  browser.currentURI = { spec: 'https://a.example/next' };
+  gBrowser.progress.onLocationChange(browser, { isTopLevel: true });
+  assert.equal(model.get(a).url, 'https://a.example/next');
+  tabs.close(a);
+  assert.equal(model.size, 1);
+  assert.equal(tabs.get(a), null);
+  tabs.dispose();
+});
+
+test('discard reports whether Firefox unloaded the tab', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const a = tabs.open({ url: 'https://a.example/' });
+  const config = tabs.open({ url: 'about:config', background: true });
+  const b = tabs.open({ url: 'https://b.example/', background: true });
+  assert.equal(tabs.discard(a), false, 'selected');
+  assert.equal(tabs.discard(config), false, 'refused by Firefox');
+  assert.equal(tabs.discard(b), true);
+  tabs.dispose();
+});
+
+test('a busy tab is loading until Firefox clears the attribute', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  tabs.open({ url: 'https://a.example/' });
+  const b = tabs.open({ url: 'https://b.example/', background: true });
+  const tab = gBrowser.tabs.at(-1);
+  const modified = () => { const e = new Event('TabAttrModified'); Object.defineProperty(e, 'target', { value: tab }); gBrowser.tabContainer.dispatchEvent(e); };
+  tab.attrs.set('busy', 'true');
+  modified();
+  assert.equal(model.get(b).loading, true);
+  tab.attrs.delete('busy');
+  modified();
+  assert.equal(model.get(b).loading, false);
+  tab.attrs.set('busy', 'true');
+  tab.attrs.set('pending', '');
+  assert.equal(tabs.get(b).loading, false, 'an unloaded tab is not loading');
+  tabs.dispose();
+});
+
+test('a background tab never selected is not idle since 1970', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  tabs.open({ url: 'https://a.example/' });
+  const before = Date.now();
+  const b = tabs.open({ url: 'https://b.example/', background: true });
+  gBrowser.tabs.at(-1).lastAccessed = 0;
+  assert.ok(tabs.get(b).lastAccessed >= before);
+  tabs.dispose();
+});
+
+test('move counts listed tabs only, skipping hidden ones', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  const a = tabs.open({ url: 'a' });
+  tabs.open({ url: 'hidden', background: true });
+  gBrowser.tabs[1].hidden = true;
+  const b = tabs.open({ url: 'b', background: true });
+  const c = tabs.open({ url: 'c', background: true });
+  assert.deepEqual(model.list().map(t => t.id), [a, b, c]);
+  tabs.move(c, 1);
+  assert.deepEqual(model.list().map(t => t.id), [a, c, b]);
+  tabs.move(a, 2);
+  assert.deepEqual(model.list().map(t => t.id), [c, b, a]);
+  tabs.move(a, 0);
+  assert.deepEqual(model.list().map(t => t.id), [a, c, b]);
+  assert.equal(gBrowser.tabs.length, 4, 'the hidden tab is still there');
+  tabs.dispose();
+});
+
+test('frame navigations do not count as tab updates', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  tabs.open({ url: 'https://a.example/' });
+  let changes = 0;
+  model.on('change', () => changes++);
+  gBrowser.progress.onLocationChange(gBrowser.tabs[0].linkedBrowser, { isTopLevel: false });
+  assert.equal(changes, 0);
+  tabs.dispose();
+});
+
+test('content pointer positions convert to chrome pixels under page zoom', () => {
+  // Page zoomed to 150 percent on a 2x display: content CSS pixels are 3 device pixels.
+  const p = toClient({ screenX: 200, screenY: 100, ratio: 3, time: 7 }, { ratio: 2, innerScreenX: 50, innerScreenY: 20 });
+  assert.deepEqual(p, { x: 250, y: 130, time: 7 });
+});
+
+test('prefs store JSON under vitre.* and notify', () => {
+  const store = new Map();
+  let observer = null;
+  const Services = { prefs: {
+    PREF_STRING: 32, PREF_INVALID: 0,
+    getPrefType: n => (store.has(n) ? 32 : 0),
+    getStringPref: n => store.get(n),
+    setStringPref: (n, v) => { store.set(n, v); observer?.observe(null, 'nsPref:changed', n); },
+    clearUserPref: n => { store.delete(n); observer?.observe(null, 'nsPref:changed', n); },
+    addObserver: (_p, o) => { observer = o; },
+    removeObserver: () => { observer = null; },
+  } };
+  const p = new FirefoxPrefs(Services);
+  const seen = [];
+  p.on('launcher.radius', v => seen.push(v));
+  p.set('launcher.radius', 180);
+  assert.equal(store.get('vitre.launcher.radius'), '180');
+  assert.equal(p.get('launcher.radius'), 180);
+  p.set('launcher.radius', undefined);
+  assert.equal(p.get('launcher.radius', 'dflt'), 'dflt');
+  assert.deepEqual(seen, [180, undefined]);
+  p.dispose();
+});

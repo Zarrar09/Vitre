@@ -1,0 +1,112 @@
+// Vitre entry point. Both the dev harness and the Firefox chrome call mount().
+
+import { Settings } from './core/settings.mjs';
+import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, SECTIONS } from './core/schema.mjs';
+import { Motion } from './core/motion.mjs';
+import { TabModel } from './core/tabs.mjs';
+import { applyTheme, clearTheme } from './ui/theme.mjs';
+import { Sidebar } from './ui/sidebar.mjs';
+import { SidebarDock } from './ui/notch.mjs';
+import { Hotkeys } from './core/hotkeys.mjs';
+import { Launcher } from './ui/launcher.mjs';
+import { installDroplet } from './ui/droplet.mjs';
+import { UnloadScheduler } from './core/unload.mjs';
+import { SettingsPage } from './ui/settings-page.mjs';
+
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css'];
+
+export function loadStyles(doc = document, base = import.meta.url) {
+  for (const path of STYLES) {
+    const href = new URL(path, base).href;
+    if (doc.querySelector(`link[data-vitre="${path}"]`)) continue;
+    const link = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.vitre = path;
+    doc.head?.append(link) ?? doc.documentElement.append(link);
+  }
+}
+
+// host: see src/core/host.mjs. root: element that holds the Vitre UI.
+// content: element that holds web content, offset when the sidebar is docked.
+// themeTargets: extra elements that should carry the theme variables, such as the
+// Firefox document element so the address bar can use the same glass tokens.
+export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [] }) {
+  if (styles) loadStyles(root.ownerDocument);
+  root.classList.add('vitre');
+
+  const settings = new Settings(host.prefs, SCHEMA, { version: SCHEMA_VERSION, migrations: MIGRATIONS, platform: host.platform });
+  const motion = new Motion({ mode: settings.get('motion.mode'), speed: settings.get('motion.speed') });
+  const model = new TabModel(host.tabs);
+
+  for (const el of themeTargets) el.classList.add('vitre-tokens');
+  const theme = () => {
+    const values = {
+      theme: settings.get('appearance.theme'),
+      accent: settings.get('appearance.accent'),
+      blur: settings.get('appearance.blur'),
+      opacity: settings.get('appearance.opacity'),
+      radius: settings.get('appearance.radius'),
+      transparency: settings.get('appearance.transparency'),
+    };
+    for (const el of [root, ...themeTargets]) applyTheme(el, values);
+  };
+  theme();
+  root.dataset.vtMotion = motion.effective;
+  const unsubs = [
+    settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) theme(); }),
+    settings.on('motion.mode', v => { motion.mode = v; }),
+    settings.on('motion.speed', v => { motion.speed = v; }),
+    // Also follows the OS reduced motion setting while running.
+    motion.onChange(effective => { root.dataset.vtMotion = effective; }),
+  ];
+
+  const vitre = { host, root, content, settings, motion, model };
+  vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
+  const sidebar = new Sidebar({ model, settings, motion, actions: {
+    openLauncher: () => vitre.launcher.open(),
+    openSettings: () => vitre.settingsPage.open(),
+    ...actions,
+  } });
+  root.append(sidebar.el);
+  vitre.sidebar = sidebar;
+  vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
+
+  const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
+  vitre.launcher = launcher;
+  const removeDroplet = installDroplet(launcher, { settings, motion, root });
+
+  const hotkeys = new Hotkeys({ settings, platform: host.platform });
+  hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
+  hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const t = model.active(); if (t) sidebar.unload(t.id); } });
+  hotkeys.register('launcher', 'hotkeys.launcher', {
+    onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
+    onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
+  });
+  hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
+  hotkeys.attach(root.ownerDocument.defaultView);
+  vitre.hotkeys = hotkeys;
+
+  vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root, files: host.files ?? null });
+  vitre.openSettings = () => vitre.settingsPage.open();
+
+  vitre.dispose = () => {
+    for (const u of unsubs) u();
+    hotkeys.detach();
+    vitre.unloader.dispose();
+    vitre.settingsPage.dispose();
+    removeDroplet();
+    launcher.dispose();
+    vitre.dock.dispose();
+    sidebar.dispose();
+    model.dispose();
+    settings.dispose();
+    motion.dispose();
+    for (const el of [root, ...themeTargets]) clearTheme(el);
+    for (const el of themeTargets) el.classList.remove('vitre-tokens');
+    delete root.dataset.vtMotion;
+    delete root.dataset.vtSidebar;
+    root.classList.remove('vitre');
+  };
+  return vitre;
+}

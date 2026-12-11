@@ -1,0 +1,121 @@
+// Copies the Vitre UI, prefs, branding and mozconfigs into the Firefox source tree and
+// applies engine patches. Safe to run repeatedly.
+//
+//   npm run engine:import                    uses engine/src
+//   npm run engine:import -- --engine <dir>  any Firefox source tree
+//
+// Then build:  MOZCONFIG=vitre-mozconfigs/<windows|macos|linux> ./mach build
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
+
+const BEGIN = '# vitre-begin';
+const END = '# vitre-end';
+
+export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, after = true, file } = {}) {
+  const wrapped = `${begin}\n${block}\n${end}`;
+  const re = new RegExp(`${escape(begin)}[\\s\\S]*?${escape(end)}`);
+  if (re.test(text)) return text.replace(re, wrapped);
+  if (!anchor) return `${text.replace(/\n*$/, '\n')}${wrapped}\n`;
+  const i = text.indexOf(anchor);
+  if (i === -1) throw new Error(`Anchor not found${file ? ` in ${file}` : ''}: ${anchor}`);
+  const at = after ? i + anchor.length : i;
+  return `${text.slice(0, at)}${after ? '\n' : ''}${wrapped}${after ? '' : '\n'}${text.slice(at)}`;
+}
+
+// Installer strings. The unofficial branding Vitre starts from calls the product "Mozilla
+// Developer Preview" by mozilla.org. Only these defines change; the rest of branding.nsi
+// (layout, colours) stays as Firefox has it, so new defines in a later ESR keep working.
+export const INSTALLER_BRANDING = {
+  BrandFullNameInternal: 'Vitre',
+  BrandFullName: 'Vitre',
+  CompanyName: 'Vitre',
+  URLInfoAbout: 'https://github.com/Zarrar09/Vitre',
+  HelpLink: 'https://github.com/Zarrar09/Vitre/issues',
+  URLManualDownload: 'https://github.com/Zarrar09/Vitre/releases',
+  URLSystemRequirements: 'https://github.com/Zarrar09/Vitre#readme',
+};
+
+// Sets the quoted value of each !define in an NSIS file. Throws when one is missing.
+export function setNsisDefines(text, values, file = 'branding.nsi') {
+  for (const [key, value] of Object.entries(values)) {
+    const re = new RegExp(`^(!define\\s+${key}\\s+)"[^"]*"`, 'm');
+    if (!re.test(text)) throw new Error(`${file} has no !define ${key}`);
+    text = text.replace(re, (_, head) => `${head}"${value}"`);
+  }
+  return text;
+}
+
+function escape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function listFiles(dir, base = dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(d => {
+    const full = join(dir, d.name);
+    return d.isDirectory() ? listFiles(full, base) : [full.slice(base.length + 1).replaceAll('\\', '/')];
+  });
+}
+
+export function importInto(engine, { log = console.log } = {}) {
+  if (!existsSync(join(engine, 'browser', 'base', 'jar.mn'))) throw new Error(`${engine} does not look like a Firefox source tree. Run npm run engine:fetch first.`);
+
+  // 1. UI modules into browser/base/content/vitre, listed in jar.mn.
+  const dest = join(engine, 'browser', 'base', 'content', 'vitre');
+  rmSync(dest, { recursive: true, force: true });
+  cpSync(join(ROOT, 'src'), dest, { recursive: true });
+  const files = listFiles(dest);
+  const jarPath = join(engine, 'browser', 'base', 'jar.mn');
+  const entries = files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`).join('\n');
+  writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:', file: 'browser/base/jar.mn' }));
+  log(`ui: ${files.length} files into browser/base/content/vitre`);
+
+  // 2. Load the boot module from browser.xhtml.
+  const xhtml = join(engine, 'browser', 'base', 'content', 'browser.xhtml');
+  const tag = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
+  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), tag, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
+  log('ui: boot module added to browser.xhtml');
+
+  // 3. Default prefs appended to firefox.js.
+  const prefsPath = join(engine, 'browser', 'app', 'profile', 'firefox.js');
+  const prefs = readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trimEnd();
+  writeFileSync(prefsPath, replaceBlock(readFileSync(prefsPath, 'utf8'), prefs, { begin: '// vitre-begin', end: '// vitre-end' }));
+  log('prefs: merged into browser/app/profile/firefox.js');
+
+  // 4. Branding: unofficial branding with the Vitre overlay on top.
+  const brand = join(engine, 'browser', 'branding', 'vitre');
+  rmSync(brand, { recursive: true, force: true });
+  cpSync(join(engine, 'browser', 'branding', 'unofficial'), brand, { recursive: true });
+  cpSync(join(ENGINE, 'branding', 'vitre'), brand, { recursive: true, filter: src => !src.endsWith('README.md') });
+  const nsi = join(brand, 'branding.nsi');
+  writeFileSync(nsi, setNsisDefines(readFileSync(nsi, 'utf8'), INSTALLER_BRANDING, 'browser/branding/vitre/branding.nsi'));
+  log('branding: browser/branding/vitre');
+
+  // 5. mozconfigs.
+  cpSync(join(ENGINE, 'mozconfigs'), join(engine, 'vitre-mozconfigs'), { recursive: true });
+  log('mozconfigs: vitre-mozconfigs/');
+
+  // 6. Patches, in name order. A nested git repo lets git apply work inside the ignored tree.
+  const patches = existsSync(join(ENGINE, 'patches')) ? readdirSync(join(ENGINE, 'patches')).filter(f => f.endsWith('.patch')).sort() : [];
+  if (patches.length) {
+    if (!existsSync(join(engine, '.git'))) spawnSync('git', ['init', '-q'], { cwd: engine });
+    for (const p of patches) {
+      const file = join(ENGINE, 'patches', p);
+      const check = spawnSync('git', ['apply', '--reverse', '--check', file], { cwd: engine });
+      if (check.status === 0) { log(`patch: ${p} already applied`); continue; }
+      const r = spawnSync('git', ['apply', file], { cwd: engine, encoding: 'utf8' });
+      if (r.status !== 0) throw new Error(`Patch ${p} failed:\n${r.stderr}`);
+      log(`patch: ${p}`);
+    }
+  }
+  return { files: files.length, patches: patches.length };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const i = process.argv.indexOf('--engine');
+  const engine = i === -1 ? SRC : process.argv[i + 1];
+  mkdirSync(engine, { recursive: true });
+  importInto(engine);
+  const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
+  console.log(`\nNext: cd ${engine} && MOZCONFIG=vitre-mozconfigs/${os} ./mach build`);
+}

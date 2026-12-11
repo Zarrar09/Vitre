@@ -1,0 +1,24 @@
+{
+  "name": "vitre",
+  "version": "0.1.0",
+  "description": "A Firefox based browser with no tab bar, a glass sidebar that hides to a notch, and a cursor tab launcher.",
+  "private": true,
+  "type": "module",
+  "license": "MPL-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "lint": "node scripts/lint.mjs",
+    "check": "npm run lint && npm test",
+    "dev": "node scripts/dev-server.mjs",
+    "engine:fetch": "node scripts/fetch-engine.mjs",
+    "engine:import": "node scripts/import.mjs",
+    "engine:build": "node scripts/build-engine.mjs",
+    "engine:check": "node scripts/esr-check.mjs",
+    "engine:pin": "node scripts/engine-pin.mjs",
+    "firefox:dev": "node scripts/dev-firefox.mjs",
+    "bench:memory": "node scripts/bench-memory.mjs"
+  }
+}

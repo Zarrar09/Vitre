@@ -1,0 +1,11 @@
+node_modules/
+engine/src/
+engine/cache/
+engine/obj-*/
+dist/
+.vitre-profile/
+bench-results/
+*.log
+.DS_Store
+Thumbs.db
+.firefox/

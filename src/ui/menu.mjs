@@ -1,0 +1,92 @@
+// A small glass context menu. One instance is reused per owner.
+
+import { h } from './dom.mjs';
+
+export class Menu {
+  #el;
+  #returnFocus = null;
+  #armTimer = 0;
+
+  constructor(root) {
+    this.#el = h('div', { class: 'vt-menu vt-glass', role: 'menu', hidden: true });
+    root.append(this.#el);
+    this.#el.addEventListener('keydown', e => this.#onKey(e));
+    this.#el.addEventListener('click', e => {
+      const item = e.target.closest('.vt-menu-item');
+      if (!item || item.disabled) return;
+      const fn = item._run;
+      this.close();
+      fn?.();
+    });
+    this.onOutside = e => { if (!this.#el.contains(e.target)) this.close({ restore: false }); };
+  }
+
+  get isOpen() { return !this.#el.hidden; }
+  get element() { return this.#el; }
+
+  // items: [{ label, run, disabled }] or 'separator'.
+  // x, y: where to open, in client coordinates. returnFocus: element to focus on close.
+  open(items, x, y, { returnFocus = null, label = 'Tab actions' } = {}) {
+    const root = this.#el.parentElement;
+    const box = root.getBoundingClientRect();
+    this.#returnFocus = returnFocus;
+    this.#el.setAttribute('aria-label', label);
+    this.#el.replaceChildren(...items.map(it => it === 'separator'
+      ? h('div', { class: 'vt-menu-sep', role: 'separator' })
+      : Object.assign(h('button', { class: 'vt-menu-item', role: 'menuitem', tabindex: '-1', disabled: it.disabled || null, text: it.label }), { _run: it.run })));
+    this.#el.hidden = false;
+    const w = this.#el.offsetWidth, hgt = this.#el.offsetHeight;
+    const left = Math.min(x - box.left, box.width - w - 8);
+    const top = Math.min(y - box.top, box.height - hgt - 8);
+    this.#el.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, top)}px)`;
+    this.#items()[0]?.focus();
+    // Listen for outside presses from the next task on, so the press that opened the
+    // menu does not close it. Cleared if the menu closes first.
+    const doc = root.ownerDocument;
+    clearTimeout(this.#armTimer);
+    this.#armTimer = setTimeout(() => {
+      this.#armTimer = 0;
+      if (this.isOpen) doc.addEventListener('pointerdown', this.onOutside, true);
+    }, 0);
+  }
+
+  // restore: give focus back to where it was. Not wanted when the user pressed elsewhere.
+  close({ restore = true } = {}) {
+    if (this.#el.hidden) return;
+    this.#el.hidden = true;
+    clearTimeout(this.#armTimer);
+    this.#armTimer = 0;
+    this.#el.ownerDocument.removeEventListener('pointerdown', this.onOutside, true);
+    const target = this.#returnFocus;
+    this.#returnFocus = null;
+    if (restore && target?.isConnected) target.focus({ preventScroll: true });
+  }
+
+  #items() { return [...this.#el.querySelectorAll('.vt-menu-item:not([disabled])')]; }
+
+  #onKey(e) {
+    const items = this.#items();
+    const i = items.indexOf(e.target);
+    switch (e.key) {
+      case 'ArrowDown': items[(i + 1) % items.length]?.focus(); break;
+      case 'ArrowUp': items[(i - 1 + items.length) % items.length]?.focus(); break;
+      case 'Home': items[0]?.focus(); break;
+      case 'End': items.at(-1)?.focus(); break;
+      case 'Escape': this.close(); break;
+      case 'Tab': this.close(); break;
+      default: {
+        // Type ahead: the first letter of an item moves to it.
+        if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toLowerCase();
+        const order = [...items.slice(i + 1), ...items.slice(0, i + 1)];
+        const hit = order.find(b => b.textContent.trim().toLowerCase().startsWith(k));
+        if (!hit) return;
+        hit.focus();
+      }
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  dispose() { this.close({ restore: false }); this.#el.remove(); }
+}

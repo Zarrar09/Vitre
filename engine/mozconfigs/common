@@ -1,0 +1,34 @@
+# Shared build options for every platform. Each platform file sources this one.
+# The import step copies this folder to $topsrcdir/vitre-mozconfigs.
+
+ac_add_options --enable-application=browser
+ac_add_options --with-branding=browser/branding/vitre
+ac_add_options --with-app-name=vitre
+ac_add_options --with-app-basename=Vitre
+
+# Release optimisation, no debug code or test files in the build.
+ac_add_options --enable-release
+ac_add_options --enable-optimize
+ac_add_options --disable-debug
+ac_add_options --disable-tests
+
+# Background services stay out of the binary until there is a reason to ship them.
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+ac_add_options --disable-default-browser-agent
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-vitre
+mk_add_options AUTOCLOBBER=1
+
+# Telemetry reporting is off unless MOZ_TELEMETRY_REPORTING is set, which Vitre never does.
+unset MOZ_TELEMETRY_REPORTING
+
+# Google services need keys licensed to Vitre; Mozilla's keys are for Firefox only. Without
+# them Safe Browsing (phishing and malware protection) and Google location lookups stay off.
+# To turn them on, put each key in a file and point these variables at it before building.
+if [ -n "$VITRE_SAFEBROWSING_KEYFILE" ]; then
+  ac_add_options --with-google-safebrowsing-api-keyfile="$VITRE_SAFEBROWSING_KEYFILE"
+fi
+if [ -n "$VITRE_LOCATION_KEYFILE" ]; then
+  ac_add_options --with-google-location-service-api-keyfile="$VITRE_LOCATION_KEYFILE"
+fi

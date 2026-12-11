@@ -1,0 +1,64 @@
+// Vitre default preferences. Low memory matters, but never at the cost of security or speed;
+// every pref states its reason.
+// Installed as browser/app/profile/vitre.js in the fork build and as a user.js in the dev loader.
+// Effects are measured by `npm run bench:memory` and written down in docs/memory.md (issues #39
+// and #62); keep only what earns its place.
+
+// Content processes ------------------------------------------------------------
+// None. Vitre keeps Firefox's process defaults and full site isolation. Measured in #62:
+// dom.ipc.processCount only counts shared web processes, which site isolation does not use;
+// dom.ipc.processCount.webIsolated 1 saved a few MB a tab at the cost of tabs of one site
+// slowing each other; and turning off dom.ipc.processPrelaunch.enabled saved the spare
+// processes (about 26 MB) but made every tab to a new site about 30 ms slower.
+// Vitre saves memory by unloading tabs the user is not using (src/core/unload.mjs).
+
+// Tab unloading -----------------------------------------------------------------
+// Let Firefox unload tabs when the OS reports low memory (off by default on Linux).
+// Vitre's own policy (src/core/unload.mjs) unloads idle tabs before that point.
+pref("browser.tabs.unloadOnLowMemory", true);
+
+// History and caches --------------------------------------------------------------
+// Firefox's own sizes stay for the pages kept for instant back and forward
+// (browser.sessionhistory.max_total_viewers; fewer means going back reloads the page) and
+// for the memory cache (browser.cache.memory.capacity; Firefox already caps it at 32 MB).
+// Shorter back history per tab (default 50). Each entry is kept in the session data.
+pref("browser.sessionhistory.max_entries", 25);
+// Remember fewer closed tabs for undo (default 25). Each keeps its session data in memory.
+pref("browser.sessionstore.max_tabs_undo", 10);
+// Cap decoded image memory at 512 MB (default 2 GB or a quarter of RAM, whichever is less).
+// Only reached on image heavy pages; images past the cap are decoded again when shown.
+pref("image.mem.surfacecache.max_size_kb", 524288);
+
+// Speculative work ----------------------------------------------------------------
+// Do not open connections or prefetch pages the user has not asked for. A privacy
+// default: the saving in memory is a few sockets and buffers. Trade off: a page opened
+// from the address bar or a bookmark waits for its connection to be set up.
+pref("network.predictor.enabled", false);
+pref("network.prefetch-next", false);
+pref("browser.urlbar.speculativeConnect.enabled", false);
+pref("browser.places.speculativeConnect.enabled", false);
+
+// Background services ---------------------------------------------------------------
+// Nothing runs unless the user asked for it. Also a privacy default.
+pref("toolkit.telemetry.enabled", false);
+pref("toolkit.telemetry.unified", false);
+pref("toolkit.telemetry.archive.enabled", false);
+pref("datareporting.healthreport.uploadEnabled", false);
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("app.shield.optoutstudies.enabled", false);
+pref("app.normandy.enabled", false);
+pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
+pref("extensions.pocket.enabled", false);
+pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
+pref("browser.newtabpage.activity-stream.telemetry", false);
+pref("browser.newtabpage.activity-stream.showSponsored", false);
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
+
+// Vitre owns the tab UI -----------------------------------------------------------------
+// Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar.
+pref("sidebar.revamp", false);
+pref("sidebar.verticalTabs", false);
+pref("browser.tabs.firefox-view", false);
+// Allow userChrome style overrides for users who customise beyond Vitre settings.
+pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);

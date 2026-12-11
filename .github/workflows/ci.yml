@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  push:
+    # Issue branches such as 31-firefox-smoke-ci run CI too.
+    branches: [main, dev, '[0-9]+-**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS is not a target yet and costs ten times the minutes of Linux.
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm run lint
+      - run: npm test
+
+  firefox:
+    name: Firefox smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows only for now. macOS and Linux come later.
+        os: [windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      # Only the download is cached. It is checked against SHA256SUMS on every run.
+      - name: Cache the Firefox download
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/firefox/download
+          key: firefox-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/firefox.json') }}
+      - name: Fetch Firefox ESR
+        id: firefox
+        run: |
+          dir=$(node scripts/fetch-firefox.mjs --dest "$RUNNER_TEMP/firefox")
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        env:
+          FIREFOX_DIR: ${{ steps.firefox.outputs.dir }}
+        run: node scripts/firefox-smoke.mjs --firefox "$FIREFOX_DIR" --headless --shots "$RUNNER_TEMP/firefox-shots"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firefox-smoke-${{ matrix.os }}
+          path: ${{ runner.temp }}/firefox-shots
+          if-no-files-found: warn
+
+  # The import job below only runs when something it depends on changed. Pull requests are
+  # compared with their base, pushes with the commit before the push. If the comparison
+  # fails for any reason, the import runs.
+  changes:
+    name: Detect engine changes
+    runs-on: ubuntu-latest
+    outputs:
+      engine: ${{ steps.diff.outputs.engine }}
+    steps:
+      - name: Compare changed files
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          pattern='^(engine/|src/|scripts/(import|fetch-engine|engine-lib|check-import)\.mjs$)'
+          run=true
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            echo "No base commit to compare with ($EVENT)"
+          elif files=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --paginate --jq '.files[].filename'); then
+            if grep -Eq "$pattern" <<< "$files"; then
+              echo "Engine files changed:"
+              grep -E "$pattern" <<< "$files"
+            else
+              echo "No engine files changed"
+              run=false
+            fi
+          else
+            echo "Could not compare $BASE...$HEAD"
+          fi
+          echo "engine=$run" >> "$GITHUB_OUTPUT"
+
+  # Applies the Vitre import to the pinned Firefox source, so a Firefox update that moves an
+  # anchor fails here and not in a release build. Linux only: the source is the same on
+  # every platform and Linux minutes are the cheapest.
+  engine-import:
+    name: Engine import (ubuntu-latest)
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      # Only the source tarball is cached. engine:fetch checks it against the pinned SHA-256 on every run.
+      - name: Restore the Firefox source download
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: engine/cache
+          key: engine-source-${{ hashFiles('engine/firefox.json') }}
+      - name: Fetch the pinned Firefox source
+        run: npm run engine:fetch
+      # Saved before the import runs, so a failing import does not lose the download.
+      - name: Save the Firefox source download
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: engine/cache
+          key: engine-source-${{ hashFiles('engine/firefox.json') }}
+      - name: Check the import anchors
+        run: node scripts/check-import.mjs anchors
+      - name: Import Vitre into the source
+        run: npm run engine:import
+      - name: Check the import result
+        run: node scripts/check-import.mjs
