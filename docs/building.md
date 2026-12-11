@@ -53,6 +53,17 @@ On Windows, run the `mach` commands from MozillaBuild. A full build needs about 
 
 ## Moving to a new ESR
 
-1. Update `engine/firefox.json` with the new version and the SHA-256 from Mozilla's `SHA256SUMS` file.
-2. `npm run engine:fetch -- --force` and `npm run engine:import`.
-3. Rebase anything in `engine/patches` and check the Firefox host adapter against API changes in `gBrowser`.
+1. `npm run engine:pin -- <version>` reads that version's `SHA256SUMS` from archive.mozilla.org and rewrites `engine/firefox.json` (version, channel, source URL, SHA-256 and checksum list). It stops without changing anything if the version is not published or its source is not listed.
+2. `npm run engine:fetch` downloads and verifies the new source, then `npm run engine:import` copies Vitre into it.
+3. `node scripts/check-import.mjs` checks the result: the boot script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
+4. Rebase anything in `engine/patches` and check the Firefox host adapter against API changes in `gBrowser`.
+
+### Watching for new releases
+
+Firefox ESR gets security fixes in point releases about every four weeks, so Vitre needs to follow them closely.
+
+`npm run engine:check` compares the pin with Mozilla's release data (`firefox_versions.json` and `firefox.json` on product-details.mozilla.org). It lists newer point releases on the pinned branch with the SHA-256 of their source. A newer ESR branch, such as `esr165` while Vitre is on `esr153`, is only reported as information, because that is a bigger move than a point release. Add `--json` for the machine readable form.
+
+`.github/workflows/esr-watch.yml` runs the check every day and can be started by hand from the Actions tab. For each new point release it opens one issue titled "Move to Firefox <version>" with the version, the source SHA-256 and the steps above. It does not open a second issue when one with the same title exists, open or closed. A release that Mozilla lists before its files are on archive.mozilla.org is skipped and picked up on a later run.
+
+CI also runs the import against the pinned source on Linux whenever `engine/`, `src/` or the import scripts change. The source download is cached by the content of `engine/firefox.json`.

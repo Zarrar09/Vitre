@@ -15,6 +15,8 @@
     "dev": "node scripts/dev-server.mjs",
     "engine:fetch": "node scripts/fetch-engine.mjs",
     "engine:import": "node scripts/import.mjs",
+    "engine:check": "node scripts/esr-check.mjs",
+    "engine:pin": "node scripts/engine-pin.mjs",
     "firefox:dev": "node scripts/dev-firefox.mjs",
     "bench:memory": "node scripts/bench-memory.mjs"
   }
