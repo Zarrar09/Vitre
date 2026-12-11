@@ -11,6 +11,7 @@
 #vitre-root > .vt-launcher:not([hidden]),
 #vitre-root > .vt-menu,
 #vitre-root > .vt-notice,
+#vitre-root > .vt-search,
 #vitre-root > .vt-settings { pointer-events: auto; }
 
 #tabbrowser-tabbox { transition: margin-inline-start 220ms cubic-bezier(0.22, 1, 0.36, 1); }

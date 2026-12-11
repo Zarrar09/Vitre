@@ -13,6 +13,8 @@
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
+//   history: { search(query, limit) }            optional: visited pages matching a query, best
+//                                               first, as [{ url, title, icon }]
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
@@ -34,6 +36,7 @@
 //   get(id): Promise<BookmarkNode | null>
 //   insert({ parentId, url, title, index }): Promise<id>   index omitted means the end
 //   open(id, { background, index, pinned }): Promise<tab id | null>   opens a bookmark in a new tab
+//   search(query, limit): Promise<BookmarkNode[]>   bookmarks whose title or URL match, best first
 //   on('change', fn): unsubscribe           fn({ folders, removed }): ids of folders whose
 //                                           children changed, and ids of removed items
 //
@@ -275,9 +278,46 @@ export class MockBookmarks {
   }
 
   on(type, fn) { return this.#events.on(type, fn); }
+
+  // Bookmarks whose title or URL holds every word of the query.
+  async search(query, limit = 20) {
+    const words = wordsOf(query);
+    const out = [];
+    for (const item of this.#items.values()) {
+      if (out.length >= limit) break;
+      if (item.type === 'bookmark' && words.length && words.every(w => `${item.title} ${item.url}`.toLowerCase().includes(w))) out.push(this.#node(item));
+    }
+    return out;
+  }
 }
+
+// In memory history. visit() records a page; search() finds pages like MockBookmarks does,
+// the most visited first.
+export class MockHistory {
+  #pages = new Map();
+
+  visit({ url, title = '', icon = '' }) {
+    const page = this.#pages.get(url) ?? { url, title, icon, visits: 0 };
+    page.title = title || page.title;
+    page.icon = icon || page.icon;
+    page.visits++;
+    this.#pages.set(url, page);
+  }
+
+  async search(query, limit = 20) {
+    const words = wordsOf(query);
+    if (!words.length) return [];
+    return [...this.#pages.values()]
+      .filter(p => words.every(w => `${p.title} ${p.url}`.toLowerCase().includes(w)))
+      .sort((a, b) => b.visits - a.visits)
+      .slice(0, limit)
+      .map(({ url, title, icon }) => ({ url, title, icon }));
+  }
+}
+
+function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean); }
 
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
-  return { tabs, bookmarks: new MockBookmarks({ tabs }), prefs: new MemoryPrefs(storage), now, platform };
+  return { tabs, bookmarks: new MockBookmarks({ tabs }), history: new MockHistory(), prefs: new MemoryPrefs(storage), now, platform };
 }

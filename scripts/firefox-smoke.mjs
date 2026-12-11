@@ -327,6 +327,22 @@ user_pref("browser.dom.window.dump.enabled", true);
       return result;`,
       v => [v.shown && v.folder && v.opened && v.removed, `shown ${v.shown}, folder row ${v.folder}, opened ${v.opened}, gone after removal ${v.removed}`]);
 
+    // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
+    await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
+      { type: 'keyUp', value: 'f' }, { type: 'keyUp', value: '\uE008' }, { type: 'keyUp', value: '\uE009' }]);
+    const searchState = `
+      const sr = win.vitre.search;
+      return { open: sr.isOpen, focused: !!sr.input && doc.activeElement === sr.input, items: sr.items.length,
+        visible: !!sr.panel && sr.panel.getBoundingClientRect().height > 0 };`;
+    const searchOpen = await check('Ctrl+Shift+F opens the search launcher', `await sleep(400);${searchState}`,
+      v => [v.open && v.focused && v.visible && v.items > 0, `open ${v.open}, focused ${v.focused}, visible ${v.visible}, ${v.items} results`]);
+    await shot('search');
+    if (searchOpen) {
+      await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+      await check('Escape closes the search launcher', `await sleep(500);${searchState}`,
+        v => [!v.open && !v.focused, `open ${v.open}, focused ${v.focused}`]);
+    }
+
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
       await until(() => vitre.launcher.ready, 3000);
