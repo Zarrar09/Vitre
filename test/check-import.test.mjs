@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { importInto } from '../scripts/import.mjs';
+import { checkAnchors, checkResult } from '../scripts/check-import.mjs';
+
+function fakeEngine() {
+  const dir = mkdtempSync(join(tmpdir(), 'vitre-check-'));
+  const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
+  w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
+  w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
+  w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
+  w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
+  return dir;
+}
+
+test('a tree with the anchors passes before the import', () => {
+  assert.deepEqual(checkAnchors(fakeEngine()), []);
+});
+
+test('a moved anchor is reported with the file and the anchor', () => {
+  const dir = fakeEngine();
+  writeFileSync(join(dir, 'browser/base/jar.mn'), 'browser.jar.renamed:\n');
+  writeFileSync(join(dir, 'browser/base/content/browser.xhtml'), '<html></html>\n');
+  rmSync(join(dir, 'browser/branding/unofficial'), { recursive: true });
+  const problems = checkAnchors(dir);
+  assert.equal(problems.length, 3);
+  assert.ok(problems.some(p => p.startsWith('browser/base/jar.mn: anchor "browser.jar:" not found')));
+  assert.ok(problems.some(p => p.startsWith('browser/base/content/browser.xhtml: anchor "</head>" not found')));
+  assert.ok(problems.some(p => p.startsWith('browser/branding/unofficial: folder not found')));
+});
+
+test('a missing file is reported by name', () => {
+  const dir = fakeEngine();
+  rmSync(join(dir, 'browser/app/profile/firefox.js'));
+  assert.deepEqual(checkAnchors(dir), [`browser/app/profile/firefox.js: file not found in ${dir}`]);
+});
+
+test('the result of the import passes the check', () => {
+  const dir = fakeEngine();
+  assert.ok(checkResult(dir).length > 0, 'an engine tree before the import fails');
+  importInto(dir, { log() {} });
+  assert.deepEqual(checkResult(dir), []);
+  importInto(dir, { log() {} });
+  assert.deepEqual(checkResult(dir), []);
+});
+
+test('each missing part of the result is reported', () => {
+  const dir = fakeEngine();
+  importInto(dir, { log() {} });
+  const edit = (p, fn) => writeFileSync(join(dir, p), fn(readFileSync(join(dir, p), 'utf8')));
+
+  edit('browser/base/jar.mn', t => t.replace(/ {8}content\/browser\/vitre\/vitre\.mjs.*\n/, ''));
+  edit('browser/base/content/browser.xhtml', t => t.replace(/boot\.mjs/, 'other.mjs'));
+  edit('browser/app/profile/firefox.js', t => t.replace('// vitre-begin', '// begin'));
+  rmSync(join(dir, 'browser/branding/vitre'), { recursive: true });
+
+  const problems = checkResult(dir);
+  assert.ok(problems.some(p => /^browser\/base\/jar\.mn: 1 Vitre file\(s\) not listed, first is src\/vitre\.mjs/.test(p)), problems.join('\n'));
+  assert.ok(problems.some(p => /^browser\/base\/content\/browser\.xhtml: the boot script tag is missing/.test(p)));
+  assert.ok(problems.some(p => /^browser\/app\/profile\/firefox\.js: no "\/\/ vitre-begin"/.test(p)));
+  assert.ok(problems.some(p => /^browser\/branding\/vitre: folder not found/.test(p)));
+});

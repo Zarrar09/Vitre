@@ -1,0 +1,66 @@
+name: ESR watch
+
+# Firefox ESR gets security fixes in point releases about every four weeks. This opens an
+# issue for each new release on the pinned branch, once, so the pin is moved quickly.
+# Scheduled workflows run from the default branch.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: esr-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check for a new ESR release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Look for newer releases
+        run: |
+          node scripts/esr-check.mjs
+          node scripts/esr-check.mjs --json > "$RUNNER_TEMP/esr.json"
+      # One issue per release. The title is the key: an issue with the same title, open or
+      # closed, means this release was already reported.
+      - name: Open an issue for each new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh issue list --state all --limit 1000 --json title --jq '.[].title' > "$RUNNER_TEMP/titles.txt"
+          jq -r '.newer[] | select(.sha256 != null) | .version' "$RUNNER_TEMP/esr.json" | while read -r version; do
+            title=$(jq -r --arg v "$version" '.newer[] | select(.version == $v) | .title' "$RUNNER_TEMP/esr.json")
+            if grep -Fxq -- "$title" "$RUNNER_TEMP/titles.txt"; then
+              echo "Already reported: $title"
+              continue
+            fi
+            jq -r --arg v "$version" '.newer[] | select(.version == $v) | .body' "$RUNNER_TEMP/esr.json" > "$RUNNER_TEMP/body.md"
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md" \
+              --label "type: infra" --label "area: engine" --label "priority: P0" --label "phase: 5 release"
+          done
+          jq -r '.newer[] | select(.sha256 == null) | "Skipped \(.version): \(.note)"' "$RUNNER_TEMP/esr.json"
+          jq -r '.newerBranches[] | "Information: ESR branch \(.channel) exists, latest \(.latest)"' "$RUNNER_TEMP/esr.json"
