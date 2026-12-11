@@ -86,3 +86,27 @@ test('suspend stops actions until resumed', () => {
   assert.equal(hk.handleKeyDown(ev('KeyB', { ctrlKey: true })), true);
   assert.equal(n, 1);
 });
+
+test('a held combo steps on repeats and Shift, and releases only with its modifier', () => {
+  const { s, hk } = setup();
+  const log = [];
+  let on = true;
+  hk.register('switchTabs', 'hotkeys.switchTabs', {
+    hold: true,
+    when: () => on,
+    onDown: e => log.push(e.shiftKey ? 'back' : 'next'),
+    onRelease: () => log.push('up'),
+  });
+  assert.equal(s.get('hotkeys.switchTabs'), 'Ctrl+Tab');
+  hk.handleKeyDown(ev('Tab', { ctrlKey: true }, 'Tab'));
+  assert.equal(hk.handleKeyUp(ev('Tab', { ctrlKey: true }, 'Tab')), false);
+  hk.handleKeyDown(ev('Tab', { ctrlKey: true, repeat: true }, 'Tab'));
+  hk.handleKeyDown(ev('Tab', { ctrlKey: true, shiftKey: true }, 'Tab'));
+  assert.equal(hk.handleKeyUp(ev('ShiftLeft', { ctrlKey: true }, 'Shift')), false);
+  assert.equal(hk.handleKeyUp(ev('ControlLeft', {}, 'Control')), true);
+  assert.deepEqual(log, ['next', 'next', 'back', 'up']);
+  on = false;
+  const e = ev('Tab', { ctrlKey: true }, 'Tab');
+  assert.equal(hk.handleKeyDown(e), false);
+  assert.equal(e.prevented, undefined);
+});

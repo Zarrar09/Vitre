@@ -8,6 +8,7 @@ export const SECTIONS = [
   ['motion', 'Motion'],
   ['sidebar', 'Sidebar'],
   ['launcher', 'Tab launcher'],
+  ['tabs', 'Tabs'],
   ['memory', 'Memory'],
   ['hotkeys', 'Shortcuts'],
   ['updates', 'Updates'],
@@ -37,6 +38,9 @@ export const SCHEMA = {
   'launcher.maxItems': { type: 'number', min: 4, max: 40, step: 1, default: 24, label: 'Most tabs shown' },
   'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
   'launcher.dropletSpeed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Droplet speed' },
+
+  'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent: hold Ctrl and press Tab to step through tabs, most recently used first. Firefox: leave Ctrl+Tab to Firefox.' },
+  'hotkeys.switchTabs': { type: 'hotkey', default: 'Ctrl+Tab', label: 'Switch to recent tab', help: 'Hold the modifier and press again to step on. Add Shift to go back.' },
 
   'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs' },
   'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'Unload after' },

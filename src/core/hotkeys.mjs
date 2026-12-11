@@ -88,8 +88,11 @@ export class Hotkeys {
   get platform() { return this.#platform; }
 
   // onDown(event) runs on the combo. onRelease(event) runs when any key of a held combo is released.
-  register(action, settingKey, { onDown, onRelease } = {}) {
-    this.#bindings.set(action, { settingKey, onDown, onRelease });
+  // hold: the combo is held by its modifiers, like Ctrl+Tab. Key repeats and the same combo with
+  // Shift added also run onDown, and onRelease waits for Ctrl, Alt or Meta to be released.
+  // when(): the binding only applies while it returns true, so the key falls through otherwise.
+  register(action, settingKey, { onDown, onRelease, hold = false, when = null } = {}) {
+    this.#bindings.set(action, { settingKey, onDown, onRelease, hold, when });
   }
 
   comboFor(action) {
@@ -124,10 +127,12 @@ export class Hotkeys {
 
   handleKeyDown(e) {
     if (this.#suspended) return false;
-    if (e.repeat && this.#held) { e.preventDefault(); return true; }
+    if (e.repeat && this.#held && !this.#bindings.get(this.#held.action)?.hold) { e.preventDefault(); return true; }
     for (const [action, b] of this.#bindings) {
+      if (b.when && !b.when()) continue;
       const combo = parseCombo(this.#settings.get(b.settingKey), this.#platform);
-      if (!matches(e, combo)) continue;
+      const hit = matches(e, combo) || (b.hold && combo && !combo.shift && e.shiftKey && matches(e, { ...combo, shift: true }));
+      if (!hit) continue;
       e.preventDefault();
       e.stopPropagation();
       this.#held = b.onRelease ? { action, combo } : null;
@@ -141,7 +146,9 @@ export class Hotkeys {
     if (!this.#held) return false;
     const { action, combo } = this.#held;
     const k = keyFromEvent(e);
-    const released = k === combo.key ||
+    const holdKeys = this.#bindings.get(action)?.hold
+      ? [combo.ctrl && 'Control', combo.alt && 'Alt', combo.meta && 'Meta'].filter(Boolean) : [];
+    const released = holdKeys.length ? holdKeys.includes(e.key) : k === combo.key ||
       (combo.alt && e.key === 'Alt') || (combo.ctrl && e.key === 'Control') ||
       (combo.meta && e.key === 'Meta') || (combo.shift && e.key === 'Shift');
     if (!released) return false;
