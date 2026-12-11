@@ -25,7 +25,7 @@ export const SCHEMA = {
   'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'system', label: 'Transparency', help: 'Reduced uses solid surfaces with no blur.' },
 
   'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Address bar', help: 'Auto hide keeps the page full height until Ctrl+L, Alt+D, F6 or the top edge brings the bar in. Keyboard only leaves out the top edge. Always keeps a toolbar.' },
-  'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre'], default: 'top', label: 'Address bar position', help: 'Where the hidden address bar comes in.' },
+  'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Address bar position', help: 'Where the hidden address bar comes in.' },
 
   'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations', help: 'The system reduced motion setting is always respected.' },
   'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },

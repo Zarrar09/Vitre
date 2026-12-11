@@ -159,3 +159,13 @@ test('the position setting marks where the bar comes in, live', () => {
   ab.dispose();
   assert.equal(target.dataset.vtAddressbarAt, undefined);
 });
+
+test('a bar at the bottom moves the edge strip to the bottom', () => {
+  const { ab, settings, target } = setup();
+  settings.set('layout.addressBarPosition', 'bottom');
+  assert.equal(target.dataset.vtAddressbarAt, 'bottom');
+  assert.equal(ab.strip.style.bottom, '0');
+  assert.equal(ab.strip.style.top, '');
+  settings.set('layout.addressBarPosition', 'top');
+  assert.equal(ab.strip.style.top, '0');
+});
