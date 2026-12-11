@@ -66,6 +66,9 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Show or hide the sidebar | Mod+B |
 | Open Vitre settings | Mod+, |
 | Unload the current tab | Mod+Shift+U |
+| Switch to the last used tab | Ctrl+Tab |
+
+**Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 
 Inside the launcher:
 

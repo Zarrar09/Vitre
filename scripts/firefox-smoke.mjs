@@ -265,6 +265,33 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.after === v.size && v.left === 0, `${v.after} tabs after closing, expected ${v.size}`]);
     }
 
+    // Real key presses, so Firefox's own Ctrl+Tab handling would show up as well. The strip
+    // order is first, a, b and the recently used order first, b, a: Firefox's next tab is a,
+    // Vitre's is b.
+    await client.run(PRELUDE + `
+      const g = win.gBrowser;
+      const sys = Services.scriptSecurityManager.getSystemPrincipal();
+      const first = g.selectedTab;
+      const a = g.addTab('about:blank', { triggeringPrincipal: sys });
+      const b = g.addTab('about:blank', { triggeringPrincipal: sys });
+      g.selectedTab = b; await sleep(150);
+      g.selectedTab = first; await sleep(300);
+      win.__vitreCtrlTab = { first, a, b };
+      win.focus();`).catch(() => {});
+    await client.send('WebDriver:PerformActions', { actions: [{ type: 'key', id: 'keyboard', actions: [
+      { type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }, { type: 'keyUp', value: '\uE009' },
+    ] }] }).then(() => client.send('WebDriver:ReleaseActions')).catch(() => {});
+    await check('Ctrl+Tab switches to the last used tab', `
+      const { first, a, b } = win.__vitreCtrlTab;
+      delete win.__vitreCtrlTab;
+      await sleep(300);
+      const active = win.gBrowser.selectedTab;
+      const result = active === b ? 'last used' : active === a ? 'next in the strip' : active === first ? 'same' : 'other';
+      win.gBrowser.selectedTab = first;
+      for (const t of [a, b]) win.gBrowser.removeTab(t, { animate: false });
+      return { result };`,
+    v => [v.result === 'last used', `switched to the ${v.result} tab`]);
+
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
       await until(() => vitre.launcher.ready, 3000);

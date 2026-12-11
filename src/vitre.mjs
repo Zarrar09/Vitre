@@ -14,8 +14,9 @@ import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
+import { Switcher } from './ui/switcher.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css'];
 
 export function loadStyles(doc = document, base = import.meta.url) {
   for (const path of STYLES) {
@@ -86,6 +87,15 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
+  // Ctrl+Tab in recently used order. Off in Firefox order, so the key falls through to Firefox.
+  const switcher = new Switcher({ model, settings, motion, root });
+  vitre.switcher = switcher;
+  hotkeys.register('switchTabs', 'hotkeys.switchTabs', {
+    hold: true,
+    when: () => switcher.enabled,
+    onDown: e => switcher.press(e.shiftKey),
+    onRelease: () => switcher.commit(),
+  });
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
@@ -113,6 +123,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.settingsPage.dispose();
     removeDroplet();
     launcher.dispose();
+    switcher.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();
