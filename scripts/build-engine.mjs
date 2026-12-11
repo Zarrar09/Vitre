@@ -7,6 +7,7 @@
 //   npm run engine:build -- --mozillabuild D:/mozilla-build   (Windows, default C:/mozilla-build)
 //
 // Steps: fetch, import, bootstrap, build, package, installer (Windows only).
+// On Windows the build is signed when a certificate is configured (see scripts/sign.mjs).
 // On Windows mach runs inside MozillaBuild's shell, which has to be installed first.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { ROOT, SRC } from './engine-lib.mjs';
 import { setExeIcon } from './exe-icon.mjs';
+import { signingConfig, binariesToSign, sign } from './sign.mjs';
 
 export const STEPS = ['fetch', 'import', 'bootstrap', 'build', 'package', 'installer'];
 
@@ -154,6 +156,14 @@ async function main() {
     process.exit(2);
   }
   console.log(`Steps: ${opts.steps.join(', ')}`);
+  let signing = null;
+  try {
+    if (process.platform === 'win32') signing = signingConfig();
+    console.log(signing ? `Signing with ${signing.key[0] === '/f' ? 'the .pfx in VITRE_SIGN_PFX' : 'the certificate in VITRE_SIGN_THUMBPRINT'}` : 'Not signing: no certificate configured');
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
   try {
     for (const step of opts.steps) {
       if (step === 'fetch') run('fetch', process.execPath, [join(ROOT, 'scripts', 'fetch-engine.mjs')], { cwd: ROOT });
@@ -172,8 +182,14 @@ async function main() {
           setExeIcon(join(SRC, VITRE_STUB), join(SRC, 'browser', 'branding', 'vitre', 'setup.ico'));
         }
         const machArgs = typeof MACH[step] === 'function' ? MACH[step](dist) : MACH[step];
+        if (step === 'package' && signing) {
+          const files = binariesToSign(join(dist, 'bin'));
+          if (files.length) sign(files, signing);
+        }
+        if (step === 'installer' && signing) sign([join(SRC, 'obj-vitre', 'browser', 'installer', 'windows', 'instgen', 'setup.exe')], signing);
         const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild });
         run(step, command, args, { cwd: SRC, env });
+        if (step === 'installer' && signing) sign([join(SRC, machArgs[machArgs.indexOf('-o') + 1])], signing);
       }
     }
   } catch (e) {

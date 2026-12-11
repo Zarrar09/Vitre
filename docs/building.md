@@ -83,7 +83,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 ### Release builds in CI
 
-`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up.
+`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up. [releasing.md](releasing.md) has the release checklist and the signing setup.
 
 ## Moving to a new ESR
 
