@@ -1,8 +1,11 @@
 // Tab unload policy. Unload what the user is not using, never what they care about.
 // selectUnloads() is a pure function; UnloadScheduler applies it with one timer and no polling.
 
+// A loading tab is left alone until its page has loaded: the browser only keeps a page for
+// an unloaded tab once it has arrived, so unloading a tab still on its way to its first page
+// would leave it blank. When the load ends the tab changes and the policy runs again.
 export function isProtected(tab, { protectPinned = true } = {}) {
-  return tab.active || tab.audible || tab.sharing || tab.hasFormInput || (protectPinned && tab.pinned);
+  return tab.active || tab.loading || tab.audible || tab.sharing || tab.hasFormInput || (protectPinned && tab.pinned);
 }
 
 // Returns ids to unload, least recently used first.
