@@ -47,7 +47,7 @@ The address bar comes in over the top of the page when you want it:
 - press **Ctrl+L**, **Alt+D** or **F6** (Cmd+L on macOS),
 - rest the pointer on the top edge of the window, or click it.
 
-Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. Under Layout in settings, **Address bar** set to Always keeps a toolbar that is always visible instead, and Keyboard only leaves out the top edge so only the keys bring the bar in. **Address bar position** can bring it in at the centre of the window instead of the top.
+Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. Under Layout in settings, **Address bar** set to Always keeps a toolbar that is always visible instead, and Keyboard only leaves out the top edge so only the keys bring the bar in. **Address bar position** can bring it in at the centre or the bottom of the window instead of the top; at the bottom, the suggestions open upward and the edge to rest the pointer on is the bottom one.
 
 ## The tab launcher
 

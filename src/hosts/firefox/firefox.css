@@ -137,5 +137,19 @@
 
 /* Placement (issue #57). The hidden address bar can come in at the centre of the window. */
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar-container { top: 26vh; }
+/* At the bottom the bar is held by its lower edge, so it grows upward when it opens, and its
+   parts stack in reverse: the field at the bottom, the suggestions above it. */
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"] #urlbar-container { top: auto; bottom: 8px; }
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"] #urlbar[breakout] {
+  top: auto !important;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column-reverse;
+}
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"] #urlbar[breakout] > .urlbar-input-container {
+  flex: none;
+  height: var(--urlbar-height);
+}
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"]:not([data-vt-urlbar="shown"]) #urlbar { translate: 0 14px; }
 /* A sidebar on the right starts below the glass buttons and window controls up there. */
 :root[vitre][data-vt-addressbar="auto"] #vitre-root[data-vt-side="right"] > .vt-sidebar { top: 50px; }
