@@ -22,7 +22,8 @@
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, audible, sharing, hasFormInput, lastAccessed }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, sharing, hasFormInput, lastAccessed }
+//   loading is true while the tab's page is still loading.
 //
 // PrefStore
 //   get(key, fallback)
@@ -101,7 +102,7 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, audible: false, sharing: false, hasFormInput: false,
+      active: false, discarded: false, loading: false, audible: false, sharing: false, hasFormInput: false,
       lastAccessed: this.#now(),
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);

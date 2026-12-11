@@ -89,6 +89,26 @@ test('discard reports whether Firefox unloaded the tab', () => {
   tabs.dispose();
 });
 
+test('a busy tab is loading until Firefox clears the attribute', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  tabs.open({ url: 'https://a.example/' });
+  const b = tabs.open({ url: 'https://b.example/', background: true });
+  const tab = gBrowser.tabs.at(-1);
+  const modified = () => { const e = new Event('TabAttrModified'); Object.defineProperty(e, 'target', { value: tab }); gBrowser.tabContainer.dispatchEvent(e); };
+  tab.attrs.set('busy', 'true');
+  modified();
+  assert.equal(model.get(b).loading, true);
+  tab.attrs.delete('busy');
+  modified();
+  assert.equal(model.get(b).loading, false);
+  tab.attrs.set('busy', 'true');
+  tab.attrs.set('pending', '');
+  assert.equal(tabs.get(b).loading, false, 'an unloaded tab is not loading');
+  tabs.dispose();
+});
+
 test('a background tab never selected is not idle since 1970', () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });

@@ -72,6 +72,9 @@ export class FirefoxTabs {
       pinned: tab.pinned,
       active: tab.selected,
       discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),
+      // Firefox marks a tab busy from the start of a page load to its end and fires
+      // TabAttrModified both times, so the model sees the load end.
+      loading: tab.hasAttribute('busy') && !tab.hasAttribute('pending'),
       audible: !!tab.soundPlaying,
       sharing: tab.hasAttribute('sharing'),
       hasFormInput: this.#hasFormInput(tab, browser),

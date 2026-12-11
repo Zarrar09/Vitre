@@ -23,6 +23,7 @@ test('every protection rule holds', () => {
     tab('audio', old, { audible: true }),
     tab('cam', old, { sharing: true }),
     tab('form', old, { hasFormInput: true }),
+    tab('loading', old, { loading: true }),
     tab('pinned', old, { pinned: true }),
     tab('plain', old),
   ];
@@ -71,6 +72,32 @@ test('scheduler uses one timer and unloads on time', async () => {
   host.tabs.activate(a);
   await Promise.resolve();
   assert.equal(timers.t, null, 'disabled scheduler sets no timer');
+  sched.dispose();
+});
+
+test('a tab still loading is unloaded only once its page has loaded', async () => {
+  let now = 0;
+  const timers = { t: null, setTimeout(fn, ms) { this.t = { fn, at: now + ms }; return 1; }, clearTimeout() { this.t = null; } };
+  const host = createMockHost({ now: () => now, platform: 'linux' });
+  const model = new TabModel(host.tabs);
+  const settings = new Settings(host.prefs, SCHEMA);
+  settings.set('memory.maxLoaded', 1);
+  // As when Firefox starts with several pages: one selected, the others loading behind it.
+  const a = host.tabs.open({ url: 'a' });
+  const b = host.tabs.open({ url: 'b', background: true });
+  const c = host.tabs.open({ url: 'c', background: true });
+  host.tabs.patch(b, { loading: true });
+  host.tabs.patch(c, { loading: true });
+  const sched = new UnloadScheduler({ model, settings, now: () => now, timers });
+  assert.deepEqual(sched.run(), [], 'nothing is unloaded while it loads');
+  host.tabs.patch(b, { loading: false });
+  await Promise.resolve();
+  assert.equal(host.tabs.get(b).discarded, true, 'unloaded once loaded');
+  assert.equal(host.tabs.get(c).discarded, false);
+  host.tabs.patch(c, { loading: false });
+  await Promise.resolve();
+  assert.equal(host.tabs.get(c).discarded, true);
+  assert.equal(host.tabs.get(a).discarded, false);
   sched.dispose();
 });
 
