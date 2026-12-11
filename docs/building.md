@@ -39,17 +39,51 @@ node scripts/firefox-smoke.mjs --firefox .firefox/esr/extract/core --headless --
 
 ## 3. Fork build
 
+This is how release builds are made: Firefox ESR compiled from source with Vitre built in. On Windows, install [MozillaBuild](https://wiki.mozilla.org/MozillaBuild) first, into the default `C:\mozilla-build`. It works without admin rights. Then, from any terminal in the repository:
+
 ```
-npm run engine:fetch     # downloads and verifies the pinned ESR source into engine/src
-npm run engine:import    # copies Vitre, prefs, branding and mozconfigs into it
-cd engine/src
-./mach bootstrap
-MOZCONFIG=vitre-mozconfigs/linux ./mach build      # or windows, macos
-./mach run
-./mach package
+npm run engine:build
 ```
 
-On Windows, run the `mach` commands from MozillaBuild. A full build needs about 40 GB of disk and takes one to three hours depending on the machine. Tagged releases run the same steps in `.github/workflows/release.yml`.
+It runs these steps in order and stops at the first one that fails:
+
+| Step | What it does |
+| --- | --- |
+| `fetch` | Downloads the pinned ESR source (about 800 MB), checks its SHA-256 and extracts it to `engine/src` |
+| `import` | Copies the Vitre UI, prefs, branding and mozconfigs into the tree |
+| `bootstrap` | `mach bootstrap` downloads the compilers, Rust and the Windows SDK into `~/.mozbuild` (once per machine) |
+| `build` | `mach build` with `vitre-mozconfigs/<platform>` |
+| `package` | `mach package`: a zip on Windows, a tarball on Linux, in `engine/src/obj-vitre/dist` |
+| `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea` |
+
+`--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
+
+The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
+
+Check a build with the smoke test. `--built` installs nothing, because the UI and prefs are part of the build, and adds a check that the build carries Vitre's name, prefs, boot script and profile folder:
+
+```
+node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
+```
+
+The installer also takes Firefox's silent install options, which is handy for checking it: `/S /InstallDirectoryPath=<folder> /DesktopShortcut=false /StartMenuShortcut=false /TaskbarShortcut=false`. `<folder>\uninstall\helper.exe /S` removes it again.
+
+### Identity
+
+A Vitre build is named Vitre everywhere the user sees it: the window, the about dialog, the installer and Add or Remove Programs. Its binary is `vitre.exe`, and its profiles live in `%APPDATA%\Mozilla\Vitre` on Windows and `~/.mozilla/vitre` on Linux, apart from Firefox's, so installing Vitre never touches Firefox or its profiles. The vendor stays `Mozilla` on purpose: Firefox's Windows installer writes about 90 registry paths under `Software\Mozilla`, and a different vendor would split the installer and the browser across two places.
+
+### Google keys
+
+Safe Browsing (phishing and malware protection) and Google location lookups need API keys licensed to Vitre; Mozilla's keys are for Firefox only. Without keys both stay off. To build with them, put each key in a file and set these before `npm run engine:build`:
+
+| Variable | Key |
+| --- | --- |
+| `VITRE_SAFEBROWSING_KEYFILE` | Google Safe Browsing API key |
+| `VITRE_LOCATION_KEYFILE` | Google location service API key |
+
+### Release builds in CI
+
+`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up.
 
 ## Moving to a new ESR
 
