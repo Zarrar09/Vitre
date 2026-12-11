@@ -14,7 +14,7 @@
 #vitre-root > .vt-search,
 #vitre-root > .vt-settings { pointer-events: auto; }
 
-#tabbrowser-tabbox { transition: margin-inline-start 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+#tabbrowser-tabbox { transition: margin-inline-start 220ms cubic-bezier(0.22, 1, 0.36, 1), margin-inline-end 220ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* No tab bar. boot.mjs marks the toolbox tabs-hidden, which makes Firefox show the window
    controls in the navigation toolbar; the tab strip's own toolbar is then left empty. */
@@ -134,3 +134,8 @@
   :root[vitre][data-vt-addressbar="auto"] #urlbar { transition: none; }
 }
 #vitre-root > .vt-topstrip:not([hidden]) { pointer-events: auto; }
+
+/* Placement (issue #57). The hidden address bar can come in at the centre of the window. */
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar-container { top: 26vh; }
+/* A sidebar on the right starts below the glass buttons and window controls up there. */
+:root[vitre][data-vt-addressbar="auto"] #vitre-root[data-vt-side="right"] > .vt-sidebar { top: 50px; }

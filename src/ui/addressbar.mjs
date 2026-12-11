@@ -3,6 +3,7 @@
 // the target element, so CSS can float it in over the page:
 //
 //   data-vt-addressbar="auto" | "always"   follows the layout.addressBar setting
+//   data-vt-addressbar-at="top" | "centre"  where the hidden bar comes in
 //   data-vt-urlbar="shown"                 set while the bar is in (auto mode only)
 //
 // It shows when its input takes focus (Ctrl+L, Alt+D and F6 all focus it), when the
@@ -57,6 +58,7 @@ export class AddressBar {
     on(bar, 'pointerleave', () => { this.#hovering = false; this.#later(LEAVE_DELAY, () => this.#settle()); });
 
     this.#offs.push(settings.on('layout.addressBar', () => this.#apply()));
+    this.#offs.push(settings.on('layout.addressBarPosition', () => this.#apply()));
     this.#apply();
   }
 
@@ -95,12 +97,15 @@ export class AddressBar {
     this.#strip.remove();
     delete this.#target.dataset.vtUrlbar;
     delete this.#target.dataset.vtAddressbar;
+    delete this.#target.dataset.vtAddressbarAt;
   }
 
   #apply() {
     const auto = this.auto;
     this.#target.dataset.vtAddressbar = auto ? 'auto' : 'always';
-    this.#strip.hidden = !auto;
+    this.#target.dataset.vtAddressbarAt = this.#s.get('layout.addressBarPosition') === 'centre' ? 'centre' : 'top';
+    // Keyboard only: Ctrl+L, Alt+D and F6 still bring the bar in, the top edge does not.
+    this.#strip.hidden = !auto || this.#s.get('layout.addressBar') === 'keyboard only';
     if (!auto) { this.#shown = false; delete this.#target.dataset.vtUrlbar; } else if (this.#hasFocus()) this.show();
   }
 
