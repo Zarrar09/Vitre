@@ -127,3 +127,18 @@
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* Release notice, bottom right, above the page and below menus. */
+.vt-notice {
+  position: absolute; right: 16px; bottom: 16px; z-index: 40;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 14px;
+  font-size: 13px;
+  --vt-glass-min: 0.78;
+}
+.vt-notice[hidden] { display: none; }
+.vt-notice-action {
+  padding: 5px 10px; border: 0; border-radius: var(--vt-radius-sm);
+  background: var(--vt-accent); color: var(--vt-accent-contrast); cursor: pointer;
+}
+.vt-notice-action:hover { filter: brightness(1.08); }

@@ -1,0 +1,109 @@
+// Release check. Vitre builds turn off Firefox's updater, because Mozilla's update servers
+// only serve Firefox, so Vitre asks at most once a day whether a newer release is out and
+// shows a notice. With the setting off it makes no request at all.
+//
+// The host provides release: { version, latest() }. version is this build's version, such
+// as "153.9.0", or "153.9.0-1" for a Vitre only release on the same engine. latest()
+// resolves to GitHub's "latest release" reply, or null when there is none; it rejects when
+// the request fails. Hosts without release never check.
+
+export const DAY = 24 * 60 * 60 * 1000;
+export const RELEASES_API = 'https://api.github.com/repos/Zarrar09/Vitre/releases/latest';
+export const RELEASES_PAGE = 'https://github.com/Zarrar09/Vitre/releases/';
+
+const CHECKED = 'state.updateCheckedAt';
+const FOUND = 'state.updateFound';
+const DISMISSED = 'state.updateDismissed';
+
+// "v153.9.0-2" -> { parts: [153, 9, 0], revision: 2 }. Null for anything else.
+export function parseVersion(text) {
+  const m = /^v?(\d+(?:\.\d+){0,3})(?:esr)?(?:-(\d+))?$/.exec(String(text ?? '').trim());
+  return m ? { parts: m[1].split('.').map(Number), revision: Number(m[2] ?? 0) } : null;
+}
+
+// True only when both parse and candidate is the later one.
+export function isNewer(candidate, current) {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
+  if (!a || !b) return false;
+  for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
+    const d = (a.parts[i] ?? 0) - (b.parts[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return a.revision > b.revision;
+}
+
+// The release in a GitHub "latest release" reply, or null when it is not one Vitre should
+// point people to: a draft, a prerelease, an odd tag, or a link outside Vitre's releases.
+export function releaseFrom(data) {
+  if (!data || data.draft || data.prerelease) return null;
+  const version = String(data.tag_name ?? '').replace(/^v/, '');
+  const url = String(data.html_url ?? '');
+  if (!parseVersion(version) || !url.startsWith(RELEASES_PAGE)) return null;
+  return { version, url };
+}
+
+export class UpdateChecker {
+  #settings; #prefs; #release; #now; #onFound; #timer; #unsub;
+
+  // onFound({ version, url }) is called when a release newer than this build is known and
+  // has not been dismissed. timer(fn, ms) repeats fn and returns a function that stops it.
+  constructor({ settings, prefs, release = null, now = () => Date.now(), onFound = () => {}, onClear = () => {},
+    timer = (fn, ms) => { const id = setInterval(fn, ms); return () => clearInterval(id); } }) {
+    this.#settings = settings;
+    this.#prefs = prefs;
+    this.#release = release;
+    this.#now = now;
+    this.#onFound = onFound;
+    this.#timer = timer;
+    this.#unsub = settings.on('updates.check', on => {
+      if (on) this.check();
+      else onClear();
+    });
+  }
+
+  get enabled() { return Boolean(this.#release) && this.#settings.get('updates.check'); }
+
+  // Shows what an earlier check found, then checks if a day has passed, and again every
+  // hour while the browser stays open.
+  start() {
+    if (!this.#release) return;
+    this.#show(this.#prefs.get(FOUND, null));
+    this.check();
+    const stop = this.#timer(() => this.check(), 60 * 60 * 1000);
+    const unsub = this.#unsub;
+    this.#unsub = () => { stop(); unsub(); };
+  }
+
+  // Resolves to the newer release it found, or null. No request unless the check is on and
+  // a day has passed since the last one (or force).
+  async check({ force = false } = {}) {
+    if (!this.enabled) return null;
+    const now = this.#now();
+    const last = this.#prefs.get(CHECKED, 0);
+    if (!force && now - last < DAY && now >= last) return null;
+    let data;
+    // A failed request (offline, say) does not count, so the next hourly round tries again.
+    try { data = await this.#release.latest(); } catch { return null; }
+    this.#prefs.set(CHECKED, now);
+    const latest = releaseFrom(data);
+    if (!latest || !isNewer(latest.version, this.#release.version)) {
+      this.#prefs.set(FOUND, undefined);
+      return null;
+    }
+    this.#prefs.set(FOUND, latest);
+    return this.#show(latest);
+  }
+
+  dismiss(version) { this.#prefs.set(DISMISSED, version); }
+
+  #show(found) {
+    if (!this.enabled || !found) return null;
+    const release = releaseFrom({ tag_name: found.version, html_url: found.url });
+    if (!release || !isNewer(release.version, this.#release.version) || this.#prefs.get(DISMISSED) === release.version) return null;
+    this.#onFound(release);
+    return release;
+  }
+
+  dispose() { this.#unsub(); }
+}
