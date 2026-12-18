@@ -133,6 +133,16 @@ export class FirefoxTabs {
     if (tab) this.#gBrowser.selectedTab = tab;
   }
 
+  // Pauses the tab's media through Firefox's media controller, as the media keys do, so it
+  // can be played again from the page; mutes where there is no controller.
+  pauseMedia(id) {
+    const tab = this.#tab(id);
+    if (!tab) return;
+    const controller = tab.linkedBrowser?.browsingContext?.mediaController;
+    if (controller?.pause) controller.pause();
+    else if (!tab.muted) tab.toggleMuteAudio?.();
+  }
+
   // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An
   // unloaded tab has no page to draw, and a page the thumbnail actor does not cover is skipped.
   async preview(id, canvas) {
@@ -477,11 +487,66 @@ export class FirefoxNav {
   dispose() { this.#observer?.disconnect(); }
 }
 
+// Downloads for the notch (issue #85): how many are running, how far along they are together,
+// and a moment when the last one finishes well. Read from Firefox's own download list through
+// a view; progress is passed on only when its whole percent changes.
+export class FirefoxDownloads {
+  #events = new Emitter();
+  #running = new Set();
+  #list = null;
+  #last = '0:';
+  #disposed = false;
+  #view = {
+    onDownloadAdded: d => this.#change(d),
+    onDownloadChanged: d => this.#change(d),
+    onDownloadRemoved: d => { if (this.#running.delete(d)) this.#emit(false); },
+  };
+
+  constructor(Downloads) {
+    Downloads.getList(Downloads.ALL).then(list => {
+      if (this.#disposed) return null;
+      this.#list = list;
+      return list.addView(this.#view);
+    }).catch(() => {});
+  }
+
+  #change(d) {
+    const was = this.#running.has(d);
+    if (d.stopped) this.#running.delete(d); else this.#running.add(d);
+    // Downloads from before, which the list replays when the view is added, change nothing.
+    this.#emit(was && d.stopped && !!d.succeeded && this.#running.size === 0);
+  }
+
+  #emit(done) {
+    let current = 0, total = 0, known = true;
+    for (const d of this.#running) {
+      if (d.hasProgress && d.totalBytes > 0) { current += d.currentBytes; total += d.totalBytes; } else known = false;
+    }
+    const active = this.#running.size;
+    const progress = active && known && total ? Math.min(1, current / total) : null;
+    const key = `${active}:${progress === null ? '' : Math.floor(progress * 100)}`;
+    if (!done && key === this.#last) return;
+    this.#last = key;
+    this.#events.emit('change', { active, progress, done });
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+
+  dispose() {
+    this.#disposed = true;
+    this.#list?.removeView(this.#view).catch?.(() => {});
+  }
+}
+
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
   const tabs = new FirefoxTabs(win);
   const nav = new FirefoxNav(win);
+  let downloads;
+  try {
+    downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads);
+  } catch { /* no download list here */ }
   return {
     tabs,
     nav,
@@ -496,7 +561,9 @@ export function createFirefoxHost(win) {
       nav.dispose();
       prefs.dispose();
       this.bookmarks?.dispose();
+      downloads?.dispose();
     },
+    downloads,
     files: new FirefoxFiles(win),
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',

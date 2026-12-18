@@ -44,6 +44,13 @@
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
+//   pauseMedia(id)                          optional: pauses what the tab is playing
+//
+// DownloadHost (optional, host.downloads)
+//   on('change', fn): unsubscribe           fn({ active, progress, done }): downloads running,
+//                                           how far along they are together (0 to 1, or null
+//                                           when unknown), and done once when the last one
+//                                           finishes well
 //
 // TabInfo
 //   { id, url, title, icon, pinned, active, discarded, loading, audible, sharing, hasFormInput, lastAccessed }
@@ -204,6 +211,8 @@ export class MockTabs {
     this.#events.emit('update', { ...tab });
     return true;
   }
+
+  pauseMedia(id) { this.patch(id, { audible: false }); }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.
   patch(id, fields) {

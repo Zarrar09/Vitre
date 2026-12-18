@@ -46,6 +46,7 @@ export const ICONS = {
   keyboard: 'keyboard_20_regular',
   info: 'info_20_regular',
   image: 'image_add_20_regular',
+  check: 'checkmark_20_regular',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,
