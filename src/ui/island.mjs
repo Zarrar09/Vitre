@@ -53,6 +53,7 @@ export class NotchIsland {
   #unsubs = [];
   #card = null;          // { name, view, tab, hover } while a widget's or a tab's card is open
   #dwell = 0;            // the wait before a playing tab under the pointer opens its controls
+  #settleUntil = 0;      // after a drop, the column folds no sooner than this
   #dwellTab = null;
   #played = new Map();   // tab id -> the page that played, oldest first
   #cardLeave = 0;
@@ -87,14 +88,19 @@ export class NotchIsland {
       if (this.#card?.hover) this.#cardLeaveSoon();
       clearTimeout(this.#enterTimer);
       clearTimeout(this.#leaveTimer);
-      this.#leaveTimer = setTimeout(() => { this.#hovered = false; this.render(); }, LEAVE_MS);
+      this.#leaveTimer = setTimeout(() => { this.#hovered = false; this.render(); }, Math.max(LEAVE_MS, this.#settleUntil - Date.now()));
     };
     notch.addEventListener('pointerenter', enter);
     notch.addEventListener('pointerleave', leave);
-    // Resting on a playing tab opens its controls, as clicking it does (issue #115).
-    notch.addEventListener('pointerover', e => this.#dwellOn(e.target.closest?.('[data-act="media"]')));
+    // Resting on a playing tab opens its controls, as clicking it does (issue #115). Only a
+    // pointer that moved there counts: the column growing under a still pointer opens nothing.
+    notch.addEventListener('pointermove', e => {
+      if (e.movementX || e.movementY) this.#dwellOn(e.target.closest?.('[data-act="media"]'));
+    });
     // Right-click a tab's icon to pin it to the notch or take it off, or to close it.
     notch.addEventListener('contextmenu', e => this.#tabMenu(e));
+    // Drag a tab up into the top section to pin it, or a pinned one out to take it off.
+    notch.addEventListener('pointerdown', e => this.#dragTab(e));
     // The wheel over a playing tab sets its volume (issue #115).
     notch.addEventListener('wheel', e => this.#wheel(e), { passive: false });
     // The tick and the end of the fill go when their animations end.
@@ -215,6 +221,61 @@ export class NotchIsland {
     this.cardEl.replaceChildren();
     delete this.cardEl.dataset.widget;
     this.render();
+  }
+
+  // Dragging in the column (issue #115). Letting a tab go above the middle of the first tab
+  // that is not pinned pins it; a pinned tab let go below that, or off the notch, comes off.
+  #dragTab(e) {
+    const item = e.target.closest?.('[data-tab]');
+    if (e.button !== 0 || !item || this.state !== 'peek' || !this.#tabs.setNotch) return;
+    const notch = this.#notch;
+    const id = item.dataset.tab;
+    const doc = notch.ownerDocument;
+    const startY = e.clientY;
+    let ghost = null;
+    const pinZone = (x, y) => {
+      const box = notch.getBoundingClientRect();
+      if (x > box.right + 24 || x < box.left - 24) return false;
+      const first = [...notch.querySelectorAll('.vt-island-tab:not(.vt-island-pin), .vt-island-new')]
+        .find(el => !el.classList.contains('vt-island-lifted'))?.getBoundingClientRect();
+      return y < (first ? first.top + first.height / 2 : box.top);
+    };
+    const move = ev => {
+      if (!ghost) {
+        if (Math.abs(ev.clientY - startY) < 6) return;
+        this.#stopDwell();
+        // The tab's icon follows the pointer, above the notch.
+        ghost = h('span', { class: 'vt-island-ghost', 'aria-hidden': 'true' }, h('img', { src: item.querySelector('img')?.src ?? '', alt: '' }));
+        notch.after(ghost);
+        item.classList.add('vt-island-lifted');
+        // The column stays open while the tab is carried, even past its edge.
+        try { notch.setPointerCapture(ev.pointerId); } catch { /* the pointer is gone */ }
+      }
+      ghost.style.translate = `${ev.clientX - 15}px ${ev.clientY - 15}px`;
+      notch.toggleAttribute('data-drop-pin', pinZone(ev.clientX, ev.clientY));
+    };
+    const finish = ev => {
+      doc.removeEventListener('pointermove', move, true);
+      doc.removeEventListener('pointerup', finish, true);
+      doc.removeEventListener('pointercancel', finish, true);
+      if (!ghost) return;
+      ghost.remove();
+      item.classList.remove('vt-island-lifted');
+      notch.removeAttribute('data-drop-pin');
+      // The click that ends a drag is not a click on the tab.
+      const swallow = c => { c.stopPropagation(); c.preventDefault(); };
+      notch.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => notch.removeEventListener('click', swallow, { capture: true }), 0);
+      if (ev.type !== 'pointerup') return;
+      const pin = pinZone(ev.clientX, ev.clientY);
+      if (pin === (this.#model.get(id)?.notch > 0)) return;
+      // The column changes shape under the pointer; give it a moment before it folds.
+      this.#settleUntil = Date.now() + 1200;
+      this.#tabs.setNotch(id, pin);
+    };
+    doc.addEventListener('pointermove', move, true);
+    doc.addEventListener('pointerup', finish, true);
+    doc.addEventListener('pointercancel', finish, true);
   }
 
   #dwellOn(item) {

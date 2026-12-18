@@ -319,6 +319,19 @@
 .vt-tool-track-text > .vt-tool-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-tool-transport { justify-content: center; gap: 14px; }
 .vt-tool-tabrow { justify-content: space-between; margin-top: 2px; }
+/* Dragging a tab in the notch's column: it lifts out, and the top section lights up while
+   letting go would pin it (issue #115). */
+.vt-island-ghost {
+  position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none;
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: #2c2c2e; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 8px 20px rgb(0 0 0 / 0.5);
+}
+.vt-island-ghost > img { width: 18px; height: 18px; border-radius: 4px; }
+.vt-island-lifted { opacity: 0.3; }
+.vt-notch[data-drop-pin]::before {
+  content: ""; position: absolute; inset: 4px 4px auto; height: 3px; border-radius: 2px; pointer-events: none;
+  background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white);
+}
 /* Volume (issue #115): the speaker mutes and restores, the slider and the wheel set it. */
 .vt-tool-volrow { flex-wrap: nowrap; gap: 8px; }
 .vitre .vt-tool-icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: rgb(255 255 255 / 0.8); cursor: pointer; }
