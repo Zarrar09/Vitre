@@ -46,7 +46,7 @@ It hides again shortly after the pointer leaves, but not while a menu is open, a
 
 Under Sidebar in settings, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
 
-Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card the window is glass. With **Glass** set to Clear (the default) the window is see-through there, so the apps behind the browser show through, sharp; Frosted asks the system to blur them instead (Windows 11 22H2 and later). **Tint** adds a light or dark veil for busy backgrounds. Where the system cannot do this, and whenever transparency is reduced, the window is solid. On Windows the clear and frosted glass also need **Transparency effects** turned on in Windows Settings, under Personalization and Colors; Vitre follows that setting unless you set Transparency to Full.
+Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card is Vitre's background, and the sidebar is glass over it. The window is never see-through, so other apps and the desktop never show in it. Pick the **Background** in settings: one of Vitre's own (Vitre, Aurora, Dusk or Tide, each with a light and a dark version that follow the theme), a colour, or a photo of your own. A photo is copied into your profile, so it stays if you move the original; only the latest one is kept. With **Glass** set to Clear (the default) the background shows sharp under a faint sheet; Frosted blurs it. **Tint** adds a light or dark veil for busy photos. With Transparency set to Reduced, every surface is solid.
 
 ## The address bar
 
@@ -61,7 +61,7 @@ Everything Firefox's address bar does still works there: suggestions, search, si
 
 ### Home
 
-A new tab, a blank tab and the home button all bring you home. There is no new tab page: the window itself shows, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
+A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
 
 ## The tab launcher
 
@@ -98,7 +98,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The pages are listed on the left; the search field above them finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (none by default, so Vitre is greys, white and black), corners (sharp, soft or round), the glass (clear or frosted) and its tint, transparency, and animations. Transparency follows your system's setting unless you choose Full or Reduced; Reduced makes every surface solid, which also saves graphics memory. Your system's reduced motion setting is always respected, and Windows high contrast themes are too.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (none by default, so Vitre is greys, white and black), corners (sharp, soft or round), the background, the glass (clear or frosted) and its tint, transparency, and animations. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected, and Windows high contrast themes are too.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side and width), the address bar (auto hide, keyboard only or always, and where it comes in), and the bookmarks section.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.

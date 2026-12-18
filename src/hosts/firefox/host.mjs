@@ -245,7 +245,46 @@ export class FirefoxFiles {
     const path = await this.#pick('open');
     return path ? this.#win.IOUtils.readUTF8(path) : null;
   }
+
+  // A photo for the background (issue #100). It is copied into the profile, so it stays when
+  // the original moves, and only the newest is kept. Resolves to its file name for the
+  // appearance.backgroundImage setting, or null when the dialog was cancelled; throws with a
+  // message to show when the file will not do.
+  async pickImage() {
+    const win = this.#win;
+    const Ci = win.Ci ?? win.Components.interfaces;
+    const Cc = win.Cc ?? win.Components.classes;
+    const fp = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
+    fp.init(win.browsingContext, 'Choose a background photo', Ci.nsIFilePicker.modeOpen);
+    fp.appendFilter('Photos', '*.jpg; *.jpeg; *.png; *.webp; *.avif');
+    const result = await new Promise(resolve => fp.open(resolve));
+    if (result === Ci.nsIFilePicker.returnCancel) return null;
+    const source = fp.file.path;
+    const ext = source.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase().replace('jpeg', 'jpg');
+    const refuse = reason => Object.assign(new Error(reason), { reason });
+    if (!ext) throw refuse('Use a JPEG, PNG, WebP or AVIF photo');
+    const { IOUtils, PathUtils } = win;
+    if ((await IOUtils.stat(source)).size > MAX_PHOTO) throw refuse('That photo is over 40 MB');
+    const dir = PathUtils.join(PathUtils.profileDir, PHOTO_DIR);
+    await IOUtils.makeDirectory(dir, { ignoreExisting: true });
+    const name = `background-${Date.now()}.${ext}`;
+    const target = PathUtils.join(dir, name);
+    await IOUtils.copy(source, target);
+    for (const old of await IOUtils.getChildren(dir)) if (old !== target) await IOUtils.remove(old).catch(() => {});
+    return name;
+  }
+
+  // The address of a photo pickImage kept, or null for anything else.
+  imageUrl(name) {
+    if (!PHOTO_NAME.test(name ?? '')) return null;
+    const { PathUtils } = this.#win;
+    return PathUtils.toFileURI(PathUtils.join(PathUtils.profileDir, PHOTO_DIR, name));
+  }
 }
+
+const PHOTO_DIR = 'vitre-backgrounds';
+const PHOTO_NAME = /^background-\d+\.(jpg|png|webp|avif)$/;
+const MAX_PHOTO = 40 * 1024 * 1024;
 
 // This build's version and the latest Vitre release. A Vitre only release on the same engine
 // sets the vitre.revision default pref, which makes the version "153.9.0-1".
@@ -355,37 +394,27 @@ export class FirefoxHistory {
   }
 }
 
-// What shows behind the page when the sidebar opens (issue #86). Clear makes the window
-// see-through around the page, so the apps behind it show sharp; Windows draws a window
-// with a transparent background that way. Frosted asks the system to blur what is behind
-// (acrylic, Windows 11 22H2 and later), which its compositor draws almost for free. Solid
-// is an ordinary window, and what other systems get for now.
+// How the glass looks over the background Vitre paints around the page (issues #86 and
+// #100). The window itself is never see-through: other apps and the desktop never show in
+// it, so every system gets every look. Clear shows the background sharp, frosted blurs it
+// in the window, and solid is for reduced transparency. Vitre once asked Windows for an
+// acrylic backdrop for frosted; that is undone where it was set.
 const ACRYLIC = 2; // widget.windows.mica.toplevel-backdrop: DWMSBT_TRANSIENTWINDOW
 
 export class FirefoxWindow {
   #win;
   constructor(win) { this.#win = win; }
 
-  // The backdrops this system can draw, best first.
-  get backdrops() {
-    const { Services } = this.#win;
-    if (Services.appinfo.OS !== 'WINNT') return ['solid'];
-    let build = 0;
-    try { build = Number(Services.sysinfo.getProperty('build')) || 0; } catch { /* unknown */ }
-    return build >= 22621 ? ['clear', 'frosted', 'solid'] : ['clear', 'solid'];
-  }
+  get backdrops() { return ['clear', 'frosted', 'solid']; }
 
-  // Returns the backdrop in use, which falls back to solid where the system lacks the one asked for.
+  // Returns the look in use.
   setBackdrop(kind) {
     const { Services, document: doc } = this.#win;
     const use = this.backdrops.includes(kind) ? kind : 'solid';
     const prefs = Services.prefs;
-    if (use === 'frosted') {
-      prefs.setBoolPref('widget.windows.mica', true);
-      prefs.setIntPref('widget.windows.mica.toplevel-backdrop', ACRYLIC);
-    } else if (Services.appinfo.OS === 'WINNT' && prefs.prefHasUserValue('widget.windows.mica')
+    if (Services.appinfo.OS === 'WINNT' && prefs.prefHasUserValue('widget.windows.mica')
       && prefs.getBoolPref('widget.windows.mica') && prefs.getIntPref('widget.windows.mica.toplevel-backdrop', 0) === ACRYLIC) {
-      // Only undo what frosted set; a system backdrop chosen by hand stays.
+      // Only undo what Vitre set; a system backdrop chosen by hand stays.
       prefs.clearUserPref('widget.windows.mica');
       prefs.clearUserPref('widget.windows.mica.toplevel-backdrop');
     }

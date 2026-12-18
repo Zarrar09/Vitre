@@ -5,6 +5,10 @@
   z-index: 10;
   pointer-events: none;
 }
+/* Over the toolbar while settings, search or the launcher is open (boot.mjs). The address
+   bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
+:root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
+:root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
 #vitre-root > .vt-sidebar,
 #vitre-root > .vt-notch,
 #vitre-root > .vt-edge,
@@ -24,13 +28,13 @@
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.25), 0 0 0 0.5px rgb(0 0 0 / 0.18);
 }
 
-/* Around the card the window is glass (issue #86, FirefoxWindow in host.mjs). A window whose
-   root paints nothing is see-through on Windows; with frosted the system blurs what is behind. */
-:root[vitre]:is([vitre-backdrop="clear"], [vitre-backdrop="frosted"]) {
-  appearance: none !important;
-  background: transparent !important;
+/* Around the card is Vitre's own background (issue #100, glass.css): a preset, a colour or
+   a photo, under the glass. The window is never see-through, so other apps and the desktop
+   never show in it. */
+:root[vitre] {
+  background: var(--vt-bg, var(--vt-window, rgb(22 22 24))) !important;
 }
-:root[vitre]:is([vitre-backdrop="clear"], [vitre-backdrop="frosted"]) :is(body, #browser, #tabbrowser-tabbox) {
+:root[vitre] :is(body, #browser, #tabbrowser-tabbox:not(.vt-page-card)) {
   background: transparent !important;
 }
 
@@ -59,7 +63,8 @@
   border-radius: var(--vt-radius-pill) !important;
   box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low) !important;
 }
-/* Focus is a brighter edge and a lift, not a thick ring. */
+/* Focus is a brighter edge and a lift, not a thick ring, and not Firefox's outline. */
+:root[vitre] #urlbar .urlbar-background { outline: none !important; }
 :root[vitre] #urlbar[focused] > .urlbar-background,
 :root[vitre] #urlbar[open] > .urlbar-background {
   --vt-glass-min: 0.86;
@@ -79,14 +84,6 @@
   border-radius: var(--vt-radius-sm) !important;
 }
 
-/* Where the window is solid, it is the darkest step of Vitre's neutral scale, not Firefox's
-   purple-tinted grey, and the page card sits on it a step lighter. */
-:root[vitre]:not([vitre-backdrop="clear"], [vitre-backdrop="frosted"]) {
-  background: var(--vt-window, rgb(22 22 24)) !important;
-}
-:root[vitre]:not([vitre-backdrop="clear"], [vitre-backdrop="frosted"]) :is(body, #browser, #tabbrowser-tabbox:not(.vt-page-card)) {
-  background: transparent !important;
-}
 
 /* Address bar hidden until wanted (issue #46, src/ui/addressbar.mjs). The toolbox floats
    over the page, so the page starts at the top of the window. Firefox's urlbar comes in
@@ -194,9 +191,8 @@
 :root[vitre][data-vt-theme="light"] #urlbar { color-scheme: light; }
 :root[vitre][data-vt-theme="dark"] #urlbar { color-scheme: dark; }
 
-/* Home (issue #55, src/ui/addressbar.mjs). On a start page there is no page: the window
-   shows through (clear or frosted glass over the desktop, or the solid window colour) and
-   the address bar stays in, large, a little above the middle. */
+/* Home (issue #55, src/ui/addressbar.mjs). On a start page there is no page: Vitre's
+   background fills the window and the address bar stays in, large, a little above the middle. */
 :root[vitre][data-vt-home] #tabbrowser-tabpanels { visibility: hidden; }
 :root[vitre][data-vt-home] #tabbrowser-tabbox { background: transparent !important; box-shadow: none !important; }
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] {

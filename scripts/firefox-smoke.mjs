@@ -253,6 +253,27 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
+    // The background (issue #100): Vitre paints its own behind the glass, so the window is
+    // never see-through, and the Background setting changes it.
+    await check('Vitre paints the background, and the window is never see-through', `
+      const root = doc.documentElement;
+      const cs = () => win.getComputedStyle(root);
+      const own = { image: cs().backgroundImage.includes('radial-gradient'), solid: !/rgba\\(.*, 0\\)|transparent/.test(cs().backgroundColor) };
+      vitre.settings.set('appearance.background', 'colour');
+      vitre.settings.set('appearance.backgroundColor', '#336699');
+      await sleep(100);
+      const colour = root.dataset.vtBg === 'colour' && cs().backgroundColor === 'rgb(51, 102, 153)';
+      vitre.settings.reset('appearance.background');
+      vitre.settings.reset('appearance.backgroundColor');
+      vitre.settingsPage.open('appearance');
+      await sleep(300);
+      const tiles = vitre.settingsPage.bgTiles?.length ?? 0;
+      vitre.settingsPage.close();
+      await sleep(300);
+      return { ...own, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
+    v => [v.image && v.solid && v.colour && v.tiles === 6,
+      `gradient ${v.image}, opaque ${v.solid}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
+
     // Home (issue #55): a blank tab is the window with the address bar in the middle;
     // going to a page brings the page back and lets the bar go.
     await check('Home on a blank tab, page on a site', `

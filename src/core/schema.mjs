@@ -10,6 +10,7 @@ export const PAGES = [
   { id: 'appearance', label: 'Appearance', icon: 'appearance', groups: [
     { presets: true },
     { keys: ['appearance.theme', 'appearance.accent', 'appearance.radius'] },
+    { title: 'Background', background: true },
     { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.tint', 'appearance.transparency'] },
     { keys: ['motion.mode'] },
   ] },
@@ -34,12 +35,18 @@ export const PAGES = [
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
   'appearance.accent': { type: 'color', default: '', none: true, label: 'Accent colour', help: 'None keeps Vitre in greys, so the sites bring the colour.' },
-  'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the windows behind Vitre. Frosted blurs them.' },
+  'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
+  // What Vitre paints behind its glass (issue #100). The window is never see-through.
+  'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },
+  'appearance.backgroundColor': { type: 'color', default: '#44506b', label: 'Background colour' },
+  // The photo's file name in the profile, never a path or an address, so nothing is loaded
+  // from elsewhere (FirefoxFiles.pickImage copies the photo in).
+  'appearance.backgroundImage': { type: 'string', default: '', pattern: /^background-\d+\.(jpg|png|webp|avif)$/, maxLength: 64, label: 'Background photo' },
   'appearance.tint': { type: 'enum', values: ['none', 'light', 'dark'], default: 'none', label: 'Tint', help: 'A veil over busy backgrounds.' },
   'appearance.blur': { type: 'number', min: 0, max: 80, step: 1, default: 28, unit: 'px', label: 'Glass blur' },
   'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass opacity' },
   'appearance.radius': { type: 'number', min: 0, max: 24, step: 1, default: 16, unit: 'px', label: 'Corners', stops: [[4, 'Sharp'], [10, 'Soft'], [16, 'Round']] },
-  'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'system', label: 'Transparency', help: 'System follows Windows. Reduced makes every surface solid.' },
+  'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'full', label: 'Transparency', help: 'Reduced makes every surface solid. System follows Windows.' },
 
   'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Show', help: 'Auto hide brings it in with Ctrl+L or the top edge of the window.' },
   'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Position' },

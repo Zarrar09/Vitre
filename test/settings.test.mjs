@@ -139,3 +139,14 @@ test('one pref change emits one key event and one wildcard event', () => {
   s.set('launcher.radius', 200);
   assert.deepEqual(seen, [['key', 200], ['*', 'launcher.radius', 200]]);
 });
+
+test('a background photo is only ever a file name Vitre made, never a path or an address', () => {
+  const def = SCHEMA['appearance.backgroundImage'];
+  assert.equal(validate(def, 'background-1734567890123.jpg').value, 'background-1734567890123.jpg');
+  assert.equal(validate(def, '').value, '');
+  for (const bad of ['https://example.com/a.jpg', 'C:\\photos\\a.jpg', '../background-1.jpg', 'background-1.gif', 'background-1.jpg?x']) {
+    assert.equal(validate(def, bad).ok, false, bad);
+  }
+  assert.equal(SCHEMA['appearance.background'].default, 'vitre');
+  assert.equal(SCHEMA['appearance.transparency'].default, 'full', 'glass by default, whatever the system says');
+});

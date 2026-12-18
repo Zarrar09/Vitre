@@ -45,6 +45,7 @@ export const ICONS = {
   tabs: 'tab_desktop_20_regular',
   keyboard: 'keyboard_20_regular',
   info: 'info_20_regular',
+  image: 'image_add_20_regular',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,

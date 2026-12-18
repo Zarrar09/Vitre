@@ -57,12 +57,17 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       radius: settings.get('appearance.radius'),
       transparency: settings.get('appearance.transparency'),
       tint: settings.get('appearance.tint'),
+      background: {
+        kind: settings.get('appearance.background'),
+        color: settings.get('appearance.backgroundColor'),
+        image: host.files?.imageUrl?.(settings.get('appearance.backgroundImage')) ?? null,
+      },
     };
     for (const el of [root, ...themeTargets]) applyTheme(el, values);
     backdrop();
   };
-  // What shows around the page when the sidebar is open (issue #86): the window itself
-  // turns to glass where the host can do it, and stays solid with reduced transparency.
+  // How the glass over Vitre's background looks (issues #86 and #100): clear or frosted,
+  // or solid with reduced transparency.
   const reducedQuery = root.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-transparency: reduce)');
   const backdrop = () => {
     if (!host.window) return;

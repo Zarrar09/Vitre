@@ -23,6 +23,19 @@ export function applyTheme(root, t = {}) {
   if (t.theme) setAttr(root, 'data-vt-theme', t.theme === 'system' ? null : t.theme);
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
   if (t.tint) setAttr(root, 'data-vt-tint', t.tint === 'none' ? null : t.tint);
+  if (t.background) {
+    // { kind, color, image }: image is the photo's address. Without one, or a colour, it is
+    // Vitre's own background (glass.css), as it is while a photo loads or if it is gone.
+    const { kind, color, image } = t.background;
+    const use = (kind === 'photo' && !image) || (kind === 'colour' && !color) ? 'vitre' : kind;
+    setAttr(root, 'data-vt-bg', use && use !== 'vitre' ? use : null);
+    if (use === 'colour') s.setProperty('--vt-bg-color', color); else s.removeProperty('--vt-bg-color');
+    if (use === 'photo') s.setProperty('--vt-bg-photo', `url(${cssString(image)})`); else s.removeProperty('--vt-bg-photo');
+  }
+}
+
+function cssString(text) {
+  return `"${String(text).replace(/[\\"]/g, c => `\\${c}`).replace(/[\n\r\f]/g, '')}"`;
 }
 
 // The corner scale for a base radius (see glass.css). Rows inside a panel sit 6px in, so
@@ -38,8 +51,8 @@ export function radii(radius) {
   };
 }
 
-const PROPS = ['--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
-const ATTRS = ['data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint'];
+const PROPS = ['--vt-bg-color', '--vt-bg-photo', '--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
+const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint'];
 
 // Undoes applyTheme, for when Vitre is unmounted.
 export function clearTheme(root) {

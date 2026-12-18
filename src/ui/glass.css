@@ -47,6 +47,29 @@
 
   --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --vt-duration: 240ms;
+
+  /* The background Vitre paints behind its glass, around the page and as the home page
+     (issue #100). Each has a light and a dark version: soft glows on a quiet base, so the
+     glass has colour to show and its text reads anywhere on it. The Background setting
+     picks one with data-vt-bg, or a colour or a photo, under a veil that keeps the glass
+     readable. */
+  --vt-bg-vitre: radial-gradient(80% 70% at 10% 6%, rgb(190 204 255 / 0.9), transparent 70%), radial-gradient(70% 60% at 94% 92%, rgb(255 210 190 / 0.8), transparent 70%), radial-gradient(55% 50% at 72% 16%, rgb(206 234 226 / 0.85), transparent 70%), rgb(234 235 241);
+  --vt-bg-aurora: radial-gradient(90% 70% at 0% 0%, rgb(166 234 216), transparent 65%), radial-gradient(80% 70% at 100% 28%, rgb(204 188 255), transparent 65%), radial-gradient(90% 80% at 40% 112%, rgb(158 210 255), transparent 65%), rgb(226 236 244);
+  --vt-bg-dusk: radial-gradient(90% 70% at 0% 100%, rgb(255 194 168), transparent 65%), radial-gradient(80% 70% at 100% 0%, rgb(236 188 228), transparent 65%), radial-gradient(70% 60% at 60% 60%, rgb(255 224 200), transparent 70%), rgb(246 232 233);
+  --vt-bg-tide: radial-gradient(70% 60% at 100% 0%, rgb(255 255 255 / 0.7), transparent 70%), linear-gradient(160deg, rgb(216 231 250), rgb(184 205 240) 55%, rgb(158 184 228));
+  --vt-bg-veil: rgb(255 255 255 / 0.1);
+  --vt-bg: var(--vt-bg-vitre);
+}
+.vitre[data-vt-bg="aurora"], .vitre-tokens[data-vt-bg="aurora"] { --vt-bg: var(--vt-bg-aurora); }
+.vitre[data-vt-bg="dusk"], .vitre-tokens[data-vt-bg="dusk"] { --vt-bg: var(--vt-bg-dusk); }
+.vitre[data-vt-bg="tide"], .vitre-tokens[data-vt-bg="tide"] { --vt-bg: var(--vt-bg-tide); }
+/* A colour gets a faint light from the top left, so it reads as a surface, not a fill. */
+.vitre[data-vt-bg="colour"], .vitre-tokens[data-vt-bg="colour"] {
+  --vt-bg: radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.14), transparent 60%), radial-gradient(100% 80% at 100% 100%, rgb(0 0 0 / 0.16), transparent 60%), var(--vt-bg-color, var(--vt-window));
+}
+/* A photo covers the window; Vitre's own background shows while it loads, or if it is gone. */
+.vitre[data-vt-bg="photo"], .vitre-tokens[data-vt-bg="photo"] {
+  --vt-bg: linear-gradient(var(--vt-bg-veil), var(--vt-bg-veil)), var(--vt-bg-photo) center / cover no-repeat, var(--vt-bg-vitre);
 }
 .vitre {
   font-family: var(--vt-font);
@@ -73,6 +96,11 @@
     --vt-raise: rgb(255 255 255 / 0.16);
     --vt-group: rgb(255 255 255 / 0.045);
     --vt-separator: rgb(255 255 255 / 0.08);
+    --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
+    --vt-bg-aurora: radial-gradient(80% 65% at 0% 0%, rgb(26 150 124 / 0.62), transparent 65%), radial-gradient(70% 60% at 100% 18%, rgb(112 72 206 / 0.55), transparent 65%), radial-gradient(90% 70% at 45% 112%, rgb(28 96 180 / 0.6), transparent 65%), rgb(11 15 25);
+    --vt-bg-dusk: radial-gradient(80% 70% at 0% 100%, rgb(204 96 62 / 0.6), transparent 65%), radial-gradient(70% 60% at 100% 0%, rgb(156 62 134 / 0.55), transparent 65%), radial-gradient(60% 50% at 55% 55%, rgb(92 42 94 / 0.5), transparent 70%), rgb(22 14 22);
+    --vt-bg-tide: radial-gradient(70% 60% at 100% 0%, rgb(64 128 210 / 0.5), transparent 70%), radial-gradient(60% 50% at 0% 100%, rgb(24 120 150 / 0.4), transparent 70%), linear-gradient(160deg, rgb(15 27 48), rgb(8 13 27));
+    --vt-bg-veil: rgb(0 0 0 / 0.22);
   }
 }
 .vitre[data-vt-theme="dark"], .vitre-tokens[data-vt-theme="dark"] {
@@ -91,6 +119,11 @@
   --vt-raise: rgb(255 255 255 / 0.16);
   --vt-group: rgb(255 255 255 / 0.045);
   --vt-separator: rgb(255 255 255 / 0.08);
+  --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
+  --vt-bg-aurora: radial-gradient(80% 65% at 0% 0%, rgb(26 150 124 / 0.62), transparent 65%), radial-gradient(70% 60% at 100% 18%, rgb(112 72 206 / 0.55), transparent 65%), radial-gradient(90% 70% at 45% 112%, rgb(28 96 180 / 0.6), transparent 65%), rgb(11 15 25);
+  --vt-bg-dusk: radial-gradient(80% 70% at 0% 100%, rgb(204 96 62 / 0.6), transparent 65%), radial-gradient(70% 60% at 100% 0%, rgb(156 62 134 / 0.55), transparent 65%), radial-gradient(60% 50% at 55% 55%, rgb(92 42 94 / 0.5), transparent 70%), rgb(22 14 22);
+  --vt-bg-tide: radial-gradient(70% 60% at 100% 0%, rgb(64 128 210 / 0.5), transparent 70%), radial-gradient(60% 50% at 0% 100%, rgb(24 120 150 / 0.4), transparent 70%), linear-gradient(160deg, rgb(15 27 48), rgb(8 13 27));
+  --vt-bg-veil: rgb(0 0 0 / 0.22);
 }
 
 /* A glass surface. Use on any floating Vitre panel.

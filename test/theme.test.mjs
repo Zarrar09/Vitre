@@ -72,3 +72,24 @@ test('one corner scale: rows in a panel stay concentric and pills square off wit
   assert.equal(radii(99)['--vt-radius'], 24, 'large values are held to what the layout can take');
   assert.equal(radii(0)['--vt-radius-pill'], 0, 'with sharp corners the pills square off too');
 });
+
+test('the background: a preset, a colour or a photo, and Vitre\'s own when either is missing', () => {
+  const el = fakeEl();
+  applyTheme(el, { background: { kind: 'aurora', color: '#112233', image: null } });
+  assert.equal(el.attrs.get('data-vt-bg'), 'aurora');
+  assert.equal(el.props.has('--vt-bg-color'), false);
+  applyTheme(el, { background: { kind: 'colour', color: '#112233', image: null } });
+  assert.equal(el.attrs.get('data-vt-bg'), 'colour');
+  assert.equal(el.props.get('--vt-bg-color'), '#112233');
+  applyTheme(el, { background: { kind: 'photo', color: '#112233', image: 'file:///C:/p/a"b.jpg' } });
+  assert.equal(el.attrs.get('data-vt-bg'), 'photo');
+  assert.equal(el.props.get('--vt-bg-photo'), 'url("file:///C:/p/a\\"b.jpg")', 'quoted, so the address cannot end the value');
+  assert.equal(el.props.has('--vt-bg-color'), false);
+  applyTheme(el, { background: { kind: 'photo', color: '#112233', image: null } });
+  assert.equal(el.attrs.has('data-vt-bg'), false, 'no photo: Vitre\'s own');
+  assert.equal(el.props.has('--vt-bg-photo'), false);
+  applyTheme(el, { background: { kind: 'colour', color: '#112233', image: null } });
+  clearTheme(el);
+  assert.equal(el.attrs.has('data-vt-bg'), false);
+  assert.equal(el.props.has('--vt-bg-color'), false);
+});
