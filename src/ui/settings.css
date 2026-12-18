@@ -210,22 +210,74 @@
 }
 .vt-st-preset-name { text-align: center; color: var(--vt-text-dim); }
 .vitre .vt-st-preset[aria-pressed="true"] .vt-st-preset-name { color: var(--vt-accent-text); font-weight: 500; }
+/* Mode previews (issue #111): a small window in each mode, drawn with the window's own
+   tokens (the preview is a .vitre-tokens element with that mode's theme), so the background,
+   the accent and light or dark are real. Nothing in them moves, so they cost one paint. */
 .vt-st-preview {
-  position: relative; display: block; height: 66px; overflow: hidden;
+  --pv-page: rgb(255 255 255);
+  --pv-hero: linear-gradient(135deg, rgb(255 204 170), rgb(176 196 255));
+  --pv-clear: rgb(255 255 255 / 0.26);
+  --pv-clear-rim: rgb(255 255 255 / 0.75);
+  position: relative; display: block; height: 96px; overflow: hidden; isolation: isolate;
   border-radius: var(--vt-radius-sm);
   background: var(--vt-bg);
-  background-size: cover;
+  background-size: cover; background-position: center;
+  color: var(--vt-text);
   box-shadow: inset 0 0 0 0.5px var(--vt-separator);
   transition: box-shadow 160ms;
 }
-.vt-st-pv-side, .vt-st-pv-page { position: absolute; top: 6px; bottom: 6px; border-radius: var(--pv-r); }
-.vt-st-pv-side {
-  left: 6px; width: 26%;
-  background: var(--pv-tint); backdrop-filter: blur(var(--pv-blur));
-  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.45);
+.vt-st-preview[data-vt-theme="dark"] {
+  --pv-page: rgb(30 30 34);
+  --pv-hero: linear-gradient(135deg, rgb(120 72 60), rgb(52 64 120));
+  --pv-clear: rgb(255 255 255 / 0.06);
+  --pv-clear-rim: rgb(255 255 255 / 0.4);
 }
-.vt-st-pv-page { left: calc(26% + 11px); right: 6px; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.16); }
-.vt-st-preview[data-dark] .vt-st-pv-page { background: #26262a; }
+@media (prefers-color-scheme: dark) {
+  .vt-st-preview:not([data-vt-theme]) {
+    --pv-page: rgb(30 30 34);
+    --pv-hero: linear-gradient(135deg, rgb(120 72 60), rgb(52 64 120));
+    --pv-clear: rgb(255 255 255 / 0.06);
+    --pv-clear-rim: rgb(255 255 255 / 0.4);
+  }
+}
+.vt-st-pv-side, .vt-st-pv-page { position: absolute; top: 5px; bottom: 5px; overflow: hidden; border-radius: var(--pv-r); }
+.vt-st-pv-side { left: 5px; width: 31%; display: flex; flex-direction: column; gap: 3px; padding: 4px; }
+/* Clear: a faint sheet with a bright hairline, the background sharp under it. */
+.vt-st-preview[data-pv-glass="clear"] .vt-st-pv-side {
+  background: var(--pv-clear);
+  box-shadow: inset 0 0 0 0.5px var(--pv-clear-rim), inset 0 1px 0 var(--pv-clear-rim);
+}
+/* Frosted: the background blurred and veiled with the glass colour. */
+.vt-st-preview[data-pv-glass="frosted"] .vt-st-pv-side {
+  background: rgb(var(--vt-glass-rgb) / var(--pv-opacity));
+  -webkit-backdrop-filter: blur(var(--pv-blur)) saturate(180%);
+  backdrop-filter: blur(var(--pv-blur)) saturate(180%);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.45), 0 2px 6px rgb(0 0 0 / 0.14);
+}
+/* Solid: opaque panels, no glass. */
+.vt-st-preview[data-pv-glass="solid"] .vt-st-pv-side { background: rgb(var(--vt-glass-rgb)); box-shadow: 0 1px 4px rgb(0 0 0 / 0.16); }
+.vt-st-pv-dots { display: flex; justify-content: flex-end; gap: 2px; height: 3px; margin-bottom: 1px; }
+.vt-st-pv-dots > span { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0.45; }
+.vt-st-pv-addr { flex: none; height: 7px; margin-bottom: 2px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.vt-st-pv-tab { position: relative; display: flex; flex: none; align-items: center; gap: 3px; height: 8px; padding: 0 3px 0 4px; border-radius: 3px; }
+.vt-st-pv-tab[data-on] { background: color-mix(in srgb, var(--vt-accent) 24%, color-mix(in srgb, currentColor 8%, transparent)); }
+.vt-st-pv-tab[data-on]::before { content: ""; position: absolute; left: 1px; top: 2px; bottom: 2px; width: 1.5px; border-radius: 1px; background: var(--vt-accent); }
+.vt-st-pv-icon { flex: none; width: 4px; height: 4px; border-radius: 1px; background: currentColor; opacity: 0.55; }
+.vt-st-pv-text { flex: 1; height: 2px; border-radius: 1px; background: currentColor; opacity: 0.45; }
+.vt-st-pv-tab:nth-child(4) .vt-st-pv-text { flex: 0 0 55%; }
+.vt-st-pv-tab:nth-child(5) .vt-st-pv-text { flex: 0 0 70%; }
+.vt-st-pv-tab:nth-child(6) .vt-st-pv-text { flex: 0 0 45%; }
+/* The page: a site in the same light or dark, which is how sites follow the system. */
+.vt-st-pv-page {
+  left: calc(31% + 9px); right: 5px;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 7px;
+  background: var(--pv-page);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+.vt-st-pv-nav { flex: none; width: 38%; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.5; }
+.vt-st-pv-hero { flex: 1; border-radius: 3px; background: var(--pv-hero); }
+.vt-st-pv-page .vt-st-pv-text { flex: none; height: 2.5px; }
+.vt-st-pv-page .vt-st-pv-short { width: 60%; }
 .vitre .vt-st-preset:hover .vt-st-preview { box-shadow: inset 0 0 0 0.5px var(--vt-separator), 0 0 0 2px var(--vt-hover); }
 .vitre .vt-st-preset[aria-pressed="true"] .vt-st-preview { box-shadow: 0 0 0 2px var(--vt-glass-tint), 0 0 0 3.5px var(--vt-accent); }
 .vitre .vt-st-preset:focus-visible { box-shadow: none; }
