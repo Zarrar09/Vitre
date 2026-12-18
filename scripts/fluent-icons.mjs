@@ -40,6 +40,11 @@ export const ICONS = {
   profile: 'person_circle_20_regular',
   more: 'more_horizontal_20_regular',
   undo: 'arrow_undo_20_regular',
+  appearance: 'paint_brush_20_regular',
+  sidebar: 'panel_left_20_regular',
+  tabs: 'tab_desktop_20_regular',
+  keyboard: 'keyboard_20_regular',
+  info: 'info_20_regular',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,

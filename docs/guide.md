@@ -46,11 +46,11 @@ It hides again shortly after the pointer leaves, but not while a menu is open, a
 
 Under Sidebar in settings, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
 
-Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card the window is glass. With **Sidebar glass** set to Clear (the default) the window is see-through there, so the apps behind the browser show through, sharp; Frosted asks the system to blur them instead (Windows 11 22H2 and later). **Tint** adds a light or dark veil for busy backgrounds. Where the system cannot do this, and whenever transparency is reduced, the window is solid. On Windows the clear and frosted glass also need **Transparency effects** turned on in Windows Settings, under Personalization and Colors; Vitre follows that setting unless you set Transparency to Full.
+Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card the window is glass. With **Glass** set to Clear (the default) the window is see-through there, so the apps behind the browser show through, sharp; Frosted asks the system to blur them instead (Windows 11 22H2 and later). **Tint** adds a light or dark veil for busy backgrounds. Where the system cannot do this, and whenever transparency is reduced, the window is solid. On Windows the clear and frosted glass also need **Transparency effects** turned on in Windows Settings, under Personalization and Colors; Vitre follows that setting unless you set Transparency to Full.
 
 ## The address bar
 
-There is no toolbar either: the page starts at the top of the window. Only your profile, extensions and the menu stay at the top right as small glass buttons, next to the window buttons. On Windows, drag the window by the gap at the left of the window buttons.
+There is no toolbar either: the page starts at the top of the window, and nothing of Firefox's toolbar shows. Extensions and the menu are at the foot of the sidebar. While the sidebar is open its top row has the window buttons, and you move the window by dragging that row. While it is folded away, the window buttons appear when you point at the top right corner, and you drag the window by the gap at their left.
 
 The address bar comes in over the top of the page when you want it:
 
@@ -92,16 +92,15 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 ![Vitre settings](images/settings.jpg)
 
-Open settings from the menu at the bottom of the sidebar or with **Mod+,**. Every change applies immediately.
+Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The pages are listed on the left; the search field above them finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (none by default, so Vitre is greys, white and black), sidebar glass (clear or frosted) and its tint, glass blur and opacity, corner radius, and transparency. Transparency follows your system's reduce transparency setting unless you choose Full or Reduced; Reduced makes every surface solid and turns off the blur, which also saves graphics memory. Windows high contrast themes are respected.
-- **Motion:** full, reduced or no animation, and overall speed. Your system's reduced motion setting is always respected.
-- **Sidebar:** hide to a notch, hide delay, edge reveal, width and notch size.
-- **Tab launcher:** circle or list, radius, tabs per ring, most tabs shown, droplet animation and its speed, and toggle or hold trigger.
-- **Memory:** unload idle tabs, after how long, the most tabs kept loaded, and whether pinned tabs stay loaded.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (none by default, so Vitre is greys, white and black), corners (sharp, soft or round), the glass (clear or frosted) and its tint, transparency, and animations. Transparency follows your system's setting unless you choose Full or Reduced; Reduced makes every surface solid, which also saves graphics memory. Your system's reduced motion setting is always respected, and Windows high contrast themes are too.
+- **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side and width), the address bar (auto hide, keyboard only or always, and where it comes in), and the bookmarks section.
+- **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
+- **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
 
-Use **Export** and **Import** to move your settings between machines, and **Share theme** and **Load theme** to swap just the look.
+Fine tuning, such as the glass blur and opacity, the sidebar's hide delay and the launcher's geometry, is set by the presets rather than shown as controls. It still travels in a settings file.
 
 ## Shortcuts
 

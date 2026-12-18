@@ -135,7 +135,7 @@
 .vt-launcher[data-layout="cards"] .vt-ln-shot {
   flex: 0 0 100%; height: 130px;
   display: grid; place-items: center; overflow: hidden;
-  border-radius: calc(var(--vt-radius) - 6px);
+  border-radius: var(--vt-radius-sm);
   background: var(--vt-hover);
 }
 .vt-ln-shot-icon { width: 40px; height: 40px; border-radius: 10px; opacity: 0.6; }

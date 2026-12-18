@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTheme, clearTheme, contrastText } from '../src/ui/theme.mjs';
+import { applyTheme, clearTheme, contrastText, radii } from '../src/ui/theme.mjs';
 
 function fakeEl() {
   const props = new Map(), attrs = new Map();
@@ -60,4 +60,15 @@ test('contrastText', () => {
   assert.equal(contrastText('#0a84ff'), '#fff');
   assert.equal(contrastText('#ffffff'), '#000');
   assert.equal(contrastText('nope'), '#fff');
+});
+
+test('one corner scale: rows in a panel stay concentric and pills square off with the rest', () => {
+  assert.deepEqual(radii(16), { '--vt-radius': 16, '--vt-radius-lg': 22, '--vt-radius-sm': 10, '--vt-radius-pill': 18 });
+  for (const r of [0, 4, 10, 16, 24]) {
+    const s = radii(r);
+    if (r >= 8) assert.equal(s['--vt-radius'] - s['--vt-radius-sm'], 6, 'a row sits 6px in, so its corner is 6px smaller');
+    assert.ok(s['--vt-radius-sm'] >= 2 && s['--vt-radius-pill'] <= s['--vt-radius-lg']);
+  }
+  assert.equal(radii(99)['--vt-radius'], 24, 'large values are held to what the layout can take');
+  assert.equal(radii(0)['--vt-radius-pill'], 0, 'with sharp corners the pills square off too');
 });

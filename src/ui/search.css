@@ -3,12 +3,13 @@
 .vt-search[hidden] { display: none; }
 .vt-sr-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.22); }
 /* Centred with margins, not a transform, so the opening animation owns transform. */
-.vt-sr-panel {
+.vitre .vt-sr-panel {
   position: absolute; left: 0; right: 0; top: max(20px, 7vh);
   margin-inline: auto;
   width: min(920px, calc(100% - 40px));
   max-height: calc(100% - max(20px, 7vh) - 28px);
   display: flex; flex-direction: column;
+  border-radius: var(--vt-radius-lg);
   --vt-glass-min: 0.8;
 }
 .vt-sr-bar { display: flex; align-items: center; gap: 12px; flex: none; padding: 16px 20px; border-bottom: 1px solid var(--vt-glass-rim-low); }
@@ -26,12 +27,12 @@
 .vt-sr-item {
   display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0;
   padding: 16px 8px 12px;
-  border-radius: var(--vt-radius);
+  border-radius: var(--vt-radius-sm);
   text-align: center; cursor: default;
   transition: background-color 120ms;
 }
 .vt-sr-item:hover { background: var(--vt-hover); }
-.vt-sr-item.vt-selected { background: var(--vt-selected); box-shadow: inset 0 0 0 2px var(--vt-accent); }
+.vt-sr-item.vt-selected { background: var(--vt-selected); box-shadow: inset 0 0 0 1px var(--vt-glass-rim-low); }
 .vt-sr-icon { width: 32px; height: 32px; flex: none; border-radius: 8px; }
 .vt-sr-title {
   max-width: 100%; font-size: 13px; line-height: 1.3;

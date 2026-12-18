@@ -6,8 +6,14 @@
      switches and highlights are greys, white and black. A colour can be picked in settings. */
   --vt-accent: var(--vt-text);
   --vt-accent-contrast: rgb(255 255 255);
+  /* One corner scale, worked out from --vt-radius by theme.mjs so every step stays in
+     proportion: lg for the big panels, the base for menus and cards, sm for rows inside a
+     panel (the panel radius less its 6px inset, so the corners stay concentric), and pill
+     for round controls, which square off as the corners do. */
   --vt-radius: 16px;
+  --vt-radius-lg: 22px;
   --vt-radius-sm: 10px;
+  --vt-radius-pill: 18px;
   --vt-gap: 8px;
   /* Windows 11's own variable font, whose optical sizes keep small text crisp; then each
      system's interface font. */
@@ -26,6 +32,8 @@
   --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05) 38%, rgb(255 255 255 / 0) 60%);
   --vt-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.16), 0 1px 3px rgb(0 0 0 / 0.08);
 
+  /* The window itself where it is solid: the lowest step of the scale. */
+  --vt-window: rgb(232 232 236);
   --vt-text: rgb(29 29 31);
   --vt-text-dim: rgb(29 29 31 / 0.6);
   --vt-hover: rgb(0 0 0 / 0.06);
@@ -33,7 +41,7 @@
   /* A control raised above its track, such as the chosen part of a segmented control. */
   --vt-raise: rgb(255 255 255);
   /* A grouped list on a glass panel, and the hairline between its rows. */
-  --vt-group: rgb(255 255 255 / 0.5);
+  --vt-group: rgb(118 118 128 / 0.08);
   --vt-separator: rgb(0 0 0 / 0.08);
   --vt-focus: 0 0 0 2px var(--vt-accent);
 
@@ -50,37 +58,39 @@
 /* Dark theme: follows the OS unless forced with data-vt-theme. */
 @media (prefers-color-scheme: dark) {
   .vitre:not([data-vt-theme="light"]), .vitre-tokens:not([data-vt-theme="light"]) {
-    --vt-glass-rgb: 28 28 30;
+    --vt-glass-rgb: 38 38 42;
     --vt-glass-opacity: 0.5;
-    --vt-glass-rim: rgb(255 255 255 / 0.22);
-    --vt-glass-rim-low: rgb(255 255 255 / 0.06);
-    --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 45%);
-    --vt-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
-    --vt-text: rgb(245 245 247);
-    --vt-text-dim: rgb(245 245 247 / 0.6);
-    --vt-hover: rgb(255 255 255 / 0.08);
-    --vt-selected: rgb(255 255 255 / 0.16);
-    --vt-accent-contrast: rgb(29 29 31);
-    --vt-raise: rgb(255 255 255 / 0.2);
-    --vt-group: rgb(255 255 255 / 0.06);
-    --vt-separator: rgb(255 255 255 / 0.1);
+    --vt-glass-rim: rgb(255 255 255 / 0.16);
+    --vt-glass-rim-low: rgb(255 255 255 / 0.07);
+    --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 40%);
+    --vt-glass-shadow: 0 12px 32px rgb(0 0 0 / 0.36), 0 1px 3px rgb(0 0 0 / 0.24);
+    --vt-window: rgb(22 22 24);
+    --vt-text: rgb(236 236 240);
+    --vt-text-dim: rgb(236 236 240 / 0.58);
+    --vt-hover: rgb(255 255 255 / 0.07);
+    --vt-selected: rgb(255 255 255 / 0.12);
+    --vt-accent-contrast: rgb(38 38 42);
+    --vt-raise: rgb(255 255 255 / 0.16);
+    --vt-group: rgb(255 255 255 / 0.045);
+    --vt-separator: rgb(255 255 255 / 0.08);
   }
 }
 .vitre[data-vt-theme="dark"], .vitre-tokens[data-vt-theme="dark"] {
-  --vt-glass-rgb: 28 28 30;
+  --vt-glass-rgb: 38 38 42;
   --vt-glass-opacity: 0.5;
-  --vt-glass-rim: rgb(255 255 255 / 0.22);
-  --vt-glass-rim-low: rgb(255 255 255 / 0.06);
-  --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 45%);
-  --vt-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
-  --vt-text: rgb(245 245 247);
-  --vt-text-dim: rgb(245 245 247 / 0.6);
-  --vt-hover: rgb(255 255 255 / 0.08);
-  --vt-selected: rgb(255 255 255 / 0.16);
-  --vt-accent-contrast: rgb(29 29 31);
-  --vt-raise: rgb(255 255 255 / 0.2);
-  --vt-group: rgb(255 255 255 / 0.06);
-  --vt-separator: rgb(255 255 255 / 0.1);
+  --vt-glass-rim: rgb(255 255 255 / 0.16);
+  --vt-glass-rim-low: rgb(255 255 255 / 0.07);
+  --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 40%);
+  --vt-glass-shadow: 0 12px 32px rgb(0 0 0 / 0.36), 0 1px 3px rgb(0 0 0 / 0.24);
+  --vt-window: rgb(22 22 24);
+  --vt-text: rgb(236 236 240);
+  --vt-text-dim: rgb(236 236 240 / 0.58);
+  --vt-hover: rgb(255 255 255 / 0.07);
+  --vt-selected: rgb(255 255 255 / 0.12);
+  --vt-accent-contrast: rgb(38 38 42);
+  --vt-raise: rgb(255 255 255 / 0.16);
+  --vt-group: rgb(255 255 255 / 0.045);
+  --vt-separator: rgb(255 255 255 / 0.08);
 }
 
 /* A glass surface. Use on any floating Vitre panel.
@@ -115,11 +125,11 @@
    These rules use their own variable and selectors because the theme writes the user's
    blur and tint as inline values, which a plain override could never beat. */
 @media (prefers-reduced-transparency: reduce) {
-  .vitre:not([data-vt-transparency="full"]), .vitre-tokens:not([data-vt-transparency="full"]) { --vt-glass-floor: 0.97; }
+  .vitre:not([data-vt-transparency="full"]), .vitre-tokens:not([data-vt-transparency="full"]) { --vt-glass-floor: 1; --vt-glass-sheen: none; --vt-glass-rim: var(--vt-glass-rim-low); }
   .vitre:not([data-vt-transparency="full"]) .vt-glass,
   .vitre-tokens:not([data-vt-transparency="full"]) .vt-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-floor: 0.97; }
+.vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-floor: 1; --vt-glass-sheen: none; --vt-glass-rim: var(--vt-glass-rim-low); }
 .vitre[data-vt-transparency="reduced"] .vt-glass,
 .vitre-tokens[data-vt-transparency="reduced"] .vt-glass,
 .vitre[data-vt-blur="none"] .vt-glass,
@@ -137,7 +147,7 @@
 .vt-icon-button {
   display: inline-grid; place-items: center;
   width: 28px; height: 28px; padding: 0;
-  border: 0; border-radius: var(--vt-radius-sm);
+  border: 0; border-radius: var(--vt-radius-pill);
   background: transparent; cursor: pointer;
 }
 .vt-icon-button:hover { background: var(--vt-hover); }

@@ -19,16 +19,26 @@ export function applyTheme(root, t = {}) {
     setAttr(root, 'data-vt-blur', blur === 0 ? 'none' : null);
   }
   if (t.opacity != null) s.setProperty('--vt-glass-opacity', String(clamp(t.opacity, 0.05, 1)));
-  if (t.radius != null) {
-    s.setProperty('--vt-radius', `${clamp(t.radius, 0, 32)}px`);
-    s.setProperty('--vt-radius-sm', `${Math.round(clamp(t.radius, 0, 32) * 0.62)}px`);
-  }
+  if (t.radius != null) for (const [name, px] of Object.entries(radii(t.radius))) s.setProperty(name, `${px}px`);
   if (t.theme) setAttr(root, 'data-vt-theme', t.theme === 'system' ? null : t.theme);
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
   if (t.tint) setAttr(root, 'data-vt-tint', t.tint === 'none' ? null : t.tint);
 }
 
-const PROPS = ['--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-sm'];
+// The corner scale for a base radius (see glass.css). Rows inside a panel sit 6px in, so
+// their radius is the panel's less 6px and the two curves share a centre; pills are round
+// at the default and square off with the rest.
+export function radii(radius) {
+  const r = clamp(Math.round(radius), 0, 24);
+  return {
+    '--vt-radius': r,
+    '--vt-radius-lg': r + 6,
+    '--vt-radius-sm': Math.max(r - 6, 2),
+    '--vt-radius-pill': Math.round(r * 1.15),
+  };
+}
+
+const PROPS = ['--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
 const ATTRS = ['data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint'];
 
 // Undoes applyTheme, for when Vitre is unmounted.

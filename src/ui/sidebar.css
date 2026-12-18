@@ -8,7 +8,7 @@
   box-sizing: border-box;
   display: flex; flex-direction: column; gap: 12px;
   padding: 14px 12px;
-  border-radius: calc(var(--vt-radius) + 6px);
+  border-radius: var(--vt-radius-lg);
   z-index: 20;
   user-select: none;
 }
@@ -18,7 +18,7 @@
    menu along the foot. */
 .vitre .vt-sb-pill {
   display: grid; place-items: center; flex: none;
-  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--vt-radius-pill);
   background: var(--vt-hover); cursor: pointer;
   box-shadow: inset 0 0 10px rgb(255 255 255 / 0.05);
   transition: background-color 120ms, opacity 120ms;
@@ -27,13 +27,15 @@
 .vitre .vt-sb-pill:disabled { opacity: 0.4; cursor: default; }
 .vitre .vt-sb-pill[aria-pressed="true"] { background: var(--vt-selected); }
 .vt-sb-pill > .vt-svg { width: 16px; height: 16px; }
-.vt-sb-top { display: flex; align-items: center; gap: 6px; flex: none; }
+/* The top row is the handle for moving the window while Firefox's own title bar is away. */
+.vt-sb-top { display: flex; align-items: center; gap: 6px; flex: none; -moz-window-dragging: drag; }
+.vt-sb-top button { -moz-window-dragging: no-drag; }
 
 /* Window buttons: bare glyphs that light up under the pointer, close in red. */
 .vt-sb-winbtns { display: flex; align-items: center; gap: 2px; }
 .vitre .vt-sb-winbtn {
   display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
-  border: 0; border-radius: 8px; background: transparent; opacity: 0.8; cursor: pointer;
+  border: 0; border-radius: var(--vt-radius-sm); background: transparent; opacity: 0.8; cursor: pointer;
 }
 .vitre .vt-sb-winbtn:hover { opacity: 1; background: var(--vt-hover); }
 .vitre .vt-sb-winclose:hover { background: rgb(196 43 28); color: #fff; text-shadow: none; }
@@ -42,7 +44,7 @@
 /* The address: the active site as a pill; pressing it opens the one bar. */
 .vitre .vt-sb-address {
   display: flex; align-items: center; gap: 8px; flex: none;
-  height: 36px; padding: 0 14px; border: 0; border-radius: 18px;
+  height: 36px; padding: 0 14px; border: 0; border-radius: var(--vt-radius-pill);
   background: var(--vt-hover); font-size: 13px; text-align: start; cursor: text;
   box-shadow: inset 0 0 10px rgb(255 255 255 / 0.05);
 }
@@ -56,7 +58,7 @@
 .vt-sb-pinned[hidden] { display: none; }
 .vt-sb-pinned .vt-tab {
   height: 46px; padding: 0; justify-content: center;
-  border-radius: 14px; background: var(--vt-hover);
+  border-radius: max(calc(var(--vt-radius) - 2px), 2px); background: var(--vt-hover);
   box-shadow: inset 0 0 10px rgb(255 255 255 / 0.05);
 }
 .vt-sb-pinned .vt-tab:hover { background: var(--vt-selected); }
@@ -73,7 +75,7 @@
   position: relative;
   display: flex; align-items: center; gap: 10px;
   height: 36px; padding: 0 6px 0 12px;
-  border-radius: 18px;
+  border-radius: var(--vt-radius-pill);
   cursor: default;
   font-size: 13.5px;
   transition: background-color 120ms, opacity 160ms;
@@ -92,7 +94,7 @@
 .vt-tab-state > .vt-svg { width: 15px; height: 15px; }
 .vt-tab-close {
   display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
-  border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+  border: 0; border-radius: var(--vt-radius-pill); background: transparent; cursor: pointer;
   opacity: 0; color: var(--vt-text-dim);
 }
 .vt-tab-close > .vt-svg { width: 14px; height: 14px; }
@@ -104,7 +106,7 @@
 
 .vitre .vt-sb-newtab {
   display: flex; align-items: center; gap: 10px; width: 100%;
-  height: 36px; margin-top: 2px; padding: 0 12px; border: 0; border-radius: 18px;
+  height: 36px; margin-top: 2px; padding: 0 12px; border: 0; border-radius: var(--vt-radius-pill);
   background: transparent; font-size: 13.5px; text-align: start; opacity: 0.7; cursor: pointer;
 }
 .vitre .vt-sb-newtab:hover { opacity: 1; background: var(--vt-hover); }
@@ -157,16 +159,16 @@
 /* Context menu */
 .vt-menu {
   position: absolute; left: 0; top: 0; z-index: 60;
-  min-width: 190px; padding: 5px;
+  min-width: 190px; padding: 6px;
   display: flex; flex-direction: column;
   --vt-glass-min: 0.78;
 }
 .vt-menu[hidden] { display: none; }
 .vt-menu-item {
-  text-align: start; padding: 7px 10px; border: 0; border-radius: 7px;
+  text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);
   background: transparent; font-size: 13px; cursor: default;
 }
-.vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-accent); color: var(--vt-accent-contrast); box-shadow: none; }
+.vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-selected); box-shadow: none; }
 .vt-menu-item[disabled] { opacity: 0.4; }
 .vt-menu-sep { height: 1px; margin: 4px 6px; background: var(--vt-glass-rim-low); }
 
