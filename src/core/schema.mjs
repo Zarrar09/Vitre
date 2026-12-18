@@ -39,7 +39,7 @@ export const PAGES = [
 
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
-  'appearance.accent': { type: 'color', default: '', none: true, label: 'Accent colour', help: 'None keeps Vitre in greys, so the sites bring the colour.' },
+  'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, label: 'Accent colour', help: 'Colours what is chosen across Vitre: the current tab, settings, highlights. None keeps it in greys.' },
   'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
   // What Vitre paints behind its glass (issue #100). The window is never see-through.
   'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },
