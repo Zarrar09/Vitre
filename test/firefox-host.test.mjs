@@ -1,7 +1,7 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, firefoxRelease } from '../src/hosts/firefox/host.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -234,24 +234,23 @@ function fakeWindow({ os = 'WINNT', build = '22631', user = {} } = {}) {
   };
 }
 
-test('the window backdrop: clear on Windows, acrylic for frosted, solid elsewhere', () => {
-  const win = fakeWindow();
-  const w = new FirefoxWindow(win);
-  assert.deepEqual(w.backdrops, ['clear', 'frosted', 'solid']);
-  assert.equal(w.setBackdrop('clear'), 'clear');
-  assert.equal(win.attrs.get('vitre-backdrop'), 'clear');
-  assert.equal(win.values.size, 0, 'clear needs no system backdrop');
-  assert.equal(w.setBackdrop('frosted'), 'frosted');
-  assert.equal(win.values.get('widget.windows.mica'), true);
-  assert.equal(win.values.get('widget.windows.mica.toplevel-backdrop'), 2);
-  assert.equal(w.setBackdrop('solid'), 'solid');
-  assert.equal(win.values.size, 0, 'leaving frosted undoes its prefs');
+test('the glass looks the same on every system, and the window is never see-through', () => {
+  for (const win of [fakeWindow(), fakeWindow({ build: '19045' }), fakeWindow({ os: 'Linux' })]) {
+    const w = new FirefoxWindow(win);
+    assert.deepEqual(w.backdrops, ['clear', 'frosted', 'solid']);
+    for (const kind of ['clear', 'frosted', 'solid']) {
+      assert.equal(w.setBackdrop(kind), kind);
+      assert.equal(win.attrs.get('vitre-backdrop'), kind);
+    }
+    assert.equal(win.values.size, 0, 'no system backdrop is asked for');
+  }
+  assert.equal(new FirefoxWindow(fakeWindow()).setBackdrop('junk'), 'solid');
+});
 
-  assert.deepEqual(new FirefoxWindow(fakeWindow({ build: '19045' })).backdrops, ['clear', 'solid'], 'Windows 10 has no acrylic');
-  assert.equal(new FirefoxWindow(fakeWindow({ build: '19045' })).setBackdrop('frosted'), 'solid');
-  const linux = fakeWindow({ os: 'Linux' });
-  assert.equal(new FirefoxWindow(linux).setBackdrop('clear'), 'solid');
-  assert.equal(linux.attrs.get('vitre-backdrop'), 'solid');
+test('the acrylic backdrop an older Vitre set for frosted is undone', () => {
+  const win = fakeWindow({ user: { 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 2 } });
+  new FirefoxWindow(win).setBackdrop('frosted');
+  assert.equal(win.values.size, 0);
 });
 
 test('a system backdrop set by hand is left alone', () => {
@@ -310,4 +309,36 @@ test('navigation uses Firefox commands and reports when back or forward change',
   assert.equal(changes, 1);
   nav.dispose();
   assert.ok(disconnected);
+});
+
+function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPEG', size = 1000 } = {}) {
+  const files = new Map([['/profile/vitre-backgrounds/background-1.png', 1]]);
+  const ops = [];
+  const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path } };
+  return {
+    files, ops,
+    Ci: { nsIFilePicker: { modeOpen: 0, returnOK: 0, returnCancel: 1 } },
+    Cc: { '@mozilla.org/filepicker;1': { createInstance: () => fp } },
+    PathUtils: { profileDir: '/profile', join: (...p) => p.join('/'), toFileURI: p => `file://${p}` },
+    IOUtils: {
+      stat: async () => ({ size }),
+      makeDirectory: async d => ops.push(['mkdir', d]),
+      copy: async (a, b) => { ops.push(['copy', a, b]); files.set(b, 1); },
+      getChildren: async () => [...files.keys()],
+      remove: async p => { ops.push(['remove', p]); files.delete(p); },
+    },
+  };
+}
+
+test('a background photo is copied into the profile and only the newest is kept', async () => {
+  const win = photoWindow();
+  const files = new FirefoxFiles(win);
+  const name = await files.pickImage();
+  assert.match(name, /^background-\d+\.jpg$/);
+  assert.deepEqual([...win.files.keys()], [`/profile/vitre-backgrounds/${name}`]);
+  assert.equal(files.imageUrl(name), `file:///profile/vitre-backgrounds/${name}`);
+  for (const bad of ['', null, '../x.jpg', 'https://example.com/background-1.jpg', 'background-1.gif']) assert.equal(files.imageUrl(bad), null, String(bad));
+  assert.equal(await new FirefoxFiles(photoWindow({ cancel: true })).pickImage(), null);
+  await assert.rejects(new FirefoxFiles(photoWindow({ path: 'C:\\a.gif' })).pickImage(), { reason: 'Use a JPEG, PNG, WebP or AVIF photo' });
+  await assert.rejects(new FirefoxFiles(photoWindow({ size: 50 * 1024 * 1024 })).pickImage(), { reason: 'That photo is over 40 MB' });
 });

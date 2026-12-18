@@ -7,6 +7,9 @@ import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
 
+// Vitre's own backgrounds, in glass.css as --vt-bg-<name>.
+const BACKGROUNDS = [['vitre', 'Vitre'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['tide', 'Tide']];
+
 const SWATCHES = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
@@ -73,10 +76,11 @@ export class SettingsPage {
       for (const group of page.groups) {
         let rows;
         if (group.presets) rows = [this.#presetsRow()];
+        else if (group.background) rows = [this.#backgroundRow()];
         else if (group.files) rows = this.#fileRows();
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
         if (group.title) section.append(h('h4', { class: 'vt-st-grouphead', text: group.title }));
-        section.append(h('div', { class: group.presets ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
+        section.append(h('div', { class: group.presets || group.background ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
       }
       this.body.append(section);
     }
@@ -263,6 +267,76 @@ export class SettingsPage {
     return row;
   }
 
+  // The background behind the glass (issue #100): Vitre's own, each drawn as it looks in
+  // this theme, then a colour of your own and a photo. The colour tile is the native colour
+  // input itself, under its swatch, so a click opens the picker directly.
+  #backgroundRow() {
+    const s = this.#settings;
+    const use = kind => () => s.set('appearance.background', kind);
+    const tile = (kind, label, swatch, onclick) => h('button', { class: 'vt-st-bg', type: 'button', 'data-bg': kind, 'aria-pressed': 'false', onclick },
+      swatch, h('span', { class: 'vt-st-preset-name', text: label }));
+    const tiles = BACKGROUNDS.map(([kind, label]) =>
+      tile(kind, label, h('span', { class: 'vt-st-bg-swatch', style: { background: `var(--vt-bg-${kind})` } }), use(kind)));
+    const colourInput = h('input', {
+      type: 'color', class: 'vt-st-bg-input', 'aria-label': 'Background colour',
+      onclick: use('colour'),
+      oninput: e => { s.set('appearance.backgroundColor', e.target.value); s.set('appearance.background', 'colour'); },
+    });
+    const colour = h('label', { class: 'vt-st-bg', 'data-bg': 'colour' },
+      h('span', { class: 'vt-st-bg-swatch vt-st-bg-colour' }, colourInput), h('span', { class: 'vt-st-preset-name', text: 'Colour' }));
+    tiles.push(colour);
+    this.bgNote = h('div', { class: 'vt-st-bg-note', role: 'status' });
+    if (this.#files?.pickImage) {
+      const photo = h('span', { class: 'vt-st-bg-swatch vt-st-bg-photo' }, icon('image'));
+      tiles.push(tile('photo', 'Photo', photo, () => this.#pickPhoto()));
+    }
+    this.bgTiles = tiles;
+    const row = h('div', { class: 'vt-st-bgrow', 'data-search': 'background wallpaper photo picture image colour color vitre aurora dusk tide' },
+      h('div', { class: 'vt-st-bgs', role: 'group', 'aria-label': 'Background' }, ...tiles), this.bgNote);
+    queueMicrotask(() => this.#syncBackground());
+    return row;
+  }
+
+  // The photo tile uses the photo already chosen; once in use, a click picks another.
+  async #pickPhoto() {
+    const s = this.#settings;
+    const has = !!this.#files.imageUrl?.(s.get('appearance.backgroundImage'));
+    if (has && s.get('appearance.background') !== 'photo') { s.set('appearance.background', 'photo'); return; }
+    this.bgNote.textContent = '';
+    try {
+      const name = await this.#files.pickImage();
+      if (!name) return;
+      s.set('appearance.backgroundImage', name);
+      s.set('appearance.background', 'photo');
+    } catch (e) {
+      this.bgNote.textContent = e?.reason ?? 'Could not use that photo';
+    }
+  }
+
+  #syncBackground() {
+    if (!this.bgTiles) return;
+    const s = this.#settings;
+    const url = this.#files?.imageUrl?.(s.get('appearance.backgroundImage')) ?? null;
+    let kind = s.get('appearance.background');
+    if (kind === 'photo' && !url) kind = 'vitre';
+    for (const t of this.bgTiles) {
+      const on = t.dataset.bg === kind;
+      if (t.tagName === 'BUTTON') t.setAttribute('aria-pressed', String(on));
+      else t.toggleAttribute('data-on', on);
+      if (t.dataset.bg === 'colour') {
+        const v = s.get('appearance.backgroundColor');
+        t.querySelector('.vt-st-bg-colour').style.background = v;
+        t.querySelector('input').value = v;
+      }
+      if (t.dataset.bg === 'photo') {
+        const sw = t.querySelector('.vt-st-bg-photo');
+        sw.style.backgroundImage = url ? `url("${url.replace(/["\\]/g, '')}")` : '';
+        sw.toggleAttribute('data-has', !!url);
+        t.title = url ? (on ? 'Choose another photo' : 'Use your photo') : 'Choose a photo';
+      }
+    }
+  }
+
   #syncPresets() {
     const cur = currentPreset(this.#settings);
     for (const c of this.presetCards ?? []) c.setAttribute('aria-pressed', String(c.dataset.preset === cur));
@@ -289,6 +363,7 @@ export class SettingsPage {
 
   #sync(key) {
     if (key.startsWith('appearance.')) this.#syncPresets();
+    if (key.startsWith('appearance.background')) this.#syncBackground();
     const c = this.#controls.get(key);
     if (!c) return;
     c.update(this.#settings.get(key));
