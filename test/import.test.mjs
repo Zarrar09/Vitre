@@ -10,12 +10,17 @@ const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla D
 
 const MOZ_CONFIGURE = '\n\nimply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n# Include the DevTools client, not just the server (which is the default)\nimply_option("MOZ_DEVTOOLS", "all")\nimply_option("BROWSER_CHROME_URL", "chrome://browser/content/browser.xhtml")\n';
 
+import { fakeAddons } from './helpers/addons.mjs';
+
+const addons = fakeAddons();
+
 function fakeEngine() {
   const dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'));
   const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
   w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
+  w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
   // The lines engine/patches/0001-firefox-user-agent.patch changes, at the same place.
   w('browser/moz.configure', '# 1\n# 2\n# 3\n# 4\n# 5\n# 6\n# 7\n# 8\n# 9\n# 10\n# 11' + MOZ_CONFIGURE);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
@@ -39,8 +44,18 @@ test('replaceBlock inserts once and replaces on rerun', () => {
 test('import copies UI, patches browser files and is idempotent', () => {
   const dir = fakeEngine();
   const log = () => {};
-  importInto(dir, { log });
-  importInto(dir, { log });
+  importInto(dir, { addons, log });
+  importInto(dir, { addons, log });
+  // The built-in add-ons ship from distribution/extensions, listed once, and the ones allowed
+  // in private windows are named in a pref.
+  const distribution = readFileSync(join(dir, 'browser/app/distribution/moz.build'), 'utf8');
+  assert.equal(distribution.match(/vitre-begin/g).length, 1);
+  assert.ok(distribution.startsWith('DIST_SUBDIR = ""'));
+  for (const addon of addons) {
+    assert.ok(distribution.includes(`"extensions/${addon.id}.xpi"`), addon.name);
+    assert.equal(readFileSync(join(dir, 'browser/app/distribution/extensions', `${addon.id}.xpi`), 'utf8'), `stand-in for ${addon.name}`);
+  }
+  assert.match(readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8'), /pref\("vitre\.addons\.privateBrowsing", "uBlock0@raymondhill\.net"\);/);
   const jar = readFileSync(join(dir, 'browser/base/jar.mn'), 'utf8');
   assert.equal(jar.match(/vitre-begin/g).length, 1);
   assert.ok(jar.includes('content/browser/vitre/vitre.mjs  (content/vitre/vitre.mjs)'));
@@ -78,7 +93,7 @@ test('imported UI files are stamped now, so an incremental build picks every cha
   const { statSync, readdirSync } = await import('node:fs');
   const engine = fakeEngine();
   const before = Date.now() - 2000;
-  importInto(engine, { log: () => {} });
+  importInto(engine, { addons, log: () => {} });
   const dir = join(engine, 'browser', 'base', 'content', 'vitre');
   const mtime = statSync(join(dir, 'vitre.mjs')).mtimeMs;
   assert.ok(mtime >= before, `stamped ${new Date(mtime).toISOString()}`);

@@ -1,0 +1,16 @@
+{
+  "comment": "Add-ons built into Vitre. Each is Mozilla's signed release, pinned by checksum: the build downloads it once into engine/cache/addons and refuses a file whose checksum differs. Firefox installs these into every new profile from distribution/extensions. To update one, change its version, url and sha256 together (npm run addons:pin -- <slug> prints them).",
+  "addons": [
+    {
+      "id": "uBlock0@raymondhill.net",
+      "name": "uBlock Origin",
+      "slug": "ublock-origin",
+      "version": "1.77.4",
+      "url": "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi",
+      "sha256": "5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a",
+      "license": "GPL-3.0-only",
+      "source": "https://github.com/gorhill/uBlock",
+      "privateBrowsing": true
+    }
+  ]
+}

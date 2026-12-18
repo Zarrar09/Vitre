@@ -9,7 +9,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
-import { INSTALLER_BRANDING, NSIS_SETUP_ICON } from './import.mjs';
+import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD } from './import.mjs';
+import { readAddons } from './addons.mjs';
 import { MOZILLA_STUB } from './build-engine.mjs';
 
 const JAR = 'browser/base/jar.mn';
@@ -54,6 +55,7 @@ export function checkAnchors(engine) {
     if (text !== null && !text.includes(anchor)) problems.push(`${rel}: anchor "${anchor}" not found, the import cannot place its block`);
   }
   read(engine, PREFS, problems);
+  read(engine, DISTRIBUTION_BUILD, problems);
   if (!existsSync(join(engine, UNOFFICIAL))) problems.push(`${UNOFFICIAL}: folder not found, the Vitre branding is copied from it`);
   else {
     const nsi = read(engine, `${UNOFFICIAL}/branding.nsi`, problems);
@@ -95,6 +97,19 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
     const expected = readFileSync(join(engineDir, 'prefs', 'vitre.js'), 'utf8').trim();
     if (mine === null) problems.push(`${PREFS}: no "// vitre-begin" ... "// vitre-end" block`);
     else if (!mine.includes(expected)) problems.push(`${PREFS}: the Vitre prefs block does not match engine/prefs/vitre.js`);
+  }
+
+  const distribution = read(engine, DISTRIBUTION_BUILD, problems);
+  if (distribution !== null) {
+    const listed = block(distribution, '# vitre-begin', '# vitre-end');
+    if (listed === null) problems.push(`${DISTRIBUTION_BUILD}: no "# vitre-begin" ... "# vitre-end" block`);
+    else {
+      for (const addon of readAddons(join(engineDir, 'addons.json'))) {
+        const xpi = `extensions/${addon.id}.xpi`;
+        if (!listed.includes(`"${xpi}"`)) problems.push(`${DISTRIBUTION_BUILD}: ${addon.name} is not listed`);
+        else if (!existsSync(join(engine, 'browser/app/distribution', xpi))) problems.push(`browser/app/distribution/${xpi}: file not found, ${addon.name} would not ship`);
+      }
+    }
   }
 
   if (!existsSync(join(engine, BRAND))) problems.push(`${BRAND}: folder not found`);
