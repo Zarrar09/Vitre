@@ -48,6 +48,14 @@ test('an empty accent falls back to the neutral stylesheet accent', () => {
   assert.equal(el.props.has('--vt-accent-contrast'), false);
 });
 
+test('the glass tint is an attribute, none removes it', () => {
+  const el = fakeEl();
+  applyTheme(el, { tint: 'dark' });
+  assert.equal(el.attrs.get('data-vt-tint'), 'dark');
+  applyTheme(el, { tint: 'none' });
+  assert.equal(el.attrs.has('data-vt-tint'), false);
+});
+
 test('contrastText', () => {
   assert.equal(contrastText('#0a84ff'), '#fff');
   assert.equal(contrastText('#ffffff'), '#000');

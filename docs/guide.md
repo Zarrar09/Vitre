@@ -38,6 +38,8 @@ It hides again shortly after the pointer leaves, but not while a menu is open, a
 
 Under Sidebar in settings, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
 
+Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card the window is glass. With **Sidebar glass** set to Clear (the default) the window is see-through there, so the apps behind the browser show through, sharp; Frosted asks the system to blur them instead (Windows 11 22H2 and later). **Tint** adds a light or dark veil for busy backgrounds. Where the system cannot do this, and whenever transparency is reduced, the window is solid. On Windows the clear and frosted glass also need **Transparency effects** turned on in Windows Settings, under Personalization and Colors; Vitre follows that setting unless you set Transparency to Full.
+
 ## The address bar
 
 There is no toolbar either: the page starts at the top of the window. Only your profile, extensions and the menu stay at the top right as small glass buttons, next to the window buttons. On Windows, drag the window by the gap at the left of the window buttons.
@@ -84,7 +86,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 Open settings with the gear at the bottom of the sidebar or **Mod+,**. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour, glass blur and tint, corner radius, and transparency. Transparency follows your system's reduce transparency setting unless you choose Full or Reduced; Reduced makes every surface solid and turns off the blur, which also saves graphics memory. Windows high contrast themes are respected.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (none by default, so Vitre is greys, white and black), sidebar glass (clear or frosted) and its tint, glass blur and opacity, corner radius, and transparency. Transparency follows your system's reduce transparency setting unless you choose Full or Reduced; Reduced makes every surface solid and turns off the blur, which also saves graphics memory. Windows high contrast themes are respected.
 - **Motion:** full, reduced or no animation, and overall speed. Your system's reduced motion setting is always respected.
 - **Sidebar:** hide to a notch, hide delay, edge reveal, width and notch size.
 - **Tab launcher:** circle or list, radius, tabs per ring, most tabs shown, droplet animation and its speed, and toggle or hold trigger.

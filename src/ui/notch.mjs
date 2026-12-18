@@ -83,14 +83,25 @@ export class SidebarDock {
     this.#motion.animate(this.#sidebar.el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
   }
 
-  #applyOffset() {
-    if (!this.#content) return;
-    const docked = this.#state === 'docked';
+  // While the sidebar is open the page slides aside as a card (Round 6, issue #86), so the
+  // glass never sits over page text. The page is resized once, to its new place, and then
+  // slid there with a transform: animating the margin would resize it every frame.
+  #applyOffset(animate = false) {
+    const page = this.#content;
+    if (!page) return;
+    const open = this.#state !== 'hidden';
     // The panel's own width, padding included, so the page starts clear of it.
     const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
-    const offset = docked ? `calc(${width}px + var(--vt-gap) * 2)` : '';
-    this.#content.style.marginInlineStart = this.#right ? '' : offset;
-    this.#content.style.marginInlineEnd = this.#right ? offset : '';
+    const offset = open ? `calc(${width}px + var(--vt-gap) * 2)` : '';
+    const before = animate && this.#motion.effective !== 'off' ? page.getBoundingClientRect() : null;
+    page.classList.toggle('vt-page-card', open);
+    page.style.marginInlineStart = this.#right ? '' : offset;
+    page.style.marginInlineEnd = this.#right ? offset : '';
+    if (!before) return;
+    const after = page.getBoundingClientRect();
+    const dx = before.left - after.left, dy = before.top - after.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    this.#motion.animate(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: open ? 'snappy' : 'gentle' });
   }
 
   #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; }
@@ -168,7 +179,7 @@ export class SidebarDock {
     } else if (!shown) {
       settle();
     }
-    this.#applyOffset();
+    this.#applyOffset(animate && prev !== state);
   }
 
   dispose() {
@@ -178,5 +189,9 @@ export class SidebarDock {
     for (const u of this.#unsubs) u();
     this.notch.remove();
     this.edge.remove();
+    if (this.#content) {
+      this.#content.classList.remove('vt-page-card');
+      this.#content.style.marginInlineStart = this.#content.style.marginInlineEnd = '';
+    }
   }
 }

@@ -25,10 +25,11 @@ export function applyTheme(root, t = {}) {
   }
   if (t.theme) setAttr(root, 'data-vt-theme', t.theme === 'system' ? null : t.theme);
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
+  if (t.tint) setAttr(root, 'data-vt-tint', t.tint === 'none' ? null : t.tint);
 }
 
 const PROPS = ['--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-sm'];
-const ATTRS = ['data-vt-theme', 'data-vt-transparency', 'data-vt-blur'];
+const ATTRS = ['data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint'];
 
 // Undoes applyTheme, for when Vitre is unmounted.
 export function clearTheme(root) {
