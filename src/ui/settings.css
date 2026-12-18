@@ -64,6 +64,8 @@
 
 .vt-st-colors { display: flex; align-items: center; gap: 5px; }
 .vt-st-swatch { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.vt-st-swatch-none { background: linear-gradient(135deg, #fff 0 50%, #141418 50% 100%); box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.5); }
+.vt-st-swatch-none.vt-on { box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.5), 0 0 0 2px var(--vt-glass-tint), 0 0 0 4px currentColor; }
 .vt-st-swatch.vt-on { box-shadow: 0 0 0 2px var(--vt-glass-tint), 0 0 0 4px currentColor; }
 .vt-st-color { width: 26px; height: 22px; padding: 0; border: 0; background: none; }
 

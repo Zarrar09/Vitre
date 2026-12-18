@@ -18,7 +18,7 @@ export const SECTIONS = [
 
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
-  'appearance.accent': { type: 'color', default: '#0a84ff', label: 'Accent colour' },
+  'appearance.accent': { type: 'color', default: '', none: true, label: 'Accent colour', help: 'None keeps Vitre to greys, white and black, so the wallpaper and the sites bring the colour.' },
   'appearance.blur': { type: 'number', min: 0, max: 80, step: 1, default: 28, unit: 'px', label: 'Glass blur' },
   'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass tint' },
   'appearance.radius': { type: 'number', min: 0, max: 32, step: 1, default: 16, unit: 'px', label: 'Corner radius' },

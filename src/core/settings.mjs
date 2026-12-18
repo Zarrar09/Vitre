@@ -27,6 +27,8 @@ export function validate(def, value) {
     case 'enum':
       return def.values.includes(value) ? { ok: true, value } : { ok: false };
     case 'color':
+      // An empty colour means none: the surface uses greys, white and black (def.none).
+      if (value === '' && def.none) return { ok: true, value };
       return typeof value === 'string' && HEX.test(value) ? { ok: true, value: value.toLowerCase() } : { ok: false };
     case 'hotkey':
       return typeof value === 'string' && (value === '' || HOTKEY.test(value)) ? { ok: true, value } : { ok: false };
