@@ -47,6 +47,18 @@ export const ICONS = {
   info: 'info_20_regular',
   image: 'image_add_20_regular',
   check: 'checkmark_20_regular',
+  star: 'star_20_regular',
+  starFilled: 'star_20_filled',
+  timer: 'timer_20_regular',
+  hourglass: 'hourglass_half_20_regular',
+  clock: 'clock_20_regular',
+  note: 'note_20_regular',
+  play: 'play_20_filled',
+  pause: 'pause_20_filled',
+  previous: 'previous_20_filled',
+  next: 'next_20_filled',
+  reset: 'arrow_reset_20_regular',
+  apps: 'apps_add_in_20_regular',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,

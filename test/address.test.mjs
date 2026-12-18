@@ -16,6 +16,6 @@ test('start pages invite a search, and other pages show their own name', () => {
 
 test('home is a new tab, the home page or a blank tab, not a private window page', async () => {
   const { isHomePage } = await import('../src/core/address.mjs');
-  for (const url of ['', null, 'about:newtab', 'about:home', 'about:blank', 'chrome://browser/content/blanktab.html']) assert.equal(isHomePage(url), true, String(url));
-  for (const url of ['about:privatebrowsing', 'about:preferences', 'https://example.com/']) assert.equal(isHomePage(url), false, url);
+  for (const url of ['', null, 'about:newtab', 'about:home', 'about:blank', 'about:privatebrowsing', 'chrome://browser/content/blanktab.html']) assert.equal(isHomePage(url), true, String(url));
+  for (const url of ['about:preferences', 'https://example.com/']) assert.equal(isHomePage(url), false, url);
 });

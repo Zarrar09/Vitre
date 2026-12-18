@@ -215,3 +215,16 @@
 :root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) #nav-bar .titlebar-buttonbox-container {
   visibility: hidden;
 }
+
+/* Private windows (issue #104): Vitre's home with one quiet line under the bar, in place of
+   Firefox's purple page and the mask in the corner. */
+:root[vitre] .private-browsing-indicator-with-label { display: none !important; }
+:root[vitre][privatebrowsingmode][data-vt-home] #tabbrowser-tabbox::after {
+  content: "Private window. History, cookies and searches are forgotten when you close it.";
+  position: fixed;
+  inset: calc(46vh + 40px) 0 auto;
+  text-align: center;
+  font: 500 12.5px/1.4 var(--vt-font, system-ui);
+  color: var(--vt-text-2, rgb(128 128 128));
+  pointer-events: none;
+}
