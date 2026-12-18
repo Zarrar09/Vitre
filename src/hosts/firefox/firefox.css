@@ -9,11 +9,14 @@
    bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
 :root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
 :root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
-/* Vitre's layers never move the window unless a part asks to (issue #107): an overlay over a
-   draggable background must take its own clicks. */
-#vitre-root > * { -moz-window-dragging: no-drag; }
-/* At home the window's background is all there is, so it moves the window. */
+/* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
+   marked no-drag, however they nest, and the property does not inherit. So containers keep
+   the default, which counts for neither, and only what takes a press is no-drag: a no-drag
+   container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
+   window controls' pill, and at home the window's background, which is all there is. */
 :root[vitre][data-vt-home] #tabbrowser-tabbox { -moz-window-dragging: drag; }
+#vitre-root > :is(.vt-notch, .vt-edge, .vt-island-card, .vt-launcher, .vt-menu, .vt-notice, .vt-search, .vt-settings),
+:root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
 #vitre-root > .vt-sidebar,
 #vitre-root > .vt-notch,
 #vitre-root > .vt-island-card:not([hidden]),
@@ -104,11 +107,13 @@
   border: 0 !important;
   box-shadow: none !important;
   pointer-events: none;
-  -moz-window-dragging: no-drag;
+  /* Firefox makes its toolbar a title bar. Over the page that would take the page's clicks,
+     so it counts for nothing here; no-drag would also cancel the window controls' handle. */
+  -moz-window-dragging: default;
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar {
   pointer-events: none;
-  -moz-window-dragging: no-drag;
+  -moz-window-dragging: default;
   padding-block: 6px !important;
   padding-inline-end: 6px !important;
 }

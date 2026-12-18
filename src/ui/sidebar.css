@@ -27,14 +27,15 @@
 .vitre .vt-sb-pill:disabled { opacity: 0.4; cursor: default; }
 .vitre .vt-sb-pill[aria-pressed="true"] { background: var(--vt-selected); }
 .vt-sb-pill > .vt-svg { width: 16px; height: 16px; }
-/* The top row is the handle for moving the window while Firefox's own title bar is away. */
 .vt-sb-top { display: flex; align-items: center; gap: 6px; flex: none; }
-/* Moving the window (issue #107): with no title bar, the sidebar's top and bottom rows are
-   one. Their empty parts drag the window and a double click there maximizes it; everything
-   that takes a click stays out of it. The tab list is left alone, since Windows treats a
-   drag area as title bar and would stop sending the hover the sidebar needs to stay open. */
-.vt-sb-top, .vt-sb-bottom { -moz-window-dragging: drag; }
-.vt-sidebar :is(button, input, textarea, select, a, [role="button"], [tabindex], .vt-tab, .vt-bm, .vt-sb-pinned, .vt-sb-addressrow) { -moz-window-dragging: no-drag; }
+/* Moving the window (issue #107): with no title bar, the sidebar is one. Any empty part of
+   it moves the window, and a double click there maximizes or restores it. Firefox moves the
+   window from every box marked drag minus every box marked no-drag, however they nest, so
+   only what takes a press is no-drag: a no-drag container would cancel every handle in it.
+   Hover still works over a handle, since Firefox passes the pointer's moves through. The
+   tab list has no scrollbar to grab; the bookmark tree's thin one is held out. */
+.vt-sidebar { -moz-window-dragging: drag; }
+.vt-sidebar :is(button, input, textarea, select, a, [role="button"], [tabindex], .vt-tab, .vt-bm, .vt-bm-body, .vt-sb-pinned, .vt-sb-addressrow, .vt-menu) { -moz-window-dragging: no-drag; }
 
 /* Window buttons: bare glyphs that light up under the pointer, close in red. */
 .vt-sb-winbtns { display: flex; align-items: center; gap: 2px; }
