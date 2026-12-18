@@ -82,11 +82,13 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const vitre = { host, root, content, settings, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
-  const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, actions: {
-    openLauncher: () => vitre.launcher.open(),
-    openSettings: () => vitre.settingsPage.open(),
-    ...actions,
-  } });
+  const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
+    windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
+      openLauncher: () => vitre.launcher.open(),
+      openSettings: () => vitre.settingsPage.open(),
+      openAddressBar: () => vitre.addressBar?.show({ focus: true }),
+      ...actions,
+    } });
   root.append(sidebar.el);
   vitre.sidebar = sidebar;
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });

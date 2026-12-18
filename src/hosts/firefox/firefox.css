@@ -171,3 +171,9 @@
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"]:not([data-vt-urlbar="shown"]) #urlbar { translate: 0 14px; }
 /* A sidebar on the right starts below the glass buttons and window controls up there. */
 :root[vitre][data-vt-addressbar="auto"] #vitre-root[data-vt-side="right"] > .vt-sidebar { top: 50px; }
+
+/* Round 6 sidebar (issue #84): the window buttons are in the sidebar while it shows, so
+   Firefox's own make way and come back when the sidebar folds to its notch. */
+:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) #nav-bar .titlebar-buttonbox-container {
+  visibility: hidden;
+}

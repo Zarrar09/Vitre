@@ -58,10 +58,16 @@ function boot() {
     themeTargets: [doc.documentElement],
     addressBar,
     actions: {
+      openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
+      openBrowserSettings: () => win.openPreferences?.(),
       newTab: ({ background = false } = {}) => (background ? host.tabs.open({ background: true }) : win.BrowserCommands?.openTab?.() ?? host.tabs.open({})),
     },
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
+  // The window buttons live in the sidebar while it shows, so Firefox's own step aside then.
+  const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
+  mirror();
+  new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar'] });
   win.addEventListener('unload', () => {
     win.vitre?.dispose();
     host.dispose();

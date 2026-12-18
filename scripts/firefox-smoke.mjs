@@ -253,6 +253,26 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
+    // The Round 6 sidebar (issue #84): Back follows Firefox, the address pill names the
+    // site, and the window buttons sit in the sidebar while Firefox's own step aside.
+    await check('Sidebar navigation, address and window buttons', `
+      const sb = vitre.sidebar;
+      const shownBefore = vitre.dock.state;
+      if (shownBefore === 'hidden') vitre.dock.peek();
+      await sleep(300);
+      const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
+      const result = {
+        back: !!sb.backBtn && sb.backBtn.disabled === !win.gBrowser.canGoBack,
+        address: sb.addressText?.textContent ?? '',
+        winbtns: sb.el.querySelectorAll('.vt-sb-winbtn').length,
+        firefoxButtons: box ? win.getComputedStyle(box).visibility : 'none',
+        bottom: sb.el.querySelectorAll('.vt-sb-bottom button').length,
+      };
+      if (shownBefore === 'hidden') vitre.dock.hide();
+      return result;`,
+    v => [v.back && v.address.length > 0 && v.winbtns === 3 && v.firefoxButtons !== 'visible' && v.bottom >= 3,
+      `back in step ${v.back}, address "${v.address}", ${v.winbtns} window buttons, Firefox's ${v.firefoxButtons}, ${v.bottom} buttons at the foot`]);
+
     if (opened) {
       await check('Closed tab leaves the tab model', `
         const { tab, ids, size } = win.__vitreSmoke;
@@ -311,7 +331,11 @@ user_pref("browser.dom.window.dump.enabled", true);
     }
 
     // The sidebar's bookmarks section reads Firefox's own bookmarks and follows changes.
+    // The section is off by default; the bookmark button at the foot of the sidebar shows it.
     await check('Bookmarks section follows Firefox bookmarks', `
+      const toggle = win.vitre.sidebar.bookmarksBtn;
+      const hiddenFirst = win.vitre.sidebar.bookmarks.el.hidden;
+      toggle.click();
       const b = PlacesUtils.bookmarks;
       const folder = await b.insert({ parentGuid: b.toolbarGuid, type: b.TYPE_FOLDER, title: 'Vitre smoke folder' });
       await b.insert({ parentGuid: folder.guid, url: 'https://example.org/', title: 'Vitre smoke bookmark' });
@@ -320,10 +344,11 @@ user_pref("browser.dom.window.dump.enabled", true);
       for (let i = 0; i < 40 && !row('Vitre smoke folder'); i++) await sleep(100);
       row('Vitre smoke folder')?.click();
       for (let i = 0; i < 40 && !row('Vitre smoke bookmark'); i++) await sleep(100);
-      const result = { shown: !section.el.hidden, folder: !!row('Vitre smoke folder'), opened: !!row('Vitre smoke bookmark') };
+      const result = { shown: hiddenFirst && !section.el.hidden && toggle.getAttribute('aria-pressed') === 'true', folder: !!row('Vitre smoke folder'), opened: !!row('Vitre smoke bookmark') };
       await b.remove(folder.guid);
       for (let i = 0; i < 40 && row('Vitre smoke folder'); i++) await sleep(100);
       result.removed = !row('Vitre smoke folder');
+      toggle.click();
       return result;`,
       v => [v.shown && v.folder && v.opened && v.removed, `shown ${v.shown}, folder row ${v.folder}, opened ${v.opened}, gone after removal ${v.removed}`]);
 

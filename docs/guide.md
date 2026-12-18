@@ -6,7 +6,15 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 
 ![The sidebar docked open](images/sidebar.jpg)
 
-Pinned tabs sit in a grid at the top. Other tabs are listed below them, most recently opened last.
+From the top:
+
+- **Back, forward and reload**, and on Windows the window buttons (minimize, maximize and close). While the sidebar is open these replace Firefox's own window buttons.
+- **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
+- **Favourites**: your pinned tabs, as tiles four to a row.
+- **Your tabs**, most recently opened last, and a **New tab** row at the end.
+- At the foot: **Home**, **Bookmarks** (shows or hides the bookmarks section), **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings.
+
+Every button works from the keyboard and has a name for screen readers.
 
 - **Click** a tab to switch to it. **Middle click** or the close button closes it.
 - **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag.
@@ -16,13 +24,13 @@ Pinned tabs sit in a grid at the top. Other tabs are listed below them, most rec
 
 ### Bookmarks
 
-Below the tabs, the sidebar shows your bookmarks toolbar folder. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
+Press the bookmark button at the foot of the sidebar to show your bookmarks toolbar folder below the tabs, and again to hide it. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
 
 - **Click** a folder to open or close it. **Click** a bookmark to open it in a new tab; **Ctrl+click** or **middle click** opens it in the background.
 - **Drag a tab** onto the section to bookmark it. Drop it on a folder to put it inside, or between two bookmarks to put it there.
 - **Drag a bookmark** into the tab list to open it at that place, pinned if you drop it on the pinned tabs. Escape cancels the drag.
 - With the keyboard: **Up** and **Down** move between rows, **Right** opens a folder and **Left** closes it or goes to its parent, **Enter** opens the bookmark.
-- Click the **Bookmarks** heading to fold the section away. Under Sidebar in settings you can show the bookmarks menu or other bookmarks folder instead, or hide the section.
+- Click the **Bookmarks** heading to fold the section away. Under Sidebar in settings you can show the bookmarks menu or other bookmarks folder instead.
 
 Bookmarks cost no memory until you look at them: a folder's contents are read when you open it and let go when you close it, and nothing is read while the section is folded or hidden.
 
@@ -84,7 +92,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 ![Vitre settings](images/settings.jpg)
 
-Open settings with the gear at the bottom of the sidebar or **Mod+,**. Every change applies immediately.
+Open settings from the menu at the bottom of the sidebar or with **Mod+,**. Every change applies immediately.
 
 - **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (none by default, so Vitre is greys, white and black), sidebar glass (clear or frosted) and its tint, glass blur and opacity, corner radius, and transparency. Transparency follows your system's reduce transparency setting unless you choose Full or Reduced; Reduced makes every surface solid and turns off the blur, which also saves graphics memory. Windows high contrast themes are respected.
 - **Motion:** full, reduced or no animation, and overall speed. Your system's reduced motion setting is always respected.

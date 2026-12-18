@@ -392,14 +392,70 @@ export class FirefoxWindow {
     doc.documentElement.setAttribute('vitre-backdrop', use);
     return use;
   }
+
+  // The window buttons. Closing goes through Firefox, which asks first when several tabs
+  // would close.
+  minimize() { this.#win.minimize(); }
+  toggleMaximize() {
+    const w = this.#win;
+    if (w.windowState === w.STATE_MAXIMIZED) w.restore();
+    else w.maximize();
+  }
+  close() {
+    const w = this.#win;
+    if (w.BrowserCommands?.tryToCloseWindow) w.BrowserCommands.tryToCloseWindow();
+    else w.close();
+  }
+  get maximized() { return this.#win.windowState === this.#win.STATE_MAXIMIZED; }
+  on(type, fn) {
+    if (type !== 'change') return () => {};
+    const handler = () => fn();
+    this.#win.addEventListener('sizemodechange', handler);
+    return () => this.#win.removeEventListener('sizemodechange', handler);
+  }
+}
+
+// Back, forward, reload and home for the selected tab, through Firefox's own commands so
+// they behave exactly like the toolbar buttons. Firefox keeps the disabled state of its
+// Back and Forward commands in step with the selected tab, so watching those two is
+// enough to know when to look again.
+export class FirefoxNav {
+  #win;
+  #events = new Emitter();
+  #observer = null;
+
+  constructor(win) {
+    this.#win = win;
+    const commands = ['Browser:Back', 'Browser:Forward'].map(id => win.document.getElementById(id)).filter(Boolean);
+    if (commands.length && win.MutationObserver) {
+      this.#observer = new win.MutationObserver(() => this.#events.emit('change'));
+      for (const el of commands) this.#observer.observe(el, { attributes: true, attributeFilter: ['disabled'] });
+    }
+  }
+
+  back() { this.#win.BrowserCommands.back(); }
+  forward() { this.#win.BrowserCommands.forward(); }
+  reload() { this.#win.BrowserCommands.reload(); }
+  home() { this.#win.BrowserCommands.home(); }
+
+  state() {
+    const b = this.#win.gBrowser;
+    return { canGoBack: !!b?.canGoBack, canGoForward: !!b?.canGoForward };
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+
+  dispose() { this.#observer?.disconnect(); }
 }
 
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
   const tabs = new FirefoxTabs(win);
+  const nav = new FirefoxNav(win);
   return {
     tabs,
+    nav,
     bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs) : undefined,
     history: win.PlacesUtils ? new FirefoxHistory(win.PlacesUtils, win.Ci) : undefined,
     prefs,
@@ -408,6 +464,7 @@ export function createFirefoxHost(win) {
     // place they would keep a closed window, and all of Vitre in it, in memory.
     dispose() {
       tabs.dispose();
+      nav.dispose();
       prefs.dispose();
       this.bookmarks?.dispose();
     },

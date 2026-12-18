@@ -1,25 +1,32 @@
-// The vertical tab sidebar. Pinned tabs sit in an icon grid, the rest in rows,
-// and the browser's bookmarks in a section below them.
+// The vertical tab sidebar, laid out as in the Round 6 design: back, forward, reload and the
+// window buttons along the top, the address as a pill, pinned tabs as favourite tiles, the
+// rest as pills with a New tab row, the browser's bookmarks when asked for, and home,
+// bookmarks, extensions and the menu along the foot.
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
 import { h, icon, flip, letterIcon } from './dom.mjs';
+import { siteLabel } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
 import { BookmarkSection } from './bookmarks.mjs';
 
 export class Sidebar {
-  #model; #tabs; #settings; #motion;
+  #model; #tabs; #settings; #motion; #nav; #window;
   #rows = new Map();
   #unsubs = [];
   #actions;
 
   // bookmarks: the host's BookmarkHost, or null for no bookmarks section.
-  constructor({ model, settings, motion, actions = {}, bookmarks = null }) {
+  // nav: the host's NavHost, or null for no back, forward, reload and home buttons.
+  // windowControls: the host's window when it has window buttons, or null.
+  constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null }) {
     this.#model = model;
     this.#tabs = model.host;
     this.#settings = settings;
     this.#motion = motion;
     this.#actions = actions;
+    this.#nav = nav;
+    this.#window = windowControls;
     if (bookmarks) {
       this.bookmarks = new BookmarkSection({ host: bookmarks, settings, hooks: {
         tabTarget: (x, y) => this.#tabAreaTarget(x, y),
@@ -31,16 +38,40 @@ export class Sidebar {
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
+    const pill = (name, label, run, cls = 'vt-sb-pill') => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name));
+    if (nav) {
+      this.backBtn = pill('back', 'Back', () => nav.back());
+      this.forwardBtn = pill('forward', 'Forward', () => nav.forward());
+    }
+    if (windowControls) this.maximizeBtn = pill('maximize', 'Maximize', () => windowControls.toggleMaximize(), 'vt-sb-winbtn');
+    this.addressIcon = h('span', { class: 'vt-sb-address-icon', 'aria-hidden': 'true' });
+    this.addressText = h('span', { class: 'vt-sb-address-text' });
+    this.addressEl = actions.openAddressBar
+      ? h('button', { class: 'vt-sb-address', type: 'button', onclick: () => this.#actions.openAddressBar() }, this.addressIcon, this.addressText)
+      : null;
+    this.bookmarksBtn = this.bookmarks ? pill('bookmark', 'Bookmarks', () => settings.set('sidebar.bookmarks', !settings.get('sidebar.bookmarks'))) : null;
+    this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
+    this.menuBtn.setAttribute('aria-haspopup', 'menu');
+
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
-      h('div', { class: 'vt-sb-header' },
-        h('span', { class: 'vt-sb-brand', text: 'Vitre' }),
-        h('button', { class: 'vt-icon-button vt-sb-new', title: 'New tab', 'aria-label': 'New tab', onclick: () => this.#newTab() }, icon('plus'))),
+      h('div', { class: 'vt-sb-top' },
+        nav ? [this.backBtn, this.forwardBtn, pill('reload', 'Reload', () => nav.reload())] : null,
+        h('span', { class: 'vt-sb-spacer' }),
+        windowControls ? h('div', { class: 'vt-sb-winbtns' },
+          pill('minimize', 'Minimize', () => windowControls.minimize(), 'vt-sb-winbtn'),
+          this.maximizeBtn,
+          pill('close', 'Close window', () => windowControls.close(), 'vt-sb-winbtn vt-sb-winclose')) : null),
+      this.addressEl,
       this.pinnedEl,
-      h('div', { class: 'vt-sb-scroll' }, this.listEl),
+      h('div', { class: 'vt-sb-scroll' }, this.listEl,
+        h('button', { class: 'vt-sb-newtab', type: 'button', onclick: () => this.#newTab() }, icon('plus'), h('span', { text: 'New tab' }))),
       this.bookmarks?.el,
-      h('div', { class: 'vt-sb-footer' },
-        h('button', { class: 'vt-icon-button', title: 'Tab launcher', 'aria-label': 'Open tab launcher', onclick: e => this.#actions.openLauncher?.(e) }, icon('launcher')),
-        h('button', { class: 'vt-icon-button', title: 'Vitre settings', 'aria-label': 'Open Vitre settings', onclick: () => this.#actions.openSettings?.() }, icon('gear'))));
+      h('div', { class: 'vt-sb-bottom' },
+        nav ? pill('home', 'Home', () => nav.home()) : null,
+        this.bookmarksBtn,
+        h('span', { class: 'vt-sb-spacer' }),
+        actions.openExtensions ? pill('extensions', 'Extensions', () => this.#actions.openExtensions()) : null,
+        this.menuBtn));
 
     this.el.addEventListener('click', e => this.#onClick(e));
     this.el.addEventListener('auxclick', e => this.#onAuxClick(e));
@@ -52,8 +83,60 @@ export class Sidebar {
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
-    this.#unsubs.push(model.on('change', diff => this.#update(diff)));
+    if (nav) this.#unsubs.push(nav.on('change', () => this.#syncNav()));
+    if (windowControls) this.#unsubs.push(windowControls.on('change', () => this.#syncWindow()));
+    if (this.bookmarksBtn) this.#unsubs.push(settings.on('sidebar.bookmarks', () => this.#syncBookmarksBtn()));
+    this.#syncNav();
+    this.#syncWindow();
+    this.#syncBookmarksBtn();
+    this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();
+  }
+
+  #syncNav() {
+    if (!this.#nav) return;
+    const { canGoBack, canGoForward } = this.#nav.state();
+    this.backBtn.disabled = !canGoBack;
+    this.forwardBtn.disabled = !canGoForward;
+  }
+
+  #syncWindow() {
+    if (!this.#window) return;
+    const max = !!this.#window.maximized;
+    const label = max ? 'Restore' : 'Maximize';
+    if (this.maximizeBtn.title === label) return;
+    this.maximizeBtn.title = label;
+    this.maximizeBtn.setAttribute('aria-label', label);
+    this.maximizeBtn.replaceChildren(icon(max ? 'restore' : 'maximize'));
+  }
+
+  #syncBookmarksBtn() {
+    this.bookmarksBtn?.setAttribute('aria-pressed', String(!!this.#settings.get('sidebar.bookmarks')));
+  }
+
+  // The address pill shows the active tab's site; the whole address is in the one bar.
+  #syncAddress() {
+    if (!this.addressEl) return;
+    const tab = this.#model.active();
+    const site = siteLabel(tab?.url);
+    if (this.addressText.textContent !== site.text) this.addressText.textContent = site.text;
+    if (this.addressIcon.dataset.icon !== site.icon) {
+      this.addressIcon.dataset.icon = site.icon;
+      this.addressIcon.replaceChildren(icon(site.icon));
+    }
+    setAttr(this.addressEl, 'aria-label', `Edit address, ${site.text}${site.secure ? ', secure' : ''}`);
+    setAttr(this.addressEl, 'title', tab?.url ?? '');
+  }
+
+  // Vitre settings and the launcher, and the browser's own settings when the host has them.
+  #openMainMenu() {
+    const r = this.menuBtn.getBoundingClientRect();
+    this.menu ??= new Menu(this.el.parentElement);
+    this.menu.open([
+      { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
+      { label: 'Tab launcher', run: () => this.#actions.openLauncher?.() },
+      ...(this.#actions.openBrowserSettings ? ['separator', { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() }] : []),
+    ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
   }
 
   #applyWidth() {
@@ -67,6 +150,7 @@ export class Sidebar {
   #renderAll() {
     for (const tab of this.#model.list()) this.#rows.set(tab.id, this.#createRow(tab));
     this.#placeRows();
+    this.#syncAddress();
   }
 
   #createRow(tab) {

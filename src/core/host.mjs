@@ -15,10 +15,23 @@
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   history: { search(query, limit) }            optional: visited pages matching a query, best
 //                                               first, as [{ url, title, icon }]
-//   window: { backdrops, setBackdrop(kind) }     optional: what shows around the page when the
-//                                               sidebar is open: 'clear' (see-through), 'frosted'
-//                                               (the system blurs what is behind) or 'solid'.
-//                                               setBackdrop returns the kind in use.
+//   window: WindowHost                          optional: the browser window
+//   nav: NavHost                                 optional: back, forward, reload and home for the
+//                                               active tab
+//
+// WindowHost
+//   backdrops, setBackdrop(kind)            what shows around the page when the sidebar is open:
+//                                           'clear' (see-through), 'frosted' (the system blurs
+//                                           what is behind) or 'solid'. setBackdrop returns the
+//                                           kind in use.
+//   minimize(), toggleMaximize(), close()   optional: the window buttons
+//   maximized: boolean
+//   on('change', fn): unsubscribe           after the window is maximized or restored
+//
+// NavHost
+//   back(), forward(), reload(), home()
+//   state(): { canGoBack, canGoForward }    for the active tab
+//   on('change', fn): unsubscribe           when state() may have changed
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
@@ -323,7 +336,67 @@ export class MockHistory {
 
 function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean); }
 
+// In memory back and forward for MockTabs: each tab keeps the addresses it has shown.
+// go(url) loads an address in the active tab, as following a link would.
+export class MockNav {
+  #tabs; #home;
+  #events = new Emitter();
+  #stacks = new Map();
+
+  constructor(tabs, { home = 'about:home' } = {}) {
+    this.#tabs = tabs;
+    this.#home = home;
+    tabs.on('activate', () => this.#events.emit('change'));
+    tabs.on('close', ({ id }) => this.#stacks.delete(id));
+  }
+
+  go(url) {
+    const tab = this.#active();
+    if (!tab) return;
+    const s = this.#stack(tab);
+    s.urls.splice(s.at + 1, Infinity, url);
+    s.at++;
+    this.#show(tab, s);
+  }
+
+  back() { this.#step(-1); }
+  forward() { this.#step(1); }
+  reload() { this.#events.emit('reload'); }
+  home() { this.go(this.#home); }
+
+  state() {
+    const tab = this.#active();
+    const s = tab ? this.#stack(tab) : null;
+    return { canGoBack: !!s && s.at > 0, canGoForward: !!s && s.at < s.urls.length - 1 };
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+
+  #active() { return this.#tabs.list().find(t => t.active) ?? null; }
+
+  #stack(tab) {
+    let s = this.#stacks.get(tab.id);
+    if (!s) this.#stacks.set(tab.id, (s = { urls: [tab.url], at: 0 }));
+    return s;
+  }
+
+  #step(by) {
+    const tab = this.#active();
+    if (!tab) return;
+    const s = this.#stack(tab);
+    const at = s.at + by;
+    if (at < 0 || at >= s.urls.length) return;
+    s.at = at;
+    this.#show(tab, s);
+  }
+
+  #show(tab, s) {
+    this.#tabs.patch(tab.id, { url: s.urls[s.at] });
+    this.#events.emit('change');
+  }
+}
+
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
-  return { tabs, bookmarks: new MockBookmarks({ tabs }), history: new MockHistory(), prefs: new MemoryPrefs(storage), now, platform };
+  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory(), prefs: new MemoryPrefs(storage), now, platform };
 }
