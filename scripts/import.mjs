@@ -5,7 +5,7 @@
 //   npm run engine:import -- --engine <dir>  any Firefox source tree
 //
 // Then build:  MOZCONFIG=vitre-mozconfigs/<windows|macos|linux> ./mach build
-import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -69,6 +69,11 @@ export function importInto(engine, { log = console.log } = {}) {
   rmSync(dest, { recursive: true, force: true });
   cpSync(join(ROOT, 'src'), dest, { recursive: true });
   const files = listFiles(dest);
+  // Copies keep the source's modified time on Windows. A file edited before the last build
+  // would then look older than its built copy, and an incremental build would keep the old
+  // one, so the copies are stamped now.
+  const now = new Date();
+  for (const file of files) utimesSync(join(dest, file), now, now);
   const jarPath = join(engine, 'browser', 'base', 'jar.mn');
   const entries = files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`).join('\n');
   writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:', file: 'browser/base/jar.mn' }));

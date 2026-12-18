@@ -4,6 +4,7 @@
 import { Emitter } from '../../core/emitter.mjs';
 import { requestPointer } from './pointer.mjs';
 import { RELEASES_API } from '../../core/updates.mjs';
+import { isHomePage } from '../../core/address.mjs';
 
 const TAB_EVENTS = {
   TabOpen: 'open',
@@ -65,11 +66,14 @@ export class FirefoxTabs {
 
   #info(tab) {
     const browser = tab.linkedBrowser;
+    const url = browser?.currentURI?.spec ?? '';
     return {
       id: this.#id(tab),
-      url: browser?.currentURI?.spec ?? '',
+      url,
       title: tab.label,
-      icon: tab.image || '',
+      // Firefox gives about:newtab its logo but the first tab's blank page none, so home
+      // tabs go without, and every new tab looks the same (issue #109).
+      icon: isHomePage(url) ? '' : tab.image || '',
       pinned: tab.pinned,
       active: tab.selected,
       discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),

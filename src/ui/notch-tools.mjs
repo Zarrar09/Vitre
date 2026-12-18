@@ -128,20 +128,23 @@ export class NotchTools {
     const minutes = h('input', { class: 'vt-tool-minutes', type: 'number', min: '1', max: '600', value: '15', 'aria-label': 'Minutes', title: 'Minutes' });
     const el = h('div', { class: 'vt-tool vt-tool-timer' }, h('div', { class: 'vt-tool-head' }, icon('hourglass'), h('span', { text: 'Timer' })), big, h('div', { class: 'vt-tool-bar' }, bar), controls);
     let shown = '';
+    const typedMinutes = () => Math.min(600, Math.max(1, Math.round(Number(minutes.value) || 0)));
     const button = (label, fn, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); fn(); } }, h('span', { text: label }));
     const update = (now = this.#now()) => {
       const t = this.timer;
       const v = timerView(t, now);
-      big.textContent = v.status === 'off' ? '0:00' : v.status === 'done' ? 'Done' : clockText(v.remaining, { ceil: true });
+      // Off, the big time shows the length the Start button would set.
+      big.textContent = v.status === 'off' ? clockText(typedMinutes() * 60000) : v.status === 'done' ? 'Done' : clockText(v.remaining, { ceil: true });
       bar.style.transform = `scaleX(${v.length ? Math.min(1, v.remaining / v.length) : 0})`;
       if (shown === v.status) return;
       shown = v.status;
-      if (v.status === 'off' || v.status === 'done') {
+      const choosing = v.status === 'off' || v.status === 'done';
+      controls.classList.toggle('vt-tool-presets', choosing);
+      if (choosing) {
         controls.replaceChildren(
           ...TIMER_PRESETS.map(m => button(`${m} min`, () => { this.timer = timerStart(m * 60000, this.#now()); }, 'vt-tool-chip')),
           h('div', { class: 'vt-tool-custom' }, minutes, button('Start', () => {
-            const m = Math.min(600, Math.max(1, Math.round(Number(minutes.value) || 0)));
-            this.timer = timerStart(m * 60000, this.#now());
+            this.timer = timerStart(typedMinutes() * 60000, this.#now());
           }, 'vt-tool-primary')));
       } else if (v.status === 'running') {
         controls.replaceChildren(button('Pause', () => { this.timer = timerPause(this.timer, this.#now()); }, 'vt-tool-primary'), button('+1 min', () => { this.timer = timerAdd(this.timer, 60000, this.#now()); }), button('Reset', () => { this.timer = TIMER_OFF; }));
@@ -150,6 +153,7 @@ export class NotchTools {
       }
     };
     minutes.addEventListener('keydown', e => { if (e.key === 'Enter') controls.querySelector('.vt-tool-primary')?.click(); });
+    minutes.addEventListener('input', () => { if (timerView(this.timer, this.#now()).status === 'off') big.textContent = clockText(typedMinutes() * 60000); });
     update();
     return { el, update };
   }

@@ -64,8 +64,7 @@ export class SettingsPage {
       h('div', { class: 'vt-st-backdrop', onclick: () => this.close() }), panel);
     this.panel = panel;
     this.#el.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !e.target.closest('.vt-st-recording')) { e.stopPropagation(); this.close(); }
-      else if (e.key === 'Tab') this.#trapFocus(e);
+      if (e.key === 'Tab') this.#trapFocus(e);
       else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
     });
 
@@ -465,15 +464,26 @@ export class SettingsPage {
     if (this.isOpen) return;
     this.isOpen = true;
     this.#restoreFocus = this.#root.ownerDocument.activeElement;
+    // Escape closes settings wherever the focus went, such as to the page after a click
+    // that re-rendered the control that had it.
+    this.#root.ownerDocument.addEventListener('keydown', this.#onEscape, true);
     this.#el.hidden = false;
     this.status.textContent = '';
     this.#motion.animate(this.panel, [{ opacity: 0, transform: 'translate(-50%, -48%) scale(0.97)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], { spring: 'snappy' });
     this.search.focus();
   }
 
+  #onEscape = e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('.vt-st-recording')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.close();
+  };
+
   async close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.#root.ownerDocument.removeEventListener('keydown', this.#onEscape, true);
     await this.#motion.animate(this.panel, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
     if (this.isOpen) return;
     this.panel.getAnimations?.().forEach(a => a.cancel());
@@ -485,6 +495,7 @@ export class SettingsPage {
 
   dispose() {
     for (const u of this.#unsubs) u();
+    this.#root.ownerDocument.removeEventListener('keydown', this.#onEscape, true);
     this.#el?.remove();
   }
 }

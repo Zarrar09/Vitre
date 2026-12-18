@@ -23,7 +23,14 @@ export class SidebarDock {
     this.#settings = settings;
     this.#motion = motion;
 
-    this.notch = h('button', { class: 'vt-notch', 'aria-label': 'Show tabs', title: 'Show tabs', 'aria-expanded': 'false' });
+    // A div acting as a button: Firefox sends every click inside a real <button> to the
+    // button itself, so the island's icons could never be clicked (issue #104).
+    this.notch = h('div', { class: 'vt-notch', role: 'button', tabindex: '0', 'aria-label': 'Show tabs', title: 'Show tabs', 'aria-expanded': 'false' });
+    this.notch.addEventListener('keydown', e => {
+      if (e.target !== this.notch || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      this.peek({ focus: true });
+    });
     this.edge = h('div', { class: 'vt-edge', 'aria-hidden': 'true' });
     root.append(this.edge, this.notch);
 
