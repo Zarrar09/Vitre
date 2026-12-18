@@ -1,5 +1,6 @@
-// The Vitre settings panel. Every control is generated from the settings schema,
-// so a new schema entry appears here with no extra code. Built on first open.
+// The Vitre settings panel: categories down the left, one short page on the right, as in
+// the Round 6 settings board. Rows are generated from the settings schema; which settings
+// appear, and on which page, comes from PAGES in schema.mjs. Built on first open.
 
 import { h, icon } from './dom.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
@@ -10,18 +11,21 @@ const SWATCHES = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#f
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
 
+const capital = v => v[0].toUpperCase() + v.slice(1);
+
 export class SettingsPage {
-  #settings; #sections; #hotkeys; #motion; #root; #files;
+  #settings; #pages; #hotkeys; #motion; #root; #files;
   #el = null;
   #controls = new Map();
   #unsubs = [];
   #restoreFocus = null;
+  #page = null;
 
-  // files: optional host file dialogs ({ save(name, text), open() }). Without them the
-  // page falls back to a download link and a file input, which work in a normal page.
-  constructor({ settings, sections, hotkeys, motion, root, files = null }) {
+  // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
+  // open() }); without them the page falls back to a download link and a file input.
+  constructor({ settings, pages, hotkeys, motion, root, files = null }) {
     this.#settings = settings;
-    this.#sections = sections;
+    this.#pages = pages;
     this.#hotkeys = hotkeys;
     this.#motion = motion;
     this.#root = root;
@@ -30,45 +34,94 @@ export class SettingsPage {
   }
 
   get element() { return this.#el; }
+  get page() { return this.#page; }
 
   #build() {
-    this.search = h('input', { class: 'vt-st-search', type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', oninput: () => this.#filter() });
+    this.search = h('input', { class: 'vt-st-search', type: 'search', placeholder: 'Search', 'aria-label': 'Search settings', oninput: () => this.#filter() });
     this.body = h('div', { class: 'vt-st-body' });
+    this.title = h('h2', { class: 'vt-st-title', id: 'vt-st-title' });
     this.importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: e => this.#importFile(e) });
     this.status = h('div', { class: 'vt-st-status', role: 'status', 'aria-live': 'polite' });
+    this.navItems = this.#pages.map(p => h('button', {
+      class: 'vt-st-navitem', type: 'button', 'data-page': p.id, onclick: () => this.show(p.id),
+    }, icon(p.icon), h('span', { text: p.label })));
+    const nav = h('nav', { class: 'vt-st-nav', 'aria-label': 'Settings pages' },
+      h('div', { class: 'vt-st-brand', text: 'Settings' }),
+      h('label', { class: 'vt-st-searchwrap' }, icon('search'), this.search),
+      ...this.navItems);
     const panel = h('div', { class: 'vt-st-panel vt-glass', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'vt-st-title' },
-      h('header', { class: 'vt-st-header' },
-        h('h2', { id: 'vt-st-title', text: 'Settings' }),
-        this.search,
-        h('button', { class: 'vt-icon-button', 'aria-label': 'Close settings', title: 'Close', onclick: () => this.close() }, icon('close'))),
-      this.body,
-      h('footer', { class: 'vt-st-footer' },
-        h('button', { class: 'vt-st-btn', text: 'Export', onclick: () => this.#export() }),
-        h('button', { class: 'vt-st-btn', text: 'Import', onclick: () => this.#import(null) }),
-        this.status,
-        h('button', { class: 'vt-st-btn vt-st-danger', text: 'Reset all', onclick: () => this.#resetAll() }),
-        this.importInput));
+      nav,
+      h('div', { class: 'vt-st-main' },
+        h('header', { class: 'vt-st-header' },
+          this.title,
+          h('button', { class: 'vt-icon-button vt-st-close', 'aria-label': 'Close settings', title: 'Close', onclick: () => this.close() }, icon('close'))),
+        this.body),
+      this.importInput);
     this.#el = h('div', { class: 'vt-settings', hidden: true },
       h('div', { class: 'vt-st-backdrop', onclick: () => this.close() }), panel);
     this.panel = panel;
     this.#el.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !e.target.closest('.vt-st-recording')) { e.stopPropagation(); this.close(); }
       else if (e.key === 'Tab') this.#trapFocus(e);
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
     });
 
     const schema = this.#settings.schema;
-    for (const [id, title] of this.#sections) {
-      const keys = Object.keys(schema).filter(k => k.startsWith(`${id}.`) && !schema[k].hidden);
-      if (!keys.length) continue;
-      // Each section is one rounded group of rows, as in the Round 6 settings board.
-      const section = h('section', { class: 'vt-st-section', 'data-section': id },
-        h('h3', { text: title }),
-        id === 'appearance' ? h('div', { class: 'vt-st-group' }, this.#presetsRow()) : null,
-        h('div', { class: 'vt-st-group' }, ...keys.map(k => this.#row(k, schema[k]))));
+    for (const page of this.#pages) {
+      const section = h('section', { class: 'vt-st-page', 'data-page': page.id, 'aria-label': page.label },
+        h('h3', { class: 'vt-st-pagehead', text: page.label }));
+      for (const group of page.groups) {
+        let rows;
+        if (group.presets) rows = [this.#presetsRow()];
+        else if (group.files) rows = this.#fileRows();
+        else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
+        if (group.title) section.append(h('h4', { class: 'vt-st-grouphead', text: group.title }));
+        section.append(h('div', { class: group.presets ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
+      }
       this.body.append(section);
     }
     this.#unsubs.push(this.#settings.on('*', ({ key }) => this.#sync(key)));
     this.#root.append(this.#el);
+    this.show(this.#pages[0].id);
+  }
+
+  // Shows one page, as if picked in the list on the left.
+  show(id) {
+    if (!this.#el) this.#build();
+    const page = this.#pages.find(p => p.id === id) ?? this.#pages[0];
+    this.#page = page.id;
+    if (this.search.value) { this.search.value = ''; this.#filter(); }
+    for (const item of this.navItems) {
+      if (item.dataset.page === page.id) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+    for (const section of this.body.children) section.hidden = section.dataset.page !== page.id;
+    this.title.textContent = page.label;
+    this.body.scrollTop = 0;
+  }
+
+  #stepNav(e) {
+    e.preventDefault();
+    const i = this.navItems.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+    const next = this.navItems[(i + this.navItems.length) % this.navItems.length];
+    next.focus();
+    this.show(next.dataset.page);
+  }
+
+  // Settings and theme files, and starting over.
+  #fileRows() {
+    const row = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'data-search': `${label} ${help}`.toLowerCase() },
+      h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: label }), h('div', { class: 'vt-st-help', text: help })),
+      h('div', { class: 'vt-st-control' }, ...buttons));
+    const btn = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
+    return [
+      row('Settings file', 'Every setting, to keep or to move to another computer.',
+        btn('Export', () => this.#export()), btn('Import', () => this.#import(null))),
+      row('Theme file', 'Just the look, to share.',
+        btn('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), btn('Import', () => this.#import('theme'))),
+      row('Reset all settings', 'Back to how Vitre came.', btn('Reset', () => this.#resetAll(), ' vt-st-danger')),
+      this.status,
+    ];
   }
 
   #row(key, def) {
@@ -93,6 +146,14 @@ export class SettingsPage {
         return { el, update: v => { el.checked = v; } };
       }
       case 'number': {
+        if (def.stops) {
+          const name = `${id}-group`;
+          const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label },
+            ...def.stops.map(([v, label], i) => h('label', { class: 'vt-st-seg' },
+              h('input', { type: 'radio', name, value: String(v), id: i === 0 ? id : null, onchange: () => s.set(key, v) }),
+              h('span', { text: label }))));
+          return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = Number(b.value) === v; } };
+        }
         const out = h('output', { class: 'vt-st-value', for: id });
         const input = h('input', { id, type: 'range', min: def.min, max: def.max, step: def.step ?? 1, oninput: e => s.set(key, Number(e.target.value)) });
         const el = h('div', { class: 'vt-st-range' }, input, out);
@@ -102,7 +163,7 @@ export class SettingsPage {
         const name = `${id}-group`;
         const buttons = def.values.map(v => h('label', { class: 'vt-st-seg' },
           h('input', { type: 'radio', name, value: v, id: v === def.values[0] ? id : null, onchange: () => s.set(key, v) }),
-          h('span', { text: v[0].toUpperCase() + v.slice(1) })));
+          h('span', { text: capital(v) })));
         const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label }, ...buttons);
         return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = b.value === v; } };
       }
@@ -178,30 +239,26 @@ export class SettingsPage {
     };
   }
 
-  // Theme presets with a live preview swatch, plus sharing a theme as a file.
+  // Theme presets, each a small picture of the window it gives: the sidebar as its glass
+  // over a wallpaper (or the solid window), beside the page.
   #presetsRow() {
     const cards = Object.entries(PRESETS).map(([name, p]) => {
       const v = p.values;
       const dark = v['appearance.theme'] === 'dark';
-      const accent = v['appearance.accent'] || (dark ? '#f5f5f7' : '#1d1d1f');
-      const preview = h('span', { class: 'vt-st-preview', style: {
-        background: dark ? 'linear-gradient(135deg,#48484a,#1c1c1e)' : 'linear-gradient(135deg,#f2f2f7,#aeaeb2)',
-      } }, h('span', { class: 'vt-st-preview-glass', style: {
-        background: dark ? `rgb(28 28 30 / ${v['appearance.opacity']})` : `rgb(255 255 255 / ${v['appearance.opacity']})`,
-        backdropFilter: `blur(${v['appearance.blur'] / 3}px)`,
-        borderRadius: `${v['appearance.radius'] / 2}px`,
-        boxShadow: `inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 0 ${accent}`,
-        borderLeft: `3px solid ${accent}`,
-      } }));
+      const solid = v['appearance.transparency'] === 'reduced';
+      const preview = h('span', {
+        class: 'vt-st-preview', 'data-dark': dark ? '' : null, 'data-solid': solid ? '' : null,
+        style: {
+          '--pv-r': `${Math.max(2, Math.round(v['appearance.radius'] / 3))}px`,
+          '--pv-tint': solid ? (dark ? 'rgb(38 38 42)' : 'rgb(251 251 253)') : `rgb(${dark ? '38 38 42' : '255 255 255'} / ${v['appearance.opacity']})`,
+          '--pv-blur': `${Math.round(v['appearance.blur'] / 6)}px`,
+        },
+      }, h('span', { class: 'vt-st-pv-side' }), h('span', { class: 'vt-st-pv-page' }));
       return h('button', { class: 'vt-st-preset', type: 'button', 'data-preset': name, 'aria-pressed': 'false', onclick: () => applyPreset(this.#settings, name) },
-        preview, h('span', { text: p.label }));
+        preview, h('span', { class: 'vt-st-preset-name', text: p.label }));
     });
     this.presetCards = cards;
-    const row = h('div', { class: 'vt-st-row vt-st-presets', 'data-search': 'theme preset clear frost midnight solid share' },
-      h('div', { class: 'vt-st-presetlist', role: 'group', 'aria-label': 'Theme presets' }, ...cards),
-      h('div', { class: 'vt-st-theme-share' },
-        h('button', { class: 'vt-st-btn', type: 'button', text: 'Share theme', onclick: () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported') }),
-        h('button', { class: 'vt-st-btn', type: 'button', text: 'Load theme', onclick: () => this.#import('theme') })));
+    const row = h('div', { class: 'vt-st-presets', role: 'group', 'aria-label': 'Theme presets', 'data-search': 'theme preset clear frost midnight solid' }, ...cards);
     queueMicrotask(() => this.#syncPresets());
     return row;
   }
@@ -241,15 +298,32 @@ export class SettingsPage {
 
   #filter() {
     const q = this.search.value.trim().toLowerCase();
+    this.body.toggleAttribute('data-searching', !!q);
+    if (!q) {
+      for (const row of this.body.querySelectorAll('[data-search]')) row.hidden = false;
+      for (const el of this.body.querySelectorAll('.vt-st-group, .vt-st-grouphead')) el.hidden = false;
+      for (const section of this.body.children) section.hidden = section.dataset.page !== this.#page;
+      this.title.textContent = this.#pages.find(p => p.id === this.#page)?.label ?? '';
+      return;
+    }
+    let total = 0;
     for (const section of this.body.children) {
       let any = false;
-      for (const row of section.querySelectorAll('.vt-st-row')) {
-        const show = !q || row.dataset.search.includes(q);
-        row.hidden = !show;
-        any ||= show;
+      for (const group of section.querySelectorAll('.vt-st-group')) {
+        let shown = 0;
+        for (const row of group.querySelectorAll(':scope > [data-search]')) {
+          row.hidden = !row.dataset.search.includes(q);
+          if (!row.hidden) shown++;
+        }
+        group.hidden = !shown;
+        const head = group.previousElementSibling;
+        if (head?.classList.contains('vt-st-grouphead')) head.hidden = !shown;
+        any ||= shown > 0;
+        total += shown;
       }
       section.hidden = !any;
     }
+    this.title.textContent = total ? 'Search results' : 'No settings match';
   }
 
   #export() {
@@ -303,8 +377,10 @@ export class SettingsPage {
     this.status.textContent = 'All settings reset';
   }
 
-  open() {
+  // page: the id of a page to show, such as 'shortcuts'.
+  open(page = null) {
     if (!this.#el) this.#build();
+    if (page) this.show(page);
     if (this.isOpen) return;
     this.isOpen = true;
     this.#restoreFocus = this.#root.ownerDocument.activeElement;

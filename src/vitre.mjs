@@ -1,7 +1,7 @@
 // Vitre entry point. Both the dev harness and the Firefox chrome call mount().
 
 import { Settings } from './core/settings.mjs';
-import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, SECTIONS } from './core/schema.mjs';
+import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, PAGES } from './core/schema.mjs';
 import { Motion } from './core/motion.mjs';
 import { TabModel } from './core/tabs.mjs';
 import { applyTheme, clearTheme } from './ui/theme.mjs';
@@ -127,7 +127,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, sections: SECTIONS, hotkeys, motion, root, files: host.files ?? null });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.updates = new UpdateChecker({

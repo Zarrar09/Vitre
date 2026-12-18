@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Settings, validate } from '../src/core/settings.mjs';
 import { MemoryPrefs } from '../src/core/host.mjs';
-import { SCHEMA, SECTIONS } from '../src/core/schema.mjs';
+import { SCHEMA, PAGES } from '../src/core/schema.mjs';
 
 const make = (prefs = new MemoryPrefs()) => ({ prefs, s: new Settings(prefs, SCHEMA) });
 
@@ -83,11 +83,28 @@ test('migrations run once in order', () => {
 });
 
 test('schema entries are well formed', () => {
-  const sections = new Set(SECTIONS.map(([id]) => id));
   for (const [key, def] of Object.entries(SCHEMA)) {
-    assert.ok(sections.has(key.split('.')[0]), `${key} has a known section`);
     assert.ok(def.label, `${key} has a label`);
     assert.ok(validate(def, def.default).ok, `${key} default is valid`);
+    for (const [v] of def.stops ?? []) assert.ok(validate(def, v).ok, `${key} stop ${v} is valid`);
+  }
+});
+
+test('the settings pages show each setting once, and only real ones', () => {
+  const seen = new Set();
+  for (const page of PAGES) {
+    assert.ok(page.id && page.label && page.icon, 'a page has an id, a label and an icon');
+    for (const group of page.groups) for (const key of group.keys ?? []) {
+      assert.ok(SCHEMA[key], `${key} is a setting`);
+      assert.ok(!SCHEMA[key].hidden, `${key} is not a hidden setting`);
+      assert.ok(!seen.has(key), `${key} is on one page only`);
+      seen.add(key);
+    }
+  }
+  // The pages stay short: the point of the redesign.
+  for (const page of PAGES) {
+    const rows = page.groups.reduce((n, g) => n + (g.keys?.length ?? 0), 0);
+    assert.ok(rows <= 9, `${page.label} has ${rows} rows`);
   }
 });
 
