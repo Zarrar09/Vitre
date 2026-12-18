@@ -39,6 +39,7 @@ export const ICONS = {
   history: 'history_20_regular',
   profile: 'person_circle_20_regular',
   more: 'more_horizontal_20_regular',
+  undo: 'arrow_undo_20_regular',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,

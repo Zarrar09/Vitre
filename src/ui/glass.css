@@ -30,6 +30,11 @@
   --vt-text-dim: rgb(29 29 31 / 0.6);
   --vt-hover: rgb(0 0 0 / 0.06);
   --vt-selected: rgb(255 255 255 / 0.72);
+  /* A control raised above its track, such as the chosen part of a segmented control. */
+  --vt-raise: rgb(255 255 255);
+  /* A grouped list on a glass panel, and the hairline between its rows. */
+  --vt-group: rgb(255 255 255 / 0.5);
+  --vt-separator: rgb(0 0 0 / 0.08);
   --vt-focus: 0 0 0 2px var(--vt-accent);
 
   --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -56,6 +61,9 @@
     --vt-hover: rgb(255 255 255 / 0.08);
     --vt-selected: rgb(255 255 255 / 0.16);
     --vt-accent-contrast: rgb(29 29 31);
+    --vt-raise: rgb(255 255 255 / 0.2);
+    --vt-group: rgb(255 255 255 / 0.06);
+    --vt-separator: rgb(255 255 255 / 0.1);
   }
 }
 .vitre[data-vt-theme="dark"], .vitre-tokens[data-vt-theme="dark"] {
@@ -70,6 +78,9 @@
   --vt-hover: rgb(255 255 255 / 0.08);
   --vt-selected: rgb(255 255 255 / 0.16);
   --vt-accent-contrast: rgb(29 29 31);
+  --vt-raise: rgb(255 255 255 / 0.2);
+  --vt-group: rgb(255 255 255 / 0.06);
+  --vt-separator: rgb(255 255 255 / 0.1);
 }
 
 /* A glass surface. Use on any floating Vitre panel.
