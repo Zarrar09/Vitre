@@ -201,6 +201,19 @@ export class FirefoxTabs {
     } catch { return null; }
   }
 
+  // Whether this Firefox lets the interface set a tab's volume (engine patch 0002). Without
+  // it the notch leaves its volume out.
+  get canSetVolume() {
+    return typeof this.#win.MediaController?.prototype?.setVolume === 'function';
+  }
+
+  // Sets the volume of what the tab plays, 0 to 1, as the page's own slider would.
+  setVolume(id, volume) {
+    const c = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+    if (typeof c?.setVolume !== 'function') return false;
+    try { c.setVolume(Math.min(1, Math.max(0, volume))); return true; } catch { return false; }
+  }
+
   // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An
   // unloaded tab has no page to draw, and a page the thumbnail actor does not cover is skipped.
   async preview(id, canvas) {

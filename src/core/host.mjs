@@ -49,6 +49,7 @@
 //   mediaAction(id, 'play' | 'pause' | 'previous' | 'next')   optional
 //   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
 //                                           playing, and whether it is (null when unknown)
+//   canSetVolume, setVolume(id, 0..1)      optional: the volume of what the tab plays
 //   setNotch(id, on)                        optional: pins the tab to the notch or takes it
 //                                           off; kept through a restart (issue #115)
 //
@@ -226,6 +227,9 @@ export class MockTabs {
     (this.mediaLog ??= []).push([id, action]);
   }
   mediaInfo(id) { return this.media?.[id] ?? null; }
+
+  get canSetVolume() { return true; }
+  setVolume(id, volume) { (this.volumes ??= {})[id] = volume; return true; }
 
   setNotch(id, on) {
     const tab = this.#tabs.find(t => t.id === id);

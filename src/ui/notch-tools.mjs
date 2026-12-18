@@ -23,6 +23,7 @@ export class NotchTools {
   #unsubs = [];
   #alarm = 0;
   #media = null;     // id of the tab that played sound last
+  #volumes = new Map();  // tab id -> the volume set from the notch, 0 to 1
   #noteTimer = 0;
 
   // notify({ title, body }): optional, a system notification.
@@ -110,6 +111,18 @@ export class NotchTools {
     if (playing) this.#media = playing.id;
     else if (this.#media && !tabs.some(t => t.id === this.#media)) this.#media = null;
     if (before !== this.#media) this.#events.emit('change');
+  }
+
+  // The volume set from the notch for a tab (1 until it is changed), and setting it
+  // (issue #115). Nothing where the host cannot.
+  volumeOf(id) { return this.#volumes.get(id) ?? 1; }
+
+  setVolume(id, volume) {
+    if (!this.#tabs.canSetVolume) return null;
+    const v = Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
+    if (!this.#tabs.setVolume(id, v)) return null;
+    this.#volumes.set(id, v);
+    return v;
   }
 
   mediaTab() { return this.#media ? this.#model.list().find(t => t.id === this.#media) ?? null : null; }
@@ -225,10 +238,26 @@ export class NotchTools {
     const press = action => { act(action); clearTimeout(soon); soon = setTimeout(() => update(), 180); };
     const toggle = round('pause', 'Pause', () => press(paused(this.#model.get(id)) ? 'play' : 'pause'));
     const pin = h('button', { type: 'button', class: 'vt-tool-btn', 'data-tool': 'notch', onclick: stop(() => { const t = this.#model.get(id); if (t) tabs.setNotch?.(id, !(t.notch > 0)); }) });
+    // Volume: a slider, the wheel anywhere on it, and the speaker to mute and back.
+    let volumeRow = null, slider = null, speaker = null, before = 1;
+    if (tabs.canSetVolume) {
+      slider = h('input', { class: 'vt-tool-volume', type: 'range', min: '0', max: '100', step: '1', 'aria-label': 'Volume' });
+      const set = v => { const done = this.setVolume(id, v); if (done != null) { slider.value = String(Math.round(done * 100)); speaker.replaceChildren(icon(done ? 'speaker' : 'muted')); } };
+      speaker = h('button', { type: 'button', class: 'vt-tool-icon', 'data-tool': 'mute', title: 'Mute', 'aria-label': 'Mute', onclick: stop(() => {
+        const v = this.volumeOf(id);
+        if (v) { before = v; set(0); } else set(before || 1);
+      }) }, icon('speaker'));
+      slider.addEventListener('input', () => set(Number(slider.value) / 100));
+      volumeRow = h('div', { class: 'vt-tool-row vt-tool-volrow' }, speaker, slider);
+      volumeRow.addEventListener('wheel', e => { e.preventDefault(); set(this.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05)); }, { passive: false });
+      slider.value = String(Math.round(this.volumeOf(id) * 100));
+      speaker.replaceChildren(icon(this.volumeOf(id) ? 'speaker' : 'muted'));
+    }
     const el = h('div', { class: 'vt-tool vt-tool-media' }, head,
       h('button', { type: 'button', class: 'vt-tool-track', 'data-tool': 'go', title: 'Go to the tab', onclick: stop(() => { tabs.activate(id); close(); }) },
         art, h('span', { class: 'vt-tool-track-text' }, title, sub)),
       h('div', { class: 'vt-tool-row vt-tool-transport' }, round('previous', 'Previous', () => press('previous')), toggle, round('next', 'Next', () => press('next'))),
+      volumeRow,
       h('div', { class: 'vt-tool-row vt-tool-tabrow' },
         tabs.setNotch ? pin : null,
         h('button', { type: 'button', class: 'vt-tool-btn vt-tool-danger', 'data-tool': 'close', onclick: stop(() => { tabs.close(id); close(); }) }, h('span', { text: 'Close tab' }))));

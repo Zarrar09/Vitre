@@ -319,6 +319,22 @@
 .vt-tool-track-text > .vt-tool-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-tool-transport { justify-content: center; gap: 14px; }
 .vt-tool-tabrow { justify-content: space-between; margin-top: 2px; }
+/* Volume (issue #115): the speaker mutes and restores, the slider and the wheel set it. */
+.vt-tool-volrow { flex-wrap: nowrap; gap: 8px; }
+.vitre .vt-tool-icon { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: rgb(255 255 255 / 0.8); cursor: pointer; }
+.vitre .vt-tool-icon:hover { background: #2c2c2e; color: #fff; }
+.vt-tool-icon > .vt-svg { width: 16px; height: 16px; }
+.vitre .vt-tool-volume { appearance: none; flex: 1; min-width: 0; height: 16px; margin: 0; padding: 0; border: 0; background: none; accent-color: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white); cursor: pointer; }
+.vt-tool-volume::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.18); }
+.vt-tool-volume::-moz-range-progress { height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white); }
+.vt-tool-volume::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+/* The wheel over a playing tab in the column shows its level as a ring for a moment. */
+.vt-island-now .vt-island-icon { position: relative; }
+.vt-island-now.vt-vol-show .vt-island-icon::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 8px; pointer-events: none;
+  background: conic-gradient(color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white) calc(var(--vt-vol, 1) * 360deg), rgb(255 255 255 / 0.16) 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); padding: 2px;
+}
 .vitre .vt-tool-btn.vt-tool-danger { color: #ff7a70; }
 .vitre .vt-tool-round {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;

@@ -87,6 +87,8 @@ export class NotchIsland {
     notch.addEventListener('pointerleave', leave);
     // Right-click a tab's icon to pin it to the notch or take it off, or to close it.
     notch.addEventListener('contextmenu', e => this.#tabMenu(e));
+    // The wheel over a playing tab sets its volume (issue #115).
+    notch.addEventListener('wheel', e => this.#wheel(e), { passive: false });
     // The tick and the end of the fill go when their animations end.
     notch.addEventListener('animationend', e => {
       if (e.animationName === 'vt-island-done') { this.#download = null; this.render(); }
@@ -131,6 +133,20 @@ export class NotchIsland {
     else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
     else return false;
     return true;
+  }
+
+  #wheel(e) {
+    const item = e.target.closest?.('[data-act="media"]');
+    if (!item || !this.#tools || !this.#tabs.canSetVolume) return;
+    e.preventDefault();
+    const id = item.dataset.tab;
+    const v = this.#tools.setVolume(id, this.#tools.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05));
+    if (v == null) return;
+    item.style.setProperty('--vt-vol', String(v));
+    item.title = `Volume ${Math.round(v * 100)}%`;
+    item.classList.add('vt-vol-show');
+    clearTimeout(item._volTimer);
+    item._volTimer = setTimeout(() => item.classList.remove('vt-vol-show'), 900);
   }
 
   #tabMenu(e) {
