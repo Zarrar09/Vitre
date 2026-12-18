@@ -182,11 +182,11 @@ export class SettingsPage {
     const cards = Object.entries(PRESETS).map(([name, p]) => {
       const v = p.values;
       const dark = v['appearance.theme'] === 'dark';
-      const accent = v['appearance.accent'] || (dark ? '#f6f6fa' : '#141418');
+      const accent = v['appearance.accent'] || (dark ? '#f5f5f7' : '#1d1d1f');
       const preview = h('span', { class: 'vt-st-preview', style: {
-        background: dark ? 'linear-gradient(135deg,#2b2d42,#11121a)' : 'linear-gradient(135deg,#ffb88c,#de6262 60%,#6a82fb)',
+        background: dark ? 'linear-gradient(135deg,#48484a,#1c1c1e)' : 'linear-gradient(135deg,#f2f2f7,#aeaeb2)',
       } }, h('span', { class: 'vt-st-preview-glass', style: {
-        background: dark ? `rgb(28 28 34 / ${v['appearance.opacity']})` : `rgb(255 255 255 / ${v['appearance.opacity']})`,
+        background: dark ? `rgb(28 28 30 / ${v['appearance.opacity']})` : `rgb(255 255 255 / ${v['appearance.opacity']})`,
         backdropFilter: `blur(${v['appearance.blur'] / 3}px)`,
         borderRadius: `${v['appearance.radius'] / 2}px`,
         boxShadow: `inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 0 ${accent}`,
