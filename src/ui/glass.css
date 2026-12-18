@@ -2,10 +2,9 @@
    Every Vitre surface reads these variables. Settings change them at runtime through theme.mjs. */
 
 .vitre, .vitre-tokens {
-  /* No colour of our own by default: the accent is the text colour, so focus rings,
-     switches and highlights are greys, white and black. A colour can be picked in settings. */
-  --vt-accent: var(--vt-text);
-  --vt-accent-contrast: rgb(255 255 255);
+  /* Text on an accent fill when no colour is picked and the accent is the text colour.
+     The accent family itself is worked out below. */
+  --vt-accent-contrast-neutral: rgb(255 255 255);
   /* One corner scale, worked out from --vt-radius by theme.mjs so every step stays in
      proportion: lg for the big panels, the base for menus and cards, sm for rows inside a
      panel (the panel radius less its 6px inset, so the corners stay concentric), and pill
@@ -43,7 +42,6 @@
   /* A grouped list on a glass panel, and the hairline between its rows. */
   --vt-group: rgb(118 118 128 / 0.08);
   --vt-separator: rgb(0 0 0 / 0.08);
-  --vt-focus: 0 0 0 2px var(--vt-accent);
 
   --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --vt-duration: 240ms;
@@ -60,6 +58,24 @@
   --vt-bg-veil: rgb(255 255 255 / 0.1);
   --vt-bg: var(--vt-bg-vitre);
 }
+
+/* The accent family (issue #110). The colour picked in settings arrives as --vt-user-accent
+   (theme.mjs). With none, the accent is the text colour and Vitre stays in greys. A custom
+   property is resolved where it is declared, so the family is worked out again wherever the
+   text colour changes: the root, the window and the sidebar's glass modes. */
+.vitre, .vitre-tokens, .vitre > .vt-sidebar {
+  --vt-accent: var(--vt-user-accent, var(--vt-text));
+  --vt-accent-contrast: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
+  /* As text on glass: the accent drawn toward the text colour, so it is lighter on dark glass
+     and deeper on light, and reads as well as the text does. */
+  --vt-accent-text: color-mix(in oklab, var(--vt-accent) 72%, var(--vt-text));
+  /* Behind what is chosen, and around it. */
+  --vt-accent-soft: color-mix(in srgb, var(--vt-accent) 18%, transparent);
+  --vt-accent-ring: color-mix(in srgb, var(--vt-accent) 60%, transparent);
+  --vt-focus: 0 0 0 2px var(--vt-accent);
+  accent-color: var(--vt-accent);
+}
+.vitre ::selection { background: color-mix(in srgb, var(--vt-accent) 34%, transparent); }
 .vitre[data-vt-bg="aurora"], .vitre-tokens[data-vt-bg="aurora"] { --vt-bg: var(--vt-bg-aurora); }
 .vitre[data-vt-bg="dusk"], .vitre-tokens[data-vt-bg="dusk"] { --vt-bg: var(--vt-bg-dusk); }
 .vitre[data-vt-bg="tide"], .vitre-tokens[data-vt-bg="tide"] { --vt-bg: var(--vt-bg-tide); }
@@ -92,7 +108,7 @@
     --vt-text-dim: rgb(236 236 240 / 0.58);
     --vt-hover: rgb(255 255 255 / 0.07);
     --vt-selected: rgb(255 255 255 / 0.12);
-    --vt-accent-contrast: rgb(38 38 42);
+    --vt-accent-contrast-neutral: rgb(38 38 42);
     --vt-raise: rgb(255 255 255 / 0.16);
     --vt-group: rgb(255 255 255 / 0.045);
     --vt-separator: rgb(255 255 255 / 0.08);
@@ -115,7 +131,7 @@
   --vt-text-dim: rgb(236 236 240 / 0.58);
   --vt-hover: rgb(255 255 255 / 0.07);
   --vt-selected: rgb(255 255 255 / 0.12);
-  --vt-accent-contrast: rgb(38 38 42);
+  --vt-accent-contrast-neutral: rgb(38 38 42);
   --vt-raise: rgb(255 255 255 / 0.16);
   --vt-group: rgb(255 255 255 / 0.045);
   --vt-separator: rgb(255 255 255 / 0.08);

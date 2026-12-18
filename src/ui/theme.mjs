@@ -4,13 +4,16 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export function applyTheme(root, t = {}) {
   const s = root.style;
+  // The stylesheet works out the accent family from these (glass.css, issue #110).
   if (t.accent) {
-    s.setProperty('--vt-accent', t.accent);
-    s.setProperty('--vt-accent-contrast', contrastText(t.accent));
+    s.setProperty('--vt-user-accent', t.accent);
+    s.setProperty('--vt-user-accent-contrast', contrastText(t.accent));
+    setAttr(root, 'data-vt-accent', '');
   } else if (t.accent === '') {
-    // No colour of our own: the stylesheet's neutral accent, which follows the theme.
-    s.removeProperty('--vt-accent');
-    s.removeProperty('--vt-accent-contrast');
+    // No colour of our own: the neutral accent, the text colour, which follows the theme.
+    s.removeProperty('--vt-user-accent');
+    s.removeProperty('--vt-user-accent-contrast');
+    setAttr(root, 'data-vt-accent', null);
   }
   if (t.blur != null) {
     const blur = clamp(t.blur, 0, 80);
@@ -51,8 +54,8 @@ export function radii(radius) {
   };
 }
 
-const PROPS = ['--vt-bg-color', '--vt-bg-photo', '--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
-const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint'];
+const PROPS = ['--vt-bg-color', '--vt-bg-photo', '--vt-user-accent', '--vt-user-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
+const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint', 'data-vt-accent'];
 
 // Undoes applyTheme, for when Vitre is unmounted.
 export function clearTheme(root) {

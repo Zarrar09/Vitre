@@ -15,8 +15,10 @@ function fakeEl() {
 test('applyTheme writes clamped variables', () => {
   const el = fakeEl();
   applyTheme(el, { accent: '#ffd60a', blur: 500, opacity: 0, radius: 20, theme: 'dark', transparency: 'system' });
-  assert.equal(el.props.get('--vt-accent'), '#ffd60a');
-  assert.equal(el.props.get('--vt-accent-contrast'), '#000');
+  // The picked colour; glass.css works out the family (text, soft, ring) from it.
+  assert.equal(el.props.get('--vt-user-accent'), '#ffd60a');
+  assert.equal(el.props.get('--vt-user-accent-contrast'), '#000');
+  assert.equal(el.attrs.get('data-vt-accent'), '', 'marked, so Firefox\'s own parts take it too');
   assert.equal(el.props.get('--vt-glass-blur'), '80px');
   assert.equal(el.props.get('--vt-glass-opacity'), '0.05');
   assert.equal(el.props.get('--vt-radius'), '20px');
@@ -44,8 +46,9 @@ test('an empty accent falls back to the neutral stylesheet accent', () => {
   const el = fakeEl();
   applyTheme(el, { accent: '#ffd60a' });
   applyTheme(el, { accent: '' });
-  assert.equal(el.props.has('--vt-accent'), false);
-  assert.equal(el.props.has('--vt-accent-contrast'), false);
+  assert.equal(el.props.has('--vt-user-accent'), false);
+  assert.equal(el.props.has('--vt-user-accent-contrast'), false);
+  assert.equal(el.attrs.has('data-vt-accent'), false);
 });
 
 test('the glass tint is an attribute, none removes it', () => {
@@ -92,4 +95,15 @@ test('the background: a preset, a colour or a photo, and Vitre\'s own when eithe
   clearTheme(el);
   assert.equal(el.attrs.has('data-vt-bg'), false);
   assert.equal(el.props.has('--vt-bg-color'), false);
+});
+
+test('no glass mode overrides the picked accent, only its neutral contrast', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['sidebar.css', 'settings.css', 'launcher.css', 'search.css', 'switcher.css']) {
+    const css = readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(css, /--vt-accent(-contrast)?\s*:/, `${file} must not set the accent itself`);
+  }
+  const glass = readFileSync(new URL('../src/ui/glass.css', import.meta.url), 'utf8');
+  assert.match(glass, /--vt-accent:\s*var\(--vt-user-accent, var\(--vt-text\)\)/);
+  assert.match(glass, /\.vitre, \.vitre-tokens, \.vitre > \.vt-sidebar \{/, 'worked out again on the sidebar, whose glass modes change the text colour');
 });
