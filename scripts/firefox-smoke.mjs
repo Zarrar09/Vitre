@@ -334,7 +334,14 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { result };`,
     v => [v.result === 'last used', `switched to the ${v.result} tab`]);
 
-    // The address bar is hidden until Ctrl+L, and Escape sends it away again.
+    // The address bar is hidden until Ctrl+L, and Escape sends it away again. On a page: on a
+    // start page the bar is home and stays in.
+    await client.run(PRELUDE + `
+      const gb = win.gBrowser;
+      win.__vtSmokeBack = gb.selectedTab;
+      gb.selectedTab = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await until(() => !doc.documentElement.hasAttribute('data-vt-home') && !gb.selectedBrowser.webProgress?.isLoadingDocument, 8000);
+      await sleep(300);`, { timeout: 15000 });
     const keys = list => client.send('WebDriver:PerformActions', { actions: [{ type: 'key', id: 'keyboard', actions: list }] })
       .then(() => client.send('WebDriver:ReleaseActions')).catch(() => {});
     const urlbarState = `
@@ -351,6 +358,11 @@ user_pref("browser.dom.window.dump.enabled", true);
       await check('Escape sends it away and the page starts at the top', `await sleep(400);${urlbarState}`,
         v => [!v.shown && !v.focused && v.opacity === '0' && v.top === 0, `shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}, page top ${v.top}px`]);
     }
+    await client.run(PRELUDE + `
+      const gb = win.gBrowser; const page = gb.selectedTab;
+      if (win.__vtSmokeBack) gb.selectedTab = win.__vtSmokeBack;
+      if (page !== gb.selectedTab) gb.removeTab(page, { animate: false });
+      delete win.__vtSmokeBack;`, { timeout: 15000 }).catch(() => {});
 
     // The sidebar's bookmarks section reads Firefox's own bookmarks and follows changes.
     // The section is off by default; the bookmark button at the foot of the sidebar shows it.
