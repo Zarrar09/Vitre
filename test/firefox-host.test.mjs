@@ -1,7 +1,7 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, firefoxRelease } from '../src/hosts/firefox/host.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -211,4 +211,52 @@ test('the release source names this build and asks GitHub without credentials', 
   assert.equal(requests[0].options.credentials, 'omit');
   win.fetch = async () => ({ ok: false, status: 404 });
   assert.equal(await source.latest(), null);
+});
+
+function fakeWindow({ os = 'WINNT', build = '22631', user = {} } = {}) {
+  const values = new Map(Object.entries(user));
+  const attrs = new Map();
+  return {
+    attrs, values,
+    Services: {
+      appinfo: { OS: os },
+      sysinfo: { getProperty: k => { if (k === 'build') return build; throw new Error(k); } },
+      prefs: {
+        setBoolPref: (k, v) => values.set(k, v),
+        setIntPref: (k, v) => values.set(k, v),
+        getBoolPref: (k, d) => values.get(k) ?? d,
+        getIntPref: (k, d) => values.get(k) ?? d,
+        prefHasUserValue: k => values.has(k),
+        clearUserPref: k => values.delete(k),
+      },
+    },
+    document: { documentElement: { setAttribute: (k, v) => attrs.set(k, v) } },
+  };
+}
+
+test('the window backdrop: clear on Windows, acrylic for frosted, solid elsewhere', () => {
+  const win = fakeWindow();
+  const w = new FirefoxWindow(win);
+  assert.deepEqual(w.backdrops, ['clear', 'frosted', 'solid']);
+  assert.equal(w.setBackdrop('clear'), 'clear');
+  assert.equal(win.attrs.get('vitre-backdrop'), 'clear');
+  assert.equal(win.values.size, 0, 'clear needs no system backdrop');
+  assert.equal(w.setBackdrop('frosted'), 'frosted');
+  assert.equal(win.values.get('widget.windows.mica'), true);
+  assert.equal(win.values.get('widget.windows.mica.toplevel-backdrop'), 2);
+  assert.equal(w.setBackdrop('solid'), 'solid');
+  assert.equal(win.values.size, 0, 'leaving frosted undoes its prefs');
+
+  assert.deepEqual(new FirefoxWindow(fakeWindow({ build: '19045' })).backdrops, ['clear', 'solid'], 'Windows 10 has no acrylic');
+  assert.equal(new FirefoxWindow(fakeWindow({ build: '19045' })).setBackdrop('frosted'), 'solid');
+  const linux = fakeWindow({ os: 'Linux' });
+  assert.equal(new FirefoxWindow(linux).setBackdrop('clear'), 'solid');
+  assert.equal(linux.attrs.get('vitre-backdrop'), 'solid');
+});
+
+test('a system backdrop set by hand is left alone', () => {
+  const win = fakeWindow({ user: { 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 1 } });
+  new FirefoxWindow(win).setBackdrop('clear');
+  assert.equal(win.values.get('widget.windows.mica'), true);
+  assert.equal(win.values.get('widget.windows.mica.toplevel-backdrop'), 1);
 });

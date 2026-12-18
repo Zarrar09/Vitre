@@ -355,6 +355,45 @@ export class FirefoxHistory {
   }
 }
 
+// What shows behind the page when the sidebar opens (issue #86). Clear makes the window
+// see-through around the page, so the apps behind it show sharp; Windows draws a window
+// with a transparent background that way. Frosted asks the system to blur what is behind
+// (acrylic, Windows 11 22H2 and later), which its compositor draws almost for free. Solid
+// is an ordinary window, and what other systems get for now.
+const ACRYLIC = 2; // widget.windows.mica.toplevel-backdrop: DWMSBT_TRANSIENTWINDOW
+
+export class FirefoxWindow {
+  #win;
+  constructor(win) { this.#win = win; }
+
+  // The backdrops this system can draw, best first.
+  get backdrops() {
+    const { Services } = this.#win;
+    if (Services.appinfo.OS !== 'WINNT') return ['solid'];
+    let build = 0;
+    try { build = Number(Services.sysinfo.getProperty('build')) || 0; } catch { /* unknown */ }
+    return build >= 22621 ? ['clear', 'frosted', 'solid'] : ['clear', 'solid'];
+  }
+
+  // Returns the backdrop in use, which falls back to solid where the system lacks the one asked for.
+  setBackdrop(kind) {
+    const { Services, document: doc } = this.#win;
+    const use = this.backdrops.includes(kind) ? kind : 'solid';
+    const prefs = Services.prefs;
+    if (use === 'frosted') {
+      prefs.setBoolPref('widget.windows.mica', true);
+      prefs.setIntPref('widget.windows.mica.toplevel-backdrop', ACRYLIC);
+    } else if (Services.appinfo.OS === 'WINNT' && prefs.prefHasUserValue('widget.windows.mica')
+      && prefs.getBoolPref('widget.windows.mica') && prefs.getIntPref('widget.windows.mica.toplevel-backdrop', 0) === ACRYLIC) {
+      // Only undo what frosted set; a system backdrop chosen by hand stays.
+      prefs.clearUserPref('widget.windows.mica');
+      prefs.clearUserPref('widget.windows.mica.toplevel-backdrop');
+    }
+    doc.documentElement.setAttribute('vitre-backdrop', use);
+    return use;
+  }
+}
+
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
@@ -376,5 +415,6 @@ export function createFirefoxHost(win) {
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),
+    window: new FirefoxWindow(win),
   };
 }

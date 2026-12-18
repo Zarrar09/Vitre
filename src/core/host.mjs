@@ -15,6 +15,10 @@
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   history: { search(query, limit) }            optional: visited pages matching a query, best
 //                                               first, as [{ url, title, icon }]
+//   window: { backdrops, setBackdrop(kind) }     optional: what shows around the page when the
+//                                               sidebar is open: 'clear' (see-through), 'frosted'
+//                                               (the system blurs what is behind) or 'solid'.
+//                                               setBackdrop returns the kind in use.
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first

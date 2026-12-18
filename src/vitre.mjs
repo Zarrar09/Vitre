@@ -55,9 +55,21 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       opacity: settings.get('appearance.opacity'),
       radius: settings.get('appearance.radius'),
       transparency: settings.get('appearance.transparency'),
+      tint: settings.get('appearance.tint'),
     };
     for (const el of [root, ...themeTargets]) applyTheme(el, values);
+    backdrop();
   };
+  // What shows around the page when the sidebar is open (issue #86): the window itself
+  // turns to glass where the host can do it, and stays solid with reduced transparency.
+  const reducedQuery = root.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-transparency: reduce)');
+  const backdrop = () => {
+    if (!host.window) return;
+    const t = settings.get('appearance.transparency');
+    const reduced = t === 'reduced' || (t === 'system' && !!reducedQuery?.matches);
+    root.dataset.vtBackdrop = host.window.setBackdrop(reduced ? 'solid' : settings.get('appearance.sidebarGlass'));
+  };
+  reducedQuery?.addEventListener?.('change', backdrop);
   theme();
   root.dataset.vtMotion = motion.effective;
   const unsubs = [
@@ -151,6 +163,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     for (const el of themeTargets) el.classList.remove('vitre-tokens');
     delete root.dataset.vtMotion;
     delete root.dataset.vtSidebar;
+    delete root.dataset.vtBackdrop;
+    reducedQuery?.removeEventListener?.('change', backdrop);
     root.classList.remove('vitre');
   };
   return vitre;

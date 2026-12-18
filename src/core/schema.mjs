@@ -19,8 +19,10 @@ export const SECTIONS = [
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
   'appearance.accent': { type: 'color', default: '', none: true, label: 'Accent colour', help: 'None keeps Vitre to greys, white and black, so the wallpaper and the sites bring the colour.' },
+  'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Sidebar glass', help: 'Clear lets the apps behind the window show through, sharp. Frosted blurs them. Where the system cannot do either, the window is solid.' },
+  'appearance.tint': { type: 'enum', values: ['none', 'light', 'dark'], default: 'none', label: 'Tint', help: 'A light or dark veil on the glass, for busy backgrounds.' },
   'appearance.blur': { type: 'number', min: 0, max: 80, step: 1, default: 28, unit: 'px', label: 'Glass blur' },
-  'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass tint' },
+  'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass opacity' },
   'appearance.radius': { type: 'number', min: 0, max: 32, step: 1, default: 16, unit: 'px', label: 'Corner radius' },
   'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'system', label: 'Transparency', help: 'Reduced uses solid surfaces with no blur.' },
 
