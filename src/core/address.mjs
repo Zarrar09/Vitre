@@ -1,7 +1,13 @@
 // What the sidebar's address pill shows for a page: the site, without the scheme and a
 // leading www, and an icon for how it was reached. The full address is in the one bar.
 
-const START_PAGES = /^about:(newtab|home|blank|privatebrowsing)$/i;
+// With Firefox's new tab page turned off (engine/prefs/vitre.js), a new tab shows blanktab.html.
+const START_PAGES = /^(about:(newtab|home|blank|privatebrowsing)|chrome:\/\/browser\/content\/blanktab\.html)$/i;
+
+// Pages that are Vitre's home: the window itself with the address bar in the middle
+// (issue #55). Private windows keep Firefox's page, which explains what private means.
+const HOME_PAGES = /^(about:(newtab|home|blank)|chrome:\/\/browser\/content\/blanktab\.html)$/i;
+export const isHomePage = url => !url || HOME_PAGES.test(url);
 
 // { text, icon: 'lock' | 'globe' | 'search', secure }
 export function siteLabel(url) {

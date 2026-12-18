@@ -253,12 +253,35 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
+    // Home (issue #55): a blank tab is the window with the address bar in the middle;
+    // going to a page brings the page back and lets the bar go.
+    await check('Home on a blank tab, page on a site', `
+      const gb = win.gBrowser;
+      const before = gb.selectedTab;
+      const tab = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = tab;
+      const root = doc.documentElement;
+      await until(() => root.hasAttribute('data-vt-home'), 5000);
+      const panels = doc.getElementById('tabbrowser-tabpanels');
+      const box = doc.getElementById('urlbar-container').getBoundingClientRect();
+      const home = { on: root.hasAttribute('data-vt-home'), panels: win.getComputedStyle(panels).visibility,
+        bar: root.dataset.vtUrlbar === 'shown', middle: box.top > win.innerHeight * 0.3 && box.top < win.innerHeight * 0.6 };
+      tab.linkedBrowser.fixupAndLoadURIString('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await until(() => !root.hasAttribute('data-vt-home'), 8000);
+      const away = !root.hasAttribute('data-vt-home') && win.getComputedStyle(panels).visibility === 'visible';
+      gb.selectedTab = before;
+      gb.removeTab(tab, { animate: false });
+      return { ...home, away };`,
+    v => [v.on && v.panels === 'hidden' && v.bar && v.middle && v.away,
+      `home ${v.on}, page ${v.panels}, bar in ${v.bar}, in the middle ${v.middle}, page back on a site ${v.away}`]);
+
     // The Round 6 sidebar (issue #84): Back follows Firefox, the address pill names the
     // site, and the window buttons sit in the sidebar while Firefox's own step aside.
     await check('Sidebar navigation, address and window buttons', `
       const sb = vitre.sidebar;
-      const shownBefore = vitre.dock.state;
-      if (shownBefore === 'hidden') vitre.dock.peek();
+      // Docked rather than a peek, which folds itself away on a timer.
+      const autoHide = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', false);
       await sleep(300);
       const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
       const result = {
@@ -268,7 +291,8 @@ user_pref("browser.dom.window.dump.enabled", true);
         firefoxButtons: box ? win.getComputedStyle(box).visibility : 'none',
         bottom: sb.el.querySelectorAll('.vt-sb-bottom button').length,
       };
-      if (shownBefore === 'hidden') vitre.dock.hide();
+      vitre.settings.set('sidebar.autoHide', autoHide);
+      await sleep(300);
       return result;`,
     v => [v.back && v.address.length > 0 && v.winbtns === 3 && v.firefoxButtons !== 'visible' && v.bottom >= 3,
       `back in step ${v.back}, address "${v.address}", ${v.winbtns} window buttons, Firefox's ${v.firefoxButtons}, ${v.bottom} buttons at the foot`]);
@@ -312,7 +336,14 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { result };`,
     v => [v.result === 'last used', `switched to the ${v.result} tab`]);
 
-    // The address bar is hidden until Ctrl+L, and Escape sends it away again.
+    // The address bar is hidden until Ctrl+L, and Escape sends it away again. On a page: on a
+    // start page the bar is home and stays in.
+    await client.run(PRELUDE + `
+      const gb = win.gBrowser;
+      win.__vtSmokeBack = gb.selectedTab;
+      gb.selectedTab = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await until(() => !doc.documentElement.hasAttribute('data-vt-home') && !gb.selectedBrowser.webProgress?.isLoadingDocument, 8000);
+      await sleep(300);`, { timeout: 15000 });
     const keys = list => client.send('WebDriver:PerformActions', { actions: [{ type: 'key', id: 'keyboard', actions: list }] })
       .then(() => client.send('WebDriver:ReleaseActions')).catch(() => {});
     const urlbarState = `
@@ -329,6 +360,11 @@ user_pref("browser.dom.window.dump.enabled", true);
       await check('Escape sends it away and the page starts at the top', `await sleep(400);${urlbarState}`,
         v => [!v.shown && !v.focused && v.opacity === '0' && v.top === 0, `shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}, page top ${v.top}px`]);
     }
+    await client.run(PRELUDE + `
+      const gb = win.gBrowser; const page = gb.selectedTab;
+      if (win.__vtSmokeBack) gb.selectedTab = win.__vtSmokeBack;
+      if (page !== gb.selectedTab) gb.removeTab(page, { animate: false });
+      delete win.__vtSmokeBack;`, { timeout: 15000 }).catch(() => {});
 
     // The sidebar's bookmarks section reads Firefox's own bookmarks and follows changes.
     // The section is off by default; the bookmark button at the foot of the sidebar shows it.
