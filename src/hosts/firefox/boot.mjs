@@ -3,6 +3,7 @@
 import { createFirefoxHost } from './host.mjs';
 import { registerPointerActor } from './pointer.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
+import { wireBlocker } from './blocker.mjs';
 import { mount } from '../../vitre.mjs';
 
 const win = globalThis;
@@ -52,6 +53,7 @@ function boot() {
     leave: () => win.gBrowser.selectedBrowser.focus(),
   };
 
+  let blocker = null;
   win.vitre = mount({
     host,
     root,
@@ -64,6 +66,8 @@ function boot() {
       // Firefox's own command keeps its new tab rules (position, container). It returns
       // nothing, so it must not be chained with ?? or a second tab opens (issue #104).
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),
+      // uBlock Origin's panel, from the sidebar's shield (blocker.mjs).
+      openBlocker: anchor => blocker?.open(anchor),
       newTab: ({ background = false } = {}) => {
         if (background) return host.tabs.open({ background: true });
         if (win.BrowserCommands?.openTab) win.BrowserCommands.openTab();
@@ -73,6 +77,7 @@ function boot() {
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win, doc);
+  if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar, ChromeUtils: win.ChromeUtils });
   // The window buttons live in the sidebar while it shows, so Firefox's own step aside then.
   const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
   mirror();
@@ -85,6 +90,7 @@ function boot() {
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   win.addEventListener('unload', () => {
+    blocker?.dispose();
     win.vitre?.dispose();
     host.dispose();
     win.vitre = null;
