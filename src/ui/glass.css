@@ -9,7 +9,9 @@
   --vt-radius: 16px;
   --vt-radius-sm: 10px;
   --vt-gap: 8px;
-  --vt-font: system-ui, -apple-system, "Segoe UI", Cantarell, "Noto Sans", sans-serif;
+  /* Windows 11's own variable font, whose optical sizes keep small text crisp; then each
+     system's interface font. */
+  --vt-font: "Segoe UI Variable Text", "Segoe UI Variable", system-ui, -apple-system, "Segoe UI", Cantarell, "Noto Sans", sans-serif;
 
   /* Glass recipe: tint over a blurred, saturated backdrop, a light rim and a soft shadow. */
   --vt-glass-blur: 28px;
@@ -24,8 +26,8 @@
   --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.05) 38%, rgb(255 255 255 / 0) 60%);
   --vt-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.16), 0 1px 3px rgb(0 0 0 / 0.08);
 
-  --vt-text: rgb(20 20 24);
-  --vt-text-dim: rgb(20 20 24 / 0.62);
+  --vt-text: rgb(29 29 31);
+  --vt-text-dim: rgb(29 29 31 / 0.6);
   --vt-hover: rgb(0 0 0 / 0.06);
   --vt-selected: rgb(255 255 255 / 0.72);
   --vt-focus: 0 0 0 2px var(--vt-accent);
@@ -35,37 +37,39 @@
 }
 .vitre {
   font-family: var(--vt-font);
+  font-optical-sizing: auto;
+  -moz-osx-font-smoothing: grayscale;
   color: var(--vt-text);
 }
 
 /* Dark theme: follows the OS unless forced with data-vt-theme. */
 @media (prefers-color-scheme: dark) {
   .vitre:not([data-vt-theme="light"]), .vitre-tokens:not([data-vt-theme="light"]) {
-    --vt-glass-rgb: 28 28 34;
+    --vt-glass-rgb: 28 28 30;
     --vt-glass-opacity: 0.5;
     --vt-glass-rim: rgb(255 255 255 / 0.22);
     --vt-glass-rim-low: rgb(255 255 255 / 0.06);
     --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 45%);
     --vt-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
-    --vt-text: rgb(246 246 250);
-    --vt-text-dim: rgb(246 246 250 / 0.62);
+    --vt-text: rgb(245 245 247);
+    --vt-text-dim: rgb(245 245 247 / 0.6);
     --vt-hover: rgb(255 255 255 / 0.08);
     --vt-selected: rgb(255 255 255 / 0.16);
-    --vt-accent-contrast: rgb(20 20 24);
+    --vt-accent-contrast: rgb(29 29 31);
   }
 }
 .vitre[data-vt-theme="dark"], .vitre-tokens[data-vt-theme="dark"] {
-  --vt-glass-rgb: 28 28 34;
+  --vt-glass-rgb: 28 28 30;
   --vt-glass-opacity: 0.5;
   --vt-glass-rim: rgb(255 255 255 / 0.22);
   --vt-glass-rim-low: rgb(255 255 255 / 0.06);
   --vt-glass-sheen: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 45%);
   --vt-glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
-  --vt-text: rgb(246 246 250);
-  --vt-text-dim: rgb(246 246 250 / 0.62);
+  --vt-text: rgb(245 245 247);
+  --vt-text-dim: rgb(245 245 247 / 0.6);
   --vt-hover: rgb(255 255 255 / 0.08);
   --vt-selected: rgb(255 255 255 / 0.16);
-  --vt-accent-contrast: rgb(20 20 24);
+  --vt-accent-contrast: rgb(29 29 31);
 }
 
 /* A glass surface. Use on any floating Vitre panel.

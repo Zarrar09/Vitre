@@ -47,6 +47,8 @@
 .vt-tab-icon:not([src]) { background: var(--vt-hover); }
 .vt-tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-tab-state { display: inline-grid; color: var(--vt-text-dim); }
+.vt-tab-state > .vt-svg { width: 15px; height: 15px; }
+.vt-tab-close > .vt-svg { width: 14px; height: 14px; }
 .vt-tab-state:empty { display: none; }
 .vt-tab-close {
   display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
@@ -58,7 +60,7 @@
 .vt-tab.vt-discarded .vt-tab-icon, .vt-tab.vt-discarded .vt-tab-title { opacity: 0.5; }
 
 .vt-sb-footer { display: flex; gap: 4px; padding: 8px 2px 0; border-top: 1px solid var(--vt-glass-rim-low); }
-.vt-svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.vt-svg { fill: currentColor; flex: none; }
 
 /* Notch and edge reveal */
 .vt-notch {
@@ -184,7 +186,7 @@
   --vt-selected: rgb(255 255 255 / 0.2);
   --vt-glass-rim-low: rgb(255 255 255 / 0.18);
   --vt-accent: rgb(255 255 255);
-  --vt-accent-contrast: rgb(20 20 24);
+  --vt-accent-contrast: rgb(29 29 31);
   color: var(--vt-text);
   background: rgb(255 255 255 / 0.04);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 18px 50px rgb(0 0 0 / 0.14);
@@ -199,11 +201,11 @@
 }
 .vitre[data-vt-backdrop="clear"][data-vt-tint="dark"] > .vt-sidebar { background: rgb(0 0 0 / 0.34); }
 .vitre[data-vt-backdrop="clear"][data-vt-tint="light"] > .vt-sidebar {
-  --vt-text: rgb(20 20 24);
-  --vt-text-dim: rgb(20 20 24 / 0.66);
+  --vt-text: rgb(29 29 31);
+  --vt-text-dim: rgb(29 29 31 / 0.66);
   --vt-hover: rgb(0 0 0 / 0.07);
   --vt-selected: rgb(255 255 255 / 0.62);
-  --vt-accent: rgb(20 20 24);
+  --vt-accent: rgb(29 29 31);
   --vt-accent-contrast: rgb(255 255 255);
   background: rgb(255 255 255 / 0.36);
   text-shadow: 0 0 2px rgb(255 255 255 / 0.6);
@@ -217,15 +219,15 @@
 }
 .vitre[data-vt-backdrop="frosted"][data-vt-tint="light"] > .vt-sidebar {
   --vt-glass-rgb: 252 252 253;
-  --vt-text: rgb(20 20 24); --vt-text-dim: rgb(20 20 24 / 0.62); --vt-hover: rgb(0 0 0 / 0.06); --vt-selected: rgb(255 255 255 / 0.72);
-  --vt-accent: rgb(20 20 24); --vt-accent-contrast: rgb(255 255 255);
+  --vt-text: rgb(29 29 31); --vt-text-dim: rgb(29 29 31 / 0.62); --vt-hover: rgb(0 0 0 / 0.06); --vt-selected: rgb(255 255 255 / 0.72);
+  --vt-accent: rgb(29 29 31); --vt-accent-contrast: rgb(255 255 255);
   color: var(--vt-text); background: rgb(252 252 253 / 0.55);
 }
 .vitre[data-vt-backdrop="frosted"][data-vt-tint="dark"] > .vt-sidebar {
-  --vt-glass-rgb: 28 28 34;
-  --vt-text: rgb(246 246 250); --vt-text-dim: rgb(246 246 250 / 0.62); --vt-hover: rgb(255 255 255 / 0.08); --vt-selected: rgb(255 255 255 / 0.16);
-  --vt-accent: rgb(246 246 250); --vt-accent-contrast: rgb(20 20 24);
-  color: var(--vt-text); background: rgb(28 28 34 / 0.45);
+  --vt-glass-rgb: 28 28 30;
+  --vt-text: rgb(245 245 247); --vt-text-dim: rgb(245 245 247 / 0.62); --vt-hover: rgb(255 255 255 / 0.08); --vt-selected: rgb(255 255 255 / 0.16);
+  --vt-accent: rgb(245 245 247); --vt-accent-contrast: rgb(29 29 31);
+  color: var(--vt-text); background: rgb(28 28 30 / 0.45);
 }
 @media (forced-colors: active) {
   .vitre[data-vt-backdrop] > .vt-sidebar { text-shadow: none; }

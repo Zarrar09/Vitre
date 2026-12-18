@@ -39,7 +39,7 @@ export class Sidebar {
       h('div', { class: 'vt-sb-scroll' }, this.listEl),
       this.bookmarks?.el,
       h('div', { class: 'vt-sb-footer' },
-        h('button', { class: 'vt-icon-button', title: 'Tab launcher', 'aria-label': 'Open tab launcher', onclick: e => this.#actions.openLauncher?.(e) }, icon('orbit')),
+        h('button', { class: 'vt-icon-button', title: 'Tab launcher', 'aria-label': 'Open tab launcher', onclick: e => this.#actions.openLauncher?.(e) }, icon('launcher')),
         h('button', { class: 'vt-icon-button', title: 'Vitre settings', 'aria-label': 'Open Vitre settings', onclick: () => this.#actions.openSettings?.() }, icon('gear'))));
 
     this.el.addEventListener('click', e => this.#onClick(e));
