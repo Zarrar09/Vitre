@@ -7,6 +7,10 @@ export function applyTheme(root, t = {}) {
   if (t.accent) {
     s.setProperty('--vt-accent', t.accent);
     s.setProperty('--vt-accent-contrast', contrastText(t.accent));
+  } else if (t.accent === '') {
+    // No colour of our own: the stylesheet's neutral accent, which follows the theme.
+    s.removeProperty('--vt-accent');
+    s.removeProperty('--vt-accent-contrast');
   }
   if (t.blur != null) {
     const blur = clamp(t.blur, 0, 80);

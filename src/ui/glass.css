@@ -2,8 +2,10 @@
    Every Vitre surface reads these variables. Settings change them at runtime through theme.mjs. */
 
 .vitre, .vitre-tokens {
-  --vt-accent: #0a84ff;
-  --vt-accent-contrast: #fff;
+  /* No colour of our own by default: the accent is the text colour, so focus rings,
+     switches and highlights are greys, white and black. A colour can be picked in settings. */
+  --vt-accent: var(--vt-text);
+  --vt-accent-contrast: rgb(255 255 255);
   --vt-radius: 16px;
   --vt-radius-sm: 10px;
   --vt-gap: 8px;
@@ -49,6 +51,7 @@
     --vt-text-dim: rgb(246 246 250 / 0.62);
     --vt-hover: rgb(255 255 255 / 0.08);
     --vt-selected: rgb(255 255 255 / 0.16);
+    --vt-accent-contrast: rgb(20 20 24);
   }
 }
 .vitre[data-vt-theme="dark"], .vitre-tokens[data-vt-theme="dark"] {
@@ -62,6 +65,7 @@
   --vt-text-dim: rgb(246 246 250 / 0.62);
   --vt-hover: rgb(255 255 255 / 0.08);
   --vt-selected: rgb(255 255 255 / 0.16);
+  --vt-accent-contrast: rgb(20 20 24);
 }
 
 /* A glass surface. Use on any floating Vitre panel.
@@ -137,7 +141,7 @@
   --vt-glass-min: 0.78;
 }
 .vt-notice[hidden] { display: none; }
-.vt-notice-action {
+.vitre .vt-notice-action {
   padding: 5px 10px; border: 0; border-radius: var(--vt-radius-sm);
   background: var(--vt-accent); color: var(--vt-accent-contrast); cursor: pointer;
 }

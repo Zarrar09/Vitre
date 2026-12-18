@@ -40,6 +40,14 @@ test('clearTheme removes everything applyTheme wrote', () => {
   assert.equal(el.attrs.size, 0);
 });
 
+test('an empty accent falls back to the neutral stylesheet accent', () => {
+  const el = fakeEl();
+  applyTheme(el, { accent: '#ffd60a' });
+  applyTheme(el, { accent: '' });
+  assert.equal(el.props.has('--vt-accent'), false);
+  assert.equal(el.props.has('--vt-accent-contrast'), false);
+});
+
 test('contrastText', () => {
   assert.equal(contrastText('#0a84ff'), '#fff');
   assert.equal(contrastText('#ffffff'), '#000');

@@ -20,6 +20,7 @@ test('values are coerced and clamped', () => {
   assert.equal(s.set('appearance.accent', '#FF00AA'), '#ff00aa');
   assert.throws(() => s.set('launcher.layout', 'triangle'));
   assert.throws(() => s.set('appearance.accent', 'red'));
+  assert.equal(s.set('appearance.accent', ''), '', 'the accent may be none');
   assert.throws(() => s.set('hotkeys.launcher', 'Alt+Banana'));
   assert.throws(() => s.get('nope'));
 });

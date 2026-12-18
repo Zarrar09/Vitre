@@ -6,7 +6,7 @@ import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
 
-const SWATCHES = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
+const SWATCHES = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
 
@@ -107,9 +107,13 @@ export class SettingsPage {
       }
       case 'color': {
         const input = h('input', { id, type: 'color', class: 'vt-st-color', oninput: e => s.set(key, e.target.value) });
-        const swatches = SWATCHES.map(c => h('button', { class: 'vt-st-swatch', style: { background: c }, title: c, 'aria-label': `Use ${c}`, onclick: () => s.set(key, c) }));
+        const choices = def.none ? SWATCHES : SWATCHES.filter(Boolean);
+        const swatches = choices.map(c => h('button', {
+          class: c ? 'vt-st-swatch' : 'vt-st-swatch vt-st-swatch-none', style: c ? { background: c } : null,
+          title: c || 'None', 'aria-label': c ? `Use ${c}` : 'No colour', 'data-value': c, onclick: () => s.set(key, c),
+        }));
         const el = h('div', { class: 'vt-st-colors' }, ...swatches, input);
-        return { el, update: v => { input.value = v; for (const b of swatches) b.classList.toggle('vt-on', b.title === v); } };
+        return { el, update: v => { if (v) input.value = v; for (const b of swatches) b.classList.toggle('vt-on', b.dataset.value === v); } };
       }
       case 'hotkey':
         return this.#hotkeyControl(key, def, id);
@@ -178,14 +182,15 @@ export class SettingsPage {
     const cards = Object.entries(PRESETS).map(([name, p]) => {
       const v = p.values;
       const dark = v['appearance.theme'] === 'dark';
+      const accent = v['appearance.accent'] || (dark ? '#f6f6fa' : '#141418');
       const preview = h('span', { class: 'vt-st-preview', style: {
         background: dark ? 'linear-gradient(135deg,#2b2d42,#11121a)' : 'linear-gradient(135deg,#ffb88c,#de6262 60%,#6a82fb)',
       } }, h('span', { class: 'vt-st-preview-glass', style: {
         background: dark ? `rgb(28 28 34 / ${v['appearance.opacity']})` : `rgb(255 255 255 / ${v['appearance.opacity']})`,
         backdropFilter: `blur(${v['appearance.blur'] / 3}px)`,
         borderRadius: `${v['appearance.radius'] / 2}px`,
-        boxShadow: `inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 0 ${v['appearance.accent']}`,
-        borderLeft: `3px solid ${v['appearance.accent']}`,
+        boxShadow: `inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 0 0 0 ${accent}`,
+        borderLeft: `3px solid ${accent}`,
       } }));
       return h('button', { class: 'vt-st-preset', type: 'button', 'data-preset': name, 'aria-pressed': 'false', onclick: () => applyPreset(this.#settings, name) },
         preview, h('span', { text: p.label }));
