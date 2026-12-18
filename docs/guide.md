@@ -36,15 +36,22 @@ Bookmarks cost no memory until you look at them: a folder's contents are read wh
 
 ### Hiding to the notch
 
-By default the sidebar hides itself, leaving a small notch at the left edge. Bring it back by:
+By default the sidebar hides itself, leaving a notch at the left edge: a thin black line, like the island on a phone, that grows only while something is happening.
 
-- moving the pointer over the notch,
+- **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
+- **Loading:** the line fills as the current page loads.
+- **Downloads:** a ring shows how far along your downloads are, then a tick when they finish.
+- **Hover:** the notch shows your tabs as icons, with what is playing on top. Click a tab to go to it, the sound to pause it, or + for a new tab.
+
+Bring the sidebar back by:
+
+- clicking the notch anywhere else, or pressing Enter on it,
 - pushing the pointer against the left edge of the window, or
-- clicking the notch or pressing its shortcut.
+- pressing its shortcut.
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
 
-Under Sidebar in settings, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
+Under Sidebar in settings, **Notch** chooses what it shows: All (the default), Activity (sound, loading and downloads, and hovering opens the sidebar as before), or Line (just the line). None of it costs anything while nothing is happening. **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
 
 Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card is Vitre's background, and the sidebar is glass over it. The window is never see-through, so other apps and the desktop never show in it. Pick the **Background** in settings: one of Vitre's own (Vitre, Aurora, Dusk or Tide, each with a light and a dark version that follow the theme), a colour, or a photo of your own. A photo is copied into your profile, so it stays if you move the original; only the latest one is kept. With **Glass** set to Clear (the default) the background shows sharp under a faint sheet; Frosted blurs it. **Tint** adds a light or dark veil for busy photos. With Transparency set to Reduced, every surface is solid.
 

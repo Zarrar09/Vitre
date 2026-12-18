@@ -15,7 +15,7 @@ export const PAGES = [
     { keys: ['motion.mode'] },
   ] },
   { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
-    { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width'] },
+    { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.notch', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width'] },
     { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
     { title: 'Bookmarks', keys: ['sidebar.bookmarks', 'sidebar.bookmarksFolder'] },
   ] },
@@ -59,6 +59,7 @@ export const SCHEMA = {
   'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at the screen edge' },
   'sidebar.side': { type: 'enum', values: ['left', 'right'], default: 'left', label: 'Side' },
   'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 252, unit: 'px', label: 'Width' },
+  'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your tabs on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
   'sidebar.bookmarks': { type: 'boolean', default: false, label: 'Show bookmarks', help: 'The bookmark button in the sidebar does this too.' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder' },

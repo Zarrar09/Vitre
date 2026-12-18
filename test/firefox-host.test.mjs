@@ -1,7 +1,7 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, FirefoxDownloads, firefoxRelease } from '../src/hosts/firefox/host.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -341,4 +341,30 @@ test('a background photo is copied into the profile and only the newest is kept'
   assert.equal(await new FirefoxFiles(photoWindow({ cancel: true })).pickImage(), null);
   await assert.rejects(new FirefoxFiles(photoWindow({ path: 'C:\\a.gif' })).pickImage(), { reason: 'Use a JPEG, PNG, WebP or AVIF photo' });
   await assert.rejects(new FirefoxFiles(photoWindow({ size: 50 * 1024 * 1024 })).pickImage(), { reason: 'That photo is over 40 MB' });
+});
+
+test('downloads: running, how far along, and done once when the last finishes well', async () => {
+  let view;
+  const list = { addView: async v => { view = v; }, removeView: async () => {} };
+  const downloads = new FirefoxDownloads({ ALL: 'all', getList: async () => list });
+  await new Promise(r => setTimeout(r, 0));
+  const seen = [];
+  downloads.on('change', e => seen.push(e));
+  view.onDownloadAdded({ stopped: true, succeeded: true });
+  assert.equal(seen.length, 0, 'earlier downloads change nothing');
+  const d = { stopped: false, hasProgress: true, currentBytes: 25, totalBytes: 100 };
+  view.onDownloadAdded(d);
+  d.currentBytes = 25.4; view.onDownloadChanged(d);
+  d.currentBytes = 64; view.onDownloadChanged(d);
+  Object.assign(d, { stopped: true, succeeded: true, currentBytes: 100 }); view.onDownloadChanged(d);
+  assert.deepEqual(seen, [
+    { active: 1, progress: 0.25, done: false },
+    { active: 1, progress: 0.64, done: false },
+    { active: 0, progress: null, done: true },
+  ]);
+  const failed = { stopped: false, hasProgress: false };
+  view.onDownloadAdded(failed);
+  Object.assign(failed, { stopped: true, succeeded: false }); view.onDownloadChanged(failed);
+  assert.deepEqual(seen.slice(3), [{ active: 1, progress: null, done: false }, { active: 0, progress: null, done: false }]);
+  downloads.dispose();
 });

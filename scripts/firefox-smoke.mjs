@@ -253,6 +253,36 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
+    // The notch island (issue #85): a line at rest; hovering shows the tabs as icons, and a
+    // click on one goes to that tab without opening the sidebar.
+    await check('Notch island: a line at rest, tabs on hover, click to switch', `
+      const notch = vitre.dock.notch;
+      const gb = win.gBrowser;
+      const before = gb.selectedTab;
+      const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await sleep(300);
+      vitre.dock.hide();
+      await sleep(100);
+      const rest = notch.dataset.island;
+      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+      await sleep(100);
+      const peek = notch.dataset.island;
+      const icons = notch.querySelectorAll('.vt-island-tab').length;
+      const tabs = vitre.model.list().length;
+      const target = [...notch.querySelectorAll('.vt-island-tab')].find(el => el.dataset.tab !== String(vitre.model.active()?.id) && el.title.includes('Gort'));
+      target?.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
+      await sleep(200);
+      const switched = gb.selectedTab === other;
+      const sidebar = vitre.dock.state;
+      notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+      await sleep(100);
+      const after = notch.dataset.island;
+      gb.selectedTab = before;
+      gb.removeTab(other, { animate: false });
+      return { rest, peek, icons, tabs, switched, sidebar, after };`,
+    v => [v.rest === 'rest' && v.peek === 'peek' && v.icons === Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.after !== 'peek',
+      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, switched ${v.switched}, sidebar ${v.sidebar}, after ${v.after}`]);
+
     // The background (issue #100): Vitre paints its own behind the glass, so the window is
     // never see-through, and the Background setting changes it.
     await check('Vitre paints the background, and the window is never see-through', `

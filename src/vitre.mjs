@@ -7,6 +7,7 @@ import { TabModel } from './core/tabs.mjs';
 import { applyTheme, clearTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
+import { NotchIsland } from './ui/island.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
@@ -98,6 +99,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   root.append(sidebar.el);
   vitre.sidebar = sidebar;
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
+  vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
+    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})) } });
 
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;
@@ -169,6 +172,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     launcher.dispose();
     switcher.dispose();
     vitre.search.dispose();
+    vitre.island.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();

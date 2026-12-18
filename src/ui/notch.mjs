@@ -20,12 +20,14 @@ export class SidebarDock {
     this.#settings = settings;
     this.#motion = motion;
 
-    this.notch = h('button', { class: 'vt-notch vt-glass', 'aria-label': 'Show tabs', title: 'Show tabs', 'aria-expanded': 'false' });
+    this.notch = h('button', { class: 'vt-notch', 'aria-label': 'Show tabs', title: 'Show tabs', 'aria-expanded': 'false' });
     this.edge = h('div', { class: 'vt-edge', 'aria-hidden': 'true' });
     root.append(this.edge, this.notch);
 
-    this.notch.addEventListener('pointerenter', () => this.peek());
-    this.notch.addEventListener('click', () => this.peek({ focus: true }));
+    // With the notch showing everything, hovering it shows the tabs as icons (island.mjs)
+    // and a click opens the sidebar; otherwise hovering opens it.
+    this.notch.addEventListener('pointerenter', () => { if (settings.get('sidebar.notch') !== 'all') this.peek(); });
+    this.notch.addEventListener('click', e => { if (!this.island?.click(e)) this.peek({ focus: true }); });
     this.edge.addEventListener('pointerenter', () => {
       if (!this.#settings.get('sidebar.revealOnEdge')) return;
       clearTimeout(this.#edgeTimer);
