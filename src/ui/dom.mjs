@@ -1,6 +1,7 @@
 // Small DOM helpers. Works in normal HTML documents and in Firefox chrome documents.
 
 import { ICONS, VIEWBOX } from './icons.mjs';
+import { isHomePage } from '../core/address.mjs';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElementNS('http://www.w3.org/1999/xhtml', tag);
@@ -41,7 +42,17 @@ export function icon(name) {
 // name, so the same site always gets the same colour. Cached, as tabs update often.
 const letters = new Map();
 
+// A start page is Vitre's home, which is a search: a neutral tile with the search glyph.
+let homeIcon = null;
+function homeTile() {
+  const paths = ICONS.search.map(d => `<path d="${d}"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="#8e8e93"/>` +
+    `<g transform="translate(3 3) scale(0.5)" fill="#fff">${paths}</g></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 export function letterIcon(tab) {
+  if (tab.url !== undefined && isHomePage(tab.url)) return (homeIcon ??= homeTile());
   let name = tab.title || '';
   try {
     const host = new URL(tab.url).hostname.replace(/^www\./, '');

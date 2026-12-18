@@ -253,6 +253,28 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
+    // Home (issue #55): a blank tab is the window with the address bar in the middle;
+    // going to a page brings the page back and lets the bar go.
+    await check('Home on a blank tab, page on a site', `
+      const gb = win.gBrowser;
+      const before = gb.selectedTab;
+      const tab = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = tab;
+      const root = doc.documentElement;
+      await until(() => root.hasAttribute('data-vt-home'), 5000);
+      const panels = doc.getElementById('tabbrowser-tabpanels');
+      const box = doc.getElementById('urlbar-container').getBoundingClientRect();
+      const home = { on: root.hasAttribute('data-vt-home'), panels: win.getComputedStyle(panels).visibility,
+        bar: root.dataset.vtUrlbar === 'shown', middle: box.top > win.innerHeight * 0.3 && box.top < win.innerHeight * 0.6 };
+      tab.linkedBrowser.fixupAndLoadURIString('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await until(() => !root.hasAttribute('data-vt-home'), 8000);
+      const away = !root.hasAttribute('data-vt-home') && win.getComputedStyle(panels).visibility === 'visible';
+      gb.selectedTab = before;
+      gb.removeTab(tab, { animate: false });
+      return { ...home, away };`,
+    v => [v.on && v.panels === 'hidden' && v.bar && v.middle && v.away,
+      `home ${v.on}, page ${v.panels}, bar in ${v.bar}, in the middle ${v.middle}, page back on a site ${v.away}`]);
+
     // The Round 6 sidebar (issue #84): Back follows Firefox, the address pill names the
     // site, and the window buttons sit in the sidebar while Firefox's own step aside.
     await check('Sidebar navigation, address and window buttons', `

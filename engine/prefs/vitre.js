@@ -56,6 +56,12 @@ pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 
 // Vitre owns the tab UI -----------------------------------------------------------------
+// Home is the window itself with the address bar in the middle (issue #55), so Firefox's
+// new tab page is never loaded or kept preloaded: no network requests, no content process
+// held for it, and a new tab opens at once.
+pref("browser.newtabpage.enabled", false);
+pref("browser.newtab.preload", false);
+pref("browser.startup.homepage", "about:blank");
 // Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar.
 pref("sidebar.revamp", false);
 pref("sidebar.verticalTabs", false);

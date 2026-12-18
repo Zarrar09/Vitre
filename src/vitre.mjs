@@ -18,6 +18,7 @@ import { Switcher } from './ui/switcher.mjs';
 import { Search } from './core/search.mjs';
 import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
+import { isHomePage } from './core/address.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css'];
 
@@ -143,6 +144,13 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.updates.start();
 
   vitre.addressBar = addressBar ? new AddressBar({ settings, root, ...addressBar }) : null;
+  // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
+  // still loading its first page passes through about:blank, which is not home.
+  const home = () => {
+    const t = model.active();
+    vitre.addressBar?.setHome(!!t && isHomePage(t.url) && !t.loading);
+  };
+  if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 
   vitre.dispose = () => {
     for (const u of unsubs) u();
