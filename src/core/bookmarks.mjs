@@ -11,6 +11,8 @@ import { Emitter } from './emitter.mjs';
 
 export const BOOKMARK_ROOTS = ['toolbar', 'menu', 'other'];
 
+const OTHER_ROOTS = [['menu', 'Bookmarks menu'], ['other', 'Other bookmarks']];
+
 export class BookmarkTree {
   #host;
   #root = '';
@@ -60,7 +62,8 @@ export class BookmarkTree {
   #load(id) {
     const gen = ++this.#gen;
     this.#loading.set(id, gen);
-    const p = this.#host.children(id).catch(() => []).then(nodes => {
+    const fetched = this.#host.children(id).catch(() => []);
+    const p = (this.#showsOtherRoots(id) ? fetched.then(nodes => this.#withOtherRoots(nodes)) : fetched).then(nodes => {
       if (this.#loading.get(id) !== gen) return;
       this.#loading.delete(id);
       this.#pending.delete(id);
@@ -72,6 +75,21 @@ export class BookmarkTree {
     });
     this.#pending.set(id, p);
     return p;
+  }
+
+  // Under the toolbar folder, the bookmarks menu and other bookmarks follow as folders when
+  // they hold anything: bookmarks imported from other browsers often land there (#104).
+  #showsOtherRoots(id) { return id === this.#root && id === this.#host.roots.toolbar; }
+
+  async #withOtherRoots(nodes) {
+    const extra = [];
+    for (const [name, title] of OTHER_ROOTS) {
+      const id = this.#host.roots[name];
+      if (!id || id === this.#root) continue;
+      const kids = await this.#host.children(id).catch(() => []);
+      if (kids.length) extra.push({ id, parentId: this.#root, index: nodes.length + extra.length, type: 'folder', title, url: '', icon: '', childCount: kids.length, root: true });
+    }
+    return [...nodes, ...extra];
   }
 
   #reachable(id) {
@@ -87,6 +105,7 @@ export class BookmarkTree {
       if (this.#expanded.has(id)) this.#collapse(id);
     }
     for (const id of folders) if (this.#loaded.has(id) || this.#loading.has(id)) this.#stale.add(id);
+    if (this.#showsOtherRoots(this.#root) && folders.some(id => OTHER_ROOTS.some(([name]) => this.#host.roots[name] === id))) this.#stale.add(this.#root);
     if (!this.#stale.size || this.#flush) return;
     this.#flush = Promise.resolve().then(() => {
       this.#flush = null;

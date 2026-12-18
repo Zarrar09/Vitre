@@ -5,8 +5,9 @@
 const START_PAGES = /^(about:(newtab|home|blank|privatebrowsing)|chrome:\/\/browser\/content\/blanktab\.html)$/i;
 
 // Pages that are Vitre's home: the window itself with the address bar in the middle
-// (issue #55). Private windows keep Firefox's page, which explains what private means.
-const HOME_PAGES = /^(about:(newtab|home|blank)|chrome:\/\/browser\/content\/blanktab\.html)$/i;
+// (issue #55). Private windows get it too, with a line of our own saying what private
+// means, in place of Firefox's purple page (issue #104).
+const HOME_PAGES = START_PAGES;
 export const isHomePage = url => !url || HOME_PAGES.test(url);
 
 // { text, icon: 'lock' | 'globe' | 'search', secure }

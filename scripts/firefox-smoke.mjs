@@ -275,13 +275,15 @@ user_pref("browser.dom.window.dump.enabled", true);
       const switched = gb.selectedTab === other;
       const sidebar = vitre.dock.state;
       notch.dispatchEvent(new win.PointerEvent('pointerleave'));
-      await sleep(100);
+      await sleep(150);
+      const held = notch.dataset.island;
+      await sleep(400);
       const after = notch.dataset.island;
       gb.selectedTab = before;
       gb.removeTab(other, { animate: false });
-      return { rest, peek, icons, tabs, switched, sidebar, after };`,
-    v => [v.rest === 'rest' && v.peek === 'peek' && v.icons === Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.after !== 'peek',
-      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, switched ${v.switched}, sidebar ${v.sidebar}, after ${v.after}`]);
+      return { rest, peek, icons, tabs, switched, sidebar, held, after };`,
+    v => [v.rest === 'rest' && v.peek === 'peek' && v.icons === Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
+      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
     // The background (issue #100): Vitre paints its own behind the glass, so the window is
     // never see-through, and the Background setting changes it.

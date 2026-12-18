@@ -4,6 +4,7 @@
 // follow through aria-activedescendant, Enter opens it and Escape closes the launcher.
 
 import { h, icon, letterIcon } from './dom.mjs';
+import { isHomePage } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
 
 let launchers = 0;
@@ -214,6 +215,7 @@ function marked(text, indices = []) {
 }
 
 function shortUrl(url) {
+  if (isHomePage(url)) return 'Home';
   try {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol)) return url;

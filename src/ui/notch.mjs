@@ -3,7 +3,10 @@
 
 import { h } from './dom.mjs';
 
-const EDGE_DWELL_MS = 90;
+// Long enough that sliding along the edge on the way somewhere does not open the sidebar.
+const EDGE_DWELL_MS = 160;
+// The edge beside the notch belongs to the notch: reaching for it often overshoots to x 0.
+const NOTCH_GUARD_PX = 40;
 
 export class SidebarDock {
   #sidebar; #root; #content; #settings; #motion;
@@ -28,12 +31,14 @@ export class SidebarDock {
     // and a click opens the sidebar; otherwise hovering opens it.
     this.notch.addEventListener('pointerenter', () => { if (settings.get('sidebar.notch') !== 'all') this.peek(); });
     this.notch.addEventListener('click', e => { if (!this.island?.click(e)) this.peek({ focus: true }); });
-    this.edge.addEventListener('pointerenter', () => {
+    const atEdge = e => {
       if (!this.#settings.get('sidebar.revealOnEdge')) return;
-      clearTimeout(this.#edgeTimer);
-      this.#edgeTimer = setTimeout(() => this.peek(), EDGE_DWELL_MS);
-    });
-    this.edge.addEventListener('pointerleave', () => clearTimeout(this.#edgeTimer));
+      if (this.#besideNotch(e.clientY)) { clearTimeout(this.#edgeTimer); this.#edgeTimer = 0; return; }
+      if (!this.#edgeTimer) this.#edgeTimer = setTimeout(() => { this.#edgeTimer = 0; this.peek(); }, EDGE_DWELL_MS);
+    };
+    this.edge.addEventListener('pointerenter', atEdge);
+    this.edge.addEventListener('pointermove', atEdge);
+    this.edge.addEventListener('pointerleave', () => { clearTimeout(this.#edgeTimer); this.#edgeTimer = 0; });
 
     const el = sidebar.el;
     // Leaving the panel hides it after the delay. In Firefox, pointer events over web
@@ -66,6 +71,12 @@ export class SidebarDock {
   }
 
   get state() { return this.#state; }
+
+  #besideNotch(y) {
+    if (this.island?.hovered) return true;
+    const r = this.notch.getBoundingClientRect();
+    return r.height > 0 && y >= r.top - NOTCH_GUARD_PX && y <= r.bottom + NOTCH_GUARD_PX;
+  }
 
   #fromSettings(animate) {
     this.#set(this.#settings.get('sidebar.autoHide') ? 'hidden' : 'docked', animate);

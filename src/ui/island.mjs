@@ -31,10 +31,15 @@ function peekTabs(tabs, active) {
   return shown;
 }
 
+const ENTER_MS = 60;
+const LEAVE_MS = 320;
+
 export class NotchIsland {
   #notch; #model; #tabs; #settings; #actions;
   #download = null;
   #hovered = false;
+  #enterTimer = 0;
+  #leaveTimer = 0;
   #key = '';
   #unsubs = [];
 
@@ -48,8 +53,19 @@ export class NotchIsland {
     this.#unsubs.push(model.on('change', () => this.render()));
     this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
     if (downloads) this.#unsubs.push(downloads.on('change', d => { this.#download = d; this.render(); }));
-    const enter = () => { this.#hovered = true; this.render(); };
-    const leave = () => { this.#hovered = false; this.render(); };
+    // A short wait before growing, so a pointer passing by does not open it, and a longer
+    // one before shrinking, so slipping off the edge while reaching for + keeps it (#104).
+    const enter = () => {
+      clearTimeout(this.#leaveTimer);
+      if (this.#hovered) return;
+      clearTimeout(this.#enterTimer);
+      this.#enterTimer = setTimeout(() => { this.#hovered = true; this.render(); }, ENTER_MS);
+    };
+    const leave = () => {
+      clearTimeout(this.#enterTimer);
+      clearTimeout(this.#leaveTimer);
+      this.#leaveTimer = setTimeout(() => { this.#hovered = false; this.render(); }, LEAVE_MS);
+    };
     notch.addEventListener('pointerenter', enter);
     notch.addEventListener('pointerleave', leave);
     // The tick and the end of the fill go when their animations end.
@@ -61,6 +77,9 @@ export class NotchIsland {
   }
 
   get state() { return this.#notch.dataset.island ?? 'rest'; }
+
+  // True while the pointer is on the island or just left it.
+  get hovered() { return this.#hovered; }
 
   // Called by the dock for a click on the notch. True when the island used it; otherwise the
   // dock opens the sidebar. A keyboard press (detail 0) always opens the sidebar.
@@ -129,6 +148,8 @@ export class NotchIsland {
 
   dispose() {
     for (const u of this.#unsubs) u();
+    clearTimeout(this.#enterTimer);
+    clearTimeout(this.#leaveTimer);
     delete this.#notch.dataset.island;
     this.#notch.replaceChildren();
   }

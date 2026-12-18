@@ -60,6 +60,10 @@ pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 // new tab page is never loaded or kept preloaded: no network requests, no content process
 // held for it, and a new tab opens at once.
 pref("browser.newtabpage.enabled", false);
+// No separate "Vitre Private Browsing" shortcut in the Start menu, and private windows share
+// Vitre's taskbar icon. Firefox made that shortcut on first run, and it was the only Vitre
+// entry in the Start menu, so it got pinned and every window opened private (issue #104).
+pref("browser.privateWindowSeparation.enabled", false);
 pref("browser.newtab.preload", false);
 pref("browser.startup.homepage", "about:blank");
 // Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar.

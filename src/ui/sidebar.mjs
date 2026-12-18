@@ -49,6 +49,11 @@ export class Sidebar {
     this.addressEl = actions.openAddressBar
       ? h('button', { class: 'vt-sb-address', type: 'button', onclick: () => this.#actions.openAddressBar() }, this.addressIcon, this.addressText)
       : null;
+    // A star at the end of the pill bookmarks the page, as in every browser (issue #104).
+    this.starBtn = this.addressEl && actions.bookmarkPage
+      ? h('button', { class: 'vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#actions.bookmarkPage() }, icon('star'))
+      : null;
+    this.addressRow = this.starBtn ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.starBtn) : this.addressEl;
     this.bookmarksBtn = this.bookmarks ? pill('bookmark', 'Bookmarks', () => settings.set('sidebar.bookmarks', !settings.get('sidebar.bookmarks'))) : null;
     this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
     this.menuBtn.setAttribute('aria-haspopup', 'menu');
@@ -61,7 +66,7 @@ export class Sidebar {
           pill('minimize', 'Minimize', () => windowControls.minimize(), 'vt-sb-winbtn'),
           this.maximizeBtn,
           pill('close', 'Close window', () => windowControls.close(), 'vt-sb-winbtn vt-sb-winclose')) : null),
-      this.addressEl,
+      this.addressRow,
       this.pinnedEl,
       h('div', { class: 'vt-sb-scroll' }, this.listEl,
         h('button', { class: 'vt-sb-newtab', type: 'button', onclick: () => this.#newTab() }, icon('plus'), h('span', { text: 'New tab' }))),
@@ -126,6 +131,17 @@ export class Sidebar {
     }
     setAttr(this.addressEl, 'aria-label', `Edit address, ${site.text}${site.secure ? ', secure' : ''}`);
     setAttr(this.addressEl, 'title', tab?.url ?? '');
+    if (this.starBtn) this.starBtn.hidden = !/^(https?|file):/.test(tab?.url ?? '');
+  }
+
+  // Filled while the current page is bookmarked; the host tells us.
+  setStarred(on) {
+    if (!this.starBtn || this.starBtn.getAttribute('aria-pressed') === String(on)) return;
+    this.starBtn.setAttribute('aria-pressed', String(on));
+    this.starBtn.replaceChildren(icon(on ? 'starFilled' : 'star'));
+    const label = on ? 'Edit bookmark' : 'Bookmark this page';
+    this.starBtn.title = label;
+    this.starBtn.setAttribute('aria-label', label);
   }
 
   // Vitre settings and the launcher, and the browser's own settings when the host has them.
