@@ -267,6 +267,9 @@ user_pref("browser.dom.window.dump.enabled", true);
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       await sleep(100);
       const peek = notch.dataset.island;
+      // The island grows for a moment and clips its icons until it has; a pointer lands
+      // after that, so the test waits for it too. Slow machines need the wait.
+      await Promise.all(notch.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
       const icons = notch.querySelectorAll('.vt-island-tab').length;
       const tabs = vitre.model.list().length;
       const target = [...notch.querySelectorAll('.vt-island-tab')].find(el => el.dataset.tab !== String(vitre.model.active()?.id) && el.title.includes('Gort'));
@@ -329,8 +332,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       const on = root.hasAttribute('data-vt-lens') && win.getComputedStyle(lens).display === 'block';
       const map = !!lens.querySelector('feImage')?.getAttribute('href');
       vitre.settings.set('appearance.lens', false);
-      await sleep(150);
-      const off = !root.hasAttribute('data-vt-lens');
+      const off = !!await until(() => !root.hasAttribute('data-vt-lens'), 2000);
       vitre.settings.reset('appearance.lens');
       await sleep(150);
       vitre.dock.hide();
