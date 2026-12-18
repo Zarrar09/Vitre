@@ -2,6 +2,7 @@
 
 import { createFirefoxHost } from './host.mjs';
 import { registerPointerActor } from './pointer.mjs';
+import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { mount } from '../../vitre.mjs';
 
 const win = globalThis;
@@ -89,6 +90,8 @@ function boot() {
     win.vitre = null;
   }, { once: true });
   doc.documentElement.setAttribute('vitre', 'true');
+  // Off the startup path: once per profile, then two pref reads per window.
+  win.requestIdleCallback(() => allowBuiltInAddonsInPrivate(win).catch(e => console.error('Vitre: built-in add-ons in private windows', e)));
 }
 
 if (doc.readyState === 'complete') boot();

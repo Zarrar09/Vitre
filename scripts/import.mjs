@@ -10,6 +10,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
+import { bundledAddons, fetchAddons } from './addons.mjs';
+// The pref that lists the built-in add-ons allowed in private windows.
+import { PRIVATE_ADDONS_PREF } from '../src/hosts/firefox/addons.mjs';
 
 const BEGIN = '# vitre-begin';
 const END = '# vitre-end';
@@ -61,8 +64,12 @@ function listFiles(dir, base = dir) {
   });
 }
 
-export function importInto(engine, { log = console.log } = {}) {
+export const DISTRIBUTION_BUILD = 'browser/app/distribution/moz.build';
+
+// addons: the built-in add-ons with their checked files, from bundledAddons() by default.
+export function importInto(engine, { log = console.log, addons } = {}) {
   if (!existsSync(join(engine, 'browser', 'base', 'jar.mn'))) throw new Error(`${engine} does not look like a Firefox source tree. Run npm run engine:fetch first.`);
+  addons ??= bundledAddons();
 
   // 1. UI modules into browser/base/content/vitre, listed in jar.mn.
   const dest = join(engine, 'browser', 'base', 'content', 'vitre');
@@ -87,7 +94,9 @@ export function importInto(engine, { log = console.log } = {}) {
 
   // 3. Default prefs appended to firefox.js.
   const prefsPath = join(engine, 'browser', 'app', 'profile', 'firefox.js');
-  const prefs = readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trimEnd();
+  const privateIds = addons.filter(a => a.privateBrowsing).map(a => a.id).join(',');
+  const prefs = readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trimEnd() +
+    `\n\n// Built-in add-ons that also run in private windows (engine/addons.json).\npref("${PRIVATE_ADDONS_PREF}", "${privateIds}");`;
   writeFileSync(prefsPath, replaceBlock(readFileSync(prefsPath, 'utf8'), prefs, { begin: '// vitre-begin', end: '// vitre-end' }));
   log('prefs: merged into browser/app/profile/firefox.js');
 
@@ -106,7 +115,18 @@ export function importInto(engine, { log = console.log } = {}) {
   cpSync(join(ENGINE, 'mozconfigs'), join(engine, 'vitre-mozconfigs'), { recursive: true });
   log('mozconfigs: vitre-mozconfigs/');
 
-  // 6. Patches, in name order. A nested git repo lets git apply work inside the ignored tree.
+  // 6. Built-in add-ons into distribution/extensions, which Firefox installs into each new
+  //    profile, and never again into one whose user removed them.
+  const extensions = join(engine, 'browser', 'app', 'distribution', 'extensions');
+  rmSync(extensions, { recursive: true, force: true });
+  mkdirSync(extensions, { recursive: true });
+  for (const addon of addons) copyFileSync(addon.file, join(extensions, `${addon.id}.xpi`));
+  const distribution = join(engine, DISTRIBUTION_BUILD);
+  const listed = addons.map(a => `    "extensions/${a.id}.xpi",\n`).join('');
+  writeFileSync(distribution, replaceBlock(readFileSync(distribution, 'utf8'), `FINAL_TARGET_FILES.distribution.extensions += [\n${listed}]`));
+  log(`add-ons: ${addons.map(a => `${a.name} ${a.version}`).join(', ') || 'none'} into browser/app/distribution/extensions`);
+
+  // 7. Patches, in name order. A nested git repo lets git apply work inside the ignored tree.
   const patches = existsSync(join(ENGINE, 'patches')) ? readdirSync(join(ENGINE, 'patches')).filter(f => f.endsWith('.patch')).sort() : [];
   if (patches.length) {
     if (!existsSync(join(engine, '.git'))) spawnSync('git', ['init', '-q'], { cwd: engine });
@@ -126,7 +146,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const i = process.argv.indexOf('--engine');
   const engine = i === -1 ? SRC : process.argv[i + 1];
   mkdirSync(engine, { recursive: true });
-  importInto(engine);
+  importInto(engine, { addons: await fetchAddons() });
   const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
   console.log(`\nNext: cd ${engine} && MOZCONFIG=vitre-mozconfigs/${os} ./mach build`);
 }
