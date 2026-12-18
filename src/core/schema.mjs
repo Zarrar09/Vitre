@@ -33,6 +33,7 @@ export const PAGES = [
   { id: 'about', label: 'About', icon: 'info', groups: [
     { keys: ['updates.check'] },
     { files: true },
+    { title: 'Built with', credits: true },
   ] },
 ];
 

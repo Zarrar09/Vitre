@@ -6,6 +6,7 @@ import { h, icon } from './dom.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
+import { CREDITS } from '../core/credits.mjs';
 
 // Vitre's own backgrounds, in glass.css as --vt-bg-<name>.
 const BACKGROUNDS = [['vitre', 'Vitre'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['tide', 'Tide']];
@@ -17,7 +18,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidd
 const capital = v => v[0].toUpperCase() + v.slice(1);
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #openUrl;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -26,13 +27,15 @@ export class SettingsPage {
 
   // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
   // open() }); without them the page falls back to a download link and a file input.
-  constructor({ settings, pages, hotkeys, motion, root, files = null }) {
+  // openUrl(url) opens a link in a new tab; without one, About shows no links.
+  constructor({ settings, pages, hotkeys, motion, root, files = null, openUrl = null }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
     this.#motion = motion;
     this.#root = root;
     this.#files = files;
+    this.#openUrl = openUrl;
     this.isOpen = false;
   }
 
@@ -77,6 +80,7 @@ export class SettingsPage {
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.files) rows = this.#fileRows();
+        else if (group.credits) rows = this.#creditRows();
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
         if (group.title) section.append(h('h4', { class: 'vt-st-grouphead', text: group.title }));
         section.append(h('div', { class: group.presets || group.background ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
@@ -125,6 +129,14 @@ export class SettingsPage {
       row('Reset all settings', 'Back to how Vitre came.', btn('Reset', () => this.#resetAll(), ' vt-st-danger')),
       this.status,
     ];
+  }
+
+  // What Vitre is built with, each with its licence and source.
+  #creditRows() {
+    return CREDITS.map(c => h('div', { class: 'vt-st-row', 'data-search': `${c.name} ${c.about} licence license source`.toLowerCase() },
+      h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: c.name }), h('div', { class: 'vt-st-help', text: c.about })),
+      this.#openUrl ? h('div', { class: 'vt-st-control' }, ...c.links.map(l =>
+        h('button', { class: 'vt-st-btn', type: 'button', text: l.label, title: l.url, onclick: () => { this.#openUrl(l.url); this.close(); } }))) : null));
   }
 
   #row(key, def) {
