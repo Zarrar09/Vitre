@@ -40,14 +40,14 @@ export function placeMark(svg, x, y, size, prefix = 'm') {
 export function scene(mark, { width, height, x, y, size, background }) {
   const bg = background === 'none' ? '' : background === 'white'
     ? '<rect width="100%" height="100%" fill="#ffffff"/>'
-    : `<defs><linearGradient id="scene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#scene)"/>`;
+    : `<defs><linearGradient id="scene" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfbfd"/><stop offset="1" stop-color="#d8d8dc"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#scene)"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${bg}${placeMark(mark, x, y, size)}</svg>`;
 }
 
 // The word Vitre for the about dialog, coloured by the page through context-fill.
 export function wordmark() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 99">
-  <text x="0" y="82" font-family="Segoe UI, system-ui, sans-serif" font-size="100" font-weight="600" letter-spacing="2" fill="context-fill">Vitre</text>
+  <text x="0" y="82" font-family="Segoe UI Variable Display, Segoe UI, system-ui, sans-serif" font-size="100" font-weight="600" letter-spacing="2" fill="context-fill">Vitre</text>
 </svg>
 `;
 }

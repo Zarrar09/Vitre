@@ -43,7 +43,7 @@ test('the mark nests in a scene without clashing ids', () => {
   const mark = readFileSync(join(ENGINE, 'branding', 'art', 'vitre.svg'), 'utf8');
   assert.ok(!svgInner(mark).includes('<svg'));
   const placed = placeMark(mark, 10, 20, 64, 'p');
-  assert.ok(placed.includes('id="p-bg"') && placed.includes('url(#p-bg)') && !placed.includes('url(#bg)'));
+  assert.ok(placed.includes('id="p-tile"') && placed.includes('url(#p-tile)') && !placed.includes('url(#tile)'));
   const s = scene(mark, { width: 150, height: 57, x: 99, y: 6, size: 45, background: 'white' });
   assert.ok(s.startsWith('<svg') && s.includes('width="150"') && s.includes('fill="#ffffff"'));
   assert.ok(wordmark().includes('>Vitre<'));
