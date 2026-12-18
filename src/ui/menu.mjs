@@ -32,7 +32,7 @@ export class Menu {
     const box = root.getBoundingClientRect();
     this.#returnFocus = returnFocus;
     this.#el.setAttribute('aria-label', label);
-    this.#el.replaceChildren(...items.map(it => it === 'separator'
+    this.#el.replaceChildren(...items.filter(Boolean).map(it => it === 'separator'
       ? h('div', { class: 'vt-menu-sep', role: 'separator' })
       : Object.assign(h('button', { class: 'vt-menu-item', role: 'menuitem', tabindex: '-1', disabled: it.disabled || null, text: it.label }), { _run: it.run })));
     this.#el.hidden = false;

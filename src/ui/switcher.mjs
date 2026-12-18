@@ -3,6 +3,7 @@
 // switches to the highlighted tab, Escape cancels. A quick tap shows nothing and flips
 // to the tab used before the current one.
 
+import { switchOrder } from '../core/notch-tabs.mjs';
 import { h, letterIcon } from './dom.mjs';
 
 // How long Ctrl must stay down before the overlay appears.
@@ -77,7 +78,7 @@ export class Switcher {
   // One press of the shortcut. The first press starts a cycle, later ones step it.
   press(back = false) {
     if (!this.#cycle) {
-      const ids = this.#model.mru().map(t => t.id);
+      const ids = switchOrder(this.#model.mru(), this.#model.list());
       if (ids.length < 2) return;
       this.#cycle = new TabCycle(ids);
       this.#win.addEventListener('keydown', this.onKey, true);
@@ -151,7 +152,7 @@ export class Switcher {
   }
 
   #sync() {
-    const ids = this.#model.mru().map(t => t.id);
+    const ids = switchOrder(this.#model.mru(), this.#model.list());
     if (ids.length < 2) { this.cancel(); return; }
     this.#cycle.update(ids);
     if (this.#shown) this.#render();

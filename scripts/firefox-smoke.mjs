@@ -289,6 +289,42 @@ user_pref("browser.dom.window.dump.enabled", true);
 
     // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
     // started from its card shows on the resting island and goes when it is reset.
+    // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
+    // Alt+1 opens the first, and Ctrl+Tab offers them after the last used tab.
+    await check('Notch tabs: pinned at the top, Alt+1, Ctrl+Tab and kept in the session', `
+      const gb = win.gBrowser;
+      const before = gb.selectedTab;
+      const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      const third = gb.addTab('about:mozilla', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await sleep(300);
+      const id = vitre.model.list().find(t => t.url === 'about:robots').id;
+      vitre.host.tabs.setNotch(id, true);
+      await sleep(100);
+      const kept = !!win.SessionStore.getCustomTabValue(other, 'vitre.notch');
+      const notch = vitre.dock.notch;
+      vitre.dock.hide();
+      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+      await sleep(150);
+      const top = notch.querySelector('.vt-island-tab')?.dataset.tab === id && notch.querySelector('.vt-island-tab').classList.contains('vt-island-pin');
+      notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+      gb.selectedTab = third;
+      await sleep(100);
+      doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true, bubbles: true, cancelable: true }));
+      await sleep(150);
+      const alt = gb.selectedTab === other;
+      gb.selectedTab = before;
+      await sleep(100);
+      const { switchOrder } = ChromeUtils.importESModule('chrome://browser/content/vitre/core/notch-tabs.mjs');
+      const order = switchOrder(vitre.model.mru(), vitre.model.list());
+      const ctrlTab = order.indexOf(id) === 2 || (order.indexOf(id) === 1);
+      vitre.host.tabs.setNotch(id, false);
+      await sleep(100);
+      const off = !win.SessionStore.getCustomTabValue(other, 'vitre.notch') && !(vitre.model.get(id)?.notch > 0);
+      gb.removeTab(other, { animate: false });
+      gb.removeTab(third, { animate: false });
+      return { kept, top, alt, ctrlTab, off };`,
+    v => [v.kept && v.top && v.alt && v.ctrlTab && v.off, `kept in the session ${v.kept}, at the top ${v.top}, Alt+1 ${v.alt}, early in Ctrl+Tab ${v.ctrlTab}, taken off ${v.off}`]);
+
     await check('Notch widgets: a timer card from the island, and the timer at rest', `
       const notch = vitre.dock.notch;
       const island = vitre.island;
@@ -316,7 +352,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
       await sleep(100);
       return { widgets, open, reachable, big, rest, time, after: notch.dataset.island };`,
-    v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^5m$/.test(v.time) && v.after === 'rest',
+    v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
       `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in

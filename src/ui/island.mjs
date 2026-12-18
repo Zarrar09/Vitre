@@ -10,7 +10,9 @@
 // a running timer redraws only when the number it shows changes.
 
 import { h, icon, letterIcon } from './dom.mjs';
-import { compactTime } from '../core/notch-tools.mjs';
+import { clockText, compactTime } from '../core/notch-tools.mjs';
+import { notchSections } from '../core/notch-tabs.mjs';
+import { Menu } from './menu.mjs';
 
 const MAX_PEEK = 12;
 const CELL = 36;          // one row of the hover column, gap included
@@ -20,27 +22,23 @@ const CARD_LEAVE_MS = 700;
 
 // What the island shows. Pure, so it is tested on its own.
 // activity: a running tool from NotchTools.activity(), or null.
-export function islandState({ tabs, download = null, mode = 'all', hovered = false, activity = null, widgets = [], maxTabs = MAX_PEEK }) {
+// played: ids of tabs that played sound and still have the page that did, oldest first, so
+// a paused tab keeps its place in the playing section and can be played again (issue #115).
+export function islandState({ tabs, download = null, mode = 'all', hovered = false, activity = null, widgets = [], maxTabs = MAX_PEEK, played = [] }) {
   if (mode === 'line') return { kind: 'rest' };
   const active = tabs.find(t => t.active) ?? null;
-  const playing = (active?.audible ? active : tabs.find(t => t.audible)) ?? null;
-  if (hovered && mode === 'all') return { kind: 'peek', playing, tabs: peekTabs(tabs, active, maxTabs), activeId: active?.id ?? null, widgets };
+  // A muted tab is as good as paused: the island shows only what can be heard.
+  const audible = tabs.filter(t => t.audible && !t.muted);
+  const playing = (audible.includes(active) ? active : audible[audible.length - 1]) ?? null;
+  if (hovered && mode === 'all') return { kind: 'peek', ...notchSections(tabs, { active, max: maxTabs, played }), activeId: active?.id ?? null, widgets };
   if (download?.active > 0) return { kind: 'download', progress: download.progress };
   if (download?.done) return { kind: 'done' };
   if (activity?.kind === 'alarm') return { kind: 'alarm' };
   if (activity?.kind === 'timer') return { kind: 'timer', remaining: activity.remaining, length: activity.length };
   if (activity?.kind === 'stopwatch') return { kind: 'stopwatch', elapsed: activity.elapsed };
-  if (playing) return { kind: 'playing', playing };
+  if (playing) return { kind: 'playing', playing, count: audible.length };
   if (active?.loading) return { kind: 'loading' };
   return { kind: 'rest' };
-}
-
-// Pinned tabs first, then the rest in order, at most max, always with the current one.
-function peekTabs(tabs, active, max = MAX_PEEK) {
-  const ordered = [...tabs.filter(t => t.pinned), ...tabs.filter(t => !t.pinned)];
-  const shown = ordered.slice(0, Math.max(1, max));
-  if (active && !shown.includes(active)) shown[shown.length - 1] = active;
-  return shown;
 }
 
 export class NotchIsland {
@@ -52,7 +50,8 @@ export class NotchIsland {
   #tick = 0;
   #key = '';
   #unsubs = [];
-  #card = null;          // { name, view } while a widget's card is open
+  #card = null;          // { name, view, tab } while a widget's or a tab's card is open
+  #played = new Map();   // tab id -> the page that played, oldest first
   #cardLeave = 0;
   #outside = null;
 
@@ -67,7 +66,7 @@ export class NotchIsland {
     this.#motion = motion;
     this.cardEl = h('div', { class: 'vt-island-card', role: 'dialog', hidden: true });
     notch.after(this.cardEl);
-    this.#unsubs.push(model.on('change', () => this.render()));
+    this.#unsubs.push(model.on('change', () => { this.render(); this.#card?.view.update(); }));
     this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
     if (downloads) this.#unsubs.push(downloads.on('change', d => { this.#download = d; this.render(); }));
     if (tools) this.#unsubs.push(tools.on(() => { this.render(); this.#card?.view.update(); }));
@@ -86,6 +85,8 @@ export class NotchIsland {
     };
     notch.addEventListener('pointerenter', enter);
     notch.addEventListener('pointerleave', leave);
+    // Right-click a tab's icon to pin it to the notch or take it off, or to close it.
+    notch.addEventListener('contextmenu', e => this.#tabMenu(e));
     // The tick and the end of the fill go when their animations end.
     notch.addEventListener('animationend', e => {
       if (e.animationName === 'vt-island-done') { this.#download = null; this.render(); }
@@ -125,18 +126,33 @@ export class NotchIsland {
     const act = item.dataset.act;
     if (act === 'tab') this.#tabs.activate(item.dataset.tab);
     else if (act === 'pause') this.#tabs.pauseMedia?.(item.dataset.tab);
+    else if (act === 'media') this.openCard('media', item.getBoundingClientRect(), { tab: item.dataset.tab });
     else if (act === 'new') this.#actions.newTab();
     else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
     else return false;
     return true;
   }
 
+  #tabMenu(e) {
+    const item = e.target.closest?.('[data-tab]');
+    const tab = item && this.#model.get(item.dataset.tab);
+    if (!tab) return;
+    e.preventDefault();
+    this.menu ??= new Menu(this.#notch.parentElement);
+    this.menu.open([
+      this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
+      { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
+    ], e.clientX, e.clientY, { label: `Actions for ${tab.title || tab.url}` });
+  }
+
   // Opens a widget's card beside the icon it was opened from, grown out of that icon.
-  openCard(name, from = this.#notch.getBoundingClientRect()) {
-    if (!this.#tools?.widgets.includes(name)) return;
+  // tab: for media, the tab whose controls to show; any playing tab has them, so the media
+  // widget need not be on for that.
+  openCard(name, from = this.#notch.getBoundingClientRect(), { tab = null } = {}) {
+    if (!this.#tools || !(this.#tools.widgets.includes(name) || (name === 'media' && tab))) return;
     this.#card?.view.dispose?.();
-    const view = this.#tools.card(name);
-    this.#card = { name, view };
+    const view = this.#tools.card(name, { tab, close: () => this.closeCard() });
+    this.#card = { name, view, tab };
     this.cardEl.dataset.widget = name;
     this.cardEl.setAttribute('aria-label', this.#tools.label(name));
     this.cardEl.replaceChildren(view.el);
@@ -182,9 +198,11 @@ export class NotchIsland {
     const tools = this.#tools;
     const now = tools?.now() ?? Date.now();
     const activity = tools?.activity(now) ?? null;
+    const tabs = this.#model.list();
     const s = islandState({
-      tabs: this.#model.list(), download: this.#download, mode: this.#settings.get('sidebar.notch'),
+      tabs, download: this.#download, mode: this.#settings.get('sidebar.notch'),
       hovered: this.#hovered && !this.#card, activity, widgets: tools?.widgets ?? [], maxTabs: this.#maxTabs(tools?.widgets.length ?? 0),
+      played: this.#trackPlayed(tabs),
     });
     // A running tool redraws when what it shows changes, and only then.
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
@@ -204,6 +222,15 @@ export class NotchIsland {
     }
     n.replaceChildren(...this.#content(s));
     if (was !== n.dataset.island && n.dataset.island !== 'card') this.#morph(n, from, 'snappy');
+  }
+
+  // Tabs stay in the playing section from their first sound until their page changes or they
+  // close, so pausing one does not take it away from its controls.
+  #trackPlayed(tabs) {
+    const byId = new Map(tabs.map(t => [t.id, t]));
+    for (const [id, url] of this.#played) if (byId.get(id)?.url !== url) this.#played.delete(id);
+    for (const t of tabs) if (t.audible && !this.#played.has(t.id)) this.#played.set(t.id, t.url);
+    return [...this.#played.keys()];
   }
 
   // Grows an element from the box it had to the one CSS now gives it, with a spring, so the
@@ -239,10 +266,13 @@ export class NotchIsland {
 
   #keyOf(s) {
     switch (s.kind) {
-      case 'peek': return `peek|${s.activeId}|${s.playing?.id ?? ''}|${s.playing?.icon ?? ''}|${s.tabs.map(t => `${t.id}:${t.icon}`).join(',')}|${s.widgets.join(',')}`;
-      case 'playing': return `playing|${s.playing.id}|${s.playing.icon}`;
+      case 'peek': {
+        const list = ts => ts.map(t => `${t.id}:${t.icon}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
+        return `peek|${s.activeId}|${list(s.pinned)}|${list(s.tabs)}|${list(s.playing)}|${s.widgets.join(',')}`;
+      }
+      case 'playing': return `playing|${s.playing.id}|${s.playing.icon}|${s.count}`;
       case 'download': return `download|${s.progress === null ? '' : Math.floor(s.progress * 100)}`;
-      case 'timer': { const c = compactTime(s.remaining, { ceil: true }); return `timer|${c.value}${c.unit}`; }
+      case 'timer': return `timer|${islandClock(s.remaining)}`;
       case 'stopwatch': { const c = compactTime(s.elapsed); return `stopwatch|${c.value}${c.unit}`; }
       default: return s.kind;
     }
@@ -251,26 +281,41 @@ export class NotchIsland {
   #content(s) {
     switch (s.kind) {
       case 'loading': return [h('span', { class: 'vt-island-fill' })];
-      case 'playing': return [this.#tile(s.playing), meter()];
+      case 'playing': return [this.#tile(s.playing), meter(), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null].filter(Boolean);
       case 'download': return ring(s.progress);
       case 'done': return [h('span', { class: 'vt-island-tick' }, icon('check'))];
       case 'alarm': return [h('span', { class: 'vt-island-alarm' }, icon('hourglass'))];
-      case 'timer': {
-        const c = compactTime(s.remaining, { ceil: true });
-        return [...ring(s.length ? s.remaining / s.length : 0, false), h('span', { class: 'vt-island-time' }, h('b', { text: c.value }), h('i', { text: c.unit }))];
-      }
+      case 'timer':
+        // The time left, as a clock reads it (4:32), like the island on a phone.
+        return [...ring(s.length ? s.remaining / s.length : 0, false), h('span', { class: 'vt-island-time vt-island-clock' }, h('b', { text: islandClock(s.remaining) }))];
       case 'stopwatch': {
         const c = compactTime(s.elapsed);
         return [h('span', { class: 'vt-island-watch' }, icon('timer')), h('span', { class: 'vt-island-time' }, h('b', { text: c.value }), h('i', { text: c.unit }))];
       }
       case 'peek': {
+        // Sections (issue #115): tabs pinned to the notch, the other tabs and +, then what
+        // plays, then the widgets. A playing tab opens its controls; any other goes to it.
         const items = [];
-        if (s.playing) items.push(h('span', { class: 'vt-island-now', 'data-act': 'pause', 'data-tab': s.playing.id, title: `Pause ${s.playing.title || 'the sound'}` }, this.#tile(s.playing), meter()));
-        for (const t of s.tabs) {
-          items.push(h('span', { class: t.id === s.activeId ? 'vt-island-tab vt-on' : 'vt-island-tab', 'data-act': 'tab', 'data-tab': t.id, title: t.title || t.url },
-            h('img', { src: t.icon || letterIcon(t), alt: '', draggable: 'false' })));
-        }
+        const rule = () => h('span', { class: 'vt-island-rule', 'aria-hidden': 'true' });
+        const tabItem = (t, cls) => {
+          const sound = t.audible || s.playing.includes(t);
+          return h('span', {
+            class: `${cls}${t.id === s.activeId ? ' vt-on' : ''}`, 'data-act': sound ? 'media' : 'tab', 'data-tab': t.id,
+            title: sound ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url,
+          }, h('img', { src: t.icon || letterIcon(t), alt: '', draggable: 'false' }), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null);
+        };
+        for (const t of s.pinned) items.push(tabItem(t, 'vt-island-tab vt-island-pin'));
+        if (s.pinned.length) items.push(rule());
+        for (const t of s.tabs) items.push(tabItem(t, 'vt-island-tab'));
         items.push(h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
+        if (s.playing.length) {
+          items.push(rule());
+          for (const t of s.playing) {
+            const on = t.audible && !t.muted;
+            items.push(h('span', { class: on ? 'vt-island-now' : 'vt-island-now vt-paused', 'data-act': 'media', 'data-tab': t.id, title: `${t.title || 'A tab'}: play, pause, skip` },
+              this.#tile(t), on ? meter() : h('span', { class: 'vt-island-paused' }, icon('pause'))));
+          }
+        }
         if (s.widgets.length && this.#tools) {
           items.push(h('span', { class: 'vt-island-rule', 'aria-hidden': 'true' }));
           for (const w of s.widgets) items.push(h('span', { class: 'vt-island-widget', 'data-act': 'widget', 'data-widget': w, title: this.#tools.label(w) }, icon(this.#tools.iconFor(w))));
@@ -294,10 +339,18 @@ export class NotchIsland {
     clearTimeout(this.#tick);
     clearTimeout(this.#cardLeave);
     this.closeCard();
+    this.menu?.dispose?.();
     this.cardEl.remove();
     delete this.#notch.dataset.island;
     this.#notch.replaceChildren();
   }
+}
+
+// The time left on the resting island: m:ss, or h:mm past an hour.
+export function islandClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  if (total >= 3600) { const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60); return `${h}:${String(m).padStart(2, '0')}h`; }
+  return clockText(ms, { ceil: true });
 }
 
 function meter() {

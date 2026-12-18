@@ -16,7 +16,13 @@ const TAB_EVENTS = {
   TabAttrModified: 'update',
   TabBrowserDiscarded: 'update',
   TabBrowserInserted: 'update',
+  // A restored tab gets its saved values, its notch pin among them, just before this.
+  SSTabRestoring: 'update',
 };
+
+// Where a tab's notch pin is kept: a SessionStore value saves it with the session, so it
+// comes back after a restart (issue #115).
+const NOTCH_KEY = 'vitre.notch';
 
 export class FirefoxTabs {
   #win; #gBrowser;
@@ -81,10 +87,26 @@ export class FirefoxTabs {
       // TabAttrModified both times, so the model sees the load end.
       loading: tab.hasAttribute('busy') && !tab.hasAttribute('pending'),
       audible: !!tab.soundPlaying,
+      muted: !!tab.muted,
       sharing: tab.hasAttribute('sharing'),
       hasFormInput: this.#hasFormInput(tab, browser),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
+      notch: this.#notch(tab),
     };
+  }
+
+  #notch(tab) {
+    try { return Number(this.#win.SessionStore?.getCustomTabValue(tab, NOTCH_KEY)) || 0; } catch { return 0; }
+  }
+
+  // Pins a tab to the notch, or takes it off.
+  setNotch(id, on) {
+    const tab = this.#tab(id);
+    const store = this.#win.SessionStore;
+    if (!tab || !store || (this.#notch(tab) > 0) === on) return;
+    if (on) store.setCustomTabValue(tab, NOTCH_KEY, String(Date.now()));
+    else store.deleteCustomTabValue(tab, NOTCH_KEY);
+    this.#emit('update', tab);
   }
 
   // A tab opened in the background and never selected reports lastAccessed 0, which would
@@ -150,7 +172,15 @@ export class FirefoxTabs {
   // Play, pause, previous or next for the tab's media, through the controller the media
   // keys use (issue #105).
   mediaAction(id, action) {
-    const c = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+    const tab = this.#tab(id);
+    const c = tab?.linkedBrowser?.browsingContext?.mediaController;
+    // Sound the media keys cannot reach, such as a game's Web Audio, is muted instead of
+    // paused, and playing again unmutes it (issue #115).
+    if (tab && action === 'play' && tab.muted) tab.toggleMuteAudio?.();
+    if (tab && action === 'pause' && !c?.isActive) {
+      if (!tab.muted) tab.toggleMuteAudio?.();
+      return;
+    }
     if (!c) return;
     const run = { play: () => c.play(), pause: () => c.pause(), previous: () => c.prevTrack(), next: () => c.nextTrack() }[action];
     try { run?.(); } catch { /* the page stopped controlling its media */ }
@@ -158,10 +188,16 @@ export class FirefoxTabs {
 
   // What the page says is playing (its Media Session), or null. The artwork is left out:
   // drawing a page's remote image in the browser's own interface would load it from there.
+  // playing is the controller's own state, which changes the moment the media pauses, where
+  // Firefox keeps the tab's sound mark for a few seconds more; null when nothing is controlled.
   mediaInfo(id) {
     try {
-      const m = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController?.getMetadata();
-      return m ? { title: m.title ?? '', artist: m.artist ?? '' } : null;
+      const c = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+      if (!c) return null;
+      const playing = c.isActive ? c.isPlaying : null;
+      let m = null;
+      try { m = c.getMetadata(); } catch { /* no metadata while nothing is controlled */ }
+      return { title: m?.title ?? '', artist: m?.artist ?? '', playing };
     } catch { return null; }
   }
 

@@ -91,20 +91,24 @@ export class Hotkeys {
   // hold: the combo is held by its modifiers, like Ctrl+Tab. Key repeats and the same combo with
   // Shift added also run onDown, and onRelease waits for Ctrl, Alt or Meta to be released.
   // when(): the binding only applies while it returns true, so the key falls through otherwise.
-  register(action, settingKey, { onDown, onRelease, hold = false, when = null } = {}) {
-    this.#bindings.set(action, { settingKey, onDown, onRelease, hold, when });
+  // settingKey names the setting that holds the combo. With none, combo is a fixed one, for
+  // keys such as Alt+1 to Alt+5 that come as a set rather than one at a time.
+  register(action, settingKey, { onDown, onRelease, hold = false, when = null, combo = '' } = {}) {
+    this.#bindings.set(action, { settingKey, combo, onDown, onRelease, hold, when });
   }
+
+  #text(b) { return b.settingKey ? this.#settings.get(b.settingKey) : b.combo; }
 
   comboFor(action) {
     const b = this.#bindings.get(action);
-    return b ? this.#settings.get(b.settingKey) : '';
+    return b ? this.#text(b) : '';
   }
 
   // Actions that share a combo. Returns [[combo, [actions...]], ...].
   conflicts() {
     const by = new Map();
     for (const [action, b] of this.#bindings) {
-      const n = normalize(this.#settings.get(b.settingKey), this.#platform);
+      const n = normalize(this.#text(b), this.#platform);
       if (!n) continue;
       by.set(n, [...(by.get(n) ?? []), action]);
     }
@@ -115,7 +119,7 @@ export class Hotkeys {
   conflictFor(combo, except) {
     const n = normalize(combo, this.#platform);
     for (const [action, b] of this.#bindings) {
-      if (action !== except && n && normalize(this.#settings.get(b.settingKey), this.#platform) === n) return action;
+      if (action !== except && n && normalize(this.#text(b), this.#platform) === n) return action;
     }
     return null;
   }
@@ -130,7 +134,7 @@ export class Hotkeys {
     if (e.repeat && this.#held && !this.#bindings.get(this.#held.action)?.hold) { e.preventDefault(); return true; }
     for (const [action, b] of this.#bindings) {
       if (b.when && !b.when()) continue;
-      const combo = parseCombo(this.#settings.get(b.settingKey), this.#platform);
+      const combo = parseCombo(this.#text(b), this.#platform);
       const hit = matches(e, combo) || (b.hold && combo && !combo.shift && e.shiftKey && matches(e, { ...combo, shift: true }));
       if (!hit) continue;
       e.preventDefault();

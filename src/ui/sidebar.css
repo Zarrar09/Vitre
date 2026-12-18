@@ -214,6 +214,23 @@
 .vt-island-now:hover { background: #2c2c2e; }
 .vt-island-tab, .vt-island-new { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; }
 .vt-island-tab > img { width: 16px; height: 16px; }
+/* Sections (issue #115). Notch tabs sit on a darker tile, so they read as kept. A tab that
+   plays carries a small pulsing dot; one in the playing section shows its meter, or a pause
+   mark once paused, and opens its controls. */
+.vt-island-tab { position: relative; }
+.vt-island-tab.vt-island-pin { background: #1c1c1e; }
+.vt-island-sound {
+  position: absolute; right: 3px; bottom: 3px; width: 6px; height: 6px; border-radius: 50%;
+  background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white); box-shadow: 0 0 0 1.5px #000;
+  animation: vt-island-pulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes vt-island-pulse { from { transform: scale(0.7); opacity: 0.7; } }
+.vt-island-now.vt-paused { opacity: 0.72; }
+.vt-island-now.vt-paused:hover { opacity: 1; }
+.vt-island-paused { display: grid; place-items: center; height: 14px; color: rgb(255 255 255 / 0.7); }
+.vt-island-paused > .vt-svg { width: 12px; height: 12px; }
+.vt-notch[data-island="playing"]:has(.vt-island-count) { height: 108px; }
+.vt-island-count { font-size: 9px; font-weight: 600; color: rgb(255 255 255 / 0.7); font-variant-numeric: tabular-nums; }
 .vt-island-tab.vt-on, .vt-island-tab:hover, .vt-island-new:hover { background: #2c2c2e; }
 /* The notch is black in every theme, so its accent is lifted toward white to stay bright. */
 .vt-island-tab.vt-on { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white); }
@@ -236,6 +253,9 @@
 .vt-island-time { display: flex; align-items: baseline; gap: 1px; font-variant-numeric: tabular-nums; line-height: 1; }
 .vt-island-time > b { font-size: 11px; font-weight: 600; }
 .vt-island-time > i { font-size: 8px; font-style: normal; color: rgb(255 255 255 / 0.6); }
+/* The countdown reads as a clock (4:32), so the timer's island is a little wider. */
+.vt-notch[data-island="timer"] { width: 38px; border-radius: 19px; }
+.vt-island-clock > b { font-size: 10.5px; letter-spacing: -0.02em; }
 .vt-island-watch { display: grid; place-items: center; }
 .vt-island-watch > .vt-svg { width: 18px; height: 18px; }
 .vt-notch[data-island="alarm"] { width: 32px; height: 56px; border-radius: 16px; animation: vt-island-alarm 1.2s ease-in-out 6; }
@@ -298,6 +318,8 @@
 .vt-tool-title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-tool-track-text > .vt-tool-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-tool-transport { justify-content: center; gap: 14px; }
+.vt-tool-tabrow { justify-content: space-between; margin-top: 2px; }
+.vitre .vt-tool-btn.vt-tool-danger { color: #ff7a70; }
 .vitre .vt-tool-round {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
   background: transparent; color: #fff; cursor: pointer; transition: background-color 120ms var(--vt-ease), scale 120ms var(--vt-ease);

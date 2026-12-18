@@ -66,7 +66,12 @@ export class NotchTools {
   // Milliseconds until anything shown for this activity or card changes, or 0 for never.
   next(activity, card, now = this.#now()) {
     const waits = [];
-    if (activity?.kind === 'timer') waits.push(nextTick(activity.remaining, { ceil: true }));
+    if (activity?.kind === 'timer') {
+      // The island shows m:ss, so it redraws as the second it shows changes, and past an
+      // hour, h:mm, as the minute does.
+      const r = activity.remaining;
+      waits.push(r > 3600000 ? r - Math.floor((r - 1) / 60000) * 60000 : r - (Math.ceil(r / 1000) - 1) * 1000);
+    }
     if (activity?.kind === 'stopwatch') waits.push(nextTick(activity.elapsed));
     if (activity?.kind === 'alarm') waits.push(Math.max(250, this.timer.end + ALARM_SHOWS_MS - now));
     if (card === 'timer') {
@@ -110,12 +115,13 @@ export class NotchTools {
   mediaTab() { return this.#media ? this.#model.list().find(t => t.id === this.#media) ?? null : null; }
 
   // The card for a tool: { el, update(now) }. update redraws only what moves.
-  card(name) {
+  // tab: for media, the tab to control (issue #115); close(): closes the card.
+  card(name, { tab = null, close = () => {} } = {}) {
     switch (name) {
       case 'timer': return this.#timerCard();
       case 'stopwatch': return this.#stopwatchCard();
       case 'clock': return this.#clockCard();
-      case 'media': return this.#mediaCard();
+      case 'media': return this.#mediaCard(tab ?? this.#media, close);
       case 'note': return this.#noteCard();
       default: return { el: h('div'), update() {} };
     }
@@ -199,22 +205,53 @@ export class NotchTools {
     return { el, update };
   }
 
-  #mediaCard() {
-    const tab = this.mediaTab();
+  // Controls for what a tab plays: go to it, previous, play or pause, next, and pin it to
+  // the notch or close it (issue #115). Kept in step with the tab by update().
+  #mediaCard(id, close) {
     const head = h('div', { class: 'vt-tool-head' }, icon('play'), h('span', { text: 'Media' }));
-    if (!tab) return { el: h('div', { class: 'vt-tool vt-tool-media' }, head, h('div', { class: 'vt-tool-sub vt-tool-empty', text: 'Nothing is playing.' })), update() {} };
-    const info = this.#tabs.mediaInfo?.(tab.id) ?? null;
-    const button = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: e => { e.stopPropagation(); fn(); } }, icon(name));
-    const act = action => this.#tabs.mediaAction?.(tab.id, action);
+    const first = id ? this.#model.get(id) : null;
+    if (!first) return { el: h('div', { class: 'vt-tool vt-tool-media' }, head, h('div', { class: 'vt-tool-sub vt-tool-empty', text: 'Nothing is playing.' })), update() {} };
+    const tabs = this.#tabs;
+    const stop = fn => e => { e.stopPropagation(); fn(); };
+    const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: stop(fn) }, icon(name));
+    const act = action => tabs.mediaAction?.(id, action);
+    const art = h('img', { class: 'vt-tool-art', alt: '', draggable: 'false' });
+    const title = h('span', { class: 'vt-tool-title' });
+    const sub = h('span', { class: 'vt-tool-sub' });
+    // Paused, or muted where the page's sound could not be paused. The page's media state
+    // knows first; the tab's sound mark lags a few seconds behind it.
+    const paused = (t, info = tabs.mediaInfo?.(id)) => !!t?.muted || (typeof info?.playing === 'boolean' ? !info.playing : !t?.audible);
+    let soon = 0;
+    const press = action => { act(action); clearTimeout(soon); soon = setTimeout(() => update(), 180); };
+    const toggle = round('pause', 'Pause', () => press(paused(this.#model.get(id)) ? 'play' : 'pause'));
+    const pin = h('button', { type: 'button', class: 'vt-tool-btn', 'data-tool': 'notch', onclick: stop(() => { const t = this.#model.get(id); if (t) tabs.setNotch?.(id, !(t.notch > 0)); }) });
     const el = h('div', { class: 'vt-tool vt-tool-media' }, head,
-      h('button', { type: 'button', class: 'vt-tool-track', 'data-tool': 'go', title: 'Go to the tab', onclick: e => { e.stopPropagation(); this.#tabs.activate(tab.id); } },
-        h('img', { class: 'vt-tool-art', src: tab.icon || letterIcon(tab), alt: '', draggable: 'false' }),
-        h('span', { class: 'vt-tool-track-text' }, h('span', { class: 'vt-tool-title', text: info?.title || tab.title || 'A tab' }), h('span', { class: 'vt-tool-sub', text: info?.artist || siteOf(tab.url) }))),
-      h('div', { class: 'vt-tool-row vt-tool-transport' },
-        button('previous', 'Previous', () => act('previous')),
-        button(tab.audible ? 'pause' : 'play', tab.audible ? 'Pause' : 'Play', () => act(tab.audible ? 'pause' : 'play')),
-        button('next', 'Next', () => act('next'))));
-    return { el, update() {} };
+      h('button', { type: 'button', class: 'vt-tool-track', 'data-tool': 'go', title: 'Go to the tab', onclick: stop(() => { tabs.activate(id); close(); }) },
+        art, h('span', { class: 'vt-tool-track-text' }, title, sub)),
+      h('div', { class: 'vt-tool-row vt-tool-transport' }, round('previous', 'Previous', () => press('previous')), toggle, round('next', 'Next', () => press('next'))),
+      h('div', { class: 'vt-tool-row vt-tool-tabrow' },
+        tabs.setNotch ? pin : null,
+        h('button', { type: 'button', class: 'vt-tool-btn vt-tool-danger', 'data-tool': 'close', onclick: stop(() => { tabs.close(id); close(); }) }, h('span', { text: 'Close tab' }))));
+    let shown = '';
+    const update = () => {
+      const tab = this.#model.get(id);
+      if (!tab) { close(); return; }
+      const info = tabs.mediaInfo?.(id) ?? null;
+      const stopped = paused(tab, info);
+      const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist].join('|');
+      if (key === shown) return;
+      shown = key;
+      art.src = tab.icon || letterIcon(tab);
+      title.textContent = info?.title || tab.title || 'A tab';
+      sub.textContent = info?.artist || siteOf(tab.url);
+      toggle.replaceChildren(icon(stopped ? 'play' : 'pause'));
+      toggle.dataset.tool = stopped ? 'play' : 'pause';
+      toggle.title = stopped ? 'Play' : 'Pause';
+      toggle.setAttribute('aria-label', toggle.title);
+      pin.replaceChildren(h('span', { text: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch' }));
+    };
+    update();
+    return { el, update, dispose: () => clearTimeout(soon) };
   }
 
   #noteCard() {

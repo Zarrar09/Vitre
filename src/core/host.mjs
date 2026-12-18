@@ -47,7 +47,10 @@
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
 //   pauseMedia(id)                          optional: pauses what the tab is playing
 //   mediaAction(id, 'play' | 'pause' | 'previous' | 'next')   optional
-//   mediaInfo(id): { title, artist } | null  optional: what the page says is playing
+//   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
+//                                           playing, and whether it is (null when unknown)
+//   setNotch(id, on)                        optional: pins the tab to the notch or takes it
+//                                           off; kept through a restart (issue #115)
 //
 // DownloadHost (optional, host.downloads)
 //   on('change', fn): unsubscribe           fn({ active, progress, done }): downloads running,
@@ -56,8 +59,9 @@
 //                                           finishes well
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, sharing, hasFormInput, lastAccessed }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch }
 //   loading is true while the tab's page is still loading.
+//   notch is when the tab was pinned to the notch, 0 when it is not.
 //
 // BookmarkHost
 //   roots: { toolbar, menu, other }         folder ids of the built in roots
@@ -150,8 +154,8 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, loading: false, audible: false, sharing: false, hasFormInput: false,
-      lastAccessed: this.#now(),
+      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: false, hasFormInput: false,
+      lastAccessed: this.#now(), notch: 0,
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);
     let at = index ?? this.#tabs.length;
@@ -222,6 +226,12 @@ export class MockTabs {
     (this.mediaLog ??= []).push([id, action]);
   }
   mediaInfo(id) { return this.media?.[id] ?? null; }
+
+  setNotch(id, on) {
+    const tab = this.#tabs.find(t => t.id === id);
+    if (!tab || (tab.notch > 0) === on) return;
+    this.patch(id, { notch: on ? this.#now() : 0 });
+  }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.
   patch(id, fields) {
