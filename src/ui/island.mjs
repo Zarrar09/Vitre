@@ -19,6 +19,7 @@ const CELL = 36;          // one row of the hover column, gap included
 const ENTER_MS = 60;
 const LEAVE_MS = 320;
 const CARD_LEAVE_MS = 700;
+const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 
 // What the island shows. Pure, so it is tested on its own.
 // activity: a running tool from NotchTools.activity(), or null.
@@ -50,7 +51,9 @@ export class NotchIsland {
   #tick = 0;
   #key = '';
   #unsubs = [];
-  #card = null;          // { name, view, tab } while a widget's or a tab's card is open
+  #card = null;          // { name, view, tab, hover } while a widget's or a tab's card is open
+  #dwell = 0;            // the wait before a playing tab under the pointer opens its controls
+  #dwellTab = null;
   #played = new Map();   // tab id -> the page that played, oldest first
   #cardLeave = 0;
   #outside = null;
@@ -79,12 +82,17 @@ export class NotchIsland {
       this.#enterTimer = setTimeout(() => { this.#hovered = true; this.render(); }, ENTER_MS);
     };
     const leave = () => {
+      this.#stopDwell();
+      // A card the pointer opened goes with it, unless the pointer went into the card.
+      if (this.#card?.hover) this.#cardLeaveSoon();
       clearTimeout(this.#enterTimer);
       clearTimeout(this.#leaveTimer);
       this.#leaveTimer = setTimeout(() => { this.#hovered = false; this.render(); }, LEAVE_MS);
     };
     notch.addEventListener('pointerenter', enter);
     notch.addEventListener('pointerleave', leave);
+    // Resting on a playing tab opens its controls, as clicking it does (issue #115).
+    notch.addEventListener('pointerover', e => this.#dwellOn(e.target.closest?.('[data-act="media"]')));
     // Right-click a tab's icon to pin it to the notch or take it off, or to close it.
     notch.addEventListener('contextmenu', e => this.#tabMenu(e));
     // The wheel over a playing tab sets its volume (issue #115).
@@ -96,6 +104,8 @@ export class NotchIsland {
     });
     // The card stays while the pointer or focus is in it, and folds a moment after both left.
     this.cardEl.addEventListener('pointerenter', () => clearTimeout(this.#cardLeave));
+    // Using a card the pointer opened keeps it, like one opened with a click.
+    this.cardEl.addEventListener('pointerdown', () => { if (this.#card) this.#card.hover = false; });
     this.cardEl.addEventListener('pointerleave', () => this.#cardLeaveSoon());
     this.cardEl.addEventListener('focusout', e => { if (!this.cardEl.contains(e.relatedTarget)) this.#cardLeaveSoon(); });
     this.cardEl.addEventListener('keydown', e => {
@@ -128,7 +138,12 @@ export class NotchIsland {
     const act = item.dataset.act;
     if (act === 'tab') this.#tabs.activate(item.dataset.tab);
     else if (act === 'pause') this.#tabs.pauseMedia?.(item.dataset.tab);
-    else if (act === 'media') this.openCard('media', item.getBoundingClientRect(), { tab: item.dataset.tab });
+    else if (act === 'media') {
+      this.#stopDwell();
+      // A click on the tab whose card the pointer opened keeps that card.
+      if (this.#card?.name === 'media' && this.#card.tab === item.dataset.tab) this.#card.hover = false;
+      else this.openCard('media', item.getBoundingClientRect(), { tab: item.dataset.tab });
+    }
     else if (act === 'new') this.#actions.newTab();
     else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
     else return false;
@@ -164,11 +179,12 @@ export class NotchIsland {
   // Opens a widget's card beside the icon it was opened from, grown out of that icon.
   // tab: for media, the tab whose controls to show; any playing tab has them, so the media
   // widget need not be on for that.
-  openCard(name, from = this.#notch.getBoundingClientRect(), { tab = null } = {}) {
+  // hover: opened by resting the pointer, so it folds when the pointer leaves.
+  openCard(name, from = this.#notch.getBoundingClientRect(), { tab = null, hover = false } = {}) {
     if (!this.#tools || !(this.#tools.widgets.includes(name) || (name === 'media' && tab))) return;
     this.#card?.view.dispose?.();
     const view = this.#tools.card(name, { tab, close: () => this.closeCard() });
-    this.#card = { name, view, tab };
+    this.#card = { name, view, tab, hover };
     this.cardEl.dataset.widget = name;
     this.cardEl.setAttribute('aria-label', this.#tools.label(name));
     this.cardEl.replaceChildren(view.el);
@@ -199,6 +215,25 @@ export class NotchIsland {
     this.cardEl.replaceChildren();
     delete this.cardEl.dataset.widget;
     this.render();
+  }
+
+  #dwellOn(item) {
+    const tab = item?.dataset.tab ?? null;
+    if (tab === this.#dwellTab) return;
+    this.#stopDwell();
+    if (!tab || (this.#card?.name === 'media' && this.#card.tab === tab)) return;
+    this.#dwellTab = tab;
+    this.#dwell = setTimeout(() => {
+      this.#dwellTab = null;
+      // The column may have redrawn meanwhile: find the tab's icon again.
+      const now = [...this.#notch.querySelectorAll('[data-act="media"]')].find(el => el.dataset.tab === tab);
+      if (now?.matches(':hover')) this.openCard('media', now.getBoundingClientRect(), { tab, hover: true });
+    }, DWELL_MS);
+  }
+
+  #stopDwell() {
+    clearTimeout(this.#dwell);
+    this.#dwellTab = null;
   }
 
   #cardLeaveSoon() {
@@ -354,6 +389,7 @@ export class NotchIsland {
     clearTimeout(this.#leaveTimer);
     clearTimeout(this.#tick);
     clearTimeout(this.#cardLeave);
+    clearTimeout(this.#dwell);
     this.closeCard();
     this.menu?.dispose?.();
     this.cardEl.remove();
