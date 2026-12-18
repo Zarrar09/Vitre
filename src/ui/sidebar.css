@@ -204,11 +204,100 @@
 .vt-island-new { color: rgb(255 255 255 / 0.6); margin-top: 4px; }
 .vt-island-new > .vt-svg { width: 14px; height: 14px; }
 
+/* The peek's icons come in one after another, just behind the shape (issue #105). */
+.vt-notch[data-island="peek"] > * { animation: vt-island-in 260ms var(--vt-ease) both; animation-delay: calc(40ms + var(--i, 0) * 14ms); }
+@keyframes vt-island-in { from { opacity: 0; transform: translateY(-4px) scale(0.86); } }
+
+/* Widgets at the foot of the peek, after a hairline. */
+.vt-island-rule { width: 18px; height: 1px; margin: 4px 0 2px; background: rgb(255 255 255 / 0.16); flex: none; }
+.vt-island-widget { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; color: rgb(255 255 255 / 0.72); }
+.vt-island-widget:hover { background: #2c2c2e; color: #fff; }
+.vt-island-widget > .vt-svg { width: 16px; height: 16px; }
+
+/* A running timer: a ring that empties, with the time left under it. A stopwatch: its
+   icon and the time so far. A finished timer pulses until it is clicked. */
+.vt-notch:is([data-island="timer"], [data-island="stopwatch"]) { width: 32px; height: 68px; border-radius: 16px; gap: 3px; }
+.vt-island-time { display: flex; align-items: baseline; gap: 1px; font-variant-numeric: tabular-nums; line-height: 1; }
+.vt-island-time > b { font-size: 11px; font-weight: 600; }
+.vt-island-time > i { font-size: 8px; font-style: normal; color: rgb(255 255 255 / 0.6); }
+.vt-island-watch { display: grid; place-items: center; }
+.vt-island-watch > .vt-svg { width: 18px; height: 18px; }
+.vt-notch[data-island="alarm"] { width: 32px; height: 56px; border-radius: 16px; animation: vt-island-alarm 1.2s ease-in-out 6; }
+.vt-island-alarm { display: grid; place-items: center; }
+.vt-island-alarm > .vt-svg { width: 18px; height: 18px; }
+@keyframes vt-island-alarm {
+  50% { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3), 0 0 0 7px rgb(255 255 255 / 0.12), 0 6px 18px rgb(0 0 0 / 0.28); }
+}
+
+/* A widget's card, grown out of the icon it was opened from. Black like the island, with
+   white type, so it reads as the island grown up and not as another panel. */
+.vt-notch[data-island="card"] { opacity: 0; pointer-events: none; }
+.vt-island-card {
+  position: absolute; left: 3px; top: 50%; z-index: 22;
+  width: 252px; box-sizing: border-box; padding: 14px 14px 12px;
+  border-radius: 22px; overflow: hidden;
+  background: #000; color: #fff;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 44px rgb(0 0 0 / 0.36);
+  font: 13px/1.35 var(--vt-font, system-ui);
+}
+.vt-island-card[hidden] { display: none; }
+.vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: 3px; }
+.vt-island-card > .vt-tool { animation: vt-card-in 220ms var(--vt-ease) 90ms both; }
+@keyframes vt-card-in { from { opacity: 0; transform: translateY(4px); } }
+.vt-tool { display: flex; flex-direction: column; gap: 10px; }
+.vt-tool-head { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: rgb(255 255 255 / 0.6); letter-spacing: 0.02em; }
+.vt-tool-head > .vt-svg { width: 14px; height: 14px; }
+.vt-tool-big { font-size: 38px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vt-tool-sub { font-size: 12px; color: rgb(255 255 255 / 0.62); }
+.vt-tool-bar { height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.14); overflow: hidden; }
+.vt-tool-bar-fill { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 900ms linear; }
+.vt-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vitre .vt-tool-btn {
+  height: 28px; padding: 0 12px; border: 0; border-radius: 14px;
+  background: #1c1c1e; color: #fff; font: inherit; font-size: 12px; cursor: pointer;
+  transition: background-color 120ms var(--vt-ease), scale 120ms var(--vt-ease);
+}
+.vitre .vt-tool-btn:hover { background: #2c2c2e; }
+.vitre .vt-tool-btn:active { scale: 0.96; }
+.vitre .vt-tool-btn.vt-tool-primary { background: #fff; color: #000; }
+.vitre .vt-tool-btn.vt-tool-primary:hover { background: rgb(255 255 255 / 0.86); }
+.vt-tool-custom { display: flex; gap: 6px; width: 100%; }
+.vitre .vt-tool-minutes {
+  width: 64px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 14px;
+  background: #1c1c1e; color: #fff; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.vt-tool-custom > .vt-tool-primary { flex: 1; }
+.vitre .vt-tool-track {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; margin: -6px; box-sizing: content-box;
+  border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.vitre .vt-tool-track:hover { background: #1c1c1e; }
+.vt-tool-art { width: 40px; height: 40px; padding: 10px; box-sizing: border-box; border-radius: 10px; background: #1c1c1e; flex: none; }
+.vt-tool-track-text { display: flex; flex-direction: column; min-width: 0; }
+.vt-tool-title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vt-tool-track-text > .vt-tool-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vt-tool-transport { justify-content: center; gap: 14px; }
+.vitre .vt-tool-round {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #fff; cursor: pointer; transition: background-color 120ms var(--vt-ease), scale 120ms var(--vt-ease);
+}
+.vitre .vt-tool-round:hover { background: #1c1c1e; }
+.vitre .vt-tool-round:active { scale: 0.92; }
+.vitre .vt-tool-round[data-tool="pause"], .vitre .vt-tool-round[data-tool="play"] { background: #fff; color: #000; }
+.vt-tool-round > .vt-svg { width: 18px; height: 18px; }
+.vitre .vt-tool-note {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 12px; resize: none;
+  background: #1c1c1e; color: #fff; font: inherit; font-size: 13px; line-height: 1.4;
+}
+.vitre :is(.vt-tool-btn, .vt-tool-round, .vt-tool-track, .vt-tool-minutes, .vt-tool-note):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 @media (prefers-reduced-motion: reduce) {
   .vt-island-meter > span, .vt-island-spin { animation: none; }
   .vt-island-fill { animation-duration: 1ms; }
+  .vt-notch[data-island="peek"] > *, .vt-island-card > .vt-tool { animation: none; }
+  .vt-notch[data-island="alarm"] { animation: none; }
 }
-.vitre[data-vt-motion="off"] .vt-island-meter > span, .vitre[data-vt-motion="off"] .vt-island-spin { animation: none; }
+.vitre[data-vt-motion="off"] :is(.vt-island-meter > span, .vt-island-spin, .vt-notch[data-island="peek"] > *, .vt-island-card > .vt-tool, .vt-notch[data-island="alarm"]) { animation: none; }
 @media (forced-colors: active) {
   .vt-notch { background: CanvasText; color: Canvas; forced-color-adjust: none; }
 }

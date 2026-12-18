@@ -153,6 +153,13 @@
   background: var(--vt-hover); font-size: 12.5px; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .vitre .vt-st-hotkey:hover { background: var(--vt-selected); }
+.vitre .vt-st-select {
+  min-width: 132px; height: 28px; padding: 0 28px 0 12px; border: 0; border-radius: max(var(--vt-radius-sm), 4px);
+  background: var(--vt-hover) no-repeat right 9px center / 10px 10px; color: inherit; font: inherit; font-size: 12.5px;
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="gray" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  appearance: none; cursor: pointer;
+}
+.vitre .vt-st-select:hover { background-color: var(--vt-selected); }
 .vitre .vt-st-hotkey.vt-st-recording { background: var(--vt-accent); color: var(--vt-accent-contrast); }
 .vt-st-warn { font-size: 11px; color: #ff453a; }
 .vt-st-warn:empty { display: none; }

@@ -1,0 +1,69 @@
+// The small tools the notch carries (issue #105): a timer, a stopwatch, a clock, the media
+// that is playing and a note. Their state lives in settings, so every window shows the same
+// timer and it survives a restart. Times are wall clock milliseconds, so nothing has to tick
+// while no one is looking: what is left is worked out from the clock when it is drawn.
+
+export const WIDGETS = ['timer', 'stopwatch', 'clock', 'media', 'note'];
+export const WIDGET_LABELS = { timer: 'Timer', stopwatch: 'Stopwatch', clock: 'Clock', media: 'Media', note: 'Note' };
+export const TIMER_PRESETS = [1, 5, 10, 25];
+
+
+// Timer state: { end, left, length } in ms. Running: end > 0. Paused: left > 0. Off: both 0.
+export function timerView({ end = 0, left = 0, length = 0 } = {}, now) {
+  if (end > 0) {
+    const remaining = end - now;
+    return remaining > 0 ? { status: 'running', remaining, length } : { status: 'done', remaining: 0, length };
+  }
+  if (left > 0) return { status: 'paused', remaining: left, length };
+  return { status: 'off', remaining: 0, length };
+}
+
+export const timerStart = (ms, now) => ({ end: now + ms, left: 0, length: ms });
+export const timerPause = (t, now) => (t.end > 0 ? { end: 0, left: Math.max(0, t.end - now), length: t.length } : t);
+export const timerResume = (t, now) => (t.left > 0 ? { end: now + t.left, left: 0, length: t.length } : t);
+export const timerAdd = (t, ms, now) => {
+  const v = timerView(t, now);
+  if (v.status === 'running') return { ...t, end: t.end + ms, length: t.length + ms };
+  if (v.status === 'paused') return { ...t, left: t.left + ms, length: t.length + ms };
+  return timerStart(ms, now);
+};
+export const TIMER_OFF = Object.freeze({ end: 0, left: 0, length: 0 });
+
+// Stopwatch state: { start, banked } in ms. Running: start > 0. Time shown: banked plus
+// the time since start.
+export function stopwatchView({ start = 0, banked = 0 } = {}, now) {
+  if (start > 0) return { status: 'running', elapsed: banked + Math.max(0, now - start) };
+  return { status: banked > 0 ? 'paused' : 'off', elapsed: banked };
+}
+export const stopwatchStart = (w, now) => (w.start > 0 ? w : { start: now, banked: w.banked ?? 0 });
+export const stopwatchPause = (w, now) => (w.start > 0 ? { start: 0, banked: (w.banked ?? 0) + Math.max(0, now - w.start) } : w);
+export const STOPWATCH_OFF = Object.freeze({ start: 0, banked: 0 });
+
+// 65_000 -> '1:05', 3_725_000 -> '1:02:05'. Timers pass ceil, so 0.4 s left still reads 0:01.
+export function clockText(ms, { ceil = false } = {}) {
+  const total = Math.max(0, ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  const ss = String(s).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+// What fits on the resting island: whole minutes while there are more than 99 seconds
+// left ('25'), then seconds ('42'). The unit is in the label.
+export function compactTime(ms, { ceil = false } = {}) {
+  const s = Math.max(0, ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000));
+  if (s > 99 * 60) return { value: String(Math.floor(s / 3600)), unit: 'h' };
+  if (s > 99) return { value: String(ceil ? Math.ceil(s / 60) : Math.floor(s / 60)), unit: 'm' };
+  return { value: String(s), unit: 's' };
+}
+
+// How long until the next visible change, so a running timer redraws once per step and
+// not on every frame.
+export function nextTick(ms, { ceil = false } = {}) {
+  const s = ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+  if (s > 99 && compactTime(ms, { ceil }).unit === 'm') {
+    const into = ceil ? ms - (Math.ceil(ms / 60000) - 1) * 60000 : 60000 - (ms % 60000);
+    return Math.max(250, Math.min(60000, into));
+  }
+  const into = ceil ? ms - (Math.ceil(ms / 1000) - 1) * 1000 : 1000 - (ms % 1000);
+  return Math.max(50, Math.min(1000, into || 1000));
+}
