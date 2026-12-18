@@ -38,7 +38,7 @@ export class SettingsPage {
     this.status = h('div', { class: 'vt-st-status', role: 'status', 'aria-live': 'polite' });
     const panel = h('div', { class: 'vt-st-panel vt-glass', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'vt-st-title' },
       h('header', { class: 'vt-st-header' },
-        h('h2', { id: 'vt-st-title', text: 'Vitre settings' }),
+        h('h2', { id: 'vt-st-title', text: 'Settings' }),
         this.search,
         h('button', { class: 'vt-icon-button', 'aria-label': 'Close settings', title: 'Close', onclick: () => this.close() }, icon('close'))),
       this.body,
@@ -60,10 +60,11 @@ export class SettingsPage {
     for (const [id, title] of this.#sections) {
       const keys = Object.keys(schema).filter(k => k.startsWith(`${id}.`) && !schema[k].hidden);
       if (!keys.length) continue;
+      // Each section is one rounded group of rows, as in the Round 6 settings board.
       const section = h('section', { class: 'vt-st-section', 'data-section': id },
         h('h3', { text: title }),
-        id === 'appearance' ? this.#presetsRow() : null,
-        ...keys.map(k => this.#row(k, schema[k])));
+        id === 'appearance' ? h('div', { class: 'vt-st-group' }, this.#presetsRow()) : null,
+        h('div', { class: 'vt-st-group' }, ...keys.map(k => this.#row(k, schema[k]))));
       this.body.append(section);
     }
     this.#unsubs.push(this.#settings.on('*', ({ key }) => this.#sync(key)));
@@ -73,7 +74,7 @@ export class SettingsPage {
   #row(key, def) {
     const id = `vt-st-${key.replace(/\W/g, '-')}`;
     const control = this.#control(key, def, id);
-    const reset = h('button', { class: 'vt-st-reset', title: 'Reset to default', 'aria-label': `Reset ${def.label}`, onclick: () => this.#settings.reset(key) }, '\u21ba');
+    const reset = h('button', { class: 'vt-st-reset', title: 'Reset to default', 'aria-label': `Reset ${def.label}`, onclick: () => this.#settings.reset(key) }, icon('undo'));
     const row = h('div', { class: 'vt-st-row', 'data-key': key, 'data-search': `${def.label} ${def.help ?? ''} ${key}`.toLowerCase() },
       h('div', { class: 'vt-st-text' },
         h('label', { class: 'vt-st-label', for: id, text: def.label }),
