@@ -8,6 +8,26 @@ const EDGE_DWELL_MS = 160;
 // The edge beside the notch belongs to the notch: reaching for it often overshoots to x 0.
 const NOTCH_GUARD_PX = 40;
 
+// Where the page goes for each sidebar state (issue #118).
+//   docked  the page is resized once to sit beside the sidebar, as a card. Docking is a choice
+//           that lasts, so one layout is worth it.
+//   peek    the sidebar is passing through, so the page keeps its size and only slides aside,
+//           which the compositor does without the page laying itself out again. Resizing a
+//           heavy page on every hover is what made the opening stutter. Its far edge runs
+//           past the window meanwhile.
+//   hidden  back in place.
+export function pagePlacement(state, { shift, right = false }) {
+  const docked = state === 'docked', peek = state === 'peek';
+  const margin = docked ? `${shift}px` : '';
+  return {
+    card: docked,
+    peek,
+    marginStart: right ? '' : margin,
+    marginEnd: right ? margin : '',
+    translate: peek ? `${right ? -shift : shift}px 0px` : '',
+  };
+}
+
 export class SidebarDock {
   #sidebar; #root; #content; #settings; #motion;
   #state = 'docked';
@@ -103,25 +123,29 @@ export class SidebarDock {
     this.#motion.animate(this.#sidebar.el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
   }
 
-  // While the sidebar is open the page slides aside as a card (Round 6, issue #86), so the
-  // glass never sits over page text. The page is resized once, to its new place, and then
-  // slid there with a transform: animating the margin would resize it every frame.
+  // While the sidebar is open the page steps aside (Round 6, issue #86), so the glass never
+  // sits over page text. See pagePlacement for how. Whatever moves, it gets there with a
+  // transform from where it was, so the motion never resizes the page frame by frame.
   #applyOffset(animate = false) {
     const page = this.#content;
     if (!page) return;
-    const open = this.#state !== 'hidden';
     // The panel's own width, padding included, so the page starts clear of it.
     const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
-    const offset = open ? `calc(${width}px + var(--vt-gap) * 2)` : '';
+    const gap = parseFloat(getComputedStyle(page).getPropertyValue('--vt-gap')) || 8;
+    const place = pagePlacement(this.#state, { shift: width + gap * 2, right: this.#right });
     const before = animate && this.#motion.effective !== 'off' ? page.getBoundingClientRect() : null;
-    page.classList.toggle('vt-page-card', open);
-    page.style.marginInlineStart = this.#right ? '' : offset;
-    page.style.marginInlineEnd = this.#right ? offset : '';
+    // Measured first, so an open that interrupts a close starts from where the page is.
+    for (const a of page.getAnimations?.() ?? []) a.cancel();
+    page.classList.toggle('vt-page-card', place.card);
+    page.classList.toggle('vt-page-peek', place.peek);
+    page.style.marginInlineStart = place.marginStart;
+    page.style.marginInlineEnd = place.marginEnd;
+    page.style.translate = place.translate;
     if (!before) return;
     const after = page.getBoundingClientRect();
     const dx = before.left - after.left, dy = before.top - after.top;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    this.#motion.animate(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: open ? 'snappy' : 'gentle' });
+    this.#motion.animate(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: 'glide' });
   }
 
   #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; }
@@ -194,7 +218,7 @@ export class SidebarDock {
     const settle = () => { if (this.#state === 'hidden') el.style.visibility = 'hidden'; };
     if (animate && prev !== state && from) {
       const target = getComputedStyle(el).transform;
-      const run = this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: shown ? 'snappy' : 'gentle' });
+      const run = this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: 'glide' });
       if (!shown) run.then(settle);
     } else if (!shown) {
       settle();

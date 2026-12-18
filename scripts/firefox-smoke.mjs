@@ -323,8 +323,9 @@ user_pref("browser.dom.window.dump.enabled", true);
       `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
-    // it and bends it at the edges; hidden, the lens lets its map go.
-    await check('Liquid edges: the lens is on while the sidebar shows and off when it hides', `
+    // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
+    // the next open does no work mid-slide (issue #118).
+    await check('Liquid edges: the lens is on while the sidebar shows, and ready again at once', `
       const root = vitre.root;
       vitre.dock.peek();
       await sleep(400);
@@ -337,9 +338,36 @@ user_pref("browser.dom.window.dump.enabled", true);
       await sleep(150);
       vitre.dock.hide();
       await sleep(700);
-      const hidden = !root.hasAttribute('data-vt-lens') && !lens.querySelector('feImage')?.getAttribute('href');
-      return { on, map, off, hidden };`,
-    v => [v.on && v.map && v.off && v.hidden, `on while shown ${v.on} with a map ${v.map}, setting off ${v.off}, let go when hidden ${v.hidden}`]);
+      const before = lens.querySelector('feImage')?.getAttribute('href');
+      const hidden = win.getComputedStyle(vitre.sidebar.el).visibility === 'hidden';
+      vitre.dock.peek();
+      await new Promise(r => win.requestAnimationFrame(r));
+      const ready = root.hasAttribute('data-vt-lens') && lens.querySelector('feImage')?.getAttribute('href') === before;
+      vitre.dock.hide();
+      await sleep(700);
+      return { on, map, off, hidden, ready };`,
+    v => [v.on && v.map && v.off && v.hidden && v.ready, `on while shown ${v.on} with a map ${v.map}, setting off ${v.off}, not painted when hidden ${v.hidden}, ready with the same map on the next open ${v.ready}`]);
+
+    // Sidebar motion (issue #118): peeking slides the page aside without resizing it, so a
+    // heavy page is never laid out again on hover; docking resizes it once.
+    await check('Sidebar motion: a peek slides the page without resizing it', `
+      const page = doc.getElementById('tabbrowser-tabbox');
+      const width = () => Math.round(page.getBoundingClientRect().width);
+      const base = width();
+      vitre.dock.peek({ focus: true });
+      await sleep(700);
+      const peekWidth = width(), slid = parseFloat(page.style.translate) > 0, peekCard = page.classList.contains('vt-page-peek');
+      vitre.dock.hide();
+      await sleep(900);
+      const back = width() === base && !page.style.translate;
+      vitre.settings.set('sidebar.autoHide', false);
+      await sleep(900);
+      const dockedWidth = width();
+      vitre.settings.set('sidebar.autoHide', true);
+      await sleep(900);
+      return { base, peekWidth, slid, peekCard, back, dockedWidth };`,
+    v => [v.peekWidth === v.base && v.slid && v.peekCard && v.back && v.dockedWidth < v.base,
+      `page ${v.base}px wide, ${v.peekWidth}px while peeking and slid ${v.slid}, back in place ${v.back}, ${v.dockedWidth}px when docked`]);
 
     // The background (issue #100): Vitre paints its own behind the glass, so the window is
     // never see-through, and the Background setting changes it.

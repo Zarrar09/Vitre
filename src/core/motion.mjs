@@ -4,6 +4,9 @@
 export const SPRINGS = {
   snappy: { stiffness: 420, damping: 34, mass: 1 },
   gentle: { stiffness: 170, damping: 24, mass: 1 },
+  // For large panels like the sidebar (issue #118): a third softer start than snappy, settled
+  // in under half a second, and an overshoot of a tenth of a pixel, too small to see.
+  glide: { stiffness: 240, damping: 27, mass: 1 },
   bouncy: { stiffness: 320, damping: 16, mass: 1 },
   droplet: { stiffness: 380, damping: 24, mass: 1 },
 };
