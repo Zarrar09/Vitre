@@ -73,3 +73,14 @@ test('setNsisDefines changes only the named defines and refuses missing ones', (
 test('import refuses a folder that is not a Firefox tree', () => {
   assert.throws(() => importInto(mkdtempSync(join(tmpdir(), 'vitre-empty-')), { log() {} }), /does not look like/);
 });
+
+test('imported UI files are stamped now, so an incremental build picks every change up', async () => {
+  const { statSync, readdirSync } = await import('node:fs');
+  const engine = fakeEngine();
+  const before = Date.now() - 2000;
+  importInto(engine, { log: () => {} });
+  const dir = join(engine, 'browser', 'base', 'content', 'vitre');
+  const mtime = statSync(join(dir, 'vitre.mjs')).mtimeMs;
+  assert.ok(mtime >= before, `stamped ${new Date(mtime).toISOString()}`);
+  assert.ok(readdirSync(dir).length > 0);
+});

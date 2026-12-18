@@ -118,7 +118,9 @@ export class NotchIsland {
     const item = e.target.closest?.('[data-act]');
     if (!item || !this.#notch.contains(item)) {
       if (this.state === 'alarm') { this.#tools?.dismissAlarm(); return true; }
-      return false;
+      // A click between the icons of the open column is a near miss, not a request for the
+      // sidebar (issue #104).
+      return this.state === 'peek';
     }
     const act = item.dataset.act;
     if (act === 'tab') this.#tabs.activate(item.dataset.tab);
@@ -201,7 +203,7 @@ export class NotchIsland {
       if (fill) { fill.classList.add('vt-island-fill-end'); n.replaceChildren(fill); return; }
     }
     n.replaceChildren(...this.#content(s));
-    if (was !== n.dataset.island && n.dataset.island !== 'card') this.#morph(n, from, s.kind === 'peek' ? 'gentle' : 'snappy');
+    if (was !== n.dataset.island && n.dataset.island !== 'card') this.#morph(n, from, 'snappy');
   }
 
   // Grows an element from the box it had to the one CSS now gives it, with a spring, so the

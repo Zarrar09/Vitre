@@ -9,8 +9,17 @@
    bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
 :root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
 :root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
+/* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
+   marked no-drag, however they nest, and the property does not inherit. So containers keep
+   the default, which counts for neither, and only what takes a press is no-drag: a no-drag
+   container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
+   window controls' pill, and at home the window's background, which is all there is. */
+:root[vitre][data-vt-home] #tabbrowser-tabbox { -moz-window-dragging: drag; }
+#vitre-root > :is(.vt-notch, .vt-edge, .vt-island-card, .vt-launcher, .vt-menu, .vt-notice, .vt-search, .vt-settings),
+:root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
 #vitre-root > .vt-sidebar,
 #vitre-root > .vt-notch,
+#vitre-root > .vt-island-card:not([hidden]),
 #vitre-root > .vt-edge,
 #vitre-root > .vt-launcher:not([hidden]),
 #vitre-root > .vt-menu,
@@ -98,11 +107,13 @@
   border: 0 !important;
   box-shadow: none !important;
   pointer-events: none;
-  -moz-window-dragging: no-drag;
+  /* Firefox makes its toolbar a title bar. Over the page that would take the page's clicks,
+     so it counts for nothing here; no-drag would also cancel the window controls' handle. */
+  -moz-window-dragging: default;
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar {
   pointer-events: none;
-  -moz-window-dragging: no-drag;
+  -moz-window-dragging: default;
   padding-block: 6px !important;
   padding-inline-end: 6px !important;
 }
@@ -209,6 +220,22 @@
   border-radius: var(--vt-radius-lg) !important;
 }
 :root[vitre][data-vt-addressbar-at="home"] #urlbar-input { font-size: 16px; }
+
+/* The search engine switcher (issue #108): a small pill inside the bar, clear until hovered,
+   instead of Firefox's box that filled the bar's height and crowded its rounded edge. */
+:root[vitre] #urlbar .searchmode-switcher {
+  --button-background-color: transparent;
+  --button-background-color-hover: var(--vt-hover, rgb(128 128 128 / 0.16));
+  --button-background-color-active: var(--vt-selected, rgb(128 128 128 / 0.24));
+  --button-border-radius: 999px;
+  --button-padding: 0 8px;
+  height: 30px;
+  min-height: 30px;
+  align-self: center;
+  margin-inline: 2px 4px !important;
+}
+:root[vitre] #urlbar .searchmode-switcher[open] { --button-background-color: var(--vt-selected, rgb(128 128 128 / 0.24)); }
+:root[vitre] #urlbar[focused] .searchmode-switcher:not(:hover, [open]) { --button-background-color: transparent; }
 
 /* Round 6 sidebar (issue #84): the window buttons are in the sidebar while it shows, so
    Firefox's own make way and come back when the sidebar folds to its notch. */

@@ -27,9 +27,15 @@
 .vitre .vt-sb-pill:disabled { opacity: 0.4; cursor: default; }
 .vitre .vt-sb-pill[aria-pressed="true"] { background: var(--vt-selected); }
 .vt-sb-pill > .vt-svg { width: 16px; height: 16px; }
-/* The top row is the handle for moving the window while Firefox's own title bar is away. */
-.vt-sb-top { display: flex; align-items: center; gap: 6px; flex: none; -moz-window-dragging: drag; }
-.vt-sb-top button { -moz-window-dragging: no-drag; }
+.vt-sb-top { display: flex; align-items: center; gap: 6px; flex: none; }
+/* Moving the window (issue #107): with no title bar, the sidebar is one. Any empty part of
+   it moves the window, and a double click there maximizes or restores it. Firefox moves the
+   window from every box marked drag minus every box marked no-drag, however they nest, so
+   only what takes a press is no-drag: a no-drag container would cancel every handle in it.
+   Hover still works over a handle, since Firefox passes the pointer's moves through. The
+   tab list has no scrollbar to grab; the bookmark tree's thin one is held out. */
+.vt-sidebar { -moz-window-dragging: drag; }
+.vt-sidebar :is(button, input, textarea, select, a, [role="button"], [tabindex], .vt-tab, .vt-bm, .vt-bm-body, .vt-sb-pinned, .vt-sb-addressrow, .vt-menu) { -moz-window-dragging: no-drag; }
 
 /* Window buttons: bare glyphs that light up under the pointer, close in red. */
 .vt-sb-winbtns { display: flex; align-items: center; gap: 2px; }
@@ -147,12 +153,14 @@
 }
 .vitre[data-vt-theme="dark"] > .vt-notch { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.26), 0 6px 18px rgb(0 0 0 / 0.28); }
 .vt-notch::after {
-  /* Larger invisible hit area than the visible line. */
-  content: ""; position: absolute; inset: -10px -8px -10px -4px;
+  /* Larger invisible hit area than the visible line, under the island's icons so it never
+     takes their clicks (issue #104). */
+  content: ""; position: absolute; inset: -10px -8px -10px -4px; z-index: -1;
 }
 .vt-notch[data-size="medium"] { width: 7px; height: 60px; }
 .vt-notch[data-size="large"] { width: 9px; height: 96px; }
 .vt-notch:is(:hover, :focus-visible):is([data-island="rest"], [data-island="loading"], :not([data-island])) { width: 10px; }
+.vt-notch:focus-visible { outline: 2px solid var(--vt-accent, #fff); outline-offset: 2px; }
 .vitre[data-vt-sidebar="docked"] > .vt-notch,
 .vitre[data-vt-sidebar="peek"] > .vt-notch { opacity: 0; pointer-events: none; }
 
@@ -261,7 +269,12 @@
 .vitre .vt-tool-btn:active { scale: 0.96; }
 .vitre .vt-tool-btn.vt-tool-primary { background: #fff; color: #000; }
 .vitre .vt-tool-btn.vt-tool-primary:hover { background: rgb(255 255 255 / 0.86); }
-.vt-tool-custom { display: flex; gap: 6px; width: 100%; }
+.vt-tool-row.vt-tool-presets { display: grid; grid-template-columns: repeat(4, 1fr); }
+.vt-tool-presets > .vt-tool-btn { padding: 0; }
+.vt-tool-custom { display: flex; gap: 6px; grid-column: 1 / -1; width: 100%; }
+/* Minutes are typed, so the field drops the number spinner, which looked out of place. */
+.vitre .vt-tool-minutes { appearance: textfield; text-align: center; }
+.vitre .vt-tool-minutes::-webkit-inner-spin-button, .vitre .vt-tool-minutes::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .vitre .vt-tool-minutes {
   width: 64px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 14px;
   background: #1c1c1e; color: #fff; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;

@@ -267,9 +267,14 @@ user_pref("browser.dom.window.dump.enabled", true);
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       await sleep(100);
       const peek = notch.dataset.island;
+      // The island grows for a moment and clips its icons until it has; a pointer lands
+      // after that, so the test waits for it too. Slow machines need the wait.
+      await Promise.all(notch.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
       const icons = notch.querySelectorAll('.vt-island-tab').length;
       const tabs = vitre.model.list().length;
       const target = [...notch.querySelectorAll('.vt-island-tab')].find(el => el.dataset.tab !== String(vitre.model.active()?.id) && el.title.includes('Gort'));
+      const tb = target?.getBoundingClientRect();
+      const reachable = !!tb && target.contains(doc.elementFromPoint(tb.left + tb.width / 2, tb.top + tb.height / 2));
       target?.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
       await sleep(200);
       const switched = gb.selectedTab === other;
@@ -281,9 +286,9 @@ user_pref("browser.dom.window.dump.enabled", true);
       const after = notch.dataset.island;
       gb.selectedTab = before;
       gb.removeTab(other, { animate: false });
-      return { rest, peek, icons, tabs, switched, sidebar, held, after };`,
-    v => [v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
-      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
+      return { rest, peek, icons, tabs, switched, reachable, sidebar, held, after };`,
+    v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
+      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, icons under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
     // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
     // started from its card shows on the resting island and goes when it is reset.
@@ -299,7 +304,11 @@ user_pref("browser.dom.window.dump.enabled", true);
       await sleep(250);
       const card = island.cardEl;
       const open = !card.hidden && card.dataset.widget === 'timer' && notch.dataset.island === 'card';
-      card.querySelector('[data-tool="5 min"]')?.click();
+      // What a mouse would hit: the card must take the pointer, not let it through to the page.
+      const chip = card.querySelector('[data-tool="5 min"]');
+      const box = chip.getBoundingClientRect();
+      const reachable = chip.contains(doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      chip.click();
       await sleep(50);
       const big = card.querySelector('.vt-tool-big')?.textContent;
       island.closeCard();
@@ -309,9 +318,9 @@ user_pref("browser.dom.window.dump.enabled", true);
       const time = notch.querySelector('.vt-island-time')?.textContent;
       vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
       await sleep(100);
-      return { widgets, open, big, rest, time, after: notch.dataset.island };`,
-    v => [v.widgets.join() === 'timer,clock,media' && v.open && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^5m$/.test(v.time) && v.after === 'rest',
-      `widgets ${v.widgets.join(', ')}, card open ${v.open} showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
+      return { widgets, open, reachable, big, rest, time, after: notch.dataset.island };`,
+    v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^5m$/.test(v.time) && v.after === 'rest',
+      `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges; hidden, the lens lets its map go.
@@ -323,8 +332,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       const on = root.hasAttribute('data-vt-lens') && win.getComputedStyle(lens).display === 'block';
       const map = !!lens.querySelector('feImage')?.getAttribute('href');
       vitre.settings.set('appearance.lens', false);
-      await sleep(150);
-      const off = !root.hasAttribute('data-vt-lens');
+      const off = !!await until(() => !root.hasAttribute('data-vt-lens'), 2000);
       vitre.settings.reset('appearance.lens');
       await sleep(150);
       vitre.dock.hide();
