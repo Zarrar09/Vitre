@@ -164,6 +164,12 @@ export class SettingsPage {
         return { el, update: v => { input.value = v; out.textContent = `${v}${def.unit ? ` ${def.unit}` : ''}`; } };
       }
       case 'enum': {
+        // More than fits as a segmented control: a dropdown.
+        if (def.values.length > 5) {
+          const select = h('select', { id, class: 'vt-st-select', onchange: e => s.set(key, e.target.value) },
+            ...def.values.map(v => h('option', { value: v, text: def.names?.[v] ?? capital(v) })));
+          return { el: select, update: v => { select.value = v; } };
+        }
         const name = `${id}-group`;
         const buttons = def.values.map(v => h('label', { class: 'vt-st-seg' },
           h('input', { type: 'radio', name, value: v, id: v === def.values[0] ? id : null, onchange: () => s.set(key, v) }),

@@ -41,3 +41,22 @@ test('activity shows the activity but not the tabs, and line shows nothing', () 
   assert.equal(islandState({ tabs, mode: 'line', hovered: true }).kind, 'rest');
   assert.equal(islandState({ tabs, mode: 'line', download: { active: 1, progress: 0.5 } }).kind, 'rest');
 });
+
+test('a running timer or stopwatch shows on the island, after downloads and before sound', () => {
+  const tabs = [tab('a', { active: true, audible: true })];
+  const timer = { kind: 'timer', remaining: 60000, length: 300000 };
+  assert.deepEqual(islandState({ tabs, activity: timer }), { kind: 'timer', remaining: 60000, length: 300000 });
+  assert.equal(islandState({ tabs, activity: { kind: 'stopwatch', elapsed: 5000 } }).kind, 'stopwatch');
+  assert.equal(islandState({ tabs, activity: { kind: 'alarm' } }).kind, 'alarm');
+  assert.equal(islandState({ tabs, activity: timer, download: { active: 1, progress: 0.5 } }).kind, 'download');
+  assert.equal(islandState({ tabs, activity: timer, mode: 'activity' }).kind, 'timer', 'activity mode shows tools too');
+  assert.equal(islandState({ tabs, activity: timer, mode: 'line' }).kind, 'rest');
+});
+
+test('the hover column carries the chosen widgets, and fewer tabs when the window is short', () => {
+  const tabs = Array.from({ length: 10 }, (_, i) => tab(`t${i}`, { active: i === 9 }));
+  const s = islandState({ tabs, hovered: true, widgets: ['timer', 'clock'], maxTabs: 4 });
+  assert.deepEqual(s.widgets, ['timer', 'clock']);
+  assert.equal(s.tabs.length, 4);
+  assert.equal(s.tabs.at(-1).id, 't9', 'the current tab still shows');
+});

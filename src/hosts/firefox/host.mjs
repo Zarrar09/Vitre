@@ -143,6 +143,24 @@ export class FirefoxTabs {
     else if (!tab.muted) tab.toggleMuteAudio?.();
   }
 
+  // Play, pause, previous or next for the tab's media, through the controller the media
+  // keys use (issue #105).
+  mediaAction(id, action) {
+    const c = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+    if (!c) return;
+    const run = { play: () => c.play(), pause: () => c.pause(), previous: () => c.prevTrack(), next: () => c.nextTrack() }[action];
+    try { run?.(); } catch { /* the page stopped controlling its media */ }
+  }
+
+  // What the page says is playing (its Media Session), or null. The artwork is left out:
+  // drawing a page's remote image in the browser's own interface would load it from there.
+  mediaInfo(id) {
+    try {
+      const m = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController?.getMetadata();
+      return m ? { title: m.title ?? '', artist: m.artist ?? '' } : null;
+    } catch { return null; }
+  }
+
   // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An
   // unloaded tab has no page to draw, and a page the thumbnail actor does not cover is skipped.
   async preview(id, canvas) {
@@ -538,6 +556,18 @@ export class FirefoxDownloads {
   }
 }
 
+// A system notification, the way Firefox shows one for a finished download (issue #105).
+export function firefoxNotify(win, { title, body }) {
+  try {
+    const Ci = win.Ci ?? win.Components.interfaces;
+    const Cc = win.Cc ?? win.Components.classes;
+    const alert = Cc['@mozilla.org/alert-notification;1'].createInstance(Ci.nsIAlertNotification);
+    alert.init('vitre-notch', 'chrome://branding/content/icon64.png', title, body);
+    Cc['@mozilla.org/alerts-service;1'].getService(Ci.nsIAlertsService).showAlert(alert);
+    return true;
+  } catch { return false; }
+}
+
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
@@ -568,6 +598,7 @@ export function createFirefoxHost(win) {
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),
+    notify: note => firefoxNotify(win, note),
     window: new FirefoxWindow(win),
   };
 }

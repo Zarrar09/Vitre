@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MemoryPrefs, MockTabs } from '../src/core/host.mjs';
+import { Settings } from '../src/core/settings.mjs';
+import { SCHEMA } from '../src/core/schema.mjs';
+import { TabModel } from '../src/core/tabs.mjs';
+import { NotchTools, TIMER_KEY } from '../src/ui/notch-tools.mjs';
+import { timerStart, stopwatchStart, STOPWATCH_OFF } from '../src/core/notch-tools.mjs';
+
+function setup(now = { t: 1_000_000 }) {
+  const prefs = new MemoryPrefs();
+  const settings = new Settings(prefs, SCHEMA);
+  const tabs = new MockTabs();
+  const model = new TabModel(tabs);
+  const notes = [];
+  const tools = new NotchTools({ prefs, settings, model, tabs, now: () => now.t, notify: n => notes.push(n) });
+  return { prefs, settings, tabs, model, tools, notes, now };
+}
+
+test('the widgets are the ones switched on, in a fixed order', () => {
+  const { settings, tools } = setup();
+  assert.deepEqual(tools.widgets, ['timer', 'clock', 'media']);
+  settings.set('notch.note', true);
+  settings.set('notch.timer', false);
+  assert.deepEqual(tools.widgets, ['clock', 'media', 'note']);
+  tools.dispose();
+});
+
+test('a running tool is what the resting island shows, and it says when to redraw', () => {
+  const { tools, now } = setup();
+  assert.equal(tools.activity(), null);
+  tools.timer = timerStart(5 * 60000, now.t);
+  now.t += 60000;
+  assert.deepEqual(tools.activity(), { kind: 'timer', remaining: 4 * 60000, length: 5 * 60000 });
+  assert.equal(tools.next(tools.activity(), null), 60000, 'whole minutes: the next redraw is a minute away');
+  tools.timer = { end: 0, left: 0, length: 0 };
+  tools.watch = stopwatchStart(STOPWATCH_OFF, now.t);
+  now.t += 2500;
+  assert.equal(tools.activity().kind, 'stopwatch');
+  assert.equal(tools.next(tools.activity(), null), 500);
+  assert.equal(tools.next(null, null), 0, 'nothing running, nothing to redraw');
+  tools.dispose();
+});
+
+test('a timer that ends tells the island and notifies once, shared through prefs', async () => {
+  const { tools, prefs, notes, now } = setup();
+  let changes = 0;
+  tools.on(() => changes++);
+  now.t = Date.now();
+  tools.timer = timerStart(30, now.t);
+  await new Promise(r => setTimeout(r, 120));
+  now.t = Date.now();
+  assert.equal(tools.activity().kind, 'alarm');
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].title, 'Timer done');
+  assert.equal(prefs.get(TIMER_KEY).notified, true);
+  assert.ok(changes > 0);
+  tools.dismissAlarm();
+  assert.equal(tools.activity(), null);
+  assert.equal(prefs.get(TIMER_KEY, null), null, 'dismissing clears it');
+  tools.dispose();
+});
+
+test('the media widget remembers the tab that played last until it closes', () => {
+  const { tabs, tools } = setup();
+  const id = tabs.open({ url: 'https://music.test/' });
+  assert.equal(tools.mediaTab(), null);
+  tabs.patch(id, { audible: true });
+  assert.equal(tools.mediaTab()?.id, id);
+  tabs.patch(id, { audible: false });
+  assert.equal(tools.mediaTab()?.id, id, 'paused media stays');
+  tabs.close(id);
+  assert.equal(tools.mediaTab(), null);
+  tools.dispose();
+});

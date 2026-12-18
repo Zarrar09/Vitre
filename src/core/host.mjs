@@ -6,6 +6,7 @@
 //   prefs: PrefStore
 //   now(): number            milliseconds, replaceable in tests
 //   platform: 'mac' | 'win' | 'linux'
+//   notify({ title, body })                  optional: a system notification
 //   pointer(): Promise<{ x, y, time } | null>    optional: last pointer position in the
 //                                               root's client coordinates and when it was seen
 //   files: { save(name, text), open() }          optional: native save and open dialogs;
@@ -45,6 +46,8 @@
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
 //   pauseMedia(id)                          optional: pauses what the tab is playing
+//   mediaAction(id, 'play' | 'pause' | 'previous' | 'next')   optional
+//   mediaInfo(id): { title, artist } | null  optional: what the page says is playing
 //
 // DownloadHost (optional, host.downloads)
 //   on('change', fn): unsubscribe           fn({ active, progress, done }): downloads running,
@@ -213,6 +216,12 @@ export class MockTabs {
   }
 
   pauseMedia(id) { this.patch(id, { audible: false }); }
+  mediaAction(id, action) {
+    if (action === 'pause') this.patch(id, { audible: false });
+    else if (action === 'play') this.patch(id, { audible: true });
+    (this.mediaLog ??= []).push([id, action]);
+  }
+  mediaInfo(id) { return this.media?.[id] ?? null; }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.
   patch(id, fields) {

@@ -1,0 +1,237 @@
+// The notch's tools (issue #105): state shared by every window through prefs, what a running
+// tool shows on the resting island, and the card each tool opens into.
+// Nothing ticks on its own. The island asks next() how long until anything it shows changes
+// and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
+
+import { h, icon, letterIcon } from './dom.mjs';
+import { Emitter } from '../core/emitter.mjs';
+import {
+  WIDGETS, TIMER_PRESETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart,
+  timerPause, timerResume, timerAdd, stopwatchView, stopwatchStart, stopwatchPause, clockText, nextTick,
+} from '../core/notch-tools.mjs';
+
+export const TIMER_KEY = 'state.notchTimer';
+export const WATCH_KEY = 'state.notchWatch';
+export const NOTE_KEY = 'state.notchNote';
+const ALARM_SHOWS_MS = 2 * 60000;
+const NOTE_MAX = 2000;
+const WIDGET_ICONS = { timer: 'hourglass', stopwatch: 'timer', clock: 'clock', media: 'play', note: 'note' };
+
+export class NotchTools {
+  #prefs; #settings; #model; #tabs; #now; #notify;
+  #events = new Emitter();
+  #unsubs = [];
+  #alarm = 0;
+  #media = null;     // id of the tab that played sound last
+  #noteTimer = 0;
+
+  // notify({ title, body }): optional, a system notification.
+  constructor({ prefs, settings, model, tabs, now = () => Date.now(), notify = null }) {
+    this.#prefs = prefs;
+    this.#settings = settings;
+    this.#model = model;
+    this.#tabs = tabs;
+    this.#now = now;
+    this.#notify = notify;
+    const changed = () => this.#events.emit('change');
+    this.#unsubs.push(prefs.on(TIMER_KEY, () => { this.#armAlarm(); changed(); }));
+    this.#unsubs.push(prefs.on(WATCH_KEY, changed));
+    for (const w of WIDGETS) this.#unsubs.push(settings.on(`notch.${w}`, changed));
+    this.#unsubs.push(model.on('change', () => this.#trackMedia()));
+    this.#trackMedia();
+    this.#armAlarm();
+  }
+
+  on(fn) { return this.#events.on('change', fn); }
+  now() { return this.#now(); }
+  get widgets() { return WIDGETS.filter(w => this.#settings.get(`notch.${w}`)); }
+  label(name) { return WIDGET_LABELS[name] ?? name; }
+  iconFor(name) { return WIDGET_ICONS[name] ?? 'apps'; }
+
+  get timer() { return { ...TIMER_OFF, ...(this.#prefs.get(TIMER_KEY, null) ?? {}) }; }
+  set timer(t) { this.#prefs.set(TIMER_KEY, t.end || t.left ? { end: t.end, left: t.left, length: t.length } : undefined); }
+  get watch() { return { ...STOPWATCH_OFF, ...(this.#prefs.get(WATCH_KEY, null) ?? {}) }; }
+  set watch(w) { this.#prefs.set(WATCH_KEY, w.start || w.banked ? { start: w.start, banked: w.banked } : undefined); }
+
+  // What a running tool shows on the resting island, or null.
+  activity(now = this.#now()) {
+    const t = timerView(this.timer, now);
+    if (t.status === 'done' && now - this.timer.end < ALARM_SHOWS_MS) return { kind: 'alarm' };
+    if (t.status === 'running') return { kind: 'timer', remaining: t.remaining, length: t.length };
+    const w = stopwatchView(this.watch, now);
+    if (w.status === 'running') return { kind: 'stopwatch', elapsed: w.elapsed };
+    return null;
+  }
+
+  // Milliseconds until anything shown for this activity or card changes, or 0 for never.
+  next(activity, card, now = this.#now()) {
+    const waits = [];
+    if (activity?.kind === 'timer') waits.push(nextTick(activity.remaining, { ceil: true }));
+    if (activity?.kind === 'stopwatch') waits.push(nextTick(activity.elapsed));
+    if (activity?.kind === 'alarm') waits.push(Math.max(250, this.timer.end + ALARM_SHOWS_MS - now));
+    if (card === 'timer') {
+      const v = timerView(this.timer, now);
+      // The card shows seconds: until the shown second changes, or the end.
+      if (v.status === 'running') waits.push(v.remaining - (Math.ceil(v.remaining / 1000) - 1) * 1000);
+    }
+    if (card === 'stopwatch' && this.watch.start) waits.push(1000 - (stopwatchView(this.watch, now).elapsed % 1000));
+    if (card === 'clock') waits.push(60000 - (now % 60000));
+    return waits.length ? Math.max(40, Math.min(...waits)) : 0;
+  }
+
+  dismissAlarm() { if (timerView(this.timer, this.#now()).status === 'done') this.timer = TIMER_OFF; }
+
+  // A timer that ends while the browser runs pulses the island and posts one notification,
+  // whichever window gets there first.
+  #armAlarm() {
+    clearTimeout(this.#alarm);
+    const t = this.timer;
+    if (!(t.end > 0)) return;
+    const wait = t.end - this.#now();
+    if (wait <= 0) return;
+    this.#alarm = setTimeout(() => {
+      this.#events.emit('change');
+      const now = this.timer;
+      if (now.end !== t.end || now.notified) return;
+      this.#prefs.set(TIMER_KEY, { ...now, notified: true });
+      this.#notify?.({ title: 'Timer done', body: `${clockText(t.length, { ceil: true })} is up.` });
+    }, Math.min(wait + 20, 2 ** 31 - 1));
+  }
+
+  #trackMedia() {
+    const tabs = this.#model.list();
+    const playing = tabs.find(t => t.active && t.audible) ?? tabs.find(t => t.audible);
+    const before = this.#media;
+    if (playing) this.#media = playing.id;
+    else if (this.#media && !tabs.some(t => t.id === this.#media)) this.#media = null;
+    if (before !== this.#media) this.#events.emit('change');
+  }
+
+  mediaTab() { return this.#media ? this.#model.list().find(t => t.id === this.#media) ?? null : null; }
+
+  // The card for a tool: { el, update(now) }. update redraws only what moves.
+  card(name) {
+    switch (name) {
+      case 'timer': return this.#timerCard();
+      case 'stopwatch': return this.#stopwatchCard();
+      case 'clock': return this.#clockCard();
+      case 'media': return this.#mediaCard();
+      case 'note': return this.#noteCard();
+      default: return { el: h('div'), update() {} };
+    }
+  }
+
+  #timerCard() {
+    const big = h('div', { class: 'vt-tool-big', role: 'timer' });
+    const bar = h('span', { class: 'vt-tool-bar-fill' });
+    const controls = h('div', { class: 'vt-tool-row' });
+    const minutes = h('input', { class: 'vt-tool-minutes', type: 'number', min: '1', max: '600', value: '15', 'aria-label': 'Minutes', title: 'Minutes' });
+    const el = h('div', { class: 'vt-tool vt-tool-timer' }, h('div', { class: 'vt-tool-head' }, icon('hourglass'), h('span', { text: 'Timer' })), big, h('div', { class: 'vt-tool-bar' }, bar), controls);
+    let shown = '';
+    const button = (label, fn, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); fn(); } }, h('span', { text: label }));
+    const update = (now = this.#now()) => {
+      const t = this.timer;
+      const v = timerView(t, now);
+      big.textContent = v.status === 'off' ? '0:00' : v.status === 'done' ? 'Done' : clockText(v.remaining, { ceil: true });
+      bar.style.transform = `scaleX(${v.length ? Math.min(1, v.remaining / v.length) : 0})`;
+      if (shown === v.status) return;
+      shown = v.status;
+      if (v.status === 'off' || v.status === 'done') {
+        controls.replaceChildren(
+          ...TIMER_PRESETS.map(m => button(`${m} min`, () => { this.timer = timerStart(m * 60000, this.#now()); }, 'vt-tool-chip')),
+          h('div', { class: 'vt-tool-custom' }, minutes, button('Start', () => {
+            const m = Math.min(600, Math.max(1, Math.round(Number(minutes.value) || 0)));
+            this.timer = timerStart(m * 60000, this.#now());
+          }, 'vt-tool-primary')));
+      } else if (v.status === 'running') {
+        controls.replaceChildren(button('Pause', () => { this.timer = timerPause(this.timer, this.#now()); }, 'vt-tool-primary'), button('+1 min', () => { this.timer = timerAdd(this.timer, 60000, this.#now()); }), button('Reset', () => { this.timer = TIMER_OFF; }));
+      } else {
+        controls.replaceChildren(button('Resume', () => { this.timer = timerResume(this.timer, this.#now()); }, 'vt-tool-primary'), button('Reset', () => { this.timer = TIMER_OFF; }));
+      }
+    };
+    minutes.addEventListener('keydown', e => { if (e.key === 'Enter') controls.querySelector('.vt-tool-primary')?.click(); });
+    update();
+    return { el, update };
+  }
+
+  #stopwatchCard() {
+    const big = h('div', { class: 'vt-tool-big', role: 'timer' });
+    const controls = h('div', { class: 'vt-tool-row' });
+    const el = h('div', { class: 'vt-tool vt-tool-stopwatch' }, h('div', { class: 'vt-tool-head' }, icon('timer'), h('span', { text: 'Stopwatch' })), big, controls);
+    let shown = '';
+    const button = (label, fn, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); fn(); } }, h('span', { text: label }));
+    const update = (now = this.#now()) => {
+      const v = stopwatchView(this.watch, now);
+      big.textContent = clockText(v.elapsed);
+      if (shown === v.status) return;
+      shown = v.status;
+      const reset = button('Reset', () => { this.watch = STOPWATCH_OFF; });
+      if (v.status === 'running') controls.replaceChildren(button('Pause', () => { this.watch = stopwatchPause(this.watch, this.#now()); }, 'vt-tool-primary'), reset);
+      else controls.replaceChildren(button(v.status === 'paused' ? 'Resume' : 'Start', () => { this.watch = stopwatchStart(this.watch, this.#now()); }, 'vt-tool-primary'), ...(v.status === 'paused' ? [reset] : []));
+    };
+    update();
+    return { el, update };
+  }
+
+  #clockCard() {
+    const big = h('div', { class: 'vt-tool-big' });
+    const date = h('div', { class: 'vt-tool-sub' });
+    const other = h('div', { class: 'vt-tool-sub vt-tool-zone' });
+    const el = h('div', { class: 'vt-tool vt-tool-clock' }, h('div', { class: 'vt-tool-head' }, icon('clock'), h('span', { text: 'Clock' })), big, date, other);
+    const update = (now = this.#now()) => {
+      const d = new Date(now);
+      big.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(d);
+      date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+      const zone = this.#settings.get('notch.clockZone');
+      other.hidden = !zone;
+      if (zone) {
+        try {
+          const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(d);
+          other.textContent = `${zone.split('/').pop().replaceAll('_', ' ')} ${time}`;
+        } catch { other.hidden = true; }
+      }
+    };
+    update();
+    return { el, update };
+  }
+
+  #mediaCard() {
+    const tab = this.mediaTab();
+    const head = h('div', { class: 'vt-tool-head' }, icon('play'), h('span', { text: 'Media' }));
+    if (!tab) return { el: h('div', { class: 'vt-tool vt-tool-media' }, head, h('div', { class: 'vt-tool-sub vt-tool-empty', text: 'Nothing is playing.' })), update() {} };
+    const info = this.#tabs.mediaInfo?.(tab.id) ?? null;
+    const button = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: e => { e.stopPropagation(); fn(); } }, icon(name));
+    const act = action => this.#tabs.mediaAction?.(tab.id, action);
+    const el = h('div', { class: 'vt-tool vt-tool-media' }, head,
+      h('button', { type: 'button', class: 'vt-tool-track', 'data-tool': 'go', title: 'Go to the tab', onclick: e => { e.stopPropagation(); this.#tabs.activate(tab.id); } },
+        h('img', { class: 'vt-tool-art', src: tab.icon || letterIcon(tab), alt: '', draggable: 'false' }),
+        h('span', { class: 'vt-tool-track-text' }, h('span', { class: 'vt-tool-title', text: info?.title || tab.title || 'A tab' }), h('span', { class: 'vt-tool-sub', text: info?.artist || siteOf(tab.url) }))),
+      h('div', { class: 'vt-tool-row vt-tool-transport' },
+        button('previous', 'Previous', () => act('previous')),
+        button(tab.audible ? 'pause' : 'play', tab.audible ? 'Pause' : 'Play', () => act(tab.audible ? 'pause' : 'play')),
+        button('next', 'Next', () => act('next'))));
+    return { el, update() {} };
+  }
+
+  #noteCard() {
+    const area = h('textarea', { class: 'vt-tool-note', rows: '5', maxlength: String(NOTE_MAX), placeholder: 'A note for later', 'aria-label': 'Note', spellcheck: 'true' });
+    area.value = this.#prefs.get(NOTE_KEY, '') ?? '';
+    area.addEventListener('input', () => {
+      clearTimeout(this.#noteTimer);
+      this.#noteTimer = setTimeout(() => this.#prefs.set(NOTE_KEY, area.value.slice(0, NOTE_MAX) || undefined), 400);
+    });
+    area.addEventListener('keydown', e => e.stopPropagation());
+    const el = h('div', { class: 'vt-tool vt-tool-notecard' }, h('div', { class: 'vt-tool-head' }, icon('note'), h('span', { text: 'Note' })), area);
+    return { el, update() {}, focus: () => area.focus() };
+  }
+
+  dispose() {
+    for (const u of this.#unsubs) u();
+    clearTimeout(this.#alarm);
+    clearTimeout(this.#noteTimer);
+  }
+}
+
+function siteOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
