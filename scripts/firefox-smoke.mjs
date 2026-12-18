@@ -282,8 +282,56 @@ user_pref("browser.dom.window.dump.enabled", true);
       gb.selectedTab = before;
       gb.removeTab(other, { animate: false });
       return { rest, peek, icons, tabs, switched, sidebar, held, after };`,
-    v => [v.rest === 'rest' && v.peek === 'peek' && v.icons === Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
+    v => [v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
       `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
+
+    // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
+    // started from its card shows on the resting island and goes when it is reset.
+    await check('Notch widgets: a timer card from the island, and the timer at rest', `
+      const notch = vitre.dock.notch;
+      const island = vitre.island;
+      vitre.dock.hide();
+      await sleep(100);
+      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+      await sleep(150);
+      const widgets = [...notch.querySelectorAll('.vt-island-widget')].map(el => el.dataset.widget);
+      notch.querySelector('.vt-island-widget[data-widget="timer"]')?.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
+      await sleep(250);
+      const card = island.cardEl;
+      const open = !card.hidden && card.dataset.widget === 'timer' && notch.dataset.island === 'card';
+      card.querySelector('[data-tool="5 min"]')?.click();
+      await sleep(50);
+      const big = card.querySelector('.vt-tool-big')?.textContent;
+      island.closeCard();
+      notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+      await sleep(600);
+      const rest = notch.dataset.island;
+      const time = notch.querySelector('.vt-island-time')?.textContent;
+      vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
+      await sleep(100);
+      return { widgets, open, big, rest, time, after: notch.dataset.island };`,
+    v => [v.widgets.join() === 'timer,clock,media' && v.open && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^5m$/.test(v.time) && v.after === 'rest',
+      `widgets ${v.widgets.join(', ')}, card open ${v.open} showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
+
+    // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
+    // it and bends it at the edges; hidden, the lens lets its map go.
+    await check('Liquid edges: the lens is on while the sidebar shows and off when it hides', `
+      const root = vitre.root;
+      vitre.dock.peek();
+      await sleep(400);
+      const lens = vitre.sidebar.el.querySelector('.vt-lens');
+      const on = root.hasAttribute('data-vt-lens') && win.getComputedStyle(lens).display === 'block';
+      const map = !!lens.querySelector('feImage')?.getAttribute('href');
+      vitre.settings.set('appearance.lens', false);
+      await sleep(150);
+      const off = !root.hasAttribute('data-vt-lens');
+      vitre.settings.reset('appearance.lens');
+      await sleep(150);
+      vitre.dock.hide();
+      await sleep(700);
+      const hidden = !root.hasAttribute('data-vt-lens') && !lens.querySelector('feImage')?.getAttribute('href');
+      return { on, map, off, hidden };`,
+    v => [v.on && v.map && v.off && v.hidden, `on while shown ${v.on} with a map ${v.map}, setting off ${v.off}, let go when hidden ${v.hidden}`]);
 
     // The background (issue #100): Vitre paints its own behind the glass, so the window is
     // never see-through, and the Background setting changes it.

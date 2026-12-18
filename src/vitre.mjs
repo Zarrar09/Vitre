@@ -9,6 +9,7 @@ import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
+import { GlassLens } from './ui/lens.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
@@ -100,6 +101,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   root.append(sidebar.el);
   vitre.sidebar = sidebar;
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
+  // Crystal glass: the background bends at the sidebar's edges (issue #48).
+  vitre.lens = root.ownerDocument?.defaultView?.ResizeObserver ? new GlassLens({ panel: sidebar.el, settings, motion }) : null;
   // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and a note.
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
@@ -178,6 +181,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.search.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();
+    vitre.lens?.dispose();
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();

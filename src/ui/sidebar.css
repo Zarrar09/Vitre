@@ -489,3 +489,28 @@
   .vitre[data-vt-backdrop] > .vt-sidebar { text-shadow: none; }
   .vitre[data-vt-backdrop] > .vt-sidebar::before { display: none; }
 }
+
+/* Crystal glass (issue #48, lens.mjs). The lens redraws the window's background inside the
+   panel and bends it at the rounded edges; the light layer carries the panel's sheet above
+   it, a bright rim, and a soft light where the pointer is. The panel's own backdrop filter
+   goes, since the lens covers it, and frosted glass blurs inside the lens instead. */
+.vitre[data-vt-lens] > .vt-sidebar { isolation: isolate; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.vt-lens, .vt-lens-light { display: none; }
+.vitre[data-vt-lens] > .vt-sidebar > :is(.vt-lens, .vt-lens-light) { display: block; }
+.vt-lens { position: absolute; inset: -24px; z-index: -1; overflow: hidden; pointer-events: none; }
+.vt-lens-bg { position: absolute; width: 100vw; height: 100vh; background: var(--vt-bg, var(--vt-window, rgb(22 22 24))); }
+.vt-lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.vt-lens-light {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: inherit; background-color: inherit;
+}
+.vt-lens-light::before {
+  /* The rim: bright where the light comes from, top left, faint along the sides. */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: linear-gradient(155deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12) 32%, rgb(255 255 255 / 0.05) 62%, rgb(255 255 255 / 0.32));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.vt-lens-light::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(260px circle at var(--vt-light, -600px -600px), rgb(255 255 255 / 0.11), transparent 70%);
+}
