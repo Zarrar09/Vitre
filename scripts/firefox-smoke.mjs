@@ -279,8 +279,9 @@ user_pref("browser.dom.window.dump.enabled", true);
     // site, and the window buttons sit in the sidebar while Firefox's own step aside.
     await check('Sidebar navigation, address and window buttons', `
       const sb = vitre.sidebar;
-      const shownBefore = vitre.dock.state;
-      if (shownBefore === 'hidden') vitre.dock.peek();
+      // Docked rather than a peek, which folds itself away on a timer.
+      const autoHide = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', false);
       await sleep(300);
       const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
       const result = {
@@ -290,7 +291,8 @@ user_pref("browser.dom.window.dump.enabled", true);
         firefoxButtons: box ? win.getComputedStyle(box).visibility : 'none',
         bottom: sb.el.querySelectorAll('.vt-sb-bottom button').length,
       };
-      if (shownBefore === 'hidden') vitre.dock.hide();
+      vitre.settings.set('sidebar.autoHide', autoHide);
+      await sleep(300);
       return result;`,
     v => [v.back && v.address.length > 0 && v.winbtns === 3 && v.firefoxButtons !== 'visible' && v.bottom >= 3,
       `back in step ${v.back}, address "${v.address}", ${v.winbtns} window buttons, Firefox's ${v.firefoxButtons}, ${v.bottom} buttons at the foot`]);
