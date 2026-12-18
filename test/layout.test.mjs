@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { radialLayout, listLayout, ringCapacities, nearestByAngle } from '../src/core/layout.mjs';
+import { radialLayout, listLayout, stackLayout, ringCapacities, nearestByAngle } from '../src/core/layout.mjs';
 
 const vp = { width: 1280, height: 800 };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -75,4 +75,26 @@ test('nearestByAngle picks the item in the pointed direction', () => {
   assert.equal(nearestByAngle(items, center, Math.PI / 2), 2);
   assert.equal(nearestByAngle(items, center, Math.PI), 3);
   assert.equal(nearestByAngle(items, center, -Math.PI / 2), 0);
+});
+
+test('stack layout centres the cards on the pointer and keeps them on screen', () => {
+  const viewport = { width: 1200, height: 800 };
+  const a = stackLayout({ count: 3, anchor: { x: 600, y: 400 }, viewport });
+  assert.equal(a.cols, 3);
+  assert.equal(a.width, 220 + 2 * 136);
+  assert.equal(a.x, 600 - a.width / 2);
+  assert.equal(a.y, 400 - 172 / 2);
+  assert.deepEqual(a.items.map(p => p.x), [a.x, a.x + 136, a.x + 272]);
+  assert.equal(a.scrolls, false);
+  const edge = stackLayout({ count: 3, anchor: { x: 20, y: 790 }, viewport });
+  assert.equal(edge.x, 16);
+  assert.equal(edge.y, 800 - 16 - 172);
+});
+
+test('stack layout shows as many cards as fit and says when there are more', () => {
+  const L = stackLayout({ count: 30, anchor: { x: 500, y: 300 }, viewport: { width: 1000, height: 600 } });
+  assert.equal(L.cols, Math.floor((1000 - 32 - 220) / 136) + 1);
+  assert.ok(L.x >= 16 && L.x + L.width <= 1000 - 16);
+  assert.equal(L.scrolls, true);
+  assert.equal(stackLayout({ count: 0, anchor: { x: 0, y: 0 }, viewport: { width: 1000, height: 600 } }).items.length, 0);
 });

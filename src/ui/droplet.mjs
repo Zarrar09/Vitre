@@ -9,6 +9,8 @@
 import { SPRINGS, springEasing } from '../core/motion.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
+// The droplet runs for the layouts around the pointer; the list and the cards fade in.
+const RADIAL = new Set(['circle', 'ring']);
 let filterSeq = 0;
 
 export function installDroplet(launcher, { settings, motion, root }) {
@@ -66,7 +68,7 @@ export function installDroplet(launcher, { settings, motion, root }) {
     const gen = ++generation;
     const caption = launcher.element.querySelector('.vt-ln-caption');
     if (caption) caption.style.opacity = '';
-    if (!enabled() || !layout?.items || launcher.element.dataset.layout === 'list') return fallbackIn(items);
+    if (!enabled() || !layout?.items || !RADIAL.has(launcher.element.dataset.layout)) return fallbackIn(items);
     const c = layout.center;
     const { hub, blobs } = makeLayer(items.length, c);
     const mine = layer;
@@ -97,7 +99,7 @@ export function installDroplet(launcher, { settings, motion, root }) {
   async function animateOut(items, layout) {
     const gen = ++generation;
     const el = launcher.element;
-    if (!enabled() || !layout?.items || el.dataset.layout === 'list') return fallbackOut();
+    if (!enabled() || !layout?.items || !RADIAL.has(el.dataset.layout)) return fallbackOut();
     const c = layout.center;
     const { hub, blobs } = makeLayer(items.length, c);
     const mine = layer;
