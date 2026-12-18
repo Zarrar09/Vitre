@@ -36,9 +36,9 @@ export const SCHEMA = {
   'sidebar.hideDelay': { type: 'number', min: 0, max: 3000, step: 50, default: 450, unit: 'ms', label: 'Hide delay' },
   'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at screen edge', help: 'Push the pointer against the left edge to show the sidebar.' },
   'sidebar.side': { type: 'enum', values: ['left', 'right'], default: 'left', label: 'Side' },
-  'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 264, unit: 'px', label: 'Width' },
+  'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 252, unit: 'px', label: 'Width' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
-  'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Show bookmarks', help: 'A bookmarks section below the tabs.' },
+  'sidebar.bookmarks': { type: 'boolean', default: false, label: 'Show bookmarks', help: 'A bookmarks section below the tabs. The bookmark button at the foot of the sidebar shows and hides it too.' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Bookmarks folder', help: 'Which bookmarks folder the section shows.' },
   // Set by the section's own heading, so it is not on the settings page.
   'sidebar.bookmarksFolded': { type: 'boolean', default: false, hidden: true, label: 'Fold the bookmarks section' },

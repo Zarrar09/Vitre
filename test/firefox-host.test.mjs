@@ -1,7 +1,7 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, firefoxRelease } from '../src/hosts/firefox/host.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -259,4 +259,55 @@ test('a system backdrop set by hand is left alone', () => {
   new FirefoxWindow(win).setBackdrop('clear');
   assert.equal(win.values.get('widget.windows.mica'), true);
   assert.equal(win.values.get('widget.windows.mica.toplevel-backdrop'), 1);
+});
+
+test('the window buttons minimize, maximize or restore, and close through Firefox', () => {
+  const calls = [];
+  const listeners = new Map();
+  const win = {
+    STATE_MAXIMIZED: 1, windowState: 3,
+    minimize: () => calls.push('minimize'),
+    maximize: () => { calls.push('maximize'); win.windowState = 1; },
+    restore: () => { calls.push('restore'); win.windowState = 3; },
+    BrowserCommands: { tryToCloseWindow: () => calls.push('try close') },
+    close: () => calls.push('close'),
+    addEventListener: (t, fn) => listeners.set(t, fn),
+    removeEventListener: t => listeners.delete(t),
+  };
+  const w = new FirefoxWindow(win);
+  let changes = 0;
+  const off = w.on('change', () => changes++);
+  w.minimize();
+  assert.equal(w.maximized, false);
+  w.toggleMaximize();
+  assert.equal(w.maximized, true);
+  w.toggleMaximize();
+  w.close();
+  assert.deepEqual(calls, ['minimize', 'maximize', 'restore', 'try close'], 'closing asks Firefox, which may confirm');
+  listeners.get('sizemodechange')();
+  assert.equal(changes, 1);
+  off();
+  assert.equal(listeners.size, 0);
+});
+
+test('navigation uses Firefox commands and reports when back or forward change', () => {
+  const calls = [];
+  let observed = null, disconnected = false;
+  const win = {
+    document: { getElementById: id => ({ id }) },
+    MutationObserver: class { constructor(fn) { this.fn = fn; observed = this; } observe(el) { (this.els ??= []).push(el.id); } disconnect() { disconnected = true; } },
+    BrowserCommands: { back: () => calls.push('back'), forward: () => calls.push('forward'), reload: () => calls.push('reload'), home: () => calls.push('home') },
+    gBrowser: { canGoBack: true, canGoForward: false },
+  };
+  const nav = new FirefoxNav(win);
+  assert.deepEqual(observed.els, ['Browser:Back', 'Browser:Forward']);
+  nav.back(); nav.forward(); nav.reload(); nav.home();
+  assert.deepEqual(calls, ['back', 'forward', 'reload', 'home']);
+  assert.deepEqual(nav.state(), { canGoBack: true, canGoForward: false });
+  let changes = 0;
+  nav.on('change', () => changes++);
+  observed.fn();
+  assert.equal(changes, 1);
+  nav.dispose();
+  assert.ok(disconnected);
 });

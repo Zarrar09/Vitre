@@ -89,3 +89,26 @@ test('detectPlatform', () => {
   assert.equal(detectPlatform('Mozilla/5.0 (Windows NT 10.0)'), 'win');
   assert.equal(detectPlatform('Mozilla/5.0 (X11; Linux x86_64)'), 'linux');
 });
+
+test('mock navigation keeps a history per tab', () => {
+  const host = createMockHost();
+  const a = host.tabs.open({ url: 'https://a.example/' });
+  let changes = 0;
+  host.nav.on('change', () => changes++);
+  assert.deepEqual(host.nav.state(), { canGoBack: false, canGoForward: false });
+  host.nav.go('https://a.example/next');
+  assert.equal(host.tabs.get(a).url, 'https://a.example/next');
+  assert.deepEqual(host.nav.state(), { canGoBack: true, canGoForward: false });
+  host.nav.back();
+  assert.equal(host.tabs.get(a).url, 'https://a.example/');
+  assert.deepEqual(host.nav.state(), { canGoBack: false, canGoForward: true });
+  host.nav.forward();
+  host.nav.forward();
+  assert.equal(host.tabs.get(a).url, 'https://a.example/next', 'forward past the end does nothing');
+  const b = host.tabs.open({ url: 'https://b.example/' });
+  host.tabs.activate(b);
+  assert.deepEqual(host.nav.state(), { canGoBack: false, canGoForward: false }, 'each tab has its own history');
+  host.nav.home();
+  assert.equal(host.tabs.get(b).url, 'about:home');
+  assert.ok(changes >= 4);
+});
