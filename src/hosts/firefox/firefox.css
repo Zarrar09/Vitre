@@ -29,6 +29,11 @@
 
 /* The page as a card while the sidebar is open (src/ui/notch.mjs). The dock sets the margin
    on the sidebar's side and slides the card with a transform, so the page is resized once. */
+/* While the sidebar peeks the page keeps its size and slides aside (notch.mjs, issue #118).
+   The clip rounds it into a card without changing its layout. */
+#tabbrowser-tabbox.vt-page-peek {
+  clip-path: inset(var(--vt-gap, 8px) 0 round var(--vt-radius, 14px));
+}
 #tabbrowser-tabbox.vt-page-card {
   margin-block: var(--vt-gap, 8px) !important;
   margin-inline: var(--vt-gap, 8px);

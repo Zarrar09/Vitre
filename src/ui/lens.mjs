@@ -9,6 +9,11 @@
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const SVG = 'http://www.w3.org/2000/svg';
+// Encoded maps by size, shared by every window. Building one is real work (a pass over every
+// pixel and a PNG encode), so it happens once per size and never while the sidebar moves
+// (issue #118). A few sizes at most: the sidebar's width and the window's height.
+const MAPS = new Map();
+const MAX_MAPS = 4;
 const MARGIN = 24;        // the lens reaches this far past the panel, so edges sample real pixels
 let filterSeq = 0;
 
@@ -110,7 +115,8 @@ export class GlassLens {
     panel.addEventListener('pointerleave', this.onLeave);
     this.#win.addEventListener('resize', this.#onResize);
     // Showing, hiding and the glass kind change attributes on the root, not the panel's size.
-    this.#attrs = new this.#win.MutationObserver(() => this.#schedule());
+    // Those are cheap with the map kept, so they apply at once, in step with the slide.
+    this.#attrs = new this.#win.MutationObserver(() => this.update());
     if (panel.parentElement) this.#attrs.observe(panel.parentElement, { attributes: true, attributeFilter: ['data-vt-sidebar', 'data-vt-backdrop', 'data-vt-bg'] });
     for (const key of ['appearance.lens', 'appearance.sidebarGlass', 'appearance.blur', 'appearance.radius', 'appearance.transparency']) {
       this.#unsubs.push(settings.on(key, () => this.#schedule()));
@@ -137,13 +143,11 @@ export class GlassLens {
   update() {
     const panel = this.#panel;
     const root = panel.parentElement;
-    const shown = this.on && panel.getClientRects().length > 0 && root?.dataset.vtSidebar !== 'hidden';
-    root?.toggleAttribute('data-vt-lens', shown);
-    if (!shown) {
-      // Hidden: let the map go, so a hidden panel costs nothing.
-      if (this.#size) { this.#image.removeAttribute('href'); this.#size = ''; }
-      return;
-    }
+    const on = this.on && panel.getClientRects().length > 0;
+    // The lens stays on while the panel slides out and while it is hidden: a hidden panel is
+    // not painted, so it costs nothing, and the glass does not change look mid-slide.
+    root?.toggleAttribute('data-vt-lens', on);
+    if (!on || root?.dataset.vtSidebar === 'hidden') return;
     const box = panel.getBoundingClientRect();
     const style = this.#win.getComputedStyle(panel);
     const radius = parseFloat(style.borderTopLeftRadius) || 0;
@@ -159,16 +163,25 @@ export class GlassLens {
     const size = `${Math.round(box.width)}x${Math.round(box.height)}x${Math.round(radius)}`;
     if (size === this.#size) return;
     this.#size = size;
-    const map = displacementMap(panel.offsetWidth, panel.offsetHeight, { radius, bezel, margin: MARGIN });
+    const map = this.#encoded(size, panel.offsetWidth, panel.offsetHeight, radius, bezel);
+    this.#image.setAttribute('width', String(map.width));
+    this.#image.setAttribute('height', String(map.height));
+    this.#image.setAttribute('href', map.url);
+    this.#map.setAttribute('scale', String(Math.round(bezel * 2.2)));
+  }
+
+  #encoded(size, width, height, radius, bezel) {
+    const kept = MAPS.get(size);
+    if (kept) return kept;
+    const map = displacementMap(width, height, { radius, bezel, margin: MARGIN });
     const canvas = this.#doc.createElementNS(XHTML, 'canvas');
     canvas.width = map.width;
     canvas.height = map.height;
-    const ctx = canvas.getContext('2d');
-    ctx.putImageData(new this.#win.ImageData(map.data, map.width, map.height), 0, 0);
-    this.#image.setAttribute('width', String(map.width));
-    this.#image.setAttribute('height', String(map.height));
-    this.#image.setAttribute('href', canvas.toDataURL('image/png'));
-    this.#map.setAttribute('scale', String(Math.round(bezel * 2.2)));
+    canvas.getContext('2d').putImageData(new this.#win.ImageData(map.data, map.width, map.height), 0, 0);
+    const encoded = { width: map.width, height: map.height, url: canvas.toDataURL('image/png') };
+    if (MAPS.size >= MAX_MAPS) MAPS.delete(MAPS.keys().next().value);
+    MAPS.set(size, encoded);
+    return encoded;
   }
 
   // A soft light that follows the pointer over the glass, at most once a frame.
