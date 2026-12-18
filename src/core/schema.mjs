@@ -11,7 +11,7 @@ export const PAGES = [
     { presets: true },
     { keys: ['appearance.theme', 'appearance.accent', 'appearance.radius'] },
     { title: 'Background', background: true },
-    { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.tint', 'appearance.transparency'] },
+    { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.lens', 'appearance.tint', 'appearance.transparency'] },
     { keys: ['motion.mode'] },
   ] },
   { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
@@ -47,6 +47,7 @@ export const SCHEMA = {
   // from elsewhere (FirefoxFiles.pickImage copies the photo in).
   'appearance.backgroundImage': { type: 'string', default: '', pattern: /^background-\d+\.(jpg|png|webp|avif)$/, maxLength: 64, label: 'Background photo' },
   'appearance.tint': { type: 'enum', values: ['none', 'light', 'dark'], default: 'none', label: 'Tint', help: 'A veil over busy backgrounds.' },
+  'appearance.lens': { type: 'boolean', default: true, label: 'Liquid edges', help: 'Bends the background at the edges of the glass, like thick crystal, with a light that follows the pointer.' },
   'appearance.blur': { type: 'number', min: 0, max: 80, step: 1, default: 28, unit: 'px', label: 'Glass blur' },
   'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass opacity' },
   'appearance.radius': { type: 'number', min: 0, max: 24, step: 1, default: 16, unit: 'px', label: 'Corners', stops: [[4, 'Sharp'], [10, 'Soft'], [16, 'Round']] },
