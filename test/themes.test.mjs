@@ -37,3 +37,20 @@ test('theme export and import touch only appearance', () => {
   assert.equal(currentPreset(b), 'frost');
   assert.equal(b.get('launcher.layout'), 'circle');
 });
+
+test('a preset keeps the accent and background the user picked', () => {
+  const s = make();
+  s.set('appearance.accent', '#ff9f0a');
+  s.set('appearance.background', 'dusk');
+  for (const name of Object.keys(PRESETS)) {
+    applyPreset(s, name);
+    assert.equal(s.get('appearance.accent'), '#ff9f0a', name);
+    assert.equal(s.get('appearance.background'), 'dusk', name);
+    assert.equal(currentPreset(s), name, `${name} is still recognised with a colour of the user's own`);
+  }
+});
+
+test('the glass presets set the sidebar glass they are named for', () => {
+  assert.equal(PRESETS.clear.values['appearance.sidebarGlass'], 'clear');
+  assert.equal(PRESETS.frost.values['appearance.sidebarGlass'], 'frosted');
+});

@@ -248,21 +248,35 @@ export class SettingsPage {
     };
   }
 
-  // Theme presets, each a small picture of the window it gives: the sidebar as its glass
-  // over a wallpaper (or the solid window), beside the page.
+  // Theme presets (issue #111), each a small window in that mode: Vitre's background, the
+  // sidebar in that glass with its window buttons, address and tabs, and a page beside it.
+  // The preview carries the window's own tokens, so the background, the accent and the
+  // light or dark scheme are the ones the user would get, not a picture of them.
   #presetsRow() {
+    const bar = cls => h('span', { class: cls });
+    const tab = on => h('span', { class: 'vt-st-pv-tab', 'data-on': on || null }, bar('vt-st-pv-icon'), bar('vt-st-pv-text'));
+    this.previews = [];
     const cards = Object.entries(PRESETS).map(([name, p]) => {
       const v = p.values;
-      const dark = v['appearance.theme'] === 'dark';
       const solid = v['appearance.transparency'] === 'reduced';
       const preview = h('span', {
-        class: 'vt-st-preview', 'data-dark': dark ? '' : null, 'data-solid': solid ? '' : null,
+        class: 'vt-st-preview vitre-tokens', 'aria-hidden': 'true',
+        'data-vt-theme': v['appearance.theme'] === 'system' ? null : v['appearance.theme'],
+        'data-vt-transparency': v['appearance.transparency'],
+        'data-pv-glass': solid ? 'solid' : v['appearance.sidebarGlass'],
         style: {
+          // The window's values, scaled to a window about a seventh of the size.
           '--pv-r': `${Math.max(2, Math.round(v['appearance.radius'] / 3))}px`,
-          '--pv-tint': solid ? (dark ? 'rgb(38 38 42)' : 'rgb(251 251 253)') : `rgb(${dark ? '38 38 42' : '255 255 255'} / ${v['appearance.opacity']})`,
-          '--pv-blur': `${Math.round(v['appearance.blur'] / 6)}px`,
+          '--pv-blur': `${Math.round(v['appearance.blur'] / 7)}px`,
+          '--pv-opacity': String(v['appearance.opacity']),
         },
-      }, h('span', { class: 'vt-st-pv-side' }), h('span', { class: 'vt-st-pv-page' }));
+      },
+        h('span', { class: 'vt-st-pv-side' },
+          h('span', { class: 'vt-st-pv-dots' }, bar(''), bar(''), bar('')),
+          bar('vt-st-pv-addr'), tab(true), tab(false), tab(false), tab(false)),
+        h('span', { class: 'vt-st-pv-page' },
+          bar('vt-st-pv-nav'), bar('vt-st-pv-hero'), bar('vt-st-pv-text'), bar('vt-st-pv-text vt-st-pv-short')));
+      this.previews.push(preview);
       return h('button', { class: 'vt-st-preset', type: 'button', 'data-preset': name, 'aria-pressed': 'false', onclick: () => applyPreset(this.#settings, name) },
         preview, h('span', { class: 'vt-st-preset-name', text: p.label }));
     });
@@ -345,6 +359,12 @@ export class SettingsPage {
   #syncPresets() {
     const cur = currentPreset(this.#settings);
     for (const c of this.presetCards ?? []) c.setAttribute('aria-pressed', String(c.dataset.preset === cur));
+    // The previews show the background the window has, which the theme sets on the root
+    // once the change has gone through.
+    queueMicrotask(() => {
+      const bg = this.#root?.getAttribute?.('data-vt-bg');
+      for (const p of this.previews ?? []) if (bg) p.setAttribute('data-vt-bg', bg); else p.removeAttribute('data-vt-bg');
+    });
   }
 
   async #download(data, filename, message) {
