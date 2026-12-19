@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { islandState } from '../src/ui/island.mjs';
+import { islandState, islandClock } from '../src/ui/island.mjs';
 
 const tab = (id, fields = {}) => ({ id, url: `https://${id}.example/`, title: id, icon: '', pinned: false, active: false, loading: false, audible: false, ...fields });
 
@@ -25,14 +25,37 @@ test('a download shows its progress, then a tick, ahead of sound', () => {
 });
 
 test('hovering shows the tabs, pinned first, with the current one always there', () => {
-  const tabs = [tab('a'), tab('p', { pinned: true }), ...Array.from({ length: 14 }, (_, i) => tab(`t${i}`)), tab('z', { active: true, audible: true })];
+  const tabs = [tab('a'), tab('p', { pinned: true }), ...Array.from({ length: 14 }, (_, i) => tab(`t${i}`)), tab('z', { active: true })];
   const s = islandState({ tabs, hovered: true });
   assert.equal(s.kind, 'peek');
   assert.equal(s.tabs.length, 12);
   assert.equal(s.tabs[0].id, 'p');
   assert.ok(s.tabs.some(t => t.id === 'z'), 'the current tab is shown');
   assert.equal(s.activeId, 'z');
-  assert.equal(s.playing.id, 'z');
+  assert.deepEqual(s.playing, []);
+});
+
+test('the hover column has sections: notch tabs, the others, then what plays (issue #115)', () => {
+  const tabs = [tab('a'), tab('n2', { notch: 20 }), tab('b', { audible: true }), tab('n1', { notch: 10, audible: true }), tab('c', { active: true }), tab('d')];
+  const s = islandState({ tabs, hovered: true, played: ['d'] });
+  assert.deepEqual(s.pinned.map(t => t.id), ['n1', 'n2'], 'notch tabs in the order they were pinned, a playing one staying there');
+  assert.deepEqual(s.playing.map(t => t.id), ['d', 'b'], 'a paused tab keeps its place, the newest sound last');
+  assert.deepEqual(s.tabs.map(t => t.id), ['a', 'c'], 'no tab twice');
+});
+
+test('more than one tab playing: the island shows the current or latest, with a count', () => {
+  const s = islandState({ tabs: [tab('a', { audible: true }), tab('b', { audible: true }), tab('c', { active: true })] });
+  assert.equal(s.kind, 'playing');
+  assert.equal(s.playing.id, 'b');
+  assert.equal(s.count, 2);
+});
+
+test('the resting timer reads as a clock', () => {
+  assert.equal(islandClock(272000), '4:32');
+  assert.equal(islandClock(59001), '1:00', 'a second just started counts as whole, as the timer card does');
+  assert.equal(islandClock(9000), '0:09');
+  assert.equal(islandClock(65 * 60000), '1:05h');
+  assert.equal(islandClock(-5), '0:00');
 });
 
 test('activity shows the activity but not the tabs, and line shows nothing', () => {
@@ -59,4 +82,8 @@ test('the hover column carries the chosen widgets, and fewer tabs when the windo
   assert.deepEqual(s.widgets, ['timer', 'clock']);
   assert.equal(s.tabs.length, 4);
   assert.equal(s.tabs.at(-1).id, 't9', 'the current tab still shows');
+});
+
+test('a muted tab does not grow the resting island', () => {
+  assert.equal(islandState({ tabs: [tab('a', { audible: true, muted: true }), tab('b', { active: true })] }).kind, 'rest');
 });

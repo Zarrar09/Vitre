@@ -21,6 +21,7 @@ export const PAGES = [
   ] },
   { id: 'notch', label: 'Notch', icon: 'apps', groups: [
     { keys: ['sidebar.notch'] },
+    { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
     { title: 'Widgets', keys: ['notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.clockZone', 'notch.media', 'notch.note'] },
   ] },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', groups: [
@@ -66,6 +67,7 @@ export const SCHEMA = {
   'sidebar.side': { type: 'enum', values: ['left', 'right'], default: 'left', label: 'Side' },
   'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 252, unit: 'px', label: 'Width' },
   // The notch's tools (issue #105), shown on hover after the tabs, in this order.
+  'notch.jumpKeys': { type: 'boolean', default: true, label: 'Alt+1 to Alt+5 open notch tabs', help: 'In the order they were pinned. Notch tabs also come right after the last tab in Ctrl+Tab.' },
   'notch.timer': { type: 'boolean', default: true, label: 'Timer' },
   'notch.stopwatch': { type: 'boolean', default: false, label: 'Stopwatch' },
   'notch.clock': { type: 'boolean', default: true, label: 'Clock' },
@@ -104,6 +106,7 @@ export const SCHEMA = {
   'hotkeys.search': { type: 'hotkey', default: 'Mod+Shift+F', label: 'Search tabs, bookmarks and history' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
+  'hotkeys.notchPin': { type: 'hotkey', default: 'Alt+N', label: 'Pin tab to the notch', help: 'Pins the current tab to the top of the notch, or takes it off. Right-click a tab for the same.' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },
 
   'updates.check': { type: 'boolean', default: true, label: 'Tell me about new releases', help: 'Asks GitHub once a day. Off means no request at all.' },

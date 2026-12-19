@@ -554,6 +554,7 @@ export class Sidebar {
     const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
     this.menu.open([
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
+      this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
       { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
       { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
       'separator',
