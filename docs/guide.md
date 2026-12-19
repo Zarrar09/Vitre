@@ -12,7 +12,7 @@ From the top:
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with your downloads, your history, the last tab you closed, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
 
 Every button works from the keyboard and has a name for screen readers.
 
@@ -29,10 +29,11 @@ Press **Mod+Shift+B**, the **bookmark button** at the foot of the sidebar, or th
 - **Type** to find a bookmark in any folder. **Enter** opens the first one found.
 - **Click** a bookmark to open it in a new tab, or in place of the home page if that is what you are on. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open.
 - A **folder** shows the first few icons inside it, and opens in place. Click its name to change it. Escape or the back button goes back; Escape again, or a click anywhere else, closes the panel.
-- **The star** in the sidebar, or **Ctrl+D**, saves the page you are on at once. With the sidebar away, the notch shows a star for a moment. Press it again to change the name or folder, or to remove it.
+- **The star** in the sidebar, or **Ctrl+D**, saves the page you are on at once. With the sidebar away, the notch shows a star for a moment. Press the filled star to remove the bookmark again, with **Undo** for a few seconds. A **right click** on it, or **Ctrl+D** again, changes the name or folder.
 - **Drag** a bookmark between two others to move it, onto a folder to put it inside, or onto another bookmark to make a folder of the two. Drop it on the back button to take it out of a folder, or in the sidebar's tab list to open it at that place. Escape cancels the drag.
 - **Drag a tab** onto the bookmark button to bookmark it. Hold it there for a moment and the panel opens, to choose a place or a folder.
-- **Right click** for opening everything in a folder, renaming and removing. Removing can be undone for a few seconds.
+- **The small x** on a bookmark, while the pointer is on it, removes it. Removing can be undone for a few seconds.
+- **Right click** for opening everything in a folder, renaming and removing.
 - With the keyboard: the **arrow keys** move, **Enter** opens, **Backspace** goes back, **Delete** removes, and **Ctrl+Left** and **Ctrl+Right** carry a bookmark along.
 
 Under Layout in settings the panel can start in the bookmarks menu or the other bookmarks folder instead.
@@ -46,8 +47,9 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
 - **Loading:** the line fills as the current page loads.
 - **Downloads:** a ring shows how far along your downloads are, then a tick when they finish.
-- **Hover:** the notch shows your tabs as icons, with what is playing on top. Click a tab to go to it, the sound to pause it, or + for a new tab.
-- **Widgets:** under the tabs, the hover column ends with small tools. Click one and the notch grows into a card for it:
+- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. Every other tab is in the sidebar.
+- **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
+- **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
   - **Timer:** pick 1, 5, 10 or 25 minutes, or type your own. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
   - **Clock:** the time and date, and a second time zone if you choose one.

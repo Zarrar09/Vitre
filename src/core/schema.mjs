@@ -82,7 +82,7 @@ export const SCHEMA = {
     default: '', label: 'Second time zone', help: 'Shown under the time in the clock.' },
   'notch.media': { type: 'boolean', default: true, label: 'Media', help: 'Play, pause and skip what a tab is playing.' },
   'notch.note': { type: 'boolean', default: false, label: 'Note', help: 'A short note that stays between sessions.' },
-  'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your tabs on hover. Line keeps it a line.' },
+  'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder', help: 'Where the bookmarks panel starts.' },
 

@@ -34,7 +34,7 @@
 .vt-marks-empty { margin: 4px 20px 24px; font-size: 13px; line-height: 1.5; color: var(--vt-text-dim); }
 .vitre .vt-mark {
   display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0;
-  padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
+  position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
   transition: scale var(--vt-pop), translate 200ms var(--vt-ease), opacity 160ms;
 }
 .vt-mark > .vt-tile { width: 54px; height: 54px; border-radius: 15px; }
@@ -51,6 +51,17 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; width: 100%;
   font-size: 12px; line-height: 1.3; text-align: center; overflow: hidden; overflow-wrap: anywhere;
 }
+/* On the corner of the tile a moment after the pointer is on it, so it is not there to be hit
+   by a quick click on the bookmark (issue #147). */
+.vt-mark-x {
+  position: absolute; left: calc(50% + 13px); top: -5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: color-mix(in srgb, var(--vt-text) 24%, var(--vt-window)); box-shadow: var(--vt-tile-rim), 0 2px 8px rgb(0 0 0 / 0.25);
+  opacity: 0; scale: 0.5; visibility: hidden; transition: opacity 120ms, scale var(--vt-pop), visibility 0s;
+}
+.vitre .vt-mark-x > .vt-svg { width: 11px; height: 11px; }
+.vt-mark:hover > .vt-mark-x { opacity: 1; scale: 1; visibility: visible; transition-delay: 260ms; }
+.vitre .vt-mark > .vt-mark-x:hover { scale: 1.15; transition-delay: 0s; background: var(--vt-text); color: var(--vt-window); }
+.vt-marks-grid:has(> .vt-mark-lifted) .vt-mark-x { visibility: hidden; }
 /* A folder: its first icons in one tile, as on a phone. */
 .vt-tile.vt-pile { box-sizing: border-box; grid-template: 17px 17px / 17px 17px; place-content: center; gap: 4px; padding: 0; }
 .vitre .vt-tile.vt-pile > img { width: 17px; height: 17px; border-radius: 4px; }
@@ -74,4 +85,4 @@
 .vt-mark-right { translate: 5px 0; }
 .vt-marks-line { position: absolute; left: -1px; top: 0; z-index: 1; width: 2px; border-radius: 2px; background: var(--vt-accent); pointer-events: none; }
 .vitre .vt-sb-pill[aria-expanded="true"] { background: var(--vt-selected); }
-.vitre[data-vt-motion="off"] :is(.vt-mark, .vt-marks-back, .vt-mark-ghost > .vt-tile) { transition: none; }
+.vitre[data-vt-motion="off"] :is(.vt-mark, .vt-mark-x, .vt-marks-back, .vt-mark-ghost > .vt-tile) { transition: none; }

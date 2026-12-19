@@ -44,9 +44,10 @@ export class Sidebar {
     this.addressEl = actions.openAddressBar
       ? h('button', { class: 'vt-sb-address', type: 'button', onclick: () => this.#actions.openAddressBar() }, this.addressIcon, this.addressText)
       : null;
-    // A star at the end of the pill bookmarks the page, as in every browser (issue #104).
+    // A star at the end of the pill bookmarks the page, as in every browser (issue #104), and
+    // takes the bookmark away again. A right click on it changes the name or the folder.
     this.starBtn = this.addressEl && actions.bookmarkPage
-      ? h('button', { class: 'vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#actions.bookmarkPage() }, icon('star'))
+      ? h('button', { class: 'vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#star() }, icon('star'))
       : null;
     // A shield before it: what the content blocker stopped on the page, and its panel
     // (issue #106). It shows once the host says a blocker runs (setBlocked).
@@ -173,25 +174,32 @@ export class Sidebar {
     this.bookmarks?.nudge();
   }
 
+  #star() {
+    const tab = this.#model.active();
+    if (this.bookmarks && tab && this.starBtn.getAttribute('aria-pressed') === 'true') this.bookmarks.removePage(tab);
+    else this.#actions.bookmarkPage();
+  }
+
   // Filled while the current page is bookmarked; the host tells us.
   setStarred(on) {
     if (!this.starBtn || this.starBtn.getAttribute('aria-pressed') === String(on)) return;
     this.starBtn.setAttribute('aria-pressed', String(on));
     this.starBtn.replaceChildren(icon(on ? 'starFilled' : 'star'));
-    const label = on ? 'Edit bookmark' : 'Bookmark this page';
-    this.starBtn.title = label;
+    const label = !on ? 'Bookmark this page' : this.bookmarks ? 'Remove bookmark' : 'Edit bookmark';
+    this.starBtn.title = on && this.bookmarks ? `${label}. Right click to edit it` : label;
     this.starBtn.setAttribute('aria-label', label);
   }
 
-  // Vitre settings and the launcher, and the browser's own settings when the host has them.
+  // What has no button of its own, there being no toolbar: the host's pages, such as downloads
+  // and history, then Vitre's settings and the browser's.
   #openMainMenu() {
     const r = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
     this.menu.open([
+      ...(this.#actions.hostMenu ? [...this.#actions.hostMenu(), 'separator'] : []),
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
-      { label: 'Tab launcher', run: () => this.#actions.openLauncher?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
-      ...(this.#actions.openBrowserSettings ? ['separator', { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() }] : []),
+      this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
     ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
   }
 
@@ -557,6 +565,11 @@ export class Sidebar {
     if (this.menuBtn.contains(e.target) && this.#actions.choosePicture) {
       e.preventDefault();
       this.#actions.choosePicture(this.menuBtn);
+      return;
+    }
+    if (this.starBtn?.contains(e.target)) {
+      e.preventDefault();
+      if (this.starBtn.getAttribute('aria-pressed') === 'true') this.#actions.bookmarkPage();   // opens the host's editor
       return;
     }
     const row = this.#rowFrom(e.target);

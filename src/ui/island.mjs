@@ -8,9 +8,8 @@
 // it shows is a body laid out at its final size in the middle of the pill, which clips it. So
 // nothing inside reflows while the shape moves: a new body fades in as the old one fades out.
 //
-// Hovering shows the tabs as icons, with what is playing on top and the chosen widgets at the
-// foot: click a tab to go to it, the sound to pause it, a widget to open its card, or
-// anywhere else to open the sidebar.
+// Hovering shows the tabs pinned to the notch as icons, a slot that pins the current one, what
+// is playing, and the chosen widgets at the foot. The other tabs are in the sidebar (issue #146).
 // Everything follows events. While nothing happens nothing runs: the meter and the fill are
 // CSS animations that exist only while they show, the tick goes when its animation ends, and
 // a running timer redraws only when the number it shows changes.
@@ -18,11 +17,12 @@
 import { h, icon, letterIcon, swallowClick } from './dom.mjs';
 import { clockText, compactTime } from '../core/notch-tools.mjs';
 import { notchSections } from '../core/notch-tabs.mjs';
+import { formatCombo } from '../core/hotkeys.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
 import { iconTile } from './site-icon.mjs';
 
-const MAX_PEEK = 12;
+const MAX_PEEK = 12;      // tabs in the hover column
 const CELL = 42;          // one row of the hover column, gap included
 const ENTER_MS = 60;
 const LEAVE_MS = 320;
@@ -189,6 +189,7 @@ export class NotchIsland {
       if (this.#card?.name === 'media' && this.#card.tab === item.dataset.tab) this.#card.hover = false;
       else this.openCard('media', item.getBoundingClientRect(), { tab: item.dataset.tab });
     }
+    else if (act === 'pin') this.#pin(item.dataset.tab, true);
     else if (act === 'new') this.#actions.newTab();
     else if (act === 'bookmarks') this.#actions.openBookmarks(item);
     else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
@@ -288,8 +289,14 @@ export class NotchIsland {
     if (this.#card) this.#cardShape.to({ height: this.#cardHeight() });
   }
 
-  // Dragging in the column (issue #115). Letting a tab go above the middle of the first tab
-  // that is not pinned pins it; a pinned tab let go below that, or off the notch, comes off.
+  // The column changes shape under the pointer; it gets a moment before it folds.
+  #pin(id, on) {
+    this.#settleUntil = Date.now() + 1200;
+    this.#tabs.setNotch(id, on);
+  }
+
+  // Dragging in the column (issue #115). Letting a playing tab go above the middle of what comes
+  // after the pinned ones pins it; a pinned tab let go below that, or off the notch, comes off.
   #dragTab(e) {
     const item = e.target.closest?.('[data-tab]');
     if (e.button !== 0 || !item || this.state !== 'peek' || !this.#tabs.setNotch) return;
@@ -301,8 +308,7 @@ export class NotchIsland {
     const pinZone = (x, y) => {
       const box = notch.getBoundingClientRect();
       if (x > box.right + 24 || x < box.left - 24) return false;
-      const first = [...this.#body.querySelectorAll('.vt-island-tab:not(.vt-island-pin), .vt-island-new')]
-        .find(el => !el.classList.contains('vt-island-lifted'))?.getBoundingClientRect();
+      const first = this.#body.querySelector('.vt-island-new')?.getBoundingClientRect();
       return y < (first ? first.top + first.height / 2 : box.top);
     };
     const move = ev => {
@@ -331,9 +337,7 @@ export class NotchIsland {
       if (ev.type !== 'pointerup') return;
       const pin = pinZone(ev.clientX, ev.clientY);
       if (pin === (this.#model.get(id)?.notch > 0)) return;
-      // The column changes shape under the pointer; give it a moment before it folds.
-      this.#settleUntil = Date.now() + 1200;
-      this.#tabs.setNotch(id, pin);
+      this.#pin(id, pin);
     };
     doc.addEventListener('pointermove', move, true);
     doc.addEventListener('pointerup', finish, true);
@@ -452,6 +456,13 @@ export class NotchIsland {
     gone.finished.then(() => body.remove(), () => body.remove());
   }
 
+  // The pill can be measured now and could not before, as when the window has just opened. It
+  // takes its size at once, with nothing to grow from.
+  refit() {
+    this.#shape.reset();
+    this.#fit();
+  }
+
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;
@@ -486,6 +497,7 @@ export class NotchIsland {
       case 'stopwatch': return 'Stopwatch running';
       case 'saved': return 'Bookmarked';
       case 'alarm': return 'Time is up. Click to dismiss.';
+      case 'peek': return 'Pinned tabs';
       default: return 'Show tabs';
     }
   }
@@ -494,7 +506,7 @@ export class NotchIsland {
     switch (s.kind) {
       case 'peek': {
         const list = ts => ts.map(t => `${t.id}:${t.icon}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
-        return `peek|${s.activeId}|${list(s.pinned)}|${list(s.tabs)}|${list(s.playing)}|${s.widgets.join(',')}`;
+        return `peek|${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.playing)}|${s.widgets.join(',')}`;
       }
       case 'playing': return `playing|${s.playing.id}|${s.playing.icon}|${s.count}`;
       case 'download': return `download|${s.progress === null ? '' : Math.floor(s.progress * 100)}`;
@@ -528,25 +540,30 @@ export class NotchIsland {
     }
   }
 
-  // Sections (issue #115): tabs pinned to the notch, the other tabs and +, then what plays, then
-  // the widgets. A playing tab opens its controls; any other goes to it. Every part has a key,
-  // which says what it is, and a look, which says whether it would be drawn the same again.
+  // Sections (issue #115): tabs pinned to the notch with a slot for the current one, + and
+  // bookmarks, then what plays, then the widgets. A playing tab opens its controls; any other
+  // goes to it. Every part has a key, which says what it is, and a look, which says whether it
+  // would be drawn the same again.
   #column(s) {
     const items = [];
     const add = (key, look, el) => { el._key = key; el._look = look; items.push(el); };
     const rule = name => add(`rule:${name}`, '', h('span', { class: 'vt-island-rule', 'aria-hidden': 'true' }));
-    const tabItem = (t, cls) => {
-      const sound = t.audible || s.playing.includes(t);
-      const title = sound ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
+    for (const t of s.pinned) {
+      const title = t.audible ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
       const on = t.id === s.activeId;
       const src = t.icon || letterIcon(t);
-      add(`tab:${t.id}`, [cls, on, sound, t.audible, title, src].join('|'), h('span', {
-        class: `${cls}${on ? ' vt-on' : ''}`, 'data-act': sound ? 'media' : 'tab', 'data-tab': t.id, title,
+      add(`tab:${t.id}`, [on, t.audible, title, src].join('|'), h('span', {
+        class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
       }, iconTile(src), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
-    };
-    for (const t of s.pinned) tabItem(t, 'vt-island-tab vt-island-pin');
-    if (s.pinned.length) rule('pins');
-    for (const t of s.tabs) tabItem(t, 'vt-island-tab');
+    }
+    if (s.pinnable && this.#tabs.setNotch) {
+      // An empty place for the tab in front; with nothing pinned yet it says what it is for.
+      const first = !s.pinned.length;
+      const combo = formatCombo(this.#settings.get('hotkeys.notchPin'));
+      add('slot', [s.pinnable.id, first].join('|'), h('span', { class: 'vt-island-slot', 'data-act': 'pin', 'data-tab': s.pinnable.id, title: `Pin this tab here${combo ? ` (${combo})` : ''}` },
+        h('span', { class: 'vt-island-place' }, icon('pin')), first ? h('span', { class: 'vt-island-hint', text: 'Pin tab' }) : null));
+    }
+    if (items.length) rule('pins');
     add('new', '', h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
     if (this.#actions.openBookmarks) add('bookmarks', '', h('span', { class: 'vt-island-new', 'data-act': 'bookmarks', title: 'Bookmarks' }, icon('bookmark')));
     if (s.playing.length) rule('playing');

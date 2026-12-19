@@ -50,6 +50,7 @@ export class UnloadScheduler {
   #unsubs = [];
   #pending = false;
   #refused = new Map(); // id -> lastAccessed when the browser refused
+  #leaving = new Set(); // ids being unloaded: the browser saves a tab first, which takes a moment
 
   constructor({ model, settings, now = () => Date.now(), timers = globalThis }) {
     this.#model = model;
@@ -88,26 +89,30 @@ export class UnloadScheduler {
     return skip;
   }
 
-  // Unloads what the policy picks and returns the ids that were actually unloaded.
-  run() {
+  // Unloads what the policy picks. Resolves to the ids that were actually unloaded.
+  async run() {
     this.#timers.clearTimeout(this.#timer);
     this.#timer = null;
     if (!this.#settings.get('memory.unload')) return [];
     const opts = this.#opts();
-    const tabs = this.#model.list();
+    const staying = () => this.#model.list().filter(t => !this.#leaving.has(t.id));
+    const tabs = staying();
     const ids = selectUnloads(tabs, { ...opts, skip: this.#skip(tabs) });
-    const done = [];
-    for (const id of ids) {
-      const before = this.#model.get(id);
-      this.#model.host.discard(id);
-      const after = this.#model.get(id);
-      if (after && !after.discarded) this.#refused.set(id, before.lastAccessed);
-      else done.push(id);
-    }
-    const now = this.#model.list();
-    const delay = nextCheckDelay(now, { ...opts, skip: this.#skip(now) });
+    const unloading = ids.map(id => this.#unload(id));
+    const left = staying();
+    const delay = nextCheckDelay(left, { ...opts, skip: this.#skip(left) });
     if (delay != null) this.#timer = this.#timers.setTimeout(() => this.run(), delay);
-    return done;
+    const unloaded = await Promise.all(unloading);
+    return ids.filter((_, i) => unloaded[i]);
+  }
+
+  async #unload(id) {
+    const { lastAccessed } = this.#model.get(id);
+    this.#leaving.add(id);
+    const unloaded = await Promise.resolve(this.#model.host.discard(id)).catch(() => false);
+    this.#leaving.delete(id);
+    if (!unloaded) this.#refused.set(id, lastAccessed);
+    return unloaded;
   }
 
   dispose() {

@@ -21,21 +21,18 @@ export function switchOrder(mru, tabs = mru) {
   return out;
 }
 
-// What the notch's hover column shows, in its sections (issue #115):
-//   pinned  tabs pinned to the notch, in pin order; one playing stays here, with its meter
-//   tabs    the other tabs: Firefox's pinned first, then in order, at most max in all, always
-//           with the current one
-//   playing tabs that play sound, or played it and were paused (played: their ids, oldest
-//           first), that are not pinned to the notch: the newest last
+// What the notch's hover column shows of the tabs (issues #115 and #146). Only what someone put
+// there and what plays: every other tab is in the sidebar.
+//   pinned   tabs pinned to the notch, in pin order, at most max; one playing stays here, with
+//            its meter
+//   playing  tabs that play sound, or played it and were paused (played: their ids, oldest
+//            first), that are not pinned to the notch: the newest last
+//   pinnable the current tab while it is a page that could be pinned, or null
 export function notchSections(tabs, { active = tabs.find(t => t.active) ?? null, max = 12, played = [] } = {}) {
-  const pinned = notchTabs(tabs);
   const byId = new Map(tabs.map(t => [t.id, t]));
   const order = [...played, ...tabs.filter(t => t.audible && !played.includes(t.id)).map(t => t.id)];
   const playing = order.map(id => byId.get(id)).filter(t => t && !(t.notch > 0));
-  const taken = new Set([...pinned, ...playing].map(t => t.id));
-  const rest = [...tabs.filter(t => t.pinned), ...tabs.filter(t => !t.pinned)].filter(t => !taken.has(t.id));
-  const room = Math.max(1, max - pinned.length - playing.length);
-  const shown = rest.slice(0, room);
-  if (active && !taken.has(active.id) && !shown.includes(active)) shown[shown.length - 1] = active;
-  return { pinned, tabs: shown, playing };
+  const pinned = notchTabs(tabs).slice(0, Math.max(1, max - playing.length));
+  const pinnable = active && !(active.notch > 0) && /^(https?|file):/.test(active.url) ? active : null;
+  return { pinned, playing, pinnable };
 }

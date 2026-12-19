@@ -261,15 +261,41 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
-    // The notch island (issue #85): a line at rest; hovering shows the tabs as icons, and a
-    // click on one goes to that tab without opening the sidebar.
-    await check('Notch island: a line at rest, tabs on hover, click to switch', `
+    // A window opened cold, its stylesheets not in yet, shows nothing of Vitre until they are, and
+    // then everything in its place: the notch used to sweep across it (issue #150).
+    await check('A new window opens with the notch in its place', `
+      win.ChromeUtils.clearResourceCache({ chrome: true, types: ['stylesheet'] });
+      const opened = win.OpenBrowserWindow();
+      const seen = { notch: 0, sidebar: 0, widths: new Set() };
+      try {
+        const there = () => opened.document?.querySelector?.('#vitre-root > .vt-notch');
+        await until(there, 10000);
+        const start = win.performance.now();
+        for (let shown = 0; !shown || win.performance.now() - shown < 900;) {
+          if (win.performance.now() - start > 10000) break;
+          const r = there().getBoundingClientRect();
+          if (r.width) {
+            shown ||= win.performance.now();
+            seen.widths.add(Math.round(r.width));
+            seen.notch = Math.max(seen.notch, r.width);
+            seen.sidebar = Math.max(seen.sidebar, opened.document.querySelector('.vt-sidebar').getBoundingClientRect().width);
+          }
+          await sleep(8);
+        }
+      } finally { opened.close(); win.focus(); }
+      return { notch: seen.notch, sidebar: seen.sidebar, widths: [...seen.widths].slice(0, 8) };`,
+    v => [v.notch > 0 && v.notch < 40 && v.sidebar < 500, `the notch at most ${Math.round(v.notch)} wide (${v.widths.join(', ')}), the sidebar ${Math.round(v.sidebar)}`]);
+
+    // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
+    // others (issue #146), and a click on one goes to it without opening the sidebar.
+    await check('Notch island: a line at rest, pinned tabs on hover, click to switch', `
       const notch = vitre.dock.notch;
       const gb = win.gBrowser;
       const before = gb.selectedTab;
       const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
       // Its icon is found by the page's title below, so the page has to be in first.
       await until(() => vitre.model.list().some(t => t.title.includes('Gort')), 10000);
+      vitre.host.tabs.setNotch(vitre.model.list().find(t => t.title.includes('Gort')).id, true);
       vitre.dock.hide();
       await sleep(100);
       const rest = notch.dataset.island;
@@ -296,8 +322,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       gb.selectedTab = before;
       gb.removeTab(other, { animate: false });
       return { rest, peek, icons, tabs, switched, reachable, sidebar, held, after };`,
-    v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
-      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, icons under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
+    v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons === 1 && v.tabs > 1 && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
+      `at rest ${v.rest}, on hover ${v.peek} with the ${v.icons} pinned of ${v.tabs} tabs, its icon under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
     // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
     // and Alt+1 opens the first. Ctrl+Tab offers them right after the last used tab, so the
@@ -318,7 +344,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         notch.dispatchEvent(new win.PointerEvent('pointerenter'));
         await sleep(150);
         const first = notch.querySelector('.vt-island-tab');
-        const top = first?.dataset.tab === id && first.classList.contains('vt-island-pin');
+        const top = first?.dataset.tab === id;
         notch.dispatchEvent(new win.PointerEvent('pointerleave'));
         gb.selectedTab = third;
         await sleep(100);
@@ -452,6 +478,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       const notch = vitre.dock.notch;
       const theme = vitre.settings.get('appearance.theme');
       const seen = {};
+      const pin = vitre.model.active().id;
+      vitre.host.tabs.setNotch(pin, true);
       vitre.dock.hide();
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       try {
@@ -467,6 +495,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         }
       } finally {
         notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        vitre.host.tabs.setNotch(pin, false);
         vitre.settings.set('appearance.theme', theme);
       }
       return seen;`,
@@ -730,6 +759,26 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.after === v.size && v.left === 0, `${v.after} tabs after closing, expected ${v.size}`]);
     }
 
+    // More tabs at once than may stay loaded (issue #144): each gets its page first, and the
+    // ones over the limit are unloaded after that, with their address kept.
+    await check('Tabs over the limit load before they are unloaded', `
+      const g = win.gBrowser, KEY = 'memory.maxLoaded', was = vitre.settings.get(KEY);
+      vitre.settings.set(KEY, 2);
+      const urls = [1, 2, 3, 4, 5].map(n => '${site}?tab=' + n);
+      const tabs = urls.map(url => g.addTrustedTab(url));
+      const at = () => tabs.map(t => t.linkedBrowser.currentURI.spec);
+      const unloaded = () => tabs.filter(t => t.hasAttribute('pending')).length;
+      await until(() => at().every((u, i) => u === urls[i]) && unloaded() >= 3, 15000);
+      const result = { kept: at().filter((u, i) => u === urls[i]).length, unloaded: unloaded() };
+      const first = tabs.find(t => t.hasAttribute('pending')) ?? tabs[0], back = g.selectedTab;
+      g.selectedTab = first;
+      result.back = !!await until(() => first.linkedBrowser.contentTitle === 'Vitre smoke page' && !first.hasAttribute('pending'), 8000);
+      g.selectedTab = back;
+      for (const t of tabs) g.removeTab(t, { animate: false });
+      vitre.settings.set(KEY, was);
+      return result;`,
+    v => [v.kept === 5 && v.unloaded >= 3 && v.back, `${v.kept} of 5 kept their page, ${v.unloaded} unloaded, one comes back when selected ${v.back}`]);
+
     // Real key presses, so Firefox's own Ctrl+Tab handling would show up as well. The strip
     // order is first, a, b and the recently used order first, b, a: Firefox's next tab is a,
     // Vitre's is b.
@@ -819,12 +868,42 @@ user_pref("browser.dom.window.dump.enabled", true);
       panel.searchEl.value = 'smoke else';
       panel.searchEl.dispatchEvent(new win.Event('input'));
       result.found = !!await until(() => panel.gridEl.children.length === 1 && mark('Vitre smoke elsewhere'), 4000);
-      await b.remove(deep.guid);
+      const cross = mark('Vitre smoke elsewhere').querySelector('.vt-mark-x');
+      cross.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      const pill = () => doc.querySelector('.vt-undo:not([hidden]) .vt-undo-action');
+      result.crossed = !!await until(pill, 4000) && !await b.fetch(deep.guid);
+      pill()?.click();
+      for (let i = 0; i < 80 && !await b.fetch(deep.guid); i++) await sleep(50);
+      result.undone = !!await b.fetch(deep.guid);
+      await b.remove(deep.guid).catch(() => {});
       button.click();
       result.closed = !!await until(() => panel.el.hidden && !panel.gridEl.children.length, 4000);
       return result;`,
-      v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.closed,
-        `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, closed ${v.closed}`]);
+      v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.crossed && v.undone && v.closed,
+        `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, its x removes it ${v.crossed}, undo brings it back ${v.undone}, closed ${v.closed}`]);
+
+    // The menu at the foot of the sidebar has what a toolbar would (issue #151).
+    await check('The sidebar menu opens history and downloads as tabs', `
+      const gb = win.gBrowser, before = gb.selectedTab, sidebar = win.vitre.sidebar;
+      const had = new Set(gb.tabs);
+      const result = { pages: [] };
+      try {
+        for (const label of ['History', 'Downloads']) {
+          sidebar.menuBtn.click();
+          const items = [...doc.querySelectorAll('#vitre-root .vt-menu-item')];
+          result.labels = items.map(el => el.firstElementChild.textContent);
+          items.find(el => el.firstElementChild.textContent === label)?.click();
+          await until(() => !had.has(gb.selectedTab) && win.vitre.model.active().url.startsWith('about:'), 5000);
+          result.pages.push(win.vitre.model.active().url);
+          gb.selectedTab = before;
+        }
+      } finally {
+        gb.selectedTab = before;
+        for (const tab of [...gb.tabs]) if (!had.has(tab)) gb.removeTab(tab, { animate: false });
+      }
+      return result;`,
+      v => [v.pages[0]?.startsWith('about:firefoxview') && v.pages[1] === 'about:downloads' && v.labels.includes('Reopen closed tab') && !v.labels.includes('Tab launcher'),
+        `opened ${v.pages.join(', ')}; the menu has ${v.labels.join(', ')}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },

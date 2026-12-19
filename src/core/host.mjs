@@ -45,7 +45,7 @@
 //   move(id, index)
 //   pin(id, pinned)
 //   load(id, url): id | null                opens an address in a tab that is already there
-//   discard(id): boolean                    unload the tab, keep its entry; false if refused
+//   discard(id): Promise<boolean>           save the tab and unload it, keep its entry; false if refused
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
@@ -77,6 +77,8 @@
 //   createFolder({ parentId, title, index }): Promise<id>
 //   move(id, { parentId, index }): Promise   index counts the folder's other items only
 //   remove(id): Promise<() => Promise>      a folder goes with what is in it; call the result to undo
+//   removePage(url): Promise<(() => Promise) | null>   every bookmark of a page, with the same
+//                                           undo, or null when it has none
 //   rename(id, title): Promise
 //   open(id, { background, index, pinned, tab }): Promise<tab id | null>   opens a bookmark in a
 //                                           new tab, or in the tab with the id given as tab
@@ -229,7 +231,7 @@ export class MockTabs {
     this.move(id, pinned ? pinnedCount : pinnedCount - 1);
   }
 
-  discard(id) {
+  async discard(id) {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab || tab.active || tab.discarded) return false;
     tab.discarded = true;
@@ -327,6 +329,12 @@ export class MockBookmarks {
     to.kids.splice(index ?? to.kids.length, 0, id);
     item.parentId = parentId;
     this.#events.emit('change', { folders: [...new Set([from.id, to.id])], removed: [] });
+  }
+
+  async removePage(url) {
+    const undo = [];
+    for (const it of [...this.#items.values()]) if (it.url === url) undo.unshift(await this.remove(it.id));
+    return undo.length ? async () => { for (const back of undo) await back(); } : null;
   }
 
   async remove(id) {

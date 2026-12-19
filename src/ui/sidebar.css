@@ -293,7 +293,7 @@
 .vt-island-dismiss > .vt-svg { width: 16px; height: 16px; }
 .vitre .vt-notch:hover .vt-island-dismiss { background: var(--vt-tile-lit); scale: 1.06; }
 
-/* Peek: the tabs, what is playing, and the widgets. */
+/* Peek: the pinned tabs, what is playing, and the widgets. */
 .vt-island-body[data-kind="peek"] { width: 50px; height: auto; gap: 8px; padding: 9px 0; }
 .vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now { position: relative; flex: none; transition: scale var(--vt-pop); }
 .vt-island-tab, .vt-island-new, .vt-island-widget { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; }
@@ -310,6 +310,17 @@
   animation: vt-island-pulse 1.1s ease-in-out infinite alternate;
 }
 @keyframes vt-island-pulse { from { transform: scale(0.72); } }
+/* The place that pins the tab in front: an outline until there is something in it. */
+.vt-island-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; transition: scale var(--vt-pop); }
+.vt-island-place {
+  display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; border-radius: 11px;
+  border: 1.5px dashed color-mix(in srgb, currentcolor 45%, transparent); transition: background-color 120ms, border-color 120ms;
+}
+.vt-island-place > .vt-svg { width: 17px; height: 17px; opacity: 0.8; }
+.vt-island-slot:hover { scale: 1.1; }
+.vt-island-slot:active { scale: 0.9; }
+.vt-island-slot:hover > .vt-island-place { background: var(--vt-tile-lit); border-color: var(--vt-accent-text); }
+.vt-island-hint { font-size: 10px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
 .vt-island-now { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 34px; }
 .vt-island-now > .vt-island-meter { height: 14px; }
 .vt-island-now.vt-paused > .vt-tile { opacity: 0.6; }
@@ -447,11 +458,12 @@
   display: flex; flex-direction: column;
 }
 .vt-menu-item {
-  text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);
+  display: flex; align-items: center; justify-content: space-between; gap: 28px; text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);
   background: transparent; font-size: 13px; cursor: default;
 }
 .vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-selected); box-shadow: none; }
 .vt-menu-item[disabled] { opacity: 0.4; }
+.vt-menu-keys { font-size: 11.5px; color: var(--vt-text-dim); }
 .vt-menu-sep { height: 1px; margin: 4px 6px; background: var(--vt-glass-rim-low); }
 
 /* What was taken away, and the way to get it back (undo-pill.mjs). */
