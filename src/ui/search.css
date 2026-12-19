@@ -38,7 +38,7 @@
   max-width: 100%; font-size: 13px; line-height: 1.3;
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 }
-.vt-sr-title mark { background: none; color: var(--vt-accent); font-weight: 650; }
+.vt-sr-title mark { background: none; color: var(--vt-accent-text, var(--vt-accent)); font-weight: 650; }
 .vt-sr-url { max-width: 100%; font-size: 11px; color: var(--vt-text-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-search[data-layout="list"] .vt-sr-items { display: flex; flex-direction: column; gap: 2px; }
 .vt-search[data-layout="list"] .vt-sr-item { flex-direction: row; gap: 10px; height: 38px; padding: 0 12px; border-radius: var(--vt-radius-sm); text-align: start; }
