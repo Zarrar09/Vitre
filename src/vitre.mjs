@@ -154,7 +154,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, openUrl: url => host.tabs.open({ url }) });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.updates = new UpdateChecker({

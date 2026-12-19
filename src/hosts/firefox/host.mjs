@@ -605,7 +605,8 @@ export class FirefoxDownloads {
 
   dispose() {
     this.#disposed = true;
-    this.#list?.removeView(this.#view).catch?.(() => {});
+    // removeView returns a promise in some Firefox versions and nothing in others.
+    this.#list?.removeView(this.#view)?.catch?.(() => {});
   }
 }
 

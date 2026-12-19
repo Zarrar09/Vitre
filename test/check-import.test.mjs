@@ -8,6 +8,10 @@ import { checkAnchors, checkResult } from '../scripts/check-import.mjs';
 
 const MOZ_CONFIGURE = '\n\nimply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n# Include the DevTools client, not just the server (which is the default)\nimply_option("MOZ_DEVTOOLS", "all")\nimply_option("BROWSER_CHROME_URL", "chrome://browser/content/browser.xhtml")\n';
 
+import { fakeAddons } from './helpers/addons.mjs';
+
+const addons = fakeAddons();
+
 const MEDIA_CONTROLLER = '//\n'.repeat(69) + '  undefined seekForward(double seekOffset);\n  undefined skipAd();\n  undefined seekTo(double seekTime, optional boolean fastSeek = false);\n};\n\n[ChromeOnly,Exposed=Window,HeaderFile="mozilla/dom/MediaControlService.h"]\nnamespace MediaControlService {\n};\n';
 
 function fakeEngine() {
@@ -16,6 +20,7 @@ function fakeEngine() {
   w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
+  w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
   // The lines engine/patches/0001-firefox-user-agent.patch changes, at the same place.
   w('browser/moz.configure', '# 1\n# 2\n# 3\n# 4\n# 5\n# 6\n# 7\n# 8\n# 9\n# 10\n# 11' + MOZ_CONFIGURE);
   // The lines engine/patches/0002-media-controller-volume.patch changes, at line 70 as in Firefox.
@@ -59,15 +64,15 @@ test('a missing file is reported by name', () => {
 test('the result of the import passes the check', () => {
   const dir = fakeEngine();
   assert.ok(checkResult(dir).length > 0, 'an engine tree before the import fails');
-  importInto(dir, { log() {} });
+  importInto(dir, { addons, log() {} });
   assert.deepEqual(checkResult(dir), []);
-  importInto(dir, { log() {} });
+  importInto(dir, { addons, log() {} });
   assert.deepEqual(checkResult(dir), []);
 });
 
 test('each missing part of the result is reported', () => {
   const dir = fakeEngine();
-  importInto(dir, { log() {} });
+  importInto(dir, { addons, log() {} });
   const edit = (p, fn) => writeFileSync(join(dir, p), fn(readFileSync(join(dir, p), 'utf8')));
 
   edit('browser/base/jar.mn', t => t.replace(/ {8}content\/browser\/vitre\/vitre\.mjs.*\n/, ''));

@@ -267,6 +267,9 @@ user_pref("browser.dom.window.dump.enabled", true);
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       await sleep(100);
       const peek = notch.dataset.island;
+      // The island grows for a moment and clips its icons until it has; a pointer lands
+      // after that, so the test waits for it too. Slow machines need the wait.
+      await Promise.all(notch.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
       const icons = notch.querySelectorAll('.vt-island-tab').length;
       const tabs = vitre.model.list().length;
       const target = [...notch.querySelectorAll('.vt-island-tab')].find(el => el.dataset.tab !== String(vitre.model.active()?.id) && el.title.includes('Gort'));
@@ -287,44 +290,51 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
       `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, icons under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
-    // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
-    // started from its card shows on the resting island and goes when it is reset.
     // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
-    // Alt+1 opens the first, and Ctrl+Tab offers them after the last used tab.
+    // and Alt+1 opens the first. Ctrl+Tab offers them right after the last used tab, so the
+    // second press lands on the pinned one and not on the tab used more recently than it.
     await check('Notch tabs: pinned at the top, Alt+1, Ctrl+Tab and kept in the session', `
       const gb = win.gBrowser;
       const before = gb.selectedTab;
-      const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      const third = gb.addTab('about:mozilla', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      await sleep(300);
-      const id = vitre.model.list().find(t => t.url === 'about:robots').id;
-      vitre.host.tabs.setNotch(id, true);
-      await sleep(100);
-      const kept = !!win.SessionStore.getCustomTabValue(other, 'vitre.notch');
+      const system = { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() };
+      const [other, third, fourth] = ['about:robots', 'about:mozilla', 'about:license'].map(url => gb.addTab(url, system));
       const notch = vitre.dock.notch;
-      vitre.dock.hide();
-      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
-      await sleep(150);
-      const top = notch.querySelector('.vt-island-tab')?.dataset.tab === id && notch.querySelector('.vt-island-tab').classList.contains('vt-island-pin');
-      notch.dispatchEvent(new win.PointerEvent('pointerleave'));
-      gb.selectedTab = third;
-      await sleep(100);
-      doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true, bubbles: true, cancelable: true }));
-      await sleep(150);
-      const alt = gb.selectedTab === other;
-      gb.selectedTab = before;
-      await sleep(100);
-      const { switchOrder } = ChromeUtils.importESModule('chrome://browser/content/vitre/core/notch-tabs.mjs');
-      const order = switchOrder(vitre.model.mru(), vitre.model.list());
-      const ctrlTab = order.indexOf(id) === 2 || (order.indexOf(id) === 1);
-      vitre.host.tabs.setNotch(id, false);
-      await sleep(100);
-      const off = !win.SessionStore.getCustomTabValue(other, 'vitre.notch') && !(vitre.model.get(id)?.notch > 0);
-      gb.removeTab(other, { animate: false });
-      gb.removeTab(third, { animate: false });
-      return { kept, top, alt, ctrlTab, off };`,
-    v => [v.kept && v.top && v.alt && v.ctrlTab && v.off, `kept in the session ${v.kept}, at the top ${v.top}, Alt+1 ${v.alt}, early in Ctrl+Tab ${v.ctrlTab}, taken off ${v.off}`]);
+      try {
+        await sleep(300);
+        const id = vitre.model.list().find(t => t.url === 'about:robots').id;
+        vitre.host.tabs.setNotch(id, true);
+        await sleep(100);
+        const kept = !!win.SessionStore.getCustomTabValue(other, 'vitre.notch');
+        vitre.dock.hide();
+        notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+        await sleep(150);
+        const first = notch.querySelector('.vt-island-tab');
+        const top = first?.dataset.tab === id && first.classList.contains('vt-island-pin');
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        gb.selectedTab = third;
+        await sleep(100);
+        doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true, bubbles: true, cancelable: true }));
+        await sleep(150);
+        const alt = gb.selectedTab === other;
+        for (const tab of [fourth, third, before]) { gb.selectedTab = tab; await sleep(60); }
+        vitre.switcher.press();
+        vitre.switcher.press();
+        const ctrlTab = vitre.switcher.highlighted === id;
+        vitre.switcher.cancel();
+        vitre.host.tabs.setNotch(id, false);
+        await sleep(100);
+        const off = !win.SessionStore.getCustomTabValue(other, 'vitre.notch') && !(vitre.model.get(id)?.notch > 0);
+        return { kept, top, alt, ctrlTab, off };
+      } finally {
+        vitre.switcher.cancel();
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        gb.selectedTab = before;
+        for (const tab of [other, third, fourth]) gb.removeTab(tab, { animate: false });
+      }`,
+    v => [v.kept && v.top && v.alt && v.ctrlTab && v.off, `kept in the session ${v.kept}, at the top ${v.top}, Alt+1 ${v.alt}, second in Ctrl+Tab ${v.ctrlTab}, taken off ${v.off}`]);
 
+    // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
+    // started from its card shows on the resting island and goes when it is reset.
     await check('Notch widgets: a timer card from the island, and the timer at rest', `
       const notch = vitre.dock.notch;
       const island = vitre.island;
@@ -366,8 +376,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       const on = root.hasAttribute('data-vt-lens') && win.getComputedStyle(lens).display === 'block';
       const map = !!lens.querySelector('feImage')?.getAttribute('href');
       vitre.settings.set('appearance.lens', false);
-      await sleep(150);
-      const off = !root.hasAttribute('data-vt-lens');
+      const off = !!await until(() => !root.hasAttribute('data-vt-lens'), 2000);
       vitre.settings.reset('appearance.lens');
       await sleep(150);
       vitre.dock.hide();
