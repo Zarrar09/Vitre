@@ -96,3 +96,24 @@ test('a tab\'s volume from the notch starts full, stays between 0 and 1, and is 
   assert.equal(bare.tools.volumeOf(other), 1);
   bare.tools.dispose();
 });
+
+test('a finished timer clears itself after a minute, and one more minute starts it again (issue #130)', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 5_000_000 });
+  const prefs = new MemoryPrefs();
+  const settings = new Settings(prefs, SCHEMA);
+  const tabs = new MockTabs();
+  const tools = new NotchTools({ prefs, settings, model: new TabModel(tabs), tabs, now: () => Date.now(), notify: () => {} });
+  tools.timer = timerStart(2000, Date.now());
+  t.mock.timers.tick(2100);
+  assert.equal(tools.activity()?.kind, 'alarm');
+  tools.snooze();
+  assert.equal(tools.activity()?.kind, 'timer');
+  t.mock.timers.tick(60100);
+  assert.equal(tools.activity()?.kind, 'alarm');
+  t.mock.timers.tick(59000);
+  assert.equal(tools.activity()?.kind, 'alarm', 'still there just before the minute is up');
+  t.mock.timers.tick(2000);
+  assert.equal(tools.activity(), null);
+  assert.equal(prefs.get(TIMER_KEY, null), null, 'nothing is left behind for the next start');
+  tools.dispose();
+});
