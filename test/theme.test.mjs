@@ -114,3 +114,22 @@ test('nothing that can sit over a page relies on a backdrop filter, which cannot
     assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), /backdrop-filter\s*:/, file);
   }
 });
+
+test('high contrast gives every colour token a system colour', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const read = file => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  const contrast = read('ui/contrast.css');
+  const base = read('ui/glass.css').replace(/\/\*[^]*?\*\//g, '');
+  // Tokens that only ever feed another one, which is replaced: the glass colour, the accent's
+  // neutral contrast and the backgrounds that --vt-bg picks from.
+  const feeds = /^--vt-(glass-rgb|glass-tint|accent-contrast-neutral|bg-.+)$/;
+  const colours = [...base.matchAll(/(--vt-[\w-]+):\s*([^;]+);/g)]
+    .filter(([, name, value]) => /rgb\(|color-mix|gradient\(/.test(value) && !feeds.test(name)).map(m => m[1]);
+  const missing = [...new Set(colours)].filter(name => !contrast.includes(`${name}:`));
+  assert.deepEqual(missing, []);
+  assert.doesNotMatch(contrast.replace(/\/\*[^]*?\*\//g, ''), /rgb\(|#[0-9a-f]{3,8}\b/i, 'no colour of our own');
+  // Firefox's own windows never match the value `active`, so a rule asking for it never runs.
+  for (const file of [...readdirSync(new URL('../src/ui/', import.meta.url)).filter(f => f.endsWith('.css')).map(f => `ui/${f}`), 'hosts/firefox/firefox.css']) {
+    assert.doesNotMatch(read(file).replace(/\/\*[^]*?\*\//g, ''), /forced-colors:\s*active/, file);
+  }
+});

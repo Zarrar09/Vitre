@@ -420,9 +420,6 @@
 }
 .vitre[data-vt-motion="off"] { --vt-pop: 1ms linear; }
 .vitre[data-vt-motion="off"] :is(.vt-island-meter > span, .vt-island-spin, .vt-island-bell, .vt-island-sound) { animation: none; }
-@media (forced-colors: active) {
-  .vt-notch { background: CanvasText; color: Canvas; forced-color-adjust: none; }
-}
 
 .vt-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; z-index: 19; }
 .vitre:not([data-vt-sidebar="hidden"]) > .vt-edge { display: none; }
@@ -636,10 +633,6 @@
   padding: 1px;
   background: linear-gradient(140deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.16) 32%, rgb(255 255 255 / 0.05) 58%, rgb(255 255 255 / 0.4));
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-@media (forced-colors: active) {
-  .vitre[data-vt-backdrop] > .vt-sidebar { text-shadow: none; }
-  .vitre[data-vt-backdrop] > .vt-sidebar::before { display: none; }
 }
 
 /* Crystal glass (issue #48, lens.mjs). The lens redraws the window's background inside the
