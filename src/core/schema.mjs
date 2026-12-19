@@ -81,7 +81,6 @@ export const SCHEMA = {
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
   'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Bookmarks shelf', help: 'A row of site icons at the foot of the sidebar. The bookmark button there does this too.' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder' },
-  // Set by the section's own heading, so it is not on the settings page.
 
   'search.layout': { type: 'enum', values: ['grid', 'list'], default: 'grid', label: 'Layout', help: 'Grid shows large tiles, like an app launcher.' },
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ShelfModel } from '../src/core/bookmark-shelf.mjs';
-import { MockBookmarks } from '../src/core/host.mjs';
+import { ShelfModel, dropSpot } from '../src/core/bookmark-shelf.mjs';
+import { MockBookmarks, MockTabs } from '../src/core/host.mjs';
 import { FirefoxBookmarks } from '../src/hosts/firefox/host.mjs';
 
 const site = (title, url = `https://${title.toLowerCase()}.test/`) => ({ title, url });
@@ -20,11 +20,11 @@ async function setup() {
   return { host, shelf, names, id };
 }
 
-test('the shelf is one folder in order, with the first three bookmarks of each folder on its pile', async () => {
+test('the shelf is one folder in order, with the first four bookmarks of each folder on its pile', async () => {
   const { shelf, names, id } = await setup();
   assert.equal(shelf.loaded, true);
   assert.deepEqual(names(), ['One', 'Reading', 'Two', 'Three']);
-  assert.deepEqual(shelf.pile(id('Reading')).map(n => n.title), ['A', 'B', 'C'], 'folders inside are skipped');
+  assert.deepEqual(shelf.pile(id('Reading')).map(n => n.title), ['A', 'B', 'C', 'D'], 'folders inside are skipped');
   assert.deepEqual(shelf.pile(id('One')), []);
   shelf.dispose();
 });
@@ -33,7 +33,7 @@ test('a pile follows what is in its folder', async () => {
   const { host, shelf, id } = await setup();
   await host.insert({ parentId: id('Reading'), url: 'https://new.test/', title: 'New', index: 0 });
   await shelf.ready();
-  assert.deepEqual(shelf.pile(id('Reading')).map(n => n.title), ['New', 'A', 'B']);
+  assert.deepEqual(shelf.pile(id('Reading')).map(n => n.title), ['New', 'A', 'B', 'C']);
   shelf.dispose();
 });
 
@@ -73,6 +73,45 @@ test('moving along the row counts the other items only', async () => {
   await shelf.ready();
   assert.deepEqual(names(), ['Reading', 'Two', 'One', 'Three'], 'to the end');
   shelf.dispose();
+});
+
+test('moving inside an open folder leaves the row alone', async () => {
+  const { shelf, names, id } = await setup();
+  await shelf.enter(id('Reading'));
+  await shelf.move(id('D'), id('A'), shelf.open);
+  await shelf.ready();
+  assert.deepEqual(shelf.openItems.map(n => n.title), ['D', 'A', 'Deep', 'B', 'C']);
+  await shelf.move(id('D'), null, shelf.open);
+  await shelf.ready();
+  assert.deepEqual(shelf.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
+  assert.deepEqual(names(), ['One', 'Reading', 'Two', 'Three']);
+  shelf.dispose();
+});
+
+test('a place among the icons is on one, or in the gap beside it', () => {
+  // Two rows of three, 40 wide with 10 between.
+  const boxes = [0, 1, 2, 3, 4, 5].map(i => {
+    const left = (i % 3) * 50, top = Math.floor(i / 3) * 50;
+    return { left, top, right: left + 40, bottom: top + 40 };
+  });
+  assert.deepEqual(dropSpot(boxes, 20, 20), { at: 0, on: true }, 'the middle of the first');
+  assert.deepEqual(dropSpot(boxes, 4, 20), { at: 0, on: false }, 'its left edge');
+  assert.deepEqual(dropSpot(boxes, 38, 20), { at: 1, on: false }, 'its right edge is the gap after it');
+  assert.deepEqual(dropSpot(boxes, 45, 20), { at: 1, on: false }, 'between two');
+  assert.deepEqual(dropSpot(boxes, 148, 20), { at: 3, on: false }, 'past the end of a row is before the next row');
+  assert.deepEqual(dropSpot(boxes, 70, 70), { at: 4, on: true }, 'the second row');
+  assert.deepEqual(dropSpot(boxes, 148, 70), { at: 6, on: false }, 'past the last');
+  assert.deepEqual(dropSpot([], 5, 5), { at: 0, on: false }, 'nothing there yet');
+});
+
+test('a bookmark can open in a tab that is already there', async () => {
+  const tabs = new MockTabs();
+  const host = new MockBookmarks({ tabs });
+  host.seed([site('One')]);
+  const [one] = await host.children(host.roots.toolbar);
+  const home = tabs.open({ url: 'about:home' });
+  assert.equal(await host.open(one.id, { tab: home }), home);
+  assert.deepEqual(tabs.list().map(t => t.url), ['https://one.test/']);
 });
 
 test('the bookmarks menu closes the row, and nothing lands behind it', async () => {

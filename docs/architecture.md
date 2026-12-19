@@ -36,7 +36,7 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 | `prefs` | get, set and observe values under the `vitre.` prefix |
 | `now()` | clock used by the memory policy, replaceable in tests |
 | `release` | optional: this build's version and the latest Vitre release, for the release notice |
-| `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, search, open in a tab, and change events |
+| `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, rename, move, remove with undo, search, open in a tab, and change events |
 | `history` | optional: search visited pages, best first |
 
 `harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto `gBrowser` and `Services.prefs`.

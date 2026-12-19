@@ -212,6 +212,7 @@ export class SidebarDock {
     this.notch.setAttribute('aria-expanded', String(shown));
     el.toggleAttribute('inert', !shown);
     el.setAttribute('aria-hidden', String(!shown));
+    if (!shown) this.#sidebar.onHide?.();
 
     const from = animate ? getComputedStyle(el).transform : null;
     for (const a of el.getAnimations?.() ?? []) a.cancel();

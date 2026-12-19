@@ -1,15 +1,15 @@
 // The vertical tab sidebar, laid out as in the Round 6 design: back, forward, reload and the
 // window buttons along the top, the address as a pill, pinned tabs as favourite tiles, the
-// rest as pills with a New tab row, the browser's bookmarks when asked for, and home,
+// rest as pills with a New tab row, the browser's bookmarks as a shelf of icons, and home,
 // bookmarks, extensions and the menu along the foot.
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
 import { h, icon, flip, letterIcon } from './dom.mjs';
 import { showSiteIcon } from './site-icon.mjs';
-import { siteLabel } from '../core/address.mjs';
+import { siteLabel, isHomePage } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
-import { BookmarkSection } from './bookmarks.mjs';
+import { BookmarkShelf } from './bookmark-shelf.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #nav; #window;
@@ -19,7 +19,7 @@ export class Sidebar {
   #web = false;          // the current page is a web page, where the shield shows
   #blocked = null;       // the content blocker's state, from setBlocked
 
-  // bookmarks: the host's BookmarkHost, or null for no bookmarks section.
+  // bookmarks: the host's BookmarkHost, or null for no bookmarks shelf.
   // nav: the host's NavHost, or null for no back, forward, reload and home buttons.
   // windowControls: the host's window when it has window buttons, or null.
   constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null }) {
@@ -31,11 +31,15 @@ export class Sidebar {
     this.#nav = nav;
     this.#window = windowControls;
     if (bookmarks) {
-      this.bookmarks = new BookmarkSection({ host: bookmarks, settings, hooks: {
+      this.bookmarks = new BookmarkShelf({ host: bookmarks, settings, motion, hooks: {
         tabTarget: (x, y) => this.#tabAreaTarget(x, y),
         showIndicator: t => this.#showIndicator(t),
         open: (id, t) => this.#openBookmark(id, t),
         dragging: on => this.el.classList.toggle('vt-drag-active', on),
+        homeTab: () => { const tab = model.active(); return tab && isHomePage(tab.url) && !tab.loading ? tab.id : null; },
+        savedFrom: url => this.starBtn && !this.el.inert && model.active()?.url === url ? this.starBtn : null,
+        menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args),
+        menuOpen: () => !!this.menu?.isOpen,
       } });
     }
 
@@ -96,6 +100,7 @@ export class Sidebar {
     this.el.addEventListener('contextmenu', e => this.#onContextMenu(e));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
+    if (this.bookmarks) this.el.append(this.bookmarks.stackEl, this.bookmarks.lineEl);
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
@@ -497,7 +502,7 @@ export class Sidebar {
   }
 
   #showIndicator(t) {
-    if (t?.bookmark) { this.bookmarks.showTarget(t, this.indicator, this.el.getBoundingClientRect()); return; }
+    if (t?.bookmark) { this.indicator.hidden = true; this.bookmarks.showTarget(t); return; }
     this.bookmarks?.clearTarget();
     if (!t) { this.indicator.hidden = true; return; }
     const host = this.el.getBoundingClientRect();
@@ -589,6 +594,9 @@ export class Sidebar {
   // True while the context menu or one of the browser's own panels hangs from the sidebar (the
   // blocker's, the bookmark star's), so the dock does not hide the sidebar under it.
   get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || this.el.classList.contains('vt-drag-active'); }
+
+  // The dock calls this when it folds the sidebar away.
+  onHide() { this.bookmarks?.close(); }
 
   dispose() {
     for (const u of this.#unsubs) u();

@@ -149,6 +149,14 @@ export class FirefoxTabs {
     return this.#id(tab);
   }
 
+  load(id, url) {
+    const tab = this.#tab(id);
+    if (!tab) return null;
+    const triggeringPrincipal = tab.ownerGlobal.Services.scriptSecurityManager.getSystemPrincipal();
+    tab.linkedBrowser.fixupAndLoadURIString(url, { triggeringPrincipal });
+    return id;
+  }
+
   close(id) {
     const tab = this.#tab(id);
     if (tab) this.#gBrowser.removeTab(tab, { animate: false });
@@ -474,6 +482,8 @@ export class FirefoxBookmarks {
     await this.#places.bookmarks.update({ guid: id, parentGuid: parentId, index: index ?? this.#places.bookmarks.DEFAULT_INDEX });
   }
 
+  async rename(id, title) { await this.#places.bookmarks.update({ guid: id, title }); }
+
   // Through Firefox's own undo history, so undoing brings back tags, dates and all that was
   // in a folder. It only undoes this removal, never something done after it.
   async remove(id) {
@@ -484,9 +494,10 @@ export class FirefoxBookmarks {
   }
 
   // Bookmarklets and place: queries do not open as pages, so they are skipped.
-  async open(id, { background = false, index, pinned = false } = {}) {
+  async open(id, { background = false, index, pinned = false, tab = null } = {}) {
     const node = await this.get(id);
     if (!node?.url || /^(javascript|place):/i.test(node.url)) return null;
+    if (tab) return this.#tabs.load(tab, node.url);
     return this.#tabs.open({ url: node.url, background, index, pinned });
   }
 

@@ -41,6 +41,7 @@
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
+//   load(id, url): id | null                opens an address in a tab that is already there
 //   discard(id): boolean                    unload the tab, keep its entry; false if refused
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
@@ -73,7 +74,9 @@
 //   createFolder({ parentId, title, index }): Promise<id>
 //   move(id, { parentId, index }): Promise   index counts the folder's other items only
 //   remove(id): Promise<() => Promise>      a folder goes with what is in it; call the result to undo
-//   open(id, { background, index, pinned }): Promise<tab id | null>   opens a bookmark in a new tab
+//   rename(id, title): Promise
+//   open(id, { background, index, pinned, tab }): Promise<tab id | null>   opens a bookmark in a
+//                                           new tab, or in the tab with the id given as tab
 //   search(query, limit): Promise<BookmarkNode[]>   bookmarks whose title or URL match, best first
 //   on('change', fn): unsubscribe           fn({ folders, removed, added }): ids of folders whose
 //                                           children changed, ids of removed items, and the new
@@ -172,6 +175,12 @@ export class MockTabs {
     this.#events.emit('open', { ...tab, index: at });
     if (!background || this.#tabs.length === 1) this.activate(tab.id);
     return tab.id;
+  }
+
+  load(id, url) {
+    if (!this.get(id)) return null;
+    this.patch(id, { url, title: url, icon: '' });
+    return id;
   }
 
   close(id) {
@@ -334,16 +343,17 @@ export class MockBookmarks {
     };
   }
 
-  rename(id, title) {
+  async rename(id, title) {
     const item = this.#items.get(id);
     if (!item) return;
     item.title = title;
     this.#events.emit('change', { folders: [item.parentId], removed: [] });
   }
 
-  async open(id, { background = false, index, pinned = false } = {}) {
+  async open(id, { background = false, index, pinned = false, tab = null } = {}) {
     const item = this.#items.get(id);
     if (!item?.url || !this.#tabs) return null;
+    if (tab) return this.#tabs.load(tab, item.url);
     return this.#tabs.open({ url: item.url, title: item.title, icon: item.icon, background, index, pinned });
   }
 

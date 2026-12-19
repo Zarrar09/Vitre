@@ -5,7 +5,19 @@
 import { Emitter } from './emitter.mjs';
 import { BookmarkTree } from './bookmarks.mjs';
 
-export const PILE = 3;       // icons on a pile
+export const PILE = 4;       // icons on a pile
+
+// Where x, y falls among boxes laid out in reading order: on one of them, which is its middle
+// half, or in the gap before it. Past the last one, at is the number of boxes.
+export function dropSpot(boxes, x, y) {
+  for (const [at, b] of boxes.entries()) {
+    if (y > b.bottom) continue;
+    const edge = (b.right - b.left) / 4;
+    if (y < b.top || x < b.left + edge) return { at, on: false };
+    if (x <= b.right - edge) return { at, on: true };
+  }
+  return { at: boxes.length, on: false };
+}
 
 export class ShelfModel {
   #host; #tree;
@@ -29,6 +41,8 @@ export class ShelfModel {
   get items() { return this.#tree.children(this.rootId) ?? []; }
   get open() { return this.#path.at(-1) ?? null; }
   get depth() { return this.#path.length; }
+  // False while the open folder is still being read.
+  get openLoaded() { return !!this.open && this.#tree.children(this.open) !== null; }
   get openItems() { return (this.open && this.#tree.children(this.open)) ?? []; }
 
   pile(id) { return this.#piles.get(id) ?? []; }
@@ -86,16 +100,17 @@ export class ShelfModel {
     this.#reading.set(id, read);
   }
 
-  // Where something put before another item of the row goes, counting the row's other items only,
-  // as the host's move() does. before: null for the end. The menu and other bookmarks, which
-  // close the toolbar's row, are not really in it, so nothing goes after them.
-  indexBefore(before, moving = null) {
-    const own = this.items.filter(n => !n.root && n.id !== moving);
+  // Where something put before another item goes, counting the other items only, as the host's
+  // move() does. before: null for the end. folder: the row's, or the open one. The menu and
+  // other bookmarks, which close the toolbar's row, are not really in it, so nothing goes
+  // after them.
+  indexBefore(before, moving = null, folder = this.rootId) {
+    const own = (this.#tree.children(folder) ?? []).filter(n => !n.root && n.id !== moving);
     const at = own.findIndex(n => n.id === before);
     return at === -1 ? own.length : at;
   }
 
-  move(id, before) { return this.#host.move(id, { parentId: this.rootId, index: this.indexBefore(before, id) }); }
+  move(id, before, folder = this.rootId) { return this.#host.move(id, { parentId: folder, index: this.indexBefore(before, id, folder) }); }
   moveInto(id, folderId) { return this.#host.move(id, { parentId: folderId }); }
 
   // One bookmark dropped on another: both go into a new folder in the place of the second.
