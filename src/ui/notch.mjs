@@ -32,6 +32,7 @@ export class SidebarDock {
   #sidebar; #root; #content; #settings; #motion;
   #state = 'docked';
   #hideTimer = 0;
+  #leftForPanel = false;   // the pointer left while a panel hung from the sidebar
   #edgeTimer = 0;
   #unsubs = [];
   #tracking = false;
@@ -82,7 +83,9 @@ export class SidebarDock {
       const inside = across && e.clientY >= r.top - 16 && e.clientY <= r.bottom + 16;
       if (inside) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
     };
-    el.addEventListener('focusin', () => this.#cancelHide());
+    // Focus also comes back here by itself when a panel opened from the sidebar closes. If the
+    // pointer left meanwhile, that is no reason to stay.
+    el.addEventListener('focusin', () => { if (!this.#leftForPanel) this.#cancelHide(); });
     el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) this.#scheduleHide(); });
     el.addEventListener('keydown', e => {
       if (e.key === 'Escape' && this.#state === 'peek') { e.stopPropagation(); this.hide(); this.notch.focus(); }
@@ -148,7 +151,7 @@ export class SidebarDock {
     this.#motion.animate(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: 'glide' });
   }
 
-  #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; }
+  #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; this.#leftForPanel = false; }
 
   #track(on) {
     if (on === this.#tracking) return;
@@ -163,8 +166,10 @@ export class SidebarDock {
   #scheduleHide() {
     if (this.#state !== 'peek') return;
     this.#cancelHide();
+    this.#leftForPanel = this.#sidebar.busy;
     this.#hideTimer = setTimeout(() => {
       this.#hideTimer = 0;
+      this.#leftForPanel = false;
       const el = this.#sidebar.el;
       if (this.#sidebar.busy) { this.#scheduleHide(); return; }
       if (el.matches(':hover') || el.querySelector(':focus-visible')) return;
