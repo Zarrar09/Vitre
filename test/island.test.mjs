@@ -87,3 +87,9 @@ test('the hover column carries the chosen widgets, and fewer tabs when the windo
 test('a muted tab does not grow the resting island', () => {
   assert.equal(islandState({ tabs: [tab('a', { audible: true, muted: true }), tab('b', { active: true })] }).kind, 'rest');
 });
+
+test('a finished timer stays in view under the pointer, so a click can dismiss it (issue #130)', () => {
+  const tabs = [tab('a', { active: true, audible: true })];
+  const s = islandState({ tabs, hovered: true, activity: { kind: 'alarm', length: 60000 }, download: { active: 1, progress: 0.2, done: false } });
+  assert.deepEqual(s, { kind: 'alarm', length: 60000 });
+});

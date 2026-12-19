@@ -9,6 +9,13 @@ export const SPRINGS = {
   glide: { stiffness: 240, damping: 27, mass: 1 },
   bouncy: { stiffness: 320, damping: 16, mass: 1 },
   droplet: { stiffness: 380, damping: 24, mass: 1 },
+  // The notch changing shape (issue #130): a soft start, a small overshoot and no visible stop.
+  // Folding is a little quicker and does not overshoot. Both run to a thousandth, since the
+  // last step of a tall column at the usual precision would be a jump of more than a pixel.
+  island: { stiffness: 224, damping: 23, mass: 1, epsilon: 0.001 },
+  islandFold: { stiffness: 300, damping: 33, mass: 1, epsilon: 0.001 },
+  // Small things popping in: a tile, a tick.
+  pop: { stiffness: 340, damping: 22, mass: 1 },
 };
 
 // Simulates a spring from 0 to 1 and returns the sampled progress and its duration.
@@ -30,6 +37,17 @@ export function solveSpring({ stiffness = 170, damping = 24, mass = 1, velocity 
   return { samples, duration: Math.round(t * 1000) };
 }
 
+// Where a spring is after a time: its progress, and its speed in lengths a second. Lets a new
+// animation take over from one that is still running without losing its speed.
+export function sampleSpring({ stiffness = 170, damping = 24, mass = 1, velocity = 0 } = {}, ms, step = 1 / 120) {
+  let x = 0, v = velocity;
+  for (let t = 0; t + step / 2 < ms / 1000; t += step) {
+    v += ((-stiffness * (x - 1) - damping * v) / mass) * step;
+    x += v * step;
+  }
+  return { x, v };
+}
+
 const cache = new Map();
 
 // CSS linear() easing that reproduces the spring curve. Cached per preset.
@@ -37,7 +55,7 @@ export function springEasing(spring) {
   const key = JSON.stringify(spring);
   let hit = cache.get(key);
   if (!hit) {
-    const { samples, duration } = solveSpring(spring);
+    const { samples, duration } = solveSpring(spring, { epsilon: spring.epsilon });
     const pts = samples.map(s => +s.toFixed(4));
     hit = { easing: `linear(${pts.join(', ')})`, duration };
     cache.set(key, hit);
@@ -118,11 +136,15 @@ export class Motion {
 
   // Animate an element. Always resolves, even when motion is off.
   // speed multiplies the global speed for this one animation.
-  animate(el, frames, { spring = 'gentle', delay = 0, fill = 'none', speed = 1 } = {}) {
+  animate(el, frames, opts) {
+    return this.play(el, frames, opts)?.finished.catch(() => {}) ?? Promise.resolve();
+  }
+
+  // The same, returning the Animation itself, or null when nothing is to move.
+  play(el, frames, { spring = 'gentle', delay = 0, fill = 'none', speed = 1 } = {}) {
     const timing = this.timing(spring, speed);
     const kf = timing && this.keyframes(frames);
-    if (!timing || !kf || typeof el.animate !== 'function') return Promise.resolve();
-    const anim = el.animate(kf, { ...timing, delay: this.effective === 'reduced' ? 0 : delay / (this.#speed * speed), fill });
-    return anim.finished.catch(() => {});
+    if (!timing || !kf || typeof el.animate !== 'function') return null;
+    return el.animate(kf, { ...timing, delay: this.effective === 'reduced' ? 0 : delay / (this.#speed * speed), fill });
   }
 }

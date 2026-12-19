@@ -160,162 +160,191 @@
 .vitre .vt-sb-bottom .vt-sb-pill { width: 32px; height: 32px; }
 .vt-svg { fill: currentColor; flex: none; }
 
-/* The notch (issue #85, island.mjs): a thin black line, like a phone's island, that grows
-   only while something is happening. On a dark theme it gets a faint rim to be found by. */
+/* The notch (issues #85 and #130, island.mjs): a small black pill a little way in from the
+   window's edge, like a phone's island. It only grows while something is happening. The
+   pill's size is sprung by script; the body inside is laid out at its final size, in the
+   middle, and the pill clips it. */
+.vitre {
+  --vt-notch-gap: 10px;
+  /* SPRINGS.pop from core/motion.mjs, for small things that answer the pointer. */
+  --vt-pop: 480ms linear(0, 0.341, 0.774, 1.017, 1.08, 1.059, 1.023, 1.001, 0.994, 0.998, 1);
+  --vt-orange: #ff9f0a; --vt-yellow: #ffd60a; --vt-green: #32d74b; --vt-blue: #409cff; --vt-pink: #ff5c7a;
+}
 .vt-notch {
-  position: absolute; left: 3px; top: 50%;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 6px; height: 48px; padding: 0; overflow: hidden;
-  border: 0; border-radius: 4px;
+  position: absolute; left: var(--vt-notch-gap); top: 50%;
+  width: 16px; height: 80px; padding: 0; overflow: hidden; contain: layout paint style;
+  border: 0; border-radius: 25px;
   background: #000; color: #fff;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 6px 18px rgb(0 0 0 / 0.28);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.24);
   transform: translateY(-50%);
   z-index: 21; cursor: pointer;
-  transition: width 220ms var(--vt-ease), height 220ms var(--vt-ease), border-radius 220ms var(--vt-ease), opacity 160ms var(--vt-ease);
+  font: 600 12px/1 var(--vt-font, system-ui);
+  transition: opacity 160ms var(--vt-ease), scale var(--vt-pop);
 }
 @media (prefers-color-scheme: dark) {
-  .vitre:not([data-vt-theme="light"]) > .vt-notch { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.26), 0 6px 18px rgb(0 0 0 / 0.28); }
+  .vitre:not([data-vt-theme="light"]) > .vt-notch { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 8px 24px rgb(0 0 0 / 0.4); }
 }
-.vitre[data-vt-theme="dark"] > .vt-notch { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.26), 0 6px 18px rgb(0 0 0 / 0.28); }
-.vt-notch::after {
-  /* Larger invisible hit area than the visible line, under the island's icons so it never
-     takes their clicks (issue #104). */
-  content: ""; position: absolute; inset: -10px -8px -10px -4px; z-index: -1;
-}
-.vt-notch[data-size="medium"] { width: 7px; height: 60px; }
-.vt-notch[data-size="large"] { width: 9px; height: 96px; }
-.vt-notch:is(:hover, :focus-visible):is([data-island="rest"], [data-island="loading"], :not([data-island])) { width: 10px; }
-.vt-notch:focus-visible { outline: 2px solid var(--vt-accent, #fff); outline-offset: 2px; }
+.vitre[data-vt-theme="dark"] > .vt-notch { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 8px 24px rgb(0 0 0 / 0.4); }
+.vt-notch:not([data-island="peek"]):active { scale: 0.94; }
+.vt-notch:focus-visible { outline: 2px solid var(--vt-accent, #fff); outline-offset: 3px; }
 .vitre[data-vt-sidebar="docked"] > .vt-notch,
 .vitre[data-vt-sidebar="peek"] > .vt-notch { opacity: 0; pointer-events: none; }
 
-/* Playing: the tab's icon over a level meter. */
-.vt-notch[data-island="playing"] { width: 32px; height: 92px; border-radius: 16px; justify-content: space-between; padding: 9px 0; }
-.vt-island-icon { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: #1c1c1e; flex: none; }
-.vt-island-icon > img { width: 13px; height: 13px; }
-.vt-island-meter { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
-.vt-island-meter > span {
-  width: 2.5px; height: 100%; border-radius: 2px; background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white);
-  transform-origin: bottom; animation: vt-island-level 900ms ease-in-out infinite alternate;
+.vt-island-body {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-sizing: border-box; width: 46px; height: 46px;
 }
-.vt-island-meter > span:nth-child(1) { animation-duration: 720ms; }
-.vt-island-meter > span:nth-child(2) { animation-duration: 1040ms; animation-delay: -300ms; }
-.vt-island-meter > span:nth-child(3) { animation-duration: 860ms; animation-delay: -520ms; }
-.vt-island-meter > span:nth-child(4) { animation-duration: 960ms; animation-delay: -140ms; }
-@keyframes vt-island-level { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+.vt-island-leaving { pointer-events: none; }
 
-/* Loading: the line fills from the top, easing towards the end until the page is in. */
+/* At rest: the pill, with a small lens at its head. */
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: 16px; height: 80px; }
+.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: 18px; height: 100px; }
+.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: 20px; height: 128px; }
+.vt-island-lens {
+  position: absolute; top: 6px; width: 7px; height: 7px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #86a0ff 0 10%, #27346b 34%, #0c1126 70%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+/* Loading: a bar fills the pill from the top, easing towards the end until the page is in. */
 .vt-island-fill {
-  position: absolute; left: 1.5px; right: 1.5px; top: 3px; height: 0; border-radius: 2px;
-  background: rgb(255 255 255 / 0.85);
+  position: absolute; left: 50%; margin-left: -2px; top: 7px; width: 4px; height: 0; border-radius: 2px;
+  background: color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white);
   animation: vt-island-fill 9s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
 }
-@keyframes vt-island-fill { to { height: calc(85% - 6px); } }
+@keyframes vt-island-fill { to { height: calc(85% - 14px); } }
 .vt-island-fill.vt-island-fill-end { animation: vt-island-fill-end 360ms ease-out forwards; }
-@keyframes vt-island-fill-end { 60% { height: calc(100% - 6px); opacity: 1; } to { height: calc(100% - 6px); opacity: 0; } }
+@keyframes vt-island-fill-end { 60% { height: calc(100% - 14px); opacity: 1; } to { height: calc(100% - 14px); opacity: 0; } }
 
-/* Downloading: a ring and the percent, then a tick that fades. */
-.vt-notch:is([data-island="download"], [data-island="done"]) { width: 32px; height: 64px; border-radius: 16px; gap: 4px; }
-.vt-island-ring { width: 24px; height: 24px; transform: rotate(-90deg); }
-.vt-island-ring circle { fill: none; stroke-width: 2; }
-.vt-island-track { stroke: rgb(255 255 255 / 0.2); }
-.vt-island-arc { stroke: #fff; stroke-linecap: round; transition: stroke-dasharray 300ms var(--vt-ease); }
+/* A site's icon on a tile it stands out from, like an app's icon (icon-tile.mjs). */
+.vt-tile {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; overflow: hidden;
+  border-radius: 10px; background: #f5f5f7;
+}
+.vt-tile > img { width: 20px; height: 20px; }
+.vt-tile[data-tone="light"] { background: color-mix(in oklab, var(--vt-tone, #8e8e93) 26%, #2c2c2e); }
+.vt-tile[data-tone="full"] { background: none; }
+.vt-tile[data-tone="full"] > img { width: 100%; height: 100%; }
+
+/* Playing: the tab's icon over a level meter in the icon's own colour. */
+.vt-island-body[data-kind="playing"] { width: 46px; height: 92px; justify-content: space-between; padding: 7px 0 13px; }
+.vt-island-body[data-kind="playing"]:has(.vt-island-count) { height: 110px; }
+.vt-island-meter { display: flex; align-items: center; gap: 2.5px; height: 20px; color: color-mix(in oklab, var(--vt-tone, var(--vt-user-accent, #fff)) 72%, white); }
+.vt-island-meter > span {
+  width: 3px; height: 100%; border-radius: 2px; background: currentcolor;
+  animation: vt-island-level 900ms ease-in-out infinite alternate;
+}
+.vt-island-meter > span:nth-child(1) { animation-duration: 620ms; }
+.vt-island-meter > span:nth-child(2) { animation-duration: 840ms; animation-delay: -300ms; }
+.vt-island-meter > span:nth-child(3) { animation-duration: 700ms; animation-delay: -520ms; }
+.vt-island-meter > span:nth-child(4) { animation-duration: 780ms; animation-delay: -140ms; }
+@keyframes vt-island-level { from { transform: scaleY(0.22); } to { transform: scaleY(1); } }
+.vt-island-count { font-size: 10.5px; color: rgb(255 255 255 / 0.8); font-variant-numeric: tabular-nums; }
+
+/* A ring around a glyph with a number under it: a download, a timer. */
+.vt-island-body:is([data-kind="download"], [data-kind="timer"], [data-kind="stopwatch"]) { width: 46px; height: 76px; gap: 6px; padding-top: 2px; }
+.vt-island-body[data-kind="download"] { color: var(--vt-blue); }
+.vt-island-body[data-kind="timer"] { color: var(--vt-orange); }
+.vt-island-body[data-kind="stopwatch"] { color: var(--vt-yellow); }
+.vt-island-dial { position: relative; display: grid; place-items: center; width: 34px; height: 34px; }
+.vt-island-dial > * { grid-area: 1 / 1; }
+.vt-island-dial > .vt-svg { width: 16px; height: 16px; }
+.vt-island-ring { width: 34px; height: 34px; transform: rotate(-90deg); }
+.vt-island-ring circle { fill: none; stroke: currentcolor; stroke-width: 3; }
+.vt-island-track { opacity: 0.26; }
+.vt-island-arc { stroke-linecap: round; transition: stroke-dasharray 900ms linear; }
+[data-kind="download"] .vt-island-arc { transition: stroke-dasharray 300ms var(--vt-ease); }
 .vt-island-spin { animation: vt-island-spin 1.1s linear infinite; }
 @keyframes vt-island-spin { to { transform: rotate(270deg); } }
-.vt-island-pct { font-size: 9px; color: rgb(255 255 255 / 0.75); font-variant-numeric: tabular-nums; }
-.vt-island-tick { display: grid; place-items: center; animation: vt-island-done 2.4s ease-in forwards; }
-.vt-island-tick > .vt-svg { width: 20px; height: 20px; }
-@keyframes vt-island-done { 0% { opacity: 0; transform: scale(0.6); } 12%, 80% { opacity: 1; transform: none; } to { opacity: 0; } }
+.vt-island-time { font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.vt-island-watch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in oklab, currentcolor 24%, #000); }
+.vt-island-watch > .vt-svg { width: 20px; height: 20px; }
 
-/* Peek: the tabs as icons, what is playing on top, and a new tab at the foot. */
-.vt-notch[data-island="peek"] { width: 42px; height: auto; border-radius: 21px; justify-content: flex-start; gap: 6px; padding: 10px 0; }
-.vt-island-now { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 8px; border-radius: 9px; width: 30px; }
-.vt-island-now:hover { background: #2c2c2e; }
-.vt-island-tab, .vt-island-new { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; }
-.vt-island-tab > img { width: 16px; height: 16px; }
-/* Sections (issue #115). Notch tabs sit on a darker tile, so they read as kept. A tab that
-   plays carries a small pulsing dot; one in the playing section shows its meter, or a pause
-   mark once paused, and opens its controls. */
-.vt-island-tab { position: relative; }
-.vt-island-tab.vt-island-pin { background: #1c1c1e; }
+/* Downloaded: a green tick, which goes by itself. */
+.vt-island-tick { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--vt-green); color: #000; animation: vt-island-done 2.4s ease-in forwards; }
+.vt-island-tick > .vt-svg { width: 20px; height: 20px; }
+@keyframes vt-island-done { 0%, 85% { opacity: 1; } to { opacity: 0; } }
+
+/* A finished timer: it rings, and a click anywhere on it puts it away. */
+.vt-island-body[data-kind="alarm"] { width: 50px; height: 116px; gap: 9px; color: var(--vt-orange); }
+.vt-island-bell { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--vt-orange); color: #000; animation: vt-island-ring 1.5s ease-in-out infinite; }
+.vt-island-bell > .vt-svg { width: 20px; height: 20px; }
+@keyframes vt-island-ring {
+  0%, 40%, 100% { transform: none; }
+  6%, 18%, 30% { transform: rotate(-13deg) scale(1.06); }
+  12%, 24%, 36% { transform: rotate(13deg) scale(1.06); }
+}
+.vt-island-dismiss { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #38383a; color: #fff; transition: scale var(--vt-pop), background-color 120ms; }
+.vt-island-dismiss > .vt-svg { width: 16px; height: 16px; }
+.vt-notch:hover .vt-island-dismiss { background: #5a5a5e; scale: 1.06; }
+
+/* Peek: the tabs as app icons, what is playing, and the widgets, each in its own colour. */
+.vt-island-body[data-kind="peek"] { width: 50px; height: auto; gap: 8px; padding: 9px 0; }
+.vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now { position: relative; flex: none; transition: scale var(--vt-pop); }
+.vt-island-tab, .vt-island-new, .vt-island-widget { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; }
+.vt-island-tab > .vt-tile { width: 34px; height: 34px; border-radius: 11px; }
+.vt-island-tab > .vt-tile > img { width: 21px; height: 21px; }
+.vt-island-tab > .vt-tile[data-tone="full"] > img { width: 100%; height: 100%; }
+/* Under the pointer an icon swells and its neighbours a little, as in a dock. */
+:is(.vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now):hover { scale: 1.14; z-index: 1; }
+:is(.vt-island-tab, .vt-island-new, .vt-island-widget):is(:has(+ :hover), :hover + *) { scale: 1.05; }
+:is(.vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now):active { scale: 0.9; }
+.vt-island-tab.vt-on { box-shadow: 0 0 0 2px #000, 0 0 0 4px color-mix(in oklab, var(--vt-user-accent, #fff) 62%, white); }
 .vt-island-sound {
-  position: absolute; right: 3px; bottom: 3px; width: 6px; height: 6px; border-radius: 50%;
-  background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white); box-shadow: 0 0 0 1.5px #000;
+  position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--vt-green); box-shadow: 0 0 0 2px #000;
   animation: vt-island-pulse 1.1s ease-in-out infinite alternate;
 }
-@keyframes vt-island-pulse { from { transform: scale(0.7); opacity: 0.7; } }
-.vt-island-now.vt-paused { opacity: 0.72; }
-.vt-island-now.vt-paused:hover { opacity: 1; }
-.vt-island-paused { display: grid; place-items: center; height: 14px; color: rgb(255 255 255 / 0.7); }
-.vt-island-paused > .vt-svg { width: 12px; height: 12px; }
-.vt-notch[data-island="playing"]:has(.vt-island-count) { height: 108px; }
-.vt-island-count { font-size: 9px; font-weight: 600; color: rgb(255 255 255 / 0.7); font-variant-numeric: tabular-nums; }
-.vt-island-tab.vt-on, .vt-island-tab:hover, .vt-island-new:hover { background: #2c2c2e; }
-/* The notch is black in every theme, so its accent is lifted toward white to stay bright. */
-.vt-island-tab.vt-on { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white); }
-.vt-island-new { color: rgb(255 255 255 / 0.6); margin-top: 4px; }
-.vt-island-new > .vt-svg { width: 14px; height: 14px; }
+@keyframes vt-island-pulse { from { transform: scale(0.72); } }
+.vt-island-now { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 34px; }
+.vt-island-now > .vt-island-meter { height: 14px; }
+.vt-island-now.vt-paused > .vt-tile { opacity: 0.6; }
+.vt-island-paused { display: grid; place-items: center; height: 14px; color: #fff; }
+.vt-island-paused > .vt-svg { width: 14px; height: 14px; }
+.vt-island-new { background: #2c2c2e; color: #fff; }
+.vt-island-new > .vt-svg { width: 18px; height: 18px; }
+.vt-island-new:hover { background: #3a3a3c; }
+.vt-island-rule { width: 20px; height: 2px; border-radius: 1px; background: rgb(255 255 255 / 0.2); flex: none; }
+.vt-island-widget { color: #000; background: linear-gradient(color-mix(in oklab, var(--vt-tool, #fff) 86%, white), var(--vt-tool, #fff)); }
+.vt-island-widget > .vt-svg { width: 20px; height: 20px; }
+.vitre [data-widget="timer"] { --vt-tool: var(--vt-orange); }
+.vitre [data-widget="stopwatch"] { --vt-tool: var(--vt-yellow); }
+.vitre [data-widget="clock"] { --vt-tool: var(--vt-blue); }
+.vitre [data-widget="media"] { --vt-tool: var(--vt-pink); }
+.vitre [data-widget="note"] { --vt-tool: var(--vt-yellow); }
 
-/* The peek's icons come in one after another, just behind the shape (issue #105). */
-.vt-notch[data-island="peek"] > * { animation: vt-island-in 260ms var(--vt-ease) both; animation-delay: calc(40ms + var(--i, 0) * 14ms); }
-@keyframes vt-island-in { from { opacity: 0; transform: translateY(-4px) scale(0.86); } }
-
-/* Widgets at the foot of the peek, after a hairline. */
-.vt-island-rule { width: 18px; height: 1px; margin: 4px 0 2px; background: rgb(255 255 255 / 0.16); flex: none; }
-.vt-island-widget { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; color: rgb(255 255 255 / 0.72); }
-.vt-island-widget:hover { background: #2c2c2e; color: #fff; }
-.vt-island-widget > .vt-svg { width: 16px; height: 16px; }
-
-/* A running timer: a ring that empties, with the time left under it. A stopwatch: its
-   icon and the time so far. A finished timer pulses until it is clicked. */
-.vt-notch:is([data-island="timer"], [data-island="stopwatch"]) { width: 32px; height: 68px; border-radius: 16px; gap: 3px; }
-.vt-island-time { display: flex; align-items: baseline; gap: 1px; font-variant-numeric: tabular-nums; line-height: 1; }
-.vt-island-time > b { font-size: 11px; font-weight: 600; }
-.vt-island-time > i { font-size: 8px; font-style: normal; color: rgb(255 255 255 / 0.6); }
-/* The countdown reads as a clock (4:32), so the timer's island is a little wider. */
-.vt-notch[data-island="timer"] { width: 38px; border-radius: 19px; }
-.vt-island-clock > b { font-size: 10.5px; letter-spacing: -0.02em; }
-.vt-island-watch { display: grid; place-items: center; }
-.vt-island-watch > .vt-svg { width: 18px; height: 18px; }
-.vt-notch[data-island="alarm"] { width: 32px; height: 56px; border-radius: 16px; animation: vt-island-alarm 1.2s ease-in-out 6; }
-.vt-island-alarm { display: grid; place-items: center; }
-.vt-island-alarm > .vt-svg { width: 18px; height: 18px; }
-@keyframes vt-island-alarm {
-  50% { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3), 0 0 0 7px rgb(255 255 255 / 0.12), 0 6px 18px rgb(0 0 0 / 0.28); }
-}
-
-/* A widget's card, grown out of the icon it was opened from. Black like the island, with
-   white type, so it reads as the island grown up and not as another panel. */
-.vt-notch[data-island="card"] { opacity: 0; pointer-events: none; }
+/* A widget's card, which the pill turns into. Black like the pill, with white type, so it
+   reads as the island grown up and not as another panel. */
+.vt-notch[data-island="card"] { visibility: hidden; }
 .vt-island-card {
-  position: absolute; left: 3px; top: 50%; z-index: 22;
-  width: 252px; box-sizing: border-box; padding: 14px 14px 12px;
-  border-radius: 22px; overflow: hidden;
+  position: absolute; left: var(--vt-notch-gap); top: 50%; z-index: 22;
+  width: 260px; box-sizing: border-box; padding: 16px;
+  border-radius: 28px; overflow: hidden; contain: layout paint style;
   background: #000; color: #fff;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 44px rgb(0 0 0 / 0.36);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 18px 44px rgb(0 0 0 / 0.36);
   font: 13px/1.35 var(--vt-font, system-ui);
 }
 .vt-island-card[hidden] { display: none; }
-.vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: 3px; }
-.vt-island-card > .vt-tool { animation: vt-card-in 220ms var(--vt-ease) 90ms both; }
-@keyframes vt-card-in { from { opacity: 0; transform: translateY(4px); } }
-.vt-tool { display: flex; flex-direction: column; gap: 10px; }
-.vt-tool-head { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: rgb(255 255 255 / 0.6); letter-spacing: 0.02em; }
-.vt-tool-head > .vt-svg { width: 14px; height: 14px; }
-.vt-tool-big { font-size: 38px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: var(--vt-notch-gap); }
+.vt-island-body[data-kind="card"] { width: 228px; height: auto; }
+.vt-tool { display: flex; flex-direction: column; gap: 12px; width: 228px; font: 13px/1.35 var(--vt-font, system-ui); }
+.vt-tool-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--vt-tool, #fff); }
+.vt-tool-head > .vt-svg { width: 16px; height: 16px; }
+.vt-tool-big { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .vt-tool-sub { font-size: 12px; color: rgb(255 255 255 / 0.62); }
-.vt-tool-bar { height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.14); overflow: hidden; }
-.vt-tool-bar-fill { display: block; height: 100%; background: #fff; transform-origin: left; transition: transform 900ms linear; }
+.vt-tool-bar { height: 5px; border-radius: 3px; background: rgb(255 255 255 / 0.14); overflow: hidden; }
+.vt-tool-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--vt-tool, #fff); transform-origin: left; transition: transform 900ms linear; }
 .vt-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vitre .vt-tool-btn {
-  height: 28px; padding: 0 12px; border: 0; border-radius: 14px;
-  background: #1c1c1e; color: #fff; font: inherit; font-size: 12px; cursor: pointer;
-  transition: background-color 120ms var(--vt-ease), scale 120ms var(--vt-ease);
+  height: 32px; padding: 0 13px; border: 0; border-radius: 16px;
+  background: #2c2c2e; color: #fff; font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer;
+  transition: background-color 120ms var(--vt-ease), scale var(--vt-pop);
 }
-.vitre .vt-tool-btn:hover { background: #2c2c2e; }
-.vitre .vt-tool-btn:active { scale: 0.96; }
-.vitre .vt-tool-btn.vt-tool-primary { background: #fff; color: #000; }
-.vitre .vt-tool-btn.vt-tool-primary:hover { background: rgb(255 255 255 / 0.86); }
+.vitre .vt-tool-btn:hover { background: #3a3a3c; }
+.vitre .vt-tool-btn:active { scale: 0.93; }
+.vitre .vt-tool-btn.vt-tool-primary { background: var(--vt-tool, #fff); color: #000; }
+.vitre .vt-tool-btn.vt-tool-primary:hover { background: color-mix(in oklab, var(--vt-tool, #fff) 84%, white); }
 .vt-tool-row.vt-tool-presets { display: grid; grid-template-columns: repeat(4, 1fr); }
 .vt-tool-presets > .vt-tool-btn { padding: 0; }
 .vt-tool-custom { display: flex; gap: 6px; grid-column: 1 / -1; width: 100%; }
@@ -323,8 +352,8 @@
 .vitre .vt-tool-minutes { appearance: textfield; text-align: center; }
 .vitre .vt-tool-minutes::-webkit-inner-spin-button, .vitre .vt-tool-minutes::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .vitre .vt-tool-minutes {
-  width: 64px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 14px;
-  background: #1c1c1e; color: #fff; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
+  width: 64px; height: 32px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 16px;
+  background: #2c2c2e; color: #fff; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .vt-tool-custom > .vt-tool-primary { flex: 1; }
 .vitre .vt-tool-track {
@@ -342,13 +371,12 @@
    letting go would pin it (issue #115). */
 .vt-island-ghost {
   position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none;
-  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
-  background: #2c2c2e; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 8px 20px rgb(0 0 0 / 0.5);
+  border-radius: 11px; scale: 1.14; box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
 }
-.vt-island-ghost > img { width: 18px; height: 18px; border-radius: 4px; }
+.vt-island-ghost > .vt-tile { width: 34px; height: 34px; border-radius: 11px; }
 .vt-island-lifted { opacity: 0.3; }
 .vt-notch[data-drop-pin]::before {
-  content: ""; position: absolute; inset: 4px 4px auto; height: 3px; border-radius: 2px; pointer-events: none;
+  content: ""; position: absolute; inset: 4px 14px auto; height: 3px; border-radius: 2px; pointer-events: none; z-index: 2;
   background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white);
 }
 /* Volume (issue #115): the speaker mutes and restores, the slider and the wheel set it. */
@@ -361,9 +389,8 @@
 .vt-tool-volume::-moz-range-progress { height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white); }
 .vt-tool-volume::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
 /* The wheel over a playing tab in the column shows its level as a ring for a moment. */
-.vt-island-now .vt-island-icon { position: relative; }
-.vt-island-now.vt-vol-show .vt-island-icon::after {
-  content: ""; position: absolute; inset: -3px; border-radius: 8px; pointer-events: none;
+.vt-island-now.vt-vol-show::after {
+  content: ""; position: absolute; inset: -3px -3px auto; height: 38px; box-sizing: border-box; border-radius: 12px; pointer-events: none;
   background: conic-gradient(color-mix(in oklab, var(--vt-user-accent, #fff) 75%, white) calc(var(--vt-vol, 1) * 360deg), rgb(255 255 255 / 0.16) 0);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); padding: 2px;
 }
@@ -383,12 +410,12 @@
 .vitre :is(.vt-tool-btn, .vt-tool-round, .vt-tool-track, .vt-tool-minutes, .vt-tool-note):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .vt-island-meter > span, .vt-island-spin { animation: none; }
+  .vt-island-meter > span, .vt-island-spin, .vt-island-bell, .vt-island-sound { animation: none; }
   .vt-island-fill { animation-duration: 1ms; }
-  .vt-notch[data-island="peek"] > *, .vt-island-card > .vt-tool { animation: none; }
-  .vt-notch[data-island="alarm"] { animation: none; }
+  .vitre { --vt-pop: 1ms linear; }
 }
-.vitre[data-vt-motion="off"] :is(.vt-island-meter > span, .vt-island-spin, .vt-notch[data-island="peek"] > *, .vt-island-card > .vt-tool, .vt-notch[data-island="alarm"]) { animation: none; }
+.vitre[data-vt-motion="off"] { --vt-pop: 1ms linear; }
+.vitre[data-vt-motion="off"] :is(.vt-island-meter > span, .vt-island-spin, .vt-island-bell, .vt-island-sound) { animation: none; }
 @media (forced-colors: active) {
   .vt-notch { background: CanvasText; color: Canvas; forced-color-adjust: none; }
 }
@@ -476,8 +503,7 @@
 
 /* Sidebar on the right (sidebar.side, issue #57) */
 .vitre[data-vt-side="right"] > .vt-sidebar { left: auto; right: var(--vt-gap); }
-.vitre[data-vt-side="right"] > .vt-notch { left: auto; right: 3px; }
-.vitre[data-vt-side="right"] > .vt-notch::after { inset: -10px -4px -10px -8px; }
+.vitre[data-vt-side="right"] > .vt-notch { left: auto; right: var(--vt-notch-gap); }
 .vitre[data-vt-side="right"] > .vt-edge { left: auto; right: 0; }
 
 /* Round 6 glass (issues #86 and #100). The page slides aside while the sidebar is open, so
