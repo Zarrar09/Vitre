@@ -42,7 +42,7 @@
 //   move(id, index)
 //   pin(id, pinned)
 //   load(id, url): id | null                opens an address in a tab that is already there
-//   discard(id): boolean                    unload the tab, keep its entry; false if refused
+//   discard(id): Promise<boolean>           save the tab and unload it, keep its entry; false if refused
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
@@ -226,7 +226,7 @@ export class MockTabs {
     this.move(id, pinned ? pinnedCount : pinnedCount - 1);
   }
 
-  discard(id) {
+  async discard(id) {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab || tab.active || tab.discarded) return false;
     tab.discarded = true;

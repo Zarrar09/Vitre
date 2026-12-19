@@ -28,6 +28,7 @@ export class FirefoxTabs {
   #win; #gBrowser;
   #ids = new WeakMap();
   #seen = new WeakMap();
+  #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
   #byId = new Map();
   #seq = 0;
   #events = new Emitter();
@@ -38,7 +39,7 @@ export class FirefoxTabs {
     this.#gBrowser = win.gBrowser;
     const container = this.#gBrowser.tabContainer;
     for (const [type, mapped] of Object.entries(TAB_EVENTS)) {
-      const fn = e => this.#emit(mapped, e.target);
+      const fn = e => { if (mapped === 'open') this.#opens(e.target); this.#emit(mapped, e.target); };
       container.addEventListener(type, fn);
       this.#listeners.push(() => container.removeEventListener(type, fn));
     }
@@ -85,7 +86,7 @@ export class FirefoxTabs {
       discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),
       // Firefox marks a tab busy from the start of a page load to its end and fires
       // TabAttrModified both times, so the model sees the load end.
-      loading: tab.hasAttribute('busy') && !tab.hasAttribute('pending'),
+      loading: !tab.hasAttribute('pending') && (tab.hasAttribute('busy') || this.#opening.has(tab) || this.#awaitsPage(tab)),
       audible: !!tab.soundPlaying,
       muted: !!tab.muted,
       sharing: tab.hasAttribute('sharing'),
@@ -93,6 +94,23 @@ export class FirefoxTabs {
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
       notch: this.#notch(tab),
     };
+  }
+
+  // Firefox tells of a new tab just before it starts loading its page (issue #144), so a tab
+  // counts as loading until the code that opened it is done and the tab can be asked.
+  #opens(tab) {
+    this.#opening.add(tab);
+    queueMicrotask(() => {
+      this.#opening.delete(tab);
+      if (!tab.closing && tab.isConnected) this.#emit('update', tab);
+    });
+  }
+
+  // Whether a tab behind the others has yet to get its first page. Until that arrives its
+  // address is only in the address bar, and unloading the tab would lose it.
+  #awaitsPage(tab) {
+    const browser = tab.linkedBrowser;
+    return !tab.selected && !!browser?.userTypedValue && browser.currentURI?.spec === 'about:blank';
   }
 
   #notch(tab) {
@@ -257,12 +275,18 @@ export class FirefoxTabs {
     if (pinned) this.#gBrowser.pinTab(tab); else this.#gBrowser.unpinTab(tab);
   }
 
-  // Firefox refuses some tabs (about: pages, tabs with an unload prompt). Report what happened.
-  discard(id) {
-    const tab = this.#tab(id);
-    if (!tab || tab.selected) return false;
+  // Firefox refuses some tabs (about: pages, tabs with an unload prompt), and one that has yet
+  // to get its page is refused here. The tab's state is saved first: Firefox collects it with
+  // some delay, and a tab unloaded before that comes back blank. Report what happened.
+  async discard(id) {
+    const unloaded = tab => tab.hasAttribute('pending') || tab.hasAttribute('discarded');
+    const free = () => { const tab = this.#tab(id); return tab && !tab.selected && !unloaded(tab) && !this.#awaitsPage(tab) ? tab : null; };
+    if (!free()) return false;
+    await this.#gBrowser.prepareDiscardBrowser(free());
+    const tab = free();   // it may have been opened or closed meanwhile
+    if (!tab) return false;
     this.#gBrowser.discardBrowser(tab);
-    return tab.hasAttribute('pending') || tab.hasAttribute('discarded');
+    return unloaded(tab);
   }
 
   on(type, fn) { return this.#events.on(type, fn); }

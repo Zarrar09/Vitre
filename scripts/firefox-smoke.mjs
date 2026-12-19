@@ -730,6 +730,26 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.after === v.size && v.left === 0, `${v.after} tabs after closing, expected ${v.size}`]);
     }
 
+    // More tabs at once than may stay loaded (issue #144): each gets its page first, and the
+    // ones over the limit are unloaded after that, with their address kept.
+    await check('Tabs over the limit load before they are unloaded', `
+      const g = win.gBrowser, KEY = 'memory.maxLoaded', was = vitre.settings.get(KEY);
+      vitre.settings.set(KEY, 2);
+      const urls = [1, 2, 3, 4, 5].map(n => '${site}?tab=' + n);
+      const tabs = urls.map(url => g.addTrustedTab(url));
+      const at = () => tabs.map(t => t.linkedBrowser.currentURI.spec);
+      const unloaded = () => tabs.filter(t => t.hasAttribute('pending')).length;
+      await until(() => at().every((u, i) => u === urls[i]) && unloaded() >= 3, 15000);
+      const result = { kept: at().filter((u, i) => u === urls[i]).length, unloaded: unloaded() };
+      const first = tabs.find(t => t.hasAttribute('pending')) ?? tabs[0], back = g.selectedTab;
+      g.selectedTab = first;
+      result.back = !!await until(() => first.linkedBrowser.contentTitle === 'Vitre smoke page' && !first.hasAttribute('pending'), 8000);
+      g.selectedTab = back;
+      for (const t of tabs) g.removeTab(t, { animate: false });
+      vitre.settings.set(KEY, was);
+      return result;`,
+    v => [v.kept === 5 && v.unloaded >= 3 && v.back, `${v.kept} of 5 kept their page, ${v.unloaded} unloaded, one comes back when selected ${v.back}`]);
+
     // Real key presses, so Firefox's own Ctrl+Tab handling would show up as well. The strip
     // order is first, a, b and the recently used order first, b, a: Firefox's next tab is a,
     // Vitre's is b.
