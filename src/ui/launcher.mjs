@@ -7,7 +7,8 @@ import { radialLayout, listLayout, stackLayout, nearestByAngle } from '../core/l
 import { rankTabs } from '../core/fuzzy.mjs';
 
 const ITEM_SIZE = 56;
-const LIST_ROW = 40;
+// The list: its rows, and the field over them that shows what is typed.
+const LIST = { width: 336, row: 40, header: 46, padding: 8, most: 10, fade: 24 };
 const AIM_DEADZONE = 34;
 // The tight ring: small icon bubbles packed close, so many tabs sit near the pointer.
 const RING = { radius: 64, perRing: 9, ringGap: 50, itemSize: 52 };
@@ -32,8 +33,12 @@ export class Launcher {
   #openSeq = 0;
   #ready = false;
   #pendingAdvance = 0;
-  // List and cards show a window of tabs when there are more than fit; this is its first one.
-  #listTop = 0;
+  // Cards show a window of tabs when there are more than fit; this is its first one.
+  #firstCard = 0;
+  // Where the list opened. It stays there while it is open, whatever is typed (issue #129).
+  #listAt = null;
+  // True while the wheel moves the list, so the highlight follows the pointer over it.
+  #wheeling = false;
   // The open whose page previews are being drawn, and whether to look again when done.
   #filling = 0;
   #refill = false;
@@ -68,14 +73,13 @@ export class Launcher {
   #build() {
     const doc = this.#root.ownerDocument;
     this.input = h('input', {
-      class: 'vt-ln-input', type: 'text', autocomplete: 'off', spellcheck: 'false',
+      class: 'vt-ln-input', type: 'text', placeholder: 'Switch to', autocomplete: 'off', spellcheck: 'false',
       'aria-label': 'Filter tabs', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'vt-ln-items',
     });
     this.hub = h('button', { class: 'vt-ln-hub vt-glass', tabindex: '-1', title: 'New tab (Shift for background)', 'aria-label': 'New tab' },
       h('span', { class: 'vt-ln-hub-plus', 'aria-hidden': 'true' }, icon('plus')), h('span', { class: 'vt-ln-hub-text' }));
     this.stage = h('div', { class: 'vt-ln-stage', id: 'vt-ln-items', role: 'listbox', 'aria-label': 'Tabs' });
-    this.panel = h('div', { class: 'vt-ln-panel vt-glass', 'aria-hidden': 'true' },
-      h('span', { class: 'vt-ln-more vt-ln-more-up' }), h('span', { class: 'vt-ln-more vt-ln-more-down' }));
+    this.panel = h('div', { class: 'vt-ln-panel vt-glass', 'aria-hidden': 'true' }, icon('search'));
     this.caption = h('div', { class: 'vt-ln-caption vt-glass', 'aria-live': 'polite' });
     this.#el = h('div', { class: 'vt-launcher', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tab launcher', hidden: true },
       h('div', { class: 'vt-ln-backdrop' }), this.panel, this.stage, this.hub, this.caption, this.input);
@@ -85,10 +89,11 @@ export class Launcher {
     this.input.addEventListener('input', () => this.#onQuery());
     // Pressing on the launcher must not take focus from the search field. When focus does
     // leave, to the address bar or another window, the launcher gets out of the way.
-    this.#el.addEventListener('mousedown', e => e.preventDefault());
+    this.#el.addEventListener('mousedown', e => { if (e.target !== this.input) e.preventDefault(); });
     this.input.addEventListener('blur', () => { if (this.isOpen && this.#ready) this.close(); });
     this.#el.addEventListener('pointermove', e => this.#onAim(e));
     this.#el.addEventListener('wheel', e => this.#onWheel(e), { passive: false });
+    this.stage.addEventListener('scroll', () => this.#onScroll(), { passive: true });
     this.#el.addEventListener('click', e => this.#onClick(e));
     this.#el.addEventListener('auxclick', e => this.#onAuxClick(e));
     this.#el.addEventListener('contextmenu', e => e.preventDefault());
@@ -132,7 +137,9 @@ export class Launcher {
     this.#el.classList.remove('vt-searching');
     this.#tabsShown = this.candidates();
     this.#index = this.#tabsShown.length > 1 ? 1 : 0;
-    this.#listTop = 0;
+    this.#firstCard = 0;
+    this.#listAt = null;
+    this.#wheeling = false;
     this.input.value = '';
     this.#render({ entering: true });
     this.input.focus({ preventScroll: true });
@@ -198,8 +205,10 @@ export class Launcher {
     this.close();
   }
 
-  #refresh() {
-    this.#el.classList.add('vt-relayout');
+  // glide: the tabs that stay move to their new places, as when one closes. Not while typing
+  // in the list, where rows passing through each other say nothing.
+  #refresh({ glide = true } = {}) {
+    this.#el.classList.toggle('vt-relayout', glide);
     this.#tabsShown = this.#filtered();
     this.#index = Math.min(this.#index, Math.max(0, this.#tabsShown.length - 1));
     this.#render({ entering: false });
@@ -219,6 +228,9 @@ export class Launcher {
     const mode = this.#settings.get('launcher.layout');
     const tabs = this.#tabsShown;
     const old = new Map(this.#items.map(el => [el.dataset.id, el]));
+    // Where the list's rows are now, so they can glide from there when a tab closes.
+    const glide = mode === 'list' && !entering && this.#el.classList.contains('vt-relayout');
+    const tops = glide ? new Map(this.#items.map(el => [el, el.offsetTop])) : null;
     const next = tabs.map((tab, i) => {
       let el = old.get(tab.id);
       old.delete(tab.id);
@@ -245,12 +257,17 @@ export class Launcher {
     for (const el of old.values()) el.remove();
     this.#items = next;
 
+    if (mode !== 'list') this.#freeStage();
     if (mode === 'list') this.#placeList();
     else if (mode === 'cards') this.#placeCards();
     else this.#placeCircle(mode === 'ring');
     this.#highlight(this.#index, { announce: false, force: true });
     this.#el.classList.toggle('vt-empty', tabs.length === 0);
     if (entering) this.#animateIn();
+    for (const el of tops ? next : []) {
+      const from = (tops.get(el) ?? el.offsetTop) - el.offsetTop;
+      if (from) this.#motion.animate(el, [{ transform: `translateY(${from}px)` }, { transform: 'none' }], { spring: 'snappy' });
+    }
   }
 
   #placeCircle(tight = false) {
@@ -279,31 +296,53 @@ export class Launcher {
     });
   }
 
-  #placeList({ reveal = true } = {}) {
+  // The list is a real scroller over the panel, with the rows in order inside it, so the
+  // wheel, a touchpad and the keyboard scroll it as they do any list (issue #129).
+  #placeList() {
     const count = this.#items.length;
-    const L = listLayout({ count, anchor: this.origin, itemHeight: LIST_ROW, width: 320, viewport: this.viewport });
+    const L = listLayout({
+      count: Math.max(1, count), anchor: this.origin, itemHeight: LIST.row, width: LIST.width,
+      header: LIST.header, padding: LIST.padding, most: LIST.most, viewport: this.viewport, at: this.#listAt,
+    });
+    this.#listAt ??= { x: L.x, y: L.y };
     this.#layout = { ...L, center: this.origin };
     this.hub.hidden = true;
     this.panel.hidden = false;
-    Object.assign(this.panel.style, { transform: `translate(${L.x}px, ${L.y}px)`, width: `${L.width}px`, height: `${L.height}px` });
-    this.caption.style.transform = `translate(${L.x}px, ${L.y + L.height + 10}px)`;
-    // Keep the highlighted row inside the window of visible rows.
-    let top = this.#listTop;
-    if (reveal) {
-      if (this.#index < top) top = this.#index;
-      else if (this.#index >= top + L.rows) top = this.#index - L.rows + 1;
-    }
-    top = Math.max(0, Math.min(top, count - L.rows));
-    this.#listTop = top;
+    const box = (el, y, height) => Object.assign(el.style, { transform: `translate(${L.x}px, ${y}px)`, width: `${L.width}px`, height: `${height}px` });
+    box(this.panel, L.y, L.height);
+    box(this.input, L.y, LIST.header);
+    box(this.stage, L.y + LIST.header, L.height - LIST.header);
+    this.caption.style.transform = `translate(${L.x}px, ${L.y + LIST.header + LIST.padding}px)`;
     this.#items.forEach((el, i) => {
-      const p = L.items[i - top];
-      el.hidden = !p;
-      if (p) el.style.transform = `translate(${p.x + 8}px, ${p.y}px)`;
-      el.style.width = `${L.width - 16}px`;
-      el.style.zIndex = '';
+      Object.assign(el.style, { transform: '', width: '', zIndex: '' });
+      el.hidden = false;
+      if (this.stage.children[i] !== el) this.stage.insertBefore(el, this.stage.children[i] ?? null);
     });
-    if (L.scrolls) this.panel.dataset.more = top > 0 && top + L.rows < count ? 'both' : top > 0 ? 'above' : 'below';
-    else delete this.panel.dataset.more;
+    this.#markMore();
+  }
+
+  // The stage covers the window in every layout but the list.
+  #freeStage() {
+    for (const el of [this.stage, this.input]) Object.assign(el.style, { transform: '', width: '', height: '' });
+    delete this.stage.dataset.more;
+  }
+
+  // Fades the edge of the list where there are more rows.
+  #markMore() {
+    const { scrollTop, clientHeight, scrollHeight } = this.stage;
+    const above = scrollTop > 2, below = scrollTop + clientHeight < scrollHeight - 2;
+    if (above || below) this.stage.dataset.more = above && below ? 'both' : above ? 'above' : 'below';
+    else delete this.stage.dataset.more;
+  }
+
+  // The wheel moves the rows under a still pointer, which sends no pointer event: the row
+  // that is now under it takes the highlight.
+  #onScroll() {
+    if (!this.#ready || this.#el.dataset.layout !== 'list') return;
+    this.#markMore();
+    if (!this.#wheeling || !this.#pointer) return;
+    const row = this.doc.elementFromPoint(this.#pointer.x, this.#pointer.y)?.closest?.('.vt-ln-item');
+    if (row && this.stage.contains(row)) this.#highlight(Number(row.dataset.index));
   }
 
   // A row of overlapping cards near the pointer, with as many as fit across the window.
@@ -313,13 +352,13 @@ export class Launcher {
     this.#layout = { ...L, center: this.origin };
     this.hub.hidden = true;
     this.panel.hidden = true;
-    let top = this.#listTop;
+    let top = this.#firstCard;
     if (reveal) {
       if (this.#index < top) top = this.#index;
       else if (this.#index >= top + L.cols) top = this.#index - L.cols + 1;
     }
     top = Math.max(0, Math.min(top, count - L.cols));
-    this.#listTop = top;
+    this.#firstCard = top;
     this.#items.forEach((el, i) => {
       const shown = !!L.items[i - top];
       el.hidden = !shown;
@@ -337,7 +376,7 @@ export class Launcher {
   // fall back by their distance from it. Cards after it show their title on the right, the
   // side their neighbour leaves uncovered.
   #stack() {
-    const L = this.#layout, top = this.#listTop;
+    const L = this.#layout, top = this.#firstCard;
     this.#items.forEach((el, i) => {
       const p = L.items[i - top];
       if (!p) return;
@@ -380,19 +419,19 @@ export class Launcher {
 
   #onWheel(e) {
     const layout = this.#el.dataset.layout;
-    if (!this.#ready || (layout !== 'list' && layout !== 'cards') || !this.#layout?.scrolls) return;
-    e.preventDefault();
-    if (layout === 'cards') {
-      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      if (!Math.sign(d)) return;
-      this.#listTop += Math.sign(d);
-      this.#placeCards({ reveal: false });
+    if (!this.#ready) return;
+    if (layout === 'list') {
+      this.#wheeling = true;
+      // Over the page around the list the wheel scrolls the list too.
+      if (!this.stage.contains(e.target)) { e.preventDefault(); this.stage.scrollBy({ top: e.deltaY, behavior: 'smooth' }); }
       return;
     }
-    const step = Math.sign(e.deltaY) * Math.max(1, Math.round(Math.abs(e.deltaY) / LIST_ROW));
-    if (!step) return;
-    this.#listTop += step;
-    this.#placeList({ reveal: false });
+    if (layout !== 'cards' || !this.#layout?.scrolls) return;
+    e.preventDefault();
+    const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (!Math.sign(d)) return;
+    this.#firstCard += Math.sign(d);
+    this.#placeCards({ reveal: false });
   }
 
   #highlight(i, { announce = true, force = false } = {}) {
@@ -416,9 +455,17 @@ export class Launcher {
     this.caption.textContent = tab.title || tab.url;
     this.hub.querySelector('.vt-ln-hub-text').textContent = this.query || '';
     const layout = this.#el.dataset.layout;
-    if (layout === 'list' && el.hidden) this.#placeList();
+    if (layout === 'list') { if (!this.#wheeling) this.#reveal(el); }
     else if (layout === 'cards') { if (el.hidden) this.#placeCards(); else this.#stack(); }
     if (announce) el.dispatchEvent(new CustomEvent('vitre-highlight', { bubbles: true }));
+  }
+
+  // Scrolls the list just far enough to show a row clear of its faded edges.
+  #reveal(el) {
+    const s = this.stage, pad = LIST.fade;
+    const top = el.offsetTop, bottom = top + el.offsetHeight;
+    if (top - pad < s.scrollTop) s.scrollTop = top - pad;
+    else if (bottom + pad > s.scrollTop + s.clientHeight) s.scrollTop = bottom + pad - s.clientHeight;
   }
 
   // Typing filters the tabs. The best match is highlighted so Enter opens it.
@@ -426,10 +473,12 @@ export class Launcher {
     this.query = this.input.value.trim();
     this.#el.classList.toggle('vt-searching', !!this.query);
     this.#index = this.query ? 0 : (this.candidates().length > 1 ? 1 : 0);
-    this.#refresh();
+    this.#wheeling = false;
+    this.#refresh({ glide: this.#el.dataset.layout !== 'list' });
   }
 
   #onKey(e) {
+    this.#wheeling = false;
     const circle = RADIAL.has(this.#el.dataset.layout);
     const cards = this.#el.dataset.layout === 'cards';
     const n = this.#items.length;
@@ -498,6 +547,8 @@ export class Launcher {
   #onClick(e) {
     if (e.target.closest?.('.vt-ln-hub')) { this.openNew({ background: e.shiftKey }); return; }
     const item = e.target.closest?.('.vt-ln-item');
+    // The list's own field and edges are not a click away from it.
+    if (!item && (e.target === this.input || e.target === this.stage || e.target.closest?.('.vt-ln-panel'))) return;
     if (!item) { this.close(); return; }
     if (e.target.closest('.vt-ln-close')) { this.closeTab(Number(item.dataset.index)); return; }
     this.pick(Number(item.dataset.index));
@@ -525,12 +576,22 @@ export class Launcher {
 
   // Animation hooks. droplet.mjs installs the droplet and the plain fallback.
   #animateIn() {
+    if (this.#el.dataset.layout === 'list') { this.#listIn(); return; }
     if (this.animateIn) return this.animateIn(this.#items, this.#layout);
     this.#motion.animate(this.#el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
     this.#items.forEach((el, i) => {
       const t = el.style.transform;
-      this.#motion.animate(el, [{ opacity: 0, transform: `${t} scale(0.6)` }, { opacity: 1, transform: `${t} scale(1)` }], { spring: 'bouncy', delay: i * 12 });
+      this.#motion.animate(el, [{ opacity: 0, transform: `${t} scale(0.6)` }, { opacity: 1, transform: `${t} scale(1)` }], { spring: 'bouncy', delay: i * 12, fill: 'backwards' });
     });
+  }
+
+  // The list grows out of the pointer in one piece: its parts share one origin and one spring.
+  #listIn() {
+    const origin = `${this.origin.x}px ${this.origin.y}px`;
+    for (const el of [this.panel, this.stage, this.input]) {
+      el.style.transformOrigin = origin;
+      this.#motion.animate(el, [{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }], { spring: 'snappy' });
+    }
   }
 
   #animateOut() {

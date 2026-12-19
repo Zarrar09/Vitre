@@ -67,6 +67,20 @@ test('list caps rows to the viewport and reports scrolling', () => {
   assert.ok(l.y + l.height <= vp.height - 12 + 1e-9);
 });
 
+test('a list that is already open stays where it is and only changes height', () => {
+  const opts = { itemHeight: 40, header: 46, viewport: vp };
+  const open = listLayout({ count: 12, anchor: { x: 640, y: 380 }, ...opts });
+  const at = { x: open.x, y: open.y };
+  const typed = listLayout({ count: 3, anchor: { x: 640, y: 380 }, at, ...opts });
+  assert.deepEqual([typed.x, typed.y], [open.x, open.y]);
+  assert.equal(typed.height, 46 + 16 + 3 * 40);
+  // Opened low in the window, more tabs scroll instead of running past its bottom.
+  const low = listLayout({ count: 40, anchor: { x: 0, y: 0 }, at: { x: 20, y: 600 }, ...opts });
+  assert.equal(low.scrolls, true);
+  assert.ok(low.y + low.height <= vp.height - 12);
+  assert.equal(listLayout({ count: 40, anchor: { x: 0, y: 0 }, most: 10, ...opts }).rows, 10);
+});
+
 test('nearestByAngle picks the item in the pointed direction', () => {
   const center = { x: 0, y: 0 };
   const { items } = radialLayout({ count: 4, center, radius: 100 });

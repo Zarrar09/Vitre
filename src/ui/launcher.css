@@ -77,12 +77,29 @@
 .vt-ln-close .vt-svg { width: 12px; height: 12px; }
 .vt-ln-item.vt-highlight .vt-ln-close { display: grid; }
 
-/* List mode */
+/* List mode: one panel with a field for what is typed, and a scroller with the rows. */
 .vt-ln-panel { position: absolute; left: 0; top: 0; }
 .vt-ln-panel[hidden] { display: none; }
+.vt-ln-panel > .vt-svg { position: absolute; left: 17px; top: 15px; width: 16px; height: 16px; color: var(--vt-text-dim); }
+.vitre .vt-launcher[data-layout="list"] .vt-ln-panel { border-radius: var(--vt-radius-lg); --vt-glass-min: 0.86; }
+.vitre .vt-launcher[data-layout="list"] .vt-ln-input {
+  left: 0; box-sizing: border-box; opacity: 1; padding: 0 16px 0 43px; border: 0; border-radius: var(--vt-radius-lg) var(--vt-radius-lg) 0 0; outline: none;
+  appearance: none; background: transparent; box-shadow: none; color: var(--vt-text); font: inherit; font-size: 14px;
+}
+.vt-launcher[data-layout="list"] .vt-ln-input::placeholder { color: var(--vt-text-dim); opacity: 1; }
+.vt-launcher[data-layout="list"] .vt-ln-stage {
+  inset: 0 auto auto 0; box-sizing: border-box; padding: 8px; pointer-events: auto;
+  overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain;
+  border-top: 1px solid var(--vt-glass-rim-low);
+  border-radius: 0 0 var(--vt-radius-lg) var(--vt-radius-lg);
+}
+.vt-launcher[data-layout="list"] .vt-ln-stage[data-more="above"] { mask-image: linear-gradient(transparent, #000 24px); }
+.vt-launcher[data-layout="list"] .vt-ln-stage[data-more="below"] { mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+.vt-launcher[data-layout="list"] .vt-ln-stage[data-more="both"] { mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .vt-launcher[data-layout="list"] .vt-ln-item {
-  height: 40px; display: flex; align-items: center; gap: 10px;
-  padding: 0 8px 0 10px; border-radius: var(--vt-radius-sm);
+  position: relative; box-sizing: border-box; width: 100%; height: 40px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 10px; border-radius: var(--vt-radius-sm); cursor: default;
 }
 .vt-launcher[data-layout="list"] .vt-ln-bubble { position: static; width: auto; height: auto; background: none; box-shadow: none; backdrop-filter: none; border-radius: 0; }
 .vt-launcher[data-layout="list"] .vt-ln-bubble::before { display: none; }
@@ -96,17 +113,14 @@
 .vt-launcher[data-layout="list"] .vt-ln-item[data-key]::after {
   content: attr(data-key); font-size: 11px; color: var(--vt-text-dim); width: 12px; text-align: center;
 }
+/* The caption is the line shown when nothing matches. */
 .vt-launcher[data-layout="list"] .vt-ln-caption { display: none; }
-.vt-launcher[data-layout] .vt-ln-item[hidden] { display: none; }
-/* More rows above or below the visible ones: a small chevron at that edge. */
-.vt-ln-more {
-  position: absolute; left: 50%; width: 7px; height: 7px; margin-left: -4px; display: none;
-  border: solid var(--vt-text-dim); border-width: 0 1.5px 1.5px 0;
+.vitre .vt-launcher[data-layout="list"].vt-empty .vt-ln-caption {
+  display: block; width: 336px; box-sizing: border-box; padding: 11px 20px; background: none; box-shadow: none; backdrop-filter: none;
+  font-weight: 400; color: var(--vt-text-dim);
 }
-.vt-ln-more-up { top: 2px; transform: rotate(-135deg); }
-.vt-ln-more-down { bottom: 3px; transform: rotate(45deg); }
-.vt-ln-panel:is([data-more="above"], [data-more="both"]) .vt-ln-more-up,
-.vt-ln-panel:is([data-more="below"], [data-more="both"]) .vt-ln-more-down { display: block; }
+.vitre .vt-launcher[data-layout="list"] .vt-ln-caption::before { display: none; }
+.vt-launcher[data-layout] .vt-ln-item[hidden] { display: none; }
 .vt-launcher[data-layout="list"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { display: none; }
 
 /* Tight ring: icon bubbles packed close around the pointer */
@@ -161,7 +175,7 @@
 .vt-launcher[data-layout="cards"] .vt-ln-item.vt-discarded .vt-ln-shot-icon { opacity: 0.35; }
 
 /* Search */
-.vt-ln-label mark { background: none; color: var(--vt-accent); font-weight: 700; }
+.vt-ln-label mark { background: none; color: var(--vt-accent-text, var(--vt-accent)); font-weight: 700; }
 .vt-launcher.vt-relayout .vt-ln-item { transition: transform 260ms var(--vt-ease), opacity 200ms; }
 .vitre[data-vt-motion="off"] .vt-launcher .vt-ln-item,
 .vitre[data-vt-motion="reduced"] .vt-launcher .vt-ln-item { transition: none; }
