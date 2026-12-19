@@ -445,6 +445,33 @@ user_pref("browser.dom.window.dump.enabled", true);
       }`,
     v => [v.shown && v.held === 'peek' && v.refocused && v.folds && v.gone, `count shown ${v.shown}, with a panel open ${v.held}, focus back on the shield ${v.refocused}, folds after it closes ${v.folds}, no blocker no shield ${v.gone}`]);
 
+    // Clear icons (issue #135): site icons are symbols in the text colour on clear tiles, and the
+    // open notch is the sidebar's glass, so both follow light and dark.
+    await check('Notch icons: one tone on clear glass, in light and dark', `
+      const notch = vitre.dock.notch;
+      const theme = vitre.settings.get('appearance.theme');
+      const seen = {};
+      vitre.dock.hide();
+      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+      try {
+        for (const t of ['light', 'dark']) {
+          vitre.settings.set('appearance.theme', t);
+          await until(() => notch.querySelector('.vt-island-tab .vt-glyph') && !notch.getAnimations().length, 5000);
+          const tabs = [...notch.querySelectorAll('.vt-island-tab')];
+          const glyphs = tabs.map(el => el.querySelector('.vt-glyph'));
+          const text = win.getComputedStyle(notch).color;
+          const glass = win.getComputedStyle(notch, '::after');
+          seen[t] = { kind: notch.dataset.island, all: tabs.length > 0 && glyphs.every(g => g && win.getComputedStyle(g).backgroundColor === text && win.getComputedStyle(g).maskImage.includes('data:image/png')),
+            text, glass: glass.backgroundImage, shown: glass.opacity === '1' };
+        }
+      } finally {
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        vitre.settings.set('appearance.theme', theme);
+      }
+      return seen;`,
+    v => [v.light.all && v.dark.all && v.light.shown && v.dark.shown && v.light.text !== v.dark.text && v.light.glass !== v.dark.glass,
+      `every icon a symbol ${v.light.all && v.dark.all}, ${v.light.text} in light and ${v.dark.text} in dark, on the sidebar's glass ${v.light.shown && v.dark.shown && v.light.glass !== v.dark.glass}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).

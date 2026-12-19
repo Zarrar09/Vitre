@@ -36,7 +36,7 @@ Bookmarks cost no memory until you look at them: a folder's contents are read wh
 
 ### Hiding to the notch
 
-By default the sidebar hides itself, leaving a notch at the left edge: a thin black line, like the island on a phone, that grows only while something is happening.
+By default the sidebar hides itself, leaving a notch at the left edge: a small black pill, like the island on a phone, that grows only while something is happening. Open, it is the same glass as the sidebar, clear or frosted over your background, and every icon in it is a symbol in one tone on a clear tile.
 
 - **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
 - **Loading:** the line fills as the current page loads.
