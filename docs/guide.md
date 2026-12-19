@@ -29,10 +29,11 @@ Press **Mod+Shift+B**, the **bookmark button** at the foot of the sidebar, or th
 - **Type** to find a bookmark in any folder. **Enter** opens the first one found.
 - **Click** a bookmark to open it in a new tab, or in place of the home page if that is what you are on. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open.
 - A **folder** shows the first few icons inside it, and opens in place. Click its name to change it. Escape or the back button goes back; Escape again, or a click anywhere else, closes the panel.
-- **The star** in the sidebar, or **Ctrl+D**, saves the page you are on at once. With the sidebar away, the notch shows a star for a moment. Press it again to change the name or folder, or to remove it.
+- **The star** in the sidebar, or **Ctrl+D**, saves the page you are on at once. With the sidebar away, the notch shows a star for a moment. Press the filled star to remove the bookmark again, with **Undo** for a few seconds. A **right click** on it, or **Ctrl+D** again, changes the name or folder.
 - **Drag** a bookmark between two others to move it, onto a folder to put it inside, or onto another bookmark to make a folder of the two. Drop it on the back button to take it out of a folder, or in the sidebar's tab list to open it at that place. Escape cancels the drag.
 - **Drag a tab** onto the bookmark button to bookmark it. Hold it there for a moment and the panel opens, to choose a place or a folder.
-- **Right click** for opening everything in a folder, renaming and removing. Removing can be undone for a few seconds.
+- **The small x** on a bookmark, while the pointer is on it, removes it. Removing can be undone for a few seconds.
+- **Right click** for opening everything in a folder, renaming and removing.
 - With the keyboard: the **arrow keys** move, **Enter** opens, **Backspace** goes back, **Delete** removes, and **Ctrl+Left** and **Ctrl+Right** carry a bookmark along.
 
 Under Layout in settings the panel can start in the bookmarks menu or the other bookmarks folder instead.

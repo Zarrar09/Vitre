@@ -193,7 +193,7 @@ test('undo only takes back the removal it came from', async () => {
   const done = [];
   const history = {
     topUndoEntry: null,
-    Remove({ guid }) { const t = { transact: async () => { done.push(`remove ${guid}`); history.topUndoEntry = [t]; } }; return t; },
+    Remove({ guids }) { const t = { transact: async () => { done.push(`remove ${guids}`); history.topUndoEntry = [t]; } }; return t; },
     async undo() { done.push('undo'); },
   };
   const host = new FirefoxBookmarks(P, null, () => history);
@@ -203,4 +203,11 @@ test('undo only takes back the removal it came from', async () => {
   assert.deepEqual(done, ['remove a', 'remove b'], 'something else was done since');
   await other();
   assert.equal(done.at(-1), 'undo');
+
+  P.bookmarks.fetch = async ({ url }, each) => { if (url === 'https://known.test/') ['c', 'd'].forEach(guid => each({ guid })); };
+  const page = await host.removePage('https://known.test/');
+  assert.equal(done.at(-1), 'remove c,d', 'every bookmark of a page at once');
+  await page();
+  assert.equal(done.at(-1), 'undo');
+  assert.equal(await host.removePage('https://other.test/'), null, 'nothing to remove');
 });

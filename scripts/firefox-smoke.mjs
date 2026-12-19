@@ -843,11 +843,16 @@ user_pref("browser.dom.window.dump.enabled", true);
       panel.searchEl.value = 'smoke else';
       panel.searchEl.dispatchEvent(new win.Event('input'));
       result.found = !!await until(() => panel.gridEl.children.length === 1 && mark('Vitre smoke elsewhere'), 4000);
-      await b.remove(deep.guid);
+      const cross = mark('Vitre smoke elsewhere').querySelector('.vt-mark-x');
+      cross.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      result.crossed = !!await until(async () => !(await b.fetch(deep.guid)) && doc.querySelector('.vt-undo:not([hidden])'), 4000);
+      doc.querySelector('.vt-undo-action')?.click();
+      result.undone = !!await until(() => b.fetch(deep.guid), 4000);
+      await b.remove(deep.guid).catch(() => {});
       button.click();
       result.closed = !!await until(() => panel.el.hidden && !panel.gridEl.children.length, 4000);
       return result;`,
-      v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.closed,
+      v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.crossed && v.undone && v.closed,
         `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, closed ${v.closed}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.

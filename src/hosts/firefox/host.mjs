@@ -511,9 +511,17 @@ export class FirefoxBookmarks {
 
   // Through Firefox's own undo history, so undoing brings back tags, dates and all that was
   // in a folder. It only undoes this removal, never something done after it.
-  async remove(id) {
+  async remove(id) { return this.#removeAll([id]); }
+
+  async removePage(url) {
+    const guids = [];
+    await this.#places.bookmarks.fetch({ url }, b => guids.push(b.guid));
+    return guids.length ? this.#removeAll(guids) : null;
+  }
+
+  async #removeAll(guids) {
     const history = this.#transactions();
-    const removal = history.Remove({ guid: id });
+    const removal = history.Remove({ guids });
     await removal.transact();
     return async () => { if (history.topUndoEntry?.includes(removal)) await history.undo(); };
   }
