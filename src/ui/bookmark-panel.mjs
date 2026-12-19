@@ -369,6 +369,7 @@ export class BookmarkPanel {
     const mark = this.#markFrom(e.target);
     if (!mark) return;
     e.preventDefault();
+    if (e.target.closest('.vt-mark-x')) { this.#remove(mark.node); return; }
     if (background && mark.node.type === 'folder') this.#openAll(mark.node);
     else this.#activate(mark.node, { background, focus: e.detail === 0 });
   }
@@ -402,11 +403,19 @@ export class BookmarkPanel {
   }
 
   async #remove(node) {
-    const undo = await this.#host.remove(node.id).catch(() => null);
-    if (!undo) return;
+    if (await this.#takeAway(this.#host.remove(node.id), nameOf(node)) && this.#found) this.#find();
+  }
+
+  // The page of a tab is no longer bookmarked, wherever its bookmarks were (issue #147).
+  removePage(tab) { return this.#takeAway(this.#host.removePage(tab.url), tab.title || tab.url); }
+
+  // Offers back what was removed. removal: resolves to its undo, or null when there was nothing.
+  async #takeAway(removal, name) {
+    const undo = await removal.catch(() => null);
+    if (!undo) return false;
     this.#undo ??= new UndoPill({ root: this.#layer, motion: this.#motion });
-    this.#undo.show(`Removed ${nameOf(node)}`, undo);
-    if (this.#found) this.#find();
+    this.#undo.show(`Removed ${name}`, undo);
+    return true;
   }
 
   #onKeyDown(e) {
@@ -480,7 +489,7 @@ export class BookmarkPanel {
   #onPointerDown(e) {
     if (e.button !== 0) return;
     const mark = this.#markFrom(e.target);
-    if (!mark || mark.node.root) return;
+    if (!mark || mark.node.root || e.target.closest('.vt-mark-x')) return;
     const { node, el } = mark, win = this.#win;
     const layer = this.#layer;
     const startX = e.clientX, startY = e.clientY;
@@ -645,7 +654,10 @@ function makeMark(node) {
   const el = node.type === 'separator'
     ? h('span', { class: 'vt-mark-sep', role: 'separator', 'data-id': node.id })
     : h('button', { class: 'vt-mark', type: 'button', tabindex: '-1', 'data-id': node.id, 'data-type': node.type },
-      h('span', { class: 'vt-tile' }), h('span', { class: 'vt-mark-name' }));
+      h('span', { class: 'vt-tile' }),
+      // For the pointer; the keyboard has Delete, and both have the menu.
+      node.type === 'bookmark' ? h('span', { class: 'vt-mark-x', title: 'Remove', 'aria-hidden': 'true' }, icon('close')) : null,
+      h('span', { class: 'vt-mark-name' }));
   return { el, node, icons: null, drawn: null, near: false };
 }
 

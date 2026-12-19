@@ -456,6 +456,13 @@ export class NotchIsland {
     gone.finished.then(() => body.remove(), () => body.remove());
   }
 
+  // The pill can be measured now and could not before, as when the window has just opened. It
+  // takes its size at once, with nothing to grow from.
+  refit() {
+    this.#shape.reset();
+    this.#fit();
+  }
+
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;

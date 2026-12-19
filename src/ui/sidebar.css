@@ -458,11 +458,12 @@
   display: flex; flex-direction: column;
 }
 .vt-menu-item {
-  text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);
+  display: flex; align-items: center; justify-content: space-between; gap: 28px; text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);
   background: transparent; font-size: 13px; cursor: default;
 }
 .vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-selected); box-shadow: none; }
 .vt-menu-item[disabled] { opacity: 0.4; }
+.vt-menu-keys { font-size: 11.5px; color: var(--vt-text-dim); }
 .vt-menu-sep { height: 1px; margin: 4px 6px; background: var(--vt-glass-rim-low); }
 
 /* What was taken away, and the way to get it back (undo-pill.mjs). */
