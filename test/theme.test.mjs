@@ -105,5 +105,5 @@ test('no glass mode overrides the picked accent, only its neutral contrast', asy
   }
   const glass = readFileSync(new URL('../src/ui/glass.css', import.meta.url), 'utf8');
   assert.match(glass, /--vt-accent:\s*var\(--vt-user-accent, var\(--vt-text\)\)/);
-  assert.match(glass, /\.vitre, \.vitre-tokens, \.vitre > \.vt-sidebar \{/, 'worked out again on the sidebar, whose glass modes change the text colour');
+  assert.match(glass, /\.vitre, \.vitre-tokens, \.vitre > :is\(\.vt-sidebar, \.vt-notch, \.vt-island-card\) \{/, 'worked out again on the sidebar, the notch and its cards, whose glass modes change the text colour');
 });

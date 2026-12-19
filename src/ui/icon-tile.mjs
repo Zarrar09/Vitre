@@ -1,38 +1,52 @@
-// A site's icon on a tile it can be seen on, like an app's icon (issue #130). The icon's
-// pixels are read once for each icon and remembered.
+// A site's icon as a symbol on a clear glass tile, like an app's clear icon on a phone (issue
+// #135). The symbol is a mask over the text colour, so it follows the theme by itself. An icon's
+// pixels are read once and the symbol is remembered.
 
 import { h } from './dom.mjs';
-import { iconTone } from '../core/icon-tone.mjs';
+import { iconGlyph } from '../core/icon-glyph.mjs';
 
-const SIZE = 16;
+const SIZE = 64;
 const KEEP = 200;
-const tones = new Map();     // icon address -> its tone
+const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at most
+const glyphs = new Map();    // icon address -> the symbol's address, or null when it has none
 
-// beside: something next to the tile that takes the icon's colour too, such as its meter.
-export function iconTile(src, { beside = null } = {}) {
-  const img = h('img', { src, alt: '', draggable: 'false' });
-  const tile = h('span', { class: 'vt-tile' }, img);
-  const paint = tone => {
-    tile.dataset.tone = tone.kind;
-    if (tone.color) for (const el of [tile, beside]) el?.style.setProperty('--vt-tone', `rgb(${tone.color.join(' ')})`);
-  };
-  const known = tones.get(src);
-  if (known) paint(known);
-  else img.addEventListener('load', () => paint(read(src, img)), { once: true });
+export function iconTile(src) {
+  const tile = h('span', { class: 'vt-tile' });
+  if (glyphs.has(src)) { paint(tile, src, glyphs.get(src)); return tile; }
+  const img = h('img', { src, alt: '' });
+  img.addEventListener('load', () => paint(tile, src, read(src, img)), { once: true });
   return tile;
 }
 
-// Outside the browser's own window an icon from elsewhere cannot be read; it gets a light tile.
+// Without a symbol the icon itself is drawn in greys.
+function paint(tile, src, glyph) {
+  tile.replaceChildren(glyph
+    ? h('span', { class: 'vt-glyph', style: { '--vt-glyph': `url("${glyph}")` } })
+    : h('img', { class: 'vt-glyph-plain', src, alt: '', draggable: 'false' }));
+}
+
+// Outside the browser's own window an icon from elsewhere cannot be read.
 function read(src, img) {
-  let tone = { kind: 'dark', color: null };
-  try {
-    const canvas = img.ownerDocument.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
-    canvas.width = canvas.height = SIZE;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, SIZE, SIZE);
-    tone = iconTone(ctx.getImageData(0, 0, SIZE, SIZE).data);
-  } catch { /* keep the default */ }
-  if (tones.size >= KEEP) tones.delete(tones.keys().next().value);
-  tones.set(src, tone);
-  return tone;
+  let glyph = null;
+  try { glyph = draw(img); } catch { /* drawn as it is */ }
+  if (glyphs.size >= KEEP) glyphs.delete(glyphs.keys().next().value);
+  glyphs.set(src, glyph);
+  return glyph;
+}
+
+function draw(img) {
+  const canvas = () => Object.assign(img.ownerDocument.createElementNS('http://www.w3.org/1999/xhtml', 'canvas'), { width: SIZE, height: SIZE });
+  const from = canvas(), to = canvas();
+  const ctx = from.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, SIZE, SIZE);
+  const pixels = ctx.getImageData(0, 0, SIZE, SIZE);
+  const found = iconGlyph(pixels.data, SIZE);
+  if (!found) return null;
+  for (let i = 0; i < found.alpha.length; i++) pixels.data.set([255, 255, 255, found.alpha[i]], i * 4);
+  ctx.putImageData(pixels, 0, 0);
+  // Every symbol fills its box, whatever room its site left around it.
+  const side = Math.max(found.box.size, SIZE / LARGEST);
+  const pad = (side - found.box.size) / 2;
+  to.getContext('2d').drawImage(from, found.box.x - pad, found.box.y - pad, side, side, 0, 0, SIZE, SIZE);
+  return to.toDataURL();
 }

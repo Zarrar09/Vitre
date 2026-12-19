@@ -4,6 +4,7 @@
 // and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
 
 import { h, icon, letterIcon } from './dom.mjs';
+import { iconTile } from './icon-tile.mjs';
 import { Emitter } from '../core/emitter.mjs';
 import {
   WIDGETS, TIMER_PRESETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart,
@@ -238,7 +239,7 @@ export class NotchTools {
     const stop = fn => e => { e.stopPropagation(); fn(); };
     const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: stop(fn) }, icon(name));
     const act = action => tabs.mediaAction?.(id, action);
-    const art = h('img', { class: 'vt-tool-art', alt: '', draggable: 'false' });
+    const art = h('span', { class: 'vt-tool-art' });
     const title = h('span', { class: 'vt-tool-title' });
     const sub = h('span', { class: 'vt-tool-sub' });
     // Paused, or muted where the page's sound could not be paused. The page's media state
@@ -280,7 +281,7 @@ export class NotchTools {
       const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist].join('|');
       if (key === shown) return;
       shown = key;
-      art.src = tab.icon || letterIcon(tab);
+      art.replaceChildren(iconTile(tab.icon || letterIcon(tab)));
       title.textContent = info?.title || tab.title || 'A tab';
       sub.textContent = info?.artist || siteOf(tab.url);
       toggle.replaceChildren(icon(stopped ? 'play' : 'pause'));

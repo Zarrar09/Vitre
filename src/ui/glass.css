@@ -62,8 +62,8 @@
 /* The accent family (issue #110). The colour picked in settings arrives as --vt-user-accent
    (theme.mjs). With none, the accent is the text colour and Vitre stays in greys. A custom
    property is resolved where it is declared, so the family is worked out again wherever the
-   text colour changes: the root, the window and the sidebar's glass modes. */
-.vitre, .vitre-tokens, .vitre > .vt-sidebar {
+   text colour changes: the root, the window, and the sidebar and notch in each glass mode. */
+.vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card) {
   --vt-accent: var(--vt-user-accent, var(--vt-text));
   --vt-accent-contrast: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
   /* As text on glass: the accent drawn toward the text colour, so it is lighter on dark glass
@@ -74,6 +74,11 @@
   --vt-accent-ring: color-mix(in srgb, var(--vt-accent) 60%, transparent);
   --vt-focus: 0 0 0 2px var(--vt-accent);
   accent-color: var(--vt-accent);
+  /* A clear glass tile, what an icon or a button sits on when it is glass on glass (issue
+     #135), worked out here for the same reason. */
+  --vt-tile: linear-gradient(160deg, var(--vt-selected), var(--vt-hover));
+  --vt-tile-lit: linear-gradient(160deg, color-mix(in srgb, var(--vt-selected) 85%, white), var(--vt-selected));
+  --vt-tile-rim: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), 0 1px 2px rgb(0 0 0 / 0.1);
 }
 .vitre ::selection { background: color-mix(in srgb, var(--vt-accent) 34%, transparent); }
 .vitre[data-vt-bg="aurora"], .vitre-tokens[data-vt-bg="aurora"] { --vt-bg: var(--vt-bg-aurora); }
