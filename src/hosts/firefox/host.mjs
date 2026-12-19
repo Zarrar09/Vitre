@@ -276,12 +276,17 @@ export class FirefoxTabs {
   }
 
   // Firefox refuses some tabs (about: pages, tabs with an unload prompt), and one that has yet
-  // to get its page is refused here. Report what happened.
-  discard(id) {
-    const tab = this.#tab(id);
-    if (!tab || tab.selected || this.#awaitsPage(tab)) return false;
+  // to get its page is refused here. The tab's state is saved first: Firefox collects it with
+  // some delay, and a tab unloaded before that comes back blank. Report what happened.
+  async discard(id) {
+    const unloaded = tab => tab.hasAttribute('pending') || tab.hasAttribute('discarded');
+    const free = () => { const tab = this.#tab(id); return tab && !tab.selected && !unloaded(tab) && !this.#awaitsPage(tab) ? tab : null; };
+    if (!free()) return false;
+    await this.#gBrowser.prepareDiscardBrowser(free());
+    const tab = free();   // it may have been opened or closed meanwhile
+    if (!tab) return false;
     this.#gBrowser.discardBrowser(tab);
-    return tab.hasAttribute('pending') || tab.hasAttribute('discarded');
+    return unloaded(tab);
   }
 
   on(type, fn) { return this.#events.on(type, fn); }

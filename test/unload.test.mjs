@@ -89,7 +89,7 @@ test('a tab still loading is unloaded only once its page has loaded', async () =
   host.tabs.patch(b, { loading: true });
   host.tabs.patch(c, { loading: true });
   const sched = new UnloadScheduler({ model, settings, now: () => now, timers });
-  assert.deepEqual(sched.run(), [], 'nothing is unloaded while it loads');
+  assert.deepEqual(await sched.run(), [], 'nothing is unloaded while it loads');
   host.tabs.patch(b, { loading: false });
   await Promise.resolve();
   assert.equal(host.tabs.get(b).discarded, true, 'unloaded once loaded');
@@ -101,7 +101,24 @@ test('a tab still loading is unloaded only once its page has loaded', async () =
   sched.dispose();
 });
 
-test('a tab the browser refuses to unload does not keep the timer busy', () => {
+// Saving a tab takes the browser a moment. Passes in the meantime count it as gone.
+test('a tab on its way out is not picked twice, nor another in its place', async () => {
+  const host = createMockHost({ now: () => 0, platform: 'linux' });
+  const model = new TabModel(host.tabs);
+  const settings = new Settings(host.prefs, SCHEMA);
+  const [a, b, c] = ['a', 'b', 'c'].map(url => host.tabs.open({ url }));
+  settings.set('memory.maxLoaded', 2);
+  const asked = [], saved = Promise.withResolvers(), discard = host.tabs.discard.bind(host.tabs);
+  host.tabs.discard = async id => { asked.push(id); await saved.promise; return discard(id); };
+  const sched = new UnloadScheduler({ model, settings, now: () => 0 });
+  await Promise.all([sched.run(), sched.run(), Promise.resolve().then(() => saved.resolve())]);
+  assert.deepEqual(asked, [a]);
+  await new Promise(done => setImmediate(done));
+  assert.deepEqual([a, b, c].map(id => model.get(id).discarded), [true, false, false]);
+  sched.dispose();
+});
+
+test('a tab the browser refuses to unload does not keep the timer busy', async () => {
   let now = 0;
   const timers = { t: null, setTimeout(fn, ms) { this.t = { fn, at: now + ms }; return 1; }, clearTimeout() { this.t = null; } };
   const host = createMockHost({ now: () => now, platform: 'linux' });
@@ -113,7 +130,7 @@ test('a tab the browser refuses to unload does not keep the timer busy', () => {
   host.tabs.discard = id => (id === stubborn ? false : discard(id));
   const sched = new UnloadScheduler({ model, settings, now: () => now, timers });
   now = 30 * MIN;
-  assert.deepEqual(sched.run(), [], 'refused tab is not reported as unloaded');
+  assert.deepEqual(await sched.run(), [], 'refused tab is not reported as unloaded');
   assert.equal(timers.t, null, 'no retry loop for the refused tab');
   // Once the tab is used again it becomes a candidate again.
   host.tabs.activate(stubborn);

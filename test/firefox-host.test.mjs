@@ -22,7 +22,7 @@ function fakeGBrowser() {
   const container = new EventTarget();
   const fire = (type, tab) => { const e = new Event(type); Object.defineProperty(e, 'target', { value: tab }); container.dispatchEvent(e); };
   const g = {
-    tabs: [], tabContainer: container, progress: null,
+    tabs: [], tabContainer: container, progress: null, saved: new Set(),
     get selectedTab() { return this.tabs.find(t => t.selected); },
     set selectedTab(tab) { for (const t of this.tabs) t.selected = t === tab; fire('TabSelect', tab); },
     addTabsProgressListener(l) { this.progress = l; },
@@ -39,6 +39,7 @@ function fakeGBrowser() {
     moveTabTo(tab, { tabIndex }) { this.tabs.splice(this.tabs.indexOf(tab), 1); this.tabs.splice(tabIndex, 0, tab); fire('TabMove', tab); },
     pinTab(tab) { tab.pinned = true; fire('TabPinned', tab); },
     unpinTab(tab) { tab.pinned = false; fire('TabUnpinned', tab); },
+    async prepareDiscardBrowser(tab) { this.saved.add(tab); },
     // Like Firefox, refuse the selected tab and about: pages.
     discardBrowser(tab) {
       if (tab.selected || tab.linkedBrowser.currentURI.spec.startsWith('about:')) return false;
@@ -51,7 +52,7 @@ function fakeGBrowser() {
   return g;
 }
 
-test('tabs map onto gBrowser and emit host events', () => {
+test('tabs map onto gBrowser and emit host events', async () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
   const model = new TabModel(tabs);
@@ -61,9 +62,9 @@ test('tabs map onto gBrowser and emit host events', () => {
   assert.equal(model.active().id, a);
   tabs.activate(b);
   assert.equal(model.active().id, b);
-  tabs.discard(a);
+  await tabs.discard(a);
   assert.equal(model.get(a).discarded, true);
-  tabs.discard(b);
+  await tabs.discard(b);
   assert.equal(model.get(b).discarded, false, 'selected tab is never discarded');
   tabs.move(b, 0);
   assert.deepEqual(model.list().map(t => t.id), [b, a]);
@@ -89,15 +90,25 @@ test('a tab opens at the asked position', () => {
   tabs.dispose();
 });
 
-test('discard reports whether Firefox unloaded the tab', () => {
+test('discard saves the tab, unloads it, and reports whether Firefox did', async () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
   const a = tabs.open({ url: 'https://a.example/' });
   const config = tabs.open({ url: 'about:config', background: true });
   const b = tabs.open({ url: 'https://b.example/', background: true });
-  assert.equal(tabs.discard(a), false, 'selected');
-  assert.equal(tabs.discard(config), false, 'refused by Firefox');
-  assert.equal(tabs.discard(b), true);
+  assert.equal(await tabs.discard(a), false, 'selected');
+  assert.equal(await tabs.discard(config), false, 'refused by Firefox');
+  const going = tabs.discard(b);
+  assert.equal(tabs.get(b).discarded, false, 'not before it is saved');
+  assert.equal(await going, true);
+  assert.ok(gBrowser.saved.has(gBrowser.tabs.at(-1)));
+  assert.equal(await tabs.discard(b), false, 'already unloaded');
+  // Selected while it was being saved: it stays.
+  const c = tabs.open({ url: 'https://c.example/', background: true });
+  const late = tabs.discard(c);
+  tabs.activate(c);
+  assert.equal(await late, false);
+  assert.equal(tabs.get(c).discarded, false);
   tabs.dispose();
 });
 
@@ -136,13 +147,13 @@ test('a tab opened in the background is loading from the start until its page ar
   const [blank] = open();
   await Promise.resolve();
   assert.equal(model.get(page).loading, true, 'on its way, though not yet busy');
-  assert.equal(tabs.discard(page), false, 'its address would be lost');
+  assert.equal(await tabs.discard(page), false, 'its address would be lost');
   assert.equal(model.get(blank).loading, false, 'a blank tab waits for nothing');
   browser.currentURI = { spec: 'https://b.example/' };
   browser.userTypedValue = null;
   gBrowser.progress.onLocationChange(browser, { isTopLevel: true });
   assert.equal(model.get(page).loading, false);
-  assert.equal(tabs.discard(page), true);
+  assert.equal(await tabs.discard(page), true);
   tabs.dispose();
 });
 
