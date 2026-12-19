@@ -12,7 +12,7 @@ From the top:
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks** (shows or hides the bookmarks section), **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings.
 
 Every button works from the keyboard and has a name for screen readers.
 
@@ -24,15 +24,20 @@ Every button works from the keyboard and has a name for screen readers.
 
 ### Bookmarks
 
-Press the bookmark button at the foot of the sidebar to show your bookmarks toolbar folder below the tabs, and again to hide it. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
+Press **Mod+Shift+B**, the **bookmark button** at the foot of the sidebar, or the bookmark in the notch, and your bookmarks open in a small panel over the page. Pick one and the panel is gone. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
 
-- **Click** a folder to open or close it. **Click** a bookmark to open it in a new tab; **Ctrl+click** or **middle click** opens it in the background.
-- **Drag a tab** onto the section to bookmark it. Drop it on a folder to put it inside, or between two bookmarks to put it there.
-- **Drag a bookmark** into the tab list to open it at that place, pinned if you drop it on the pinned tabs. Escape cancels the drag.
-- With the keyboard: **Up** and **Down** move between rows, **Right** opens a folder and **Left** closes it or goes to its parent, **Enter** opens the bookmark.
-- Click the **Bookmarks** heading to fold the section away. Under Sidebar in settings you can show the bookmarks menu or other bookmarks folder instead.
+- **Type** to find a bookmark in any folder. **Enter** opens the first one found.
+- **Click** a bookmark to open it in a new tab, or in place of the home page if that is what you are on. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open.
+- A **folder** shows the first few icons inside it, and opens in place. Click its name to change it. Escape or the back button goes back; Escape again, or a click anywhere else, closes the panel.
+- **The star** in the sidebar, or **Ctrl+D**, saves the page you are on at once. With the sidebar away, the notch shows a star for a moment. Press it again to change the name or folder, or to remove it.
+- **Drag** a bookmark between two others to move it, onto a folder to put it inside, or onto another bookmark to make a folder of the two. Drop it on the back button to take it out of a folder, or in the sidebar's tab list to open it at that place. Escape cancels the drag.
+- **Drag a tab** onto the bookmark button to bookmark it. Hold it there for a moment and the panel opens, to choose a place or a folder.
+- **Right click** for opening everything in a folder, renaming and removing. Removing can be undone for a few seconds.
+- With the keyboard: the **arrow keys** move, **Enter** opens, **Backspace** goes back, **Delete** removes, and **Ctrl+Left** and **Ctrl+Right** carry a bookmark along.
 
-Bookmarks cost no memory until you look at them: a folder's contents are read when you open it and let go when you close it, and nothing is read while the section is folded or hidden.
+Under Layout in settings the panel can start in the bookmarks menu or the other bookmarks folder instead.
+
+Bookmarks are read when the panel opens and let go when it closes: the folder you are in, the ones around it, and the first few of each folder for the small icons.
 
 ### Hiding to the notch
 
@@ -114,7 +119,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The pages are listed on the left; the search field above them finds a setting on any page. Every change applies immediately.
 
 - **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and animations. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
-- **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side and width), the address bar (auto hide, keyboard only or always, and where it comes in), and the bookmarks section.
+- **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side and width), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 - **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
@@ -133,6 +138,7 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Unload the current tab | Mod+Shift+U |
 | Switch to the last used tab | Ctrl+Tab |
 | Search tabs, bookmarks and history | Mod+Shift+F |
+| Open bookmarks | Mod+Shift+B |
 
 **Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 

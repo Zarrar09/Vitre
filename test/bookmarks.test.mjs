@@ -151,8 +151,7 @@ test('mock bookmarks insert at an index and open as tabs, pinned when asked', as
   assert.equal(await host.open(folder.id), null, 'a folder does not open');
 });
 
-test('the folded state is kept off the settings page', () => {
-  assert.equal(SCHEMA['sidebar.bookmarksFolded'].hidden, true);
-  assert.equal(SCHEMA['sidebar.bookmarks'].default, false);
+test('the bookmark button opens the toolbar folder', () => {
+  assert.equal(SCHEMA['sidebar.bookmarksFolder'].default, 'toolbar');
   assert.deepEqual(SCHEMA['sidebar.bookmarksFolder'].values, ['toolbar', 'menu', 'other']);
 });

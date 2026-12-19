@@ -21,6 +21,8 @@ test('a download shows its progress, then a tick, ahead of sound', () => {
   const tabs = [tab('a', { active: true, audible: true })];
   assert.deepEqual(islandState({ tabs, download: { active: 1, progress: 0.64, done: false } }), { kind: 'download', progress: 0.64 });
   assert.equal(islandState({ tabs, download: { active: 0, progress: null, done: true } }).kind, 'done');
+  assert.equal(islandState({ tabs, saved: true }).kind, 'saved', 'a page just bookmarked');
+  assert.equal(islandState({ tabs, saved: true, hovered: true }).kind, 'peek', 'but not over the open column');
   assert.equal(islandState({ tabs, download: { active: 0, progress: null, done: false } }).kind, 'playing');
 });
 

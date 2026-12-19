@@ -77,6 +77,18 @@ export function letterIcon(tab) {
 
 function xml(s) { return s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`); }
 
+// The click that ends a drag is not a click on what was dragged: keeps it from el. held: the
+// button is still down, as when Escape cancels a drag, so the click comes after its release.
+export function swallowClick(el, { held = false } = {}) {
+  const stop = e => { e.stopPropagation(); e.preventDefault(); };
+  const arm = () => {
+    el.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 0);
+  };
+  if (held) el.ownerDocument.defaultView.addEventListener('pointerup', arm, { capture: true, once: true });
+  else arm();
+}
+
 // FLIP: call before a DOM change, then call the returned function after it.
 // Children that moved slide from their old place using transform only.
 export function flip(container, motion, selector = ':scope > [data-id]') {

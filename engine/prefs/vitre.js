@@ -76,6 +76,12 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // notice compares this build's version, with this revision, to the latest release.
 pref("vitre.revision", "0");
 
+// Bookmarks ------------------------------------------------------------------------
+// One press of the star saves the page at once (issue #117). Pressing it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
+// was saved hangs on toolbar buttons Vitre hides; a count of 3 is how it knows to stop.
+pref("browser.bookmarks.editDialog.showForNewBookmarks", false);
+pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
+
 // Address bar -----------------------------------------------------------------------
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);

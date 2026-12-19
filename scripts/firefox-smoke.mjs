@@ -787,27 +787,44 @@ user_pref("browser.dom.window.dump.enabled", true);
       if (page !== gb.selectedTab) gb.removeTab(page, { animate: false });
       delete win.__vtSmokeBack;`, { timeout: 15000 }).catch(() => {});
 
-    // The sidebar's bookmarks section reads Firefox's own bookmarks and follows changes.
-    // The section is off by default; the bookmark button at the foot of the sidebar shows it.
-    await check('Bookmarks section follows Firefox bookmarks', `
-      const toggle = win.vitre.sidebar.bookmarksBtn;
-      const hiddenFirst = win.vitre.sidebar.bookmarks.el.hidden;
-      toggle.click();
+    // The bookmark button opens a panel over the page with Firefox's own bookmarks, which follows
+    // changes, opens folders in place, finds one by name and leaves nothing behind when it closes.
+    await check('Bookmark panel follows Firefox bookmarks', `
+      const panel = win.vitre.sidebar.bookmarks, button = win.vitre.sidebar.bookmarksBtn;
       const b = PlacesUtils.bookmarks;
       const folder = await b.insert({ parentGuid: b.toolbarGuid, type: b.TYPE_FOLDER, title: 'Vitre smoke folder' });
       await b.insert({ parentGuid: folder.guid, url: 'https://example.org/', title: 'Vitre smoke bookmark' });
-      const section = win.vitre.sidebar.bookmarks;
-      const row = title => [...section.treeEl.querySelectorAll('.vt-bm-row')].find(el => el.textContent === title);
-      for (let i = 0; i < 40 && !row('Vitre smoke folder'); i++) await sleep(100);
-      row('Vitre smoke folder')?.click();
-      for (let i = 0; i < 40 && !row('Vitre smoke bookmark'); i++) await sleep(100);
-      const result = { shown: hiddenFirst && !section.el.hidden && toggle.getAttribute('aria-pressed') === 'true', folder: !!row('Vitre smoke folder'), opened: !!row('Vitre smoke bookmark') };
+      const mark = name => [...panel.gridEl.children].find(el => el.getAttribute('aria-label') === name);
+      const result = { away: !panel.isOpen && !panel.gridEl.children.length };
+      button.click();
+      await until(() => mark('Vitre smoke folder'), 4000);
+      result.focused = doc.activeElement === panel.searchEl;
+      const spot = mark('Vitre smoke folder').getBoundingClientRect();
+      mark('Vitre smoke folder').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: spot.left + 10, clientY: spot.top + 10 }));
+      const item = await until(() => doc.querySelector('#vitre-root .vt-menu .vt-menu-item'), 2000);
+      await until(() => !item.closest('.vt-menu').getAnimations().length, 2000);
+      const at = item.getBoundingClientRect();
+      result.menu = item.contains(doc.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2));
+      win.vitre.sidebar.menu.close();
+      mark('Vitre smoke folder')?.click();
+      result.opened = !!await until(() => mark('Vitre smoke bookmark'), 4000);
+      await until(() => !panel.el.getAnimations().length, 2000);
+      const box = panel.el.getBoundingClientRect();
+      result.small = box.width > 300 && box.width < win.innerWidth * 0.6 && box.height < win.innerHeight * 0.8 && box.top > 0;
+      await win.vitre.host.bookmarks.rename(folder.guid, 'Vitre smoke renamed');
+      result.renamed = !!await until(() => panel.titleEl.value === 'Vitre smoke renamed', 4000);
       await b.remove(folder.guid);
-      for (let i = 0; i < 40 && row('Vitre smoke folder'); i++) await sleep(100);
-      result.removed = !row('Vitre smoke folder');
-      toggle.click();
+      result.removed = !!await until(() => panel.headEl.hidden && !mark('Vitre smoke renamed'), 4000);
+      const deep = await b.insert({ parentGuid: b.unfiledGuid, url: 'https://example.net/', title: 'Vitre smoke elsewhere' });
+      panel.searchEl.value = 'smoke else';
+      panel.searchEl.dispatchEvent(new win.Event('input'));
+      result.found = !!await until(() => panel.gridEl.children.length === 1 && mark('Vitre smoke elsewhere'), 4000);
+      await b.remove(deep.guid);
+      button.click();
+      result.closed = !!await until(() => panel.el.hidden && !panel.gridEl.children.length, 4000);
       return result;`,
-      v => [v.shown && v.folder && v.opened && v.removed, `shown ${v.shown}, folder row ${v.folder}, opened ${v.opened}, gone after removal ${v.removed}`]);
+      v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.closed,
+        `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, closed ${v.closed}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },

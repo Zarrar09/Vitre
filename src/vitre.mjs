@@ -24,7 +24,7 @@ import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/bookmarks.css', 'ui/contrast.css'];
 
 export function loadStyles(doc = document, base = import.meta.url) {
   for (const path of STYLES) {
@@ -109,7 +109,14 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
-    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})) } });
+    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})),
+      openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null } });
+
+  // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.
+  if (host.bookmarks) unsubs.push(host.bookmarks.on('change', ({ added = [] } = {}) => {
+    if (!added.some(b => b.url === model.active()?.url)) return;
+    if (vitre.dock.state === 'hidden') vitre.island.saved(); else sidebar.saved();
+  }));
 
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;
@@ -122,6 +129,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
+  if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.

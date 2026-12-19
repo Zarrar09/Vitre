@@ -41,6 +41,7 @@
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
+//   load(id, url): id | null                opens an address in a tab that is already there
 //   discard(id): boolean                    unload the tab, keep its entry; false if refused
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
@@ -68,11 +69,18 @@
 //   roots: { toolbar, menu, other }         folder ids of the built in roots
 //   children(folderId): Promise<BookmarkNode[]>   one level, in order; [] when empty or gone
 //   get(id): Promise<BookmarkNode | null>
+//   preview(folderId, limit): Promise<BookmarkNode[]>   the first few bookmarks in a folder
 //   insert({ parentId, url, title, index }): Promise<id>   index omitted means the end
-//   open(id, { background, index, pinned }): Promise<tab id | null>   opens a bookmark in a new tab
+//   createFolder({ parentId, title, index }): Promise<id>
+//   move(id, { parentId, index }): Promise   index counts the folder's other items only
+//   remove(id): Promise<() => Promise>      a folder goes with what is in it; call the result to undo
+//   rename(id, title): Promise
+//   open(id, { background, index, pinned, tab }): Promise<tab id | null>   opens a bookmark in a
+//                                           new tab, or in the tab with the id given as tab
 //   search(query, limit): Promise<BookmarkNode[]>   bookmarks whose title or URL match, best first
-//   on('change', fn): unsubscribe           fn({ folders, removed }): ids of folders whose
-//                                           children changed, and ids of removed items
+//   on('change', fn): unsubscribe           fn({ folders, removed, added }): ids of folders whose
+//                                           children changed, ids of removed items, and the new
+//                                           bookmarks as { id, parentId, url }
 //
 // BookmarkNode
 //   { id, parentId, index, type: 'bookmark' | 'folder' | 'separator', title, url, icon, childCount }
@@ -167,6 +175,12 @@ export class MockTabs {
     this.#events.emit('open', { ...tab, index: at });
     if (!background || this.#tabs.length === 1) this.activate(tab.id);
     return tab.id;
+  }
+
+  load(id, url) {
+    if (!this.get(id)) return null;
+    this.patch(id, { url, title: url, icon: '' });
+    return id;
   }
 
   close(id) {
@@ -289,33 +303,57 @@ export class MockBookmarks {
     this.#items.set(id, { id, parentId, type, title, url, icon, kids: type === 'folder' ? [] : null });
     const at = index == null || index < 0 ? parent.kids.length : Math.min(index, parent.kids.length);
     parent.kids.splice(at, 0, id);
-    this.#events.emit('change', { folders: [parentId], removed: [] });
+    this.#events.emit('change', { folders: [parentId], removed: [], added: type === 'bookmark' ? [{ id, parentId, url }] : [] });
     return id;
+  }
+
+  async preview(folderId, limit = 3) {
+    return (await this.children(folderId)).filter(n => n.type === 'bookmark').slice(0, limit);
   }
 
   async insert(info) { return this.add({ ...info, type: 'bookmark' }); }
 
-  remove(id) {
-    const item = this.#items.get(id);
-    if (!item || !item.parentId) return;
-    const removed = [];
-    const drop = it => { removed.push(it.id); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
-    drop(item);
-    const parent = this.#items.get(item.parentId);
-    parent.kids.splice(parent.kids.indexOf(id), 1);
-    this.#events.emit('change', { folders: [item.parentId], removed });
+  async createFolder({ parentId, title = '', index }) { return this.add({ parentId, title, index, type: 'folder' }); }
+
+  async move(id, { parentId, index }) {
+    const item = this.#items.get(id), to = this.#items.get(parentId);
+    if (!item?.parentId || !to?.kids) return;
+    for (let p = to; p; p = this.#items.get(p.parentId)) if (p === item) return;   // not into itself
+    const from = this.#items.get(item.parentId);
+    from.kids.splice(from.kids.indexOf(id), 1);
+    to.kids.splice(index ?? to.kids.length, 0, id);
+    item.parentId = parentId;
+    this.#events.emit('change', { folders: [...new Set([from.id, to.id])], removed: [] });
   }
 
-  rename(id, title) {
+  async remove(id) {
+    const item = this.#items.get(id);
+    if (!item || !item.parentId) return async () => {};
+    const removed = [];
+    const drop = it => { removed.push(it); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
+    drop(item);
+    const parent = this.#items.get(item.parentId);
+    const at = parent.kids.indexOf(id);
+    parent.kids.splice(at, 1);
+    this.#events.emit('change', { folders: [item.parentId], removed: removed.map(it => it.id) });
+    return async () => {
+      for (const it of removed) this.#items.set(it.id, it);
+      parent.kids.splice(Math.min(at, parent.kids.length), 0, id);
+      this.#events.emit('change', { folders: [item.parentId], removed: [] });
+    };
+  }
+
+  async rename(id, title) {
     const item = this.#items.get(id);
     if (!item) return;
     item.title = title;
     this.#events.emit('change', { folders: [item.parentId], removed: [] });
   }
 
-  async open(id, { background = false, index, pinned = false } = {}) {
+  async open(id, { background = false, index, pinned = false, tab = null } = {}) {
     const item = this.#items.get(id);
     if (!item?.url || !this.#tabs) return null;
+    if (tab) return this.#tabs.load(tab, item.url);
     return this.#tabs.open({ url: item.url, title: item.title, icon: item.icon, background, index, pinned });
   }
 
