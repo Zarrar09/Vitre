@@ -1,6 +1,5 @@
 /* Search launcher (src/ui/search.mjs) */
 .vt-search { position: absolute; inset: 0; z-index: 72; }
-.vt-search[hidden] { display: none; }
 .vt-sr-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.22); }
 /* Centred with margins, not a transform, so the opening animation owns transform. */
 .vitre .vt-sr-panel {
@@ -10,7 +9,6 @@
   max-height: calc(100% - max(20px, 7vh) - 28px);
   display: flex; flex-direction: column;
   border-radius: var(--vt-radius-lg);
-  --vt-glass-min: 0.8;
 }
 .vt-sr-bar { display: flex; align-items: center; gap: 12px; flex: none; padding: 16px 20px; border-bottom: 1px solid var(--vt-glass-rim-low); }
 .vt-sr-bar > .vt-svg { width: 18px; height: 18px; flex: none; color: var(--vt-text-dim); }

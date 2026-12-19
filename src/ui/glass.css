@@ -18,12 +18,15 @@
      system's interface font. */
   --vt-font: "Segoe UI Variable Text", "Segoe UI Variable", system-ui, -apple-system, "Segoe UI", Cantarell, "Noto Sans", sans-serif;
 
-  /* Glass recipe: tint over a blurred, saturated backdrop, a light rim and a soft shadow. */
+  /* Glass recipe: tint over Vitre's own background, a light rim and a soft shadow. The blur is
+     for the frosted sidebar, the one panel with only that background behind it. */
   --vt-glass-blur: 28px;
   --vt-glass-saturate: 180%;
   --vt-glass-opacity: 0.52;
   /* Lowest tint a surface may use. Raised to near solid by reduced transparency. */
   --vt-glass-floor: 0;
+  /* And the lowest one under text and symbols, raised where the background can be anything. */
+  --vt-glass-cover: 0.5;
   --vt-glass-rgb: 255 255 255;
   --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor)));
   --vt-glass-rim: rgb(255 255 255 / 0.65);
@@ -86,10 +89,12 @@
 .vitre[data-vt-bg="tide"], .vitre-tokens[data-vt-bg="tide"] { --vt-bg: var(--vt-bg-tide); }
 /* A colour gets a faint light from the top left, so it reads as a surface, not a fill. */
 .vitre[data-vt-bg="colour"], .vitre-tokens[data-vt-bg="colour"] {
+  --vt-glass-cover: 0.8;
   --vt-bg: radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.14), transparent 60%), radial-gradient(100% 80% at 100% 100%, rgb(0 0 0 / 0.16), transparent 60%), var(--vt-bg-color, var(--vt-window));
 }
 /* A photo covers the window; Vitre's own background shows while it loads, or if it is gone. */
 .vitre[data-vt-bg="photo"], .vitre-tokens[data-vt-bg="photo"] {
+  --vt-glass-cover: 0.8;
   --vt-bg: linear-gradient(var(--vt-bg-veil), var(--vt-bg-veil)), var(--vt-bg-photo) center / cover no-repeat, var(--vt-bg-vitre);
 }
 .vitre {
@@ -156,14 +161,13 @@
 .vitre:not([data-vt-icons="colour"]) img.vt-glyph-plain { filter: grayscale(1); }
 
 /* A glass surface. Use on any floating Vitre panel.
-   The tint is worked out on the surface itself, so a surface can ask for a minimum
-   tint with --vt-glass-min (menus and dialogs stay readable over busy pages). */
+   It is glass over Vitre's own background, which it paints under its tint, and not over what is
+   behind it (issue #137). Firefox keeps each web page in a layer of its own, where a backdrop
+   filter in this window cannot reach it: the page's text showed through every panel, sharp. */
 .vt-glass {
-  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-min, 0)));
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-cover)));
   position: relative;
-  background: var(--vt-glass-tint);
-  -webkit-backdrop-filter: blur(var(--vt-glass-blur)) saturate(var(--vt-glass-saturate));
-  backdrop-filter: blur(var(--vt-glass-blur)) saturate(var(--vt-glass-saturate));
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg);
   border-radius: var(--vt-radius);
   box-shadow:
     inset 0 1px 0 var(--vt-glass-rim),
@@ -182,27 +186,24 @@
   z-index: -1;
 }
 
-/* Reduced transparency: solid surfaces and no backdrop work at all, which also spares the
-   GPU memory a blurred backdrop needs. Follows the OS unless the setting says otherwise.
+/* Reduced transparency: solid surfaces. Follows the OS unless the setting says otherwise.
    These rules use their own variable and selectors because the theme writes the user's
    blur and tint as inline values, which a plain override could never beat. */
 @media (prefers-reduced-transparency: reduce) {
   .vitre:not([data-vt-transparency="full"]), .vitre-tokens:not([data-vt-transparency="full"]) { --vt-glass-floor: 1; --vt-glass-sheen: none; --vt-glass-rim: var(--vt-glass-rim-low); }
-  .vitre:not([data-vt-transparency="full"]) .vt-glass,
-  .vitre-tokens:not([data-vt-transparency="full"]) .vt-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 .vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-floor: 1; --vt-glass-sheen: none; --vt-glass-rim: var(--vt-glass-rim-low); }
-.vitre[data-vt-transparency="reduced"] .vt-glass,
-.vitre-tokens[data-vt-transparency="reduced"] .vt-glass,
-.vitre[data-vt-blur="none"] .vt-glass,
-.vitre-tokens[data-vt-blur="none"] .vt-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Windows high contrast and other forced colour modes: system colours, visible edges. */
 @media (forced-colors: active) {
-  .vt-glass { background: Canvas; border: 1px solid CanvasText; backdrop-filter: none; box-shadow: none; }
+  .vt-glass { background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
   .vt-glass::before { display: none; }
   .vitre :focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
 }
+
+/* What is hidden stays hidden, whatever display its own style asks for. A setting's reset
+   button keeps its place in the row instead (settings.css). */
+.vitre [hidden]:not(.vt-st-reset) { display: none !important; }
 
 /* Shared controls */
 .vitre button { font: inherit; color: inherit; }
@@ -225,9 +226,7 @@
   display: flex; align-items: center; gap: 8px;
   padding: 6px 6px 6px 14px;
   font-size: 13px;
-  --vt-glass-min: 0.78;
 }
-.vt-notice[hidden] { display: none; }
 .vitre .vt-notice-action {
   padding: 5px 10px; border: 0; border-radius: var(--vt-radius-sm);
   background: var(--vt-accent); color: var(--vt-accent-contrast); cursor: pointer;

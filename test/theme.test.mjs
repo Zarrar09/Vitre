@@ -107,3 +107,10 @@ test('no glass mode overrides the picked accent, only its neutral contrast', asy
   assert.match(glass, /--vt-accent:\s*var\(--vt-user-accent, var\(--vt-text\)\)/);
   assert.match(glass, /\.vitre, \.vitre-tokens, \.vitre > :is\(\.vt-sidebar, \.vt-notch, \.vt-island-card\) \{/, 'worked out again on the sidebar, the notch and its cards, whose glass modes change the text colour');
 });
+
+test('nothing that can sit over a page relies on a backdrop filter, which cannot reach one', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['ui/glass.css', 'ui/launcher.css', 'ui/search.css', 'ui/switcher.css', 'hosts/firefox/firefox.css']) {
+    assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), /backdrop-filter\s*:/, file);
+  }
+});
