@@ -18,11 +18,25 @@ test('Ctrl+Tab keeps the quick switch back, then offers the notch tabs, then the
   assert.deepEqual(switchOrder([tab('only', { notch: 1 })]), ['only']);
 });
 
-test('sections leave room for the current tab when the window is short', () => {
-  const tabs = [tab('n', { notch: 1 }), ...Array.from({ length: 8 }, (_, i) => tab(`t${i}`)), tab('cur', { active: true })];
-  const s = notchSections(tabs, { max: 4 });
-  assert.equal(s.tabs.length, 3, 'the notch tab takes one of the four');
-  assert.ok(s.tabs.some(t => t.id === 'cur'));
+test('the notch holds the pinned tabs and not the others, which are in the sidebar (issue #146)', () => {
+  const tabs = [tab('a'), tab('n2', { notch: 2 }), tab('p', { pinned: true }), tab('n1', { notch: 1 }), tab('cur', { active: true })];
+  const s = notchSections(tabs);
+  assert.deepEqual(s.pinned.map(t => t.id), ['n1', 'n2']);
+  assert.deepEqual(s.playing, []);
+  assert.deepEqual(Object.keys(s).sort(), ['pinnable', 'pinned', 'playing']);
+});
+
+test('the current tab can be pinned while it is a page that is not pinned yet', () => {
+  assert.equal(notchSections([tab('cur', { active: true })]).pinnable.id, 'cur');
+  assert.equal(notchSections([tab('cur', { active: true, audible: true })]).pinnable.id, 'cur', 'also while it plays');
+  assert.equal(notchSections([tab('cur', { active: true, notch: 5 })]).pinnable, null);
+  assert.equal(notchSections([tab('cur', { active: true, url: 'about:home' })]).pinnable, null);
+  assert.equal(notchSections([tab('a')]).pinnable, null);
+});
+
+test('a short window shows the tabs pinned first, with room for what plays', () => {
+  const tabs = [...Array.from({ length: 8 }, (_, i) => tab(`n${i}`, { notch: i + 1 })), tab('s', { audible: true })];
+  assert.deepEqual(notchSections(tabs, { max: 4 }).pinned.map(t => t.id), ['n0', 'n1', 'n2']);
 });
 
 test('a tab pinned to the notch is in the model, and pinning again takes it off', () => {

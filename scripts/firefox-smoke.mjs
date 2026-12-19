@@ -261,15 +261,16 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
-    // The notch island (issue #85): a line at rest; hovering shows the tabs as icons, and a
-    // click on one goes to that tab without opening the sidebar.
-    await check('Notch island: a line at rest, tabs on hover, click to switch', `
+    // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
+    // others (issue #146), and a click on one goes to it without opening the sidebar.
+    await check('Notch island: a line at rest, pinned tabs on hover, click to switch', `
       const notch = vitre.dock.notch;
       const gb = win.gBrowser;
       const before = gb.selectedTab;
       const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
       // Its icon is found by the page's title below, so the page has to be in first.
       await until(() => vitre.model.list().some(t => t.title.includes('Gort')), 10000);
+      vitre.host.tabs.setNotch(vitre.model.list().find(t => t.title.includes('Gort')).id, true);
       vitre.dock.hide();
       await sleep(100);
       const rest = notch.dataset.island;
@@ -296,8 +297,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       gb.selectedTab = before;
       gb.removeTab(other, { animate: false });
       return { rest, peek, icons, tabs, switched, reachable, sidebar, held, after };`,
-    v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
-      `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, icons under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
+    v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons === 1 && v.tabs > 1 && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
+      `at rest ${v.rest}, on hover ${v.peek} with the ${v.icons} pinned of ${v.tabs} tabs, its icon under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
     // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
     // and Alt+1 opens the first. Ctrl+Tab offers them right after the last used tab, so the
@@ -318,7 +319,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         notch.dispatchEvent(new win.PointerEvent('pointerenter'));
         await sleep(150);
         const first = notch.querySelector('.vt-island-tab');
-        const top = first?.dataset.tab === id && first.classList.contains('vt-island-pin');
+        const top = first?.dataset.tab === id;
         notch.dispatchEvent(new win.PointerEvent('pointerleave'));
         gb.selectedTab = third;
         await sleep(100);
@@ -452,6 +453,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       const notch = vitre.dock.notch;
       const theme = vitre.settings.get('appearance.theme');
       const seen = {};
+      const pin = vitre.model.active().id;
+      vitre.host.tabs.setNotch(pin, true);
       vitre.dock.hide();
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       try {
@@ -467,6 +470,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         }
       } finally {
         notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        vitre.host.tabs.setNotch(pin, false);
         vitre.settings.set('appearance.theme', theme);
       }
       return seen;`,
