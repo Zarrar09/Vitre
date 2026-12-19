@@ -4,7 +4,7 @@
 // and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
 
 import { h, icon, letterIcon } from './dom.mjs';
-import { iconTile } from './icon-tile.mjs';
+import { iconTile } from './site-icon.mjs';
 import { Emitter } from '../core/emitter.mjs';
 import {
   WIDGETS, TIMER_PRESETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart,

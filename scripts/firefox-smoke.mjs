@@ -472,6 +472,25 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.light.all && v.dark.all && v.light.shown && v.dark.shown && v.light.text !== v.dark.text && v.light.glass !== v.dark.glass,
       `every icon a symbol ${v.light.all && v.dark.all}, ${v.light.text} in light and ${v.dark.text} in dark, on the sidebar's glass ${v.light.shown && v.dark.shown && v.light.glass !== v.dark.glass}`]);
 
+    // Site icons in the tab list take the text colour, so a dark one shows on a dark sidebar
+    // (issue #139), and the setting gives them their own colours back.
+    await check('Site icons: one tone in the tab list, or their own colours', `
+      const bar = vitre.sidebar.el;
+      const theme = vitre.settings.get('appearance.theme');
+      const read = () => [...bar.querySelectorAll('.vt-tab-icon')].map(i => { const s = win.getComputedStyle(i); return { on: s.maskImage.includes('data:image/png'), fits: s.backgroundColor === s.color, color: s.color }; });
+      const seen = {};
+      try {
+        await until(() => read().length && read().every(i => i.on), 5000);
+        for (const t of ['light', 'dark']) { vitre.settings.set('appearance.theme', t); seen[t] = read(); }
+        vitre.settings.set('appearance.siteIcons', 'colour');
+        seen.colour = read();
+      } finally {
+        vitre.settings.reset('appearance.siteIcons');
+        vitre.settings.set('appearance.theme', theme);
+      }
+      return { n: seen.light.length, clear: ['light', 'dark'].every(t => seen[t].length && seen[t].every(i => i.on && i.fits)), follows: seen.light[0]?.color !== seen.dark[0]?.color, colour: seen.colour.every(i => !i.on) };`,
+    v => [v.n > 0 && v.clear && v.follows && v.colour, `${v.n} icons, in the text colour ${v.clear}, follow the theme ${v.follows}, own colours when asked ${v.colour}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).

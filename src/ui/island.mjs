@@ -20,7 +20,7 @@ import { clockText, compactTime } from '../core/notch-tools.mjs';
 import { notchSections } from '../core/notch-tabs.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
-import { iconTile } from './icon-tile.mjs';
+import { iconTile } from './site-icon.mjs';
 
 const MAX_PEEK = 12;
 const CELL = 42;          // one row of the hover column, gap included

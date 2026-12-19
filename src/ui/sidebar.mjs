@@ -6,6 +6,7 @@
 // never rebuilt as a whole.
 
 import { h, icon, flip, letterIcon } from './dom.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
 import { BookmarkSection } from './bookmarks.mjs';
@@ -219,7 +220,7 @@ export class Sidebar {
   #patchRow(el, tab) {
     const img = el.querySelector('.vt-tab-icon');
     const src = tab.icon || letterIcon(tab);
-    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    showSiteIcon(img, src);
     const text = tab.title || tab.url;
     const title = el.querySelector('.vt-tab-title');
     if (title.textContent !== text) title.textContent = text;

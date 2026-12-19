@@ -1,6 +1,8 @@
-// A site's icon as a symbol on a clear glass tile, like an app's clear icon on a phone (issue
-// #135). The symbol is a mask over the text colour, so it follows the theme by itself. An icon's
-// pixels are read once and the symbol is remembered.
+// A site's icon as a symbol in the text colour, like an app's clear icon on a phone (issues #135
+// and #139), so it can be seen on any glass, light or dark. The symbol masks the text colour
+// (glass.css), which follows the theme by itself. The icon stays in its own <img>, so the Site
+// icons setting can bring its colours back with a style alone. An icon's pixels are read once
+// and the symbol is remembered.
 
 import { h } from './dom.mjs';
 import { iconGlyph } from '../core/icon-glyph.mjs';
@@ -10,19 +12,28 @@ const KEEP = 200;
 const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at most
 const glyphs = new Map();    // icon address -> the symbol's address, or null when it has none
 
-export function iconTile(src) {
-  const tile = h('span', { class: 'vt-tile' });
-  if (glyphs.has(src)) { paint(tile, src, glyphs.get(src)); return tile; }
-  const img = h('img', { src, alt: '' });
-  img.addEventListener('load', () => paint(tile, src, read(src, img)), { once: true });
-  return tile;
+// Puts the icon at src into an <img>, and does nothing when it already shows it.
+export function showSiteIcon(img, src) {
+  if (img.getAttribute('src') === src) return;
+  const known = glyphs.has(src);
+  mark(img, known ? glyphs.get(src) : undefined);
+  img.onload = known ? null : () => { img.onload = null; mark(img, glyphs.has(src) ? glyphs.get(src) : read(src, img)); };
+  img.setAttribute('src', src);
 }
 
-// Without a symbol the icon itself is drawn in greys.
-function paint(tile, src, glyph) {
-  tile.replaceChildren(glyph
-    ? h('span', { class: 'vt-glyph', style: { '--vt-glyph': `url("${glyph}")` } })
-    : h('img', { class: 'vt-glyph-plain', src, alt: '', draggable: 'false' }));
+// The icon on a clear glass tile.
+export function iconTile(src) {
+  const img = h('img', { alt: '', draggable: 'false' });
+  showSiteIcon(img, src);
+  return h('span', { class: 'vt-tile' }, img);
+}
+
+// glyph: the symbol, null for an icon that has none and is drawn in greys, or undefined while
+// that is not known yet.
+function mark(img, glyph) {
+  img.classList.toggle('vt-glyph', !!glyph);
+  img.classList.toggle('vt-glyph-plain', glyph === null);
+  if (glyph) img.style.setProperty('--vt-glyph', `url("${glyph}")`); else img.style.removeProperty('--vt-glyph');
 }
 
 // Outside the browser's own window an icon from elsewhere cannot be read.
