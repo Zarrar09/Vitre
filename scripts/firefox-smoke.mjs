@@ -14,6 +14,7 @@
 // With --built, <dir> holds a Vitre build instead. The UI and prefs are part of the build,
 // so nothing is installed, and an extra check makes sure the build carries Vitre branding.
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
@@ -49,6 +50,13 @@ function note(text) {
   notes.push(text);
   console.log(`note  ${text}`);
 }
+
+// A plain web page for the checks that need one, served from here so none of them needs the
+// network. It does not keep the script alive.
+const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Vitre smoke page</title><p>Hello'));
+await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
+pages.unref();
+const site = `http://127.0.0.1:${pages.address().port}/`;
 
 // Runs in the browser before every check. Waits for the first browser window.
 const PRELUDE = `
@@ -391,6 +399,51 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { rang, hovered, gap, round, hit, after, left, sidebar: vitre.dock.state };`,
     v => [v.rang === 'alarm' && v.hovered === 'alarm' && v.gap >= 8 && v.round && v.hit && v.after !== 'alarm' && v.left === 0 && v.sidebar === 'hidden',
       `rang ${v.rang}, under the pointer ${v.hovered}, ${v.gap}px from the edge, round ${v.round}, clickable ${v.hit}, after a click ${v.after}, sidebar ${v.sidebar}`]);
+
+    // The shield (issue #106) shows what the blocker stopped. A panel of Firefox's that hangs
+    // from the sidebar keeps it open, and it folds once the panel closes, even though Firefox
+    // then puts the focus back on the button.
+    await check('Shield: the count shows, and the sidebar waits for a panel opened from it', `
+      const { sidebar, dock } = vitre;
+      const shield = sidebar.shieldBtn;
+      const before = win.gBrowser.selectedTab;
+      const tab = win.gBrowser.addTrustedTab('${site}');
+      win.gBrowser.selectedTab = tab;
+      await until(() => vitre.model.active()?.url === '${site}', 8000);
+      sidebar.setBlocked({ count: '12' });
+      const shown = !shield.hidden && shield.textContent.trim() === '12';
+      const patience = vitre.settings.get('sidebar.hideDelay') + 500;
+      dock.peek();
+      await sleep(300);
+      const panel = doc.createXULElement('panel');
+      const inside = doc.createElement('button');
+      inside.textContent = 'In the panel';
+      panel.append(inside);
+      doc.getElementById('mainPopupSet').append(panel);
+      try {
+        shield.focus({ focusVisible: false });
+        const open = new Promise(r => panel.addEventListener('popupshown', r, { once: true }));
+        panel.openPopup(shield, 'after_start');
+        await Promise.race([open, sleep(5000)]);
+        inside.focus();
+        sidebar.el.dispatchEvent(new win.PointerEvent('pointerleave'));
+        await sleep(patience);
+        const held = dock.state;
+        const closed = new Promise(r => panel.addEventListener('popuphidden', r, { once: true }));
+        panel.hidePopup();
+        await Promise.race([closed, sleep(5000)]);
+        const refocused = await until(() => doc.activeElement === shield || dock.state === 'hidden', 2000) && doc.activeElement === shield;
+        await until(() => dock.state === 'hidden', 5000);
+        const folds = dock.state === 'hidden';
+        sidebar.setBlocked(null);
+        return { shown, held, refocused, folds, gone: shield.hidden };
+      } finally {
+        panel.remove();
+        dock.hide();
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+      }`,
+    v => [v.shown && v.held === 'peek' && v.refocused && v.folds && v.gone, `count shown ${v.shown}, with a panel open ${v.held}, focus back on the shield ${v.refocused}, folds after it closes ${v.folds}, no blocker no shield ${v.gone}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so

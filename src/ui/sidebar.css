@@ -57,7 +57,7 @@
 .vitre .vt-sb-address:hover { background: var(--vt-selected); }
 .vt-sb-addressrow { position: relative; display: flex; flex: none; }
 .vt-sb-addressrow > .vt-sb-address { flex: 1; min-width: 0; }
-.vitre .vt-sb-addressrow > .vt-sb-address:has(+ .vt-sb-star:not([hidden])) { padding-inline-end: 38px; }
+.vitre .vt-sb-addressrow > .vt-sb-address:has(~ .vt-sb-star:not([hidden])) { padding-inline-end: 38px; }
 .vitre .vt-sb-star {
   position: absolute; inset-inline-end: 5px; top: 50%; translate: 0 -50%;
   display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
@@ -68,6 +68,23 @@
 .vitre .vt-sb-star:active { scale: 0.9; }
 .vitre .vt-sb-star[aria-pressed="true"] { opacity: 1; color: var(--vt-accent); }
 .vt-sb-star > .vt-svg { width: 16px; height: 16px; }
+/* The blocker's shield sits before the star, the count beside it in the accent (issue #106). */
+.vitre .vt-sb-shield {
+  position: absolute; inset-inline-end: 35px; top: 50%; translate: 0 -50%;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 14px;
+  background: transparent; color: inherit; opacity: 0.7;
+  font: inherit; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: opacity 120ms var(--vt-ease), background-color 120ms var(--vt-ease), scale 160ms var(--vt-ease);
+}
+.vitre .vt-sb-shield:hover { opacity: 1; background: var(--vt-hover); }
+.vitre .vt-sb-shield:active { scale: 0.9; }
+.vitre .vt-sb-shield[data-count] { opacity: 1; color: var(--vt-accent-text); }
+.vt-sb-shield > .vt-svg { width: 15px; height: 15px; flex: none; }
+.vt-sb-shield:not([data-count]) > .vt-sb-shield-count { display: none; }
+.vitre .vt-sb-addressrow:not(:has(> .vt-sb-star:not([hidden]))) > .vt-sb-shield { inset-inline-end: 5px; }
+.vitre .vt-sb-addressrow > .vt-sb-address:has(~ .vt-sb-shield:not([hidden])) { padding-inline-end: 68px; }
+.vitre .vt-sb-addressrow > .vt-sb-address:has(~ .vt-sb-shield[data-count]:not([hidden])) { padding-inline-end: 92px; }
 .vt-sb-address-icon { display: grid; opacity: 0.75; }
 .vt-sb-address-icon > .vt-svg { width: 14px; height: 14px; }
 .vt-sb-address-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

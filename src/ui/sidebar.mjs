@@ -15,6 +15,8 @@ export class Sidebar {
   #rows = new Map();
   #unsubs = [];
   #actions;
+  #web = false;          // the current page is a web page, where the shield shows
+  #blocked = null;       // the content blocker's state, from setBlocked
 
   // bookmarks: the host's BookmarkHost, or null for no bookmarks section.
   // nav: the host's NavHost, or null for no back, forward, reload and home buttons.
@@ -53,7 +55,15 @@ export class Sidebar {
     this.starBtn = this.addressEl && actions.bookmarkPage
       ? h('button', { class: 'vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#actions.bookmarkPage() }, icon('star'))
       : null;
-    this.addressRow = this.starBtn ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.starBtn) : this.addressEl;
+    // A shield before it: what the content blocker stopped on the page, and its panel
+    // (issue #106). It shows once the host says a blocker runs (setBlocked).
+    this.shieldCount = h('b', { class: 'vt-sb-shield-count' });
+    this.shieldBtn = this.addressEl && actions.openBlocker
+      ? h('button', { class: 'vt-sb-shield', type: 'button', hidden: true, onclick: () => this.#actions.openBlocker(this.shieldBtn) }, icon('shield'), this.shieldCount)
+      : null;
+    this.addressRow = this.starBtn || this.shieldBtn
+      ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.shieldBtn, this.starBtn)
+      : this.addressEl;
     this.bookmarksBtn = this.bookmarks ? pill('bookmark', 'Bookmarks', () => settings.set('sidebar.bookmarks', !settings.get('sidebar.bookmarks'))) : null;
     this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
     this.menuBtn.setAttribute('aria-haspopup', 'menu');
@@ -132,6 +142,31 @@ export class Sidebar {
     setAttr(this.addressEl, 'aria-label', `Edit address, ${site.text}${site.secure ? ', secure' : ''}`);
     setAttr(this.addressEl, 'title', tab?.url ?? '');
     if (this.starBtn) this.starBtn.hidden = !/^(https?|file):/.test(tab?.url ?? '');
+    this.#web = /^https?:/.test(tab?.url ?? '');
+    this.#showShield();
+  }
+
+  // The content blocker's state for the current page: null while none runs, else
+  // { count }, the text it gives for what it blocked ('' for nothing yet).
+  setBlocked(state) {
+    this.#blocked = state;
+    this.#showShield();
+  }
+
+  #showShield() {
+    const btn = this.shieldBtn;
+    if (!btn) return;
+    const state = this.#web ? this.#blocked : null;
+    btn.hidden = !state;
+    if (!state) return;
+    const count = state.count ?? '';
+    if (this.shieldCount.textContent !== count) this.shieldCount.textContent = count;
+    const on = count !== '';
+    // Filled once it has stopped something, as the star is once the page is saved.
+    if (btn.hasAttribute('data-count') !== on) btn.querySelector('.vt-svg')?.replaceWith(icon(on ? 'shieldFilled' : 'shield'));
+    btn.toggleAttribute('data-count', on);
+    const label = count ? `Blocked on this page: ${count}. Open the blocker` : 'Nothing blocked on this page. Open the blocker';
+    if (btn.title !== label) { btn.title = label; btn.setAttribute('aria-label', label); }
   }
 
   // Filled while the current page is bookmarked; the host tells us.
@@ -550,8 +585,9 @@ export class Sidebar {
 
   rowFor(id) { return this.#rows.get(id) ?? null; }
 
-  // True while the context menu is open, so the dock does not hide the sidebar under it.
-  get busy() { return !!this.menu?.isOpen || this.el.classList.contains('vt-drag-active'); }
+  // True while the context menu or one of the browser's own panels hangs from the sidebar (the
+  // blocker's, the bookmark star's), so the dock does not hide the sidebar under it.
+  get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || this.el.classList.contains('vt-drag-active'); }
 
   dispose() {
     for (const u of this.#unsubs) u();
