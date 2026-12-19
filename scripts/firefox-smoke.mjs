@@ -882,6 +882,29 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.crossed && v.undone && v.closed,
         `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, its x removes it ${v.crossed}, undo brings it back ${v.undone}, closed ${v.closed}`]);
 
+    // The menu at the foot of the sidebar has what a toolbar would (issue #151).
+    await check('The sidebar menu opens history and downloads as tabs', `
+      const gb = win.gBrowser, before = gb.selectedTab, sidebar = win.vitre.sidebar;
+      const had = new Set(gb.tabs);
+      const result = { pages: [] };
+      try {
+        for (const label of ['History', 'Downloads']) {
+          sidebar.menuBtn.click();
+          const items = [...doc.querySelectorAll('#vitre-root .vt-menu-item')];
+          result.labels = items.map(el => el.firstElementChild.textContent);
+          items.find(el => el.firstElementChild.textContent === label)?.click();
+          await until(() => !had.has(gb.selectedTab) && win.vitre.model.active().url.startsWith('about:'), 5000);
+          result.pages.push(win.vitre.model.active().url);
+          gb.selectedTab = before;
+        }
+      } finally {
+        gb.selectedTab = before;
+        for (const tab of [...gb.tabs]) if (!had.has(tab)) gb.removeTab(tab, { animate: false });
+      }
+      return result;`,
+      v => [v.pages[0]?.startsWith('about:firefoxview') && v.pages[1] === 'about:downloads' && v.labels.includes('Reopen closed tab') && !v.labels.includes('Tab launcher'),
+        `opened ${v.pages.join(', ')}; the menu has ${v.labels.join(', ')}`]);
+
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
       { type: 'keyUp', value: 'f' }, { type: 'keyUp', value: '\uE008' }, { type: 'keyUp', value: '\uE009' }]);

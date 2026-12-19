@@ -56,6 +56,11 @@ function boot() {
     leave: () => win.gBrowser.selectedBrowser.focus(),
   };
 
+  // A page of Firefox's own: the tab that has it, or a new one.
+  const showPage = url => win.switchToTabHavingURI(url, true, { ignoreFragment: true });
+  // How Firefox writes the shortcut of one of its keys here, or ''.
+  const shortcutOf = id => { const key = doc.getElementById(id); return key ? win.ShortcutUtils.prettifyShortcut(key) : ''; };
+
   let blocker = null;
   win.vitre = mount({
     host,
@@ -67,6 +72,13 @@ function boot() {
     actions: {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
       openBrowserSettings: () => win.openPreferences?.(),
+      // What Firefox keeps behind its own menu button, as tabs and not as its library window.
+      hostMenu: () => [
+        { label: 'Downloads', run: () => showPage('about:downloads') },
+        { label: 'History', run: () => showPage('about:firefoxview#history') },
+        { label: 'Reopen closed tab', keys: shortcutOf('key_restoreLastClosedTabOrWindowOrSession'),
+          disabled: !win.SessionStore?.getClosedTabCountForWindow(win), run: () => win.SessionWindowUI.undoCloseTab(win) },
+      ],
       // Firefox's own command keeps its new tab rules (position, container). It returns
       // nothing, so it must not be chained with ?? or a second tab opens (issue #104).
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),

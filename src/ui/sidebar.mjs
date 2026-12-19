@@ -187,14 +187,15 @@ export class Sidebar {
     this.starBtn.setAttribute('aria-label', label);
   }
 
-  // Vitre settings and the launcher, and the browser's own settings when the host has them.
+  // What has no button of its own, there being no toolbar: the host's pages, such as downloads
+  // and history, then Vitre's settings and the browser's.
   #openMainMenu() {
     const r = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
     this.menu.open([
+      ...(this.#actions.hostMenu ? [...this.#actions.hostMenu(), 'separator'] : []),
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
-      { label: 'Tab launcher', run: () => this.#actions.openLauncher?.() },
-      ...(this.#actions.openBrowserSettings ? ['separator', { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() }] : []),
+      this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
     ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
   }
 

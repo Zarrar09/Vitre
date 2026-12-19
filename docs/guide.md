@@ -12,7 +12,7 @@ From the top:
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with your downloads, your history, the last tab you closed, Vitre settings and the browser's own settings.
 
 Every button works from the keyboard and has a name for screen readers.
 

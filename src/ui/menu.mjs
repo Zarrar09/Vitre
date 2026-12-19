@@ -24,7 +24,7 @@ export class Menu {
   get isOpen() { return !this.#el.hidden; }
   get element() { return this.#el; }
 
-  // items: [{ label, run, disabled }] or 'separator'.
+  // items: [{ label, run, disabled, keys }] or 'separator'. keys: its shortcut, as it is read.
   // x, y: where to open, in client coordinates. returnFocus: element to focus on close.
   // above: open upwards from y, for a button at the foot of a surface.
   open(items, x, y, { returnFocus = null, label = 'Tab actions', above = false } = {}) {
@@ -34,7 +34,8 @@ export class Menu {
     this.#el.setAttribute('aria-label', label);
     this.#el.replaceChildren(...items.filter(Boolean).map(it => it === 'separator'
       ? h('div', { class: 'vt-menu-sep', role: 'separator' })
-      : Object.assign(h('button', { class: 'vt-menu-item', role: 'menuitem', tabindex: '-1', disabled: it.disabled || null, text: it.label }), { _run: it.run })));
+      : Object.assign(h('button', { class: 'vt-menu-item', role: 'menuitem', tabindex: '-1', disabled: it.disabled || null, 'aria-keyshortcuts': it.keys || null },
+        h('span', { text: it.label }), it.keys ? h('span', { class: 'vt-menu-keys', 'aria-hidden': 'true', text: it.keys }) : null), { _run: it.run })));
     this.#el.hidden = false;
     const w = this.#el.offsetWidth, hgt = this.#el.offsetHeight;
     const left = Math.min(x - box.left, box.width - w - 8);

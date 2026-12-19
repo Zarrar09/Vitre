@@ -105,7 +105,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
   const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
-      openLauncher: () => vitre.launcher.open(),
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       ...actions,
