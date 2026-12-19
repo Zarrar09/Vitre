@@ -491,6 +491,13 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { n: seen.light.length, clear: ['light', 'dark'].every(t => seen[t].length && seen[t].every(i => i.on && i.fits)), follows: seen.light[0]?.color !== seen.dark[0]?.color, colour: seen.colour.every(i => !i.on) };`,
     v => [v.n > 0 && v.clear && v.follows && v.colour, `${v.n} icons, in the text colour ${v.clear}, follow the theme ${v.follows}, own colours when asked ${v.colour}`]);
 
+    // A page that cannot be bookmarked hides the star and the shield, which used to stay there, on
+    // top of the address (issue #137).
+    await check('Hidden parts do not show', `
+      const parts = [...vitre.root.querySelectorAll('[hidden]:not(.vt-st-reset)')];
+      return { n: parts.length, shown: parts.filter(e => win.getComputedStyle(e).display !== 'none').map(e => String(e.className)) };`,
+    v => [v.n > 0 && !v.shown.length, `${v.n} hidden, ${v.shown.length ? 'showing anyway: ' + v.shown.join(', ') : 'none of them showing'}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).
