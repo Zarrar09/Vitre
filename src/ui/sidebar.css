@@ -79,10 +79,8 @@
 }
 .vitre .vt-sb-shield:hover { opacity: 1; background: var(--vt-hover); }
 .vitre .vt-sb-shield:active { scale: 0.9; }
-.vitre .vt-sb-shield[data-count] { opacity: 1; }
-.vitre .vt-sb-shield[data-count] > .vt-svg { color: var(--vt-accent); }
+.vitre .vt-sb-shield[data-count] { opacity: 1; color: var(--vt-accent-text); }
 .vt-sb-shield > .vt-svg { width: 15px; height: 15px; flex: none; }
-.vt-sb-shield-count { color: var(--vt-accent-text); }
 .vt-sb-shield:not([data-count]) > .vt-sb-shield-count { display: none; }
 .vitre .vt-sb-addressrow:not(:has(> .vt-sb-star:not([hidden]))) > .vt-sb-shield { inset-inline-end: 5px; }
 .vitre .vt-sb-addressrow > .vt-sb-address:has(~ .vt-sb-shield:not([hidden])) { padding-inline-end: 68px; }

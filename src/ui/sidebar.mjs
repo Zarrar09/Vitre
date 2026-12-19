@@ -161,7 +161,10 @@ export class Sidebar {
     if (!state) return;
     const count = state.count ?? '';
     if (this.shieldCount.textContent !== count) this.shieldCount.textContent = count;
-    btn.toggleAttribute('data-count', count !== '');
+    const on = count !== '';
+    // Filled once it has stopped something, as the star is once the page is saved.
+    if (btn.hasAttribute('data-count') !== on) btn.querySelector('.vt-svg')?.replaceWith(icon(on ? 'shieldFilled' : 'shield'));
+    btn.toggleAttribute('data-count', on);
     const label = count ? `Blocked on this page: ${count}. Open the blocker` : 'Nothing blocked on this page. Open the blocker';
     if (btn.title !== label) { btn.title = label; btn.setAttribute('aria-label', label); }
   }

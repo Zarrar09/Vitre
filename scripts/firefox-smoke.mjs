@@ -416,32 +416,34 @@ user_pref("browser.dom.window.dump.enabled", true);
       dock.peek();
       await sleep(300);
       const panel = doc.createXULElement('panel');
-      panel.append(doc.createElement('div'));
+      const inside = doc.createElement('button');
+      inside.textContent = 'In the panel';
+      panel.append(inside);
       doc.getElementById('mainPopupSet').append(panel);
       try {
         shield.focus({ focusVisible: false });
         const open = new Promise(r => panel.addEventListener('popupshown', r, { once: true }));
         panel.openPopup(shield, 'after_start');
         await Promise.race([open, sleep(5000)]);
+        inside.focus();
         sidebar.el.dispatchEvent(new win.PointerEvent('pointerleave'));
         await sleep(patience);
         const held = dock.state;
         const closed = new Promise(r => panel.addEventListener('popuphidden', r, { once: true }));
         panel.hidePopup();
         await Promise.race([closed, sleep(5000)]);
-        shield.blur();
-        shield.focus({ focusVisible: false });
+        const refocused = await until(() => doc.activeElement === shield || dock.state === 'hidden', 2000) && doc.activeElement === shield;
         await until(() => dock.state === 'hidden', 5000);
         const folds = dock.state === 'hidden';
         sidebar.setBlocked(null);
-        return { shown, held, folds, gone: shield.hidden };
+        return { shown, held, refocused, folds, gone: shield.hidden };
       } finally {
         panel.remove();
         dock.hide();
         win.gBrowser.selectedTab = before;
         win.gBrowser.removeTab(tab, { animate: false });
       }`,
-    v => [v.shown && v.held === 'peek' && v.folds && v.gone, `count shown ${v.shown}, with a panel open ${v.held}, folds after it closes ${v.folds}, no blocker no shield ${v.gone}`]);
+    v => [v.shown && v.held === 'peek' && v.refocused && v.folds && v.gone, `count shown ${v.shown}, with a panel open ${v.held}, focus back on the shield ${v.refocused}, folds after it closes ${v.folds}, no blocker no shield ${v.gone}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so

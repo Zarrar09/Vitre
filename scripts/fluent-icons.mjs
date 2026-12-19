@@ -60,6 +60,7 @@ export const ICONS = {
   reset: 'arrow_reset_20_regular',
   apps: 'apps_add_in_20_regular',
   shield: 'shield_20_regular',
+  shieldFilled: 'shield_20_filled',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,
