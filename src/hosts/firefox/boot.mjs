@@ -3,6 +3,7 @@
 import { createFirefoxHost } from './host.mjs';
 import { registerPointerActor } from './pointer.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
+import { WindowControls } from './window-controls.mjs';
 import { mount } from '../../vitre.mjs';
 
 const win = globalThis;
@@ -73,6 +74,10 @@ function boot() {
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win, doc);
+  // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
+  urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
+  const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
+  const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons });
   // The window buttons live in the sidebar while it shows, so Firefox's own step aside then.
   const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
   mirror();
@@ -85,6 +90,7 @@ function boot() {
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   win.addEventListener('unload', () => {
+    controls?.dispose();
     win.vitre?.dispose();
     host.dispose();
     win.vitre = null;

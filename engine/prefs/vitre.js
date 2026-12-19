@@ -75,3 +75,7 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
 // notice compares this build's version, with this revision, to the latest release.
 pref("vitre.revision", "0");
+
+// Address bar -----------------------------------------------------------------------
+// The bar sits in the middle of the window at home, so its suggestions have half of it.
+pref("browser.urlbar.maxRichResults", 8);
