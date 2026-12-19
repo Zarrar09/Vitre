@@ -583,7 +583,8 @@ export class Sidebar {
   rowFor(id) { return this.#rows.get(id) ?? null; }
 
   // True while the context menu is open, so the dock does not hide the sidebar under it.
-  get busy() { return !!this.menu?.isOpen || this.el.classList.contains('vt-drag-active'); }
+  // The blocker's panel hangs from the shield, which the host marks open for as long.
+  get busy() { return !!this.menu?.isOpen || !!this.shieldBtn?.open || this.el.classList.contains('vt-drag-active'); }
 
   dispose() {
     for (const u of this.#unsubs) u();
