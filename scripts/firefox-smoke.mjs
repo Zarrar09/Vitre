@@ -268,7 +268,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       const gb = win.gBrowser;
       const before = gb.selectedTab;
       const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      await sleep(300);
+      // Its icon is found by the page's title below, so the page has to be in first.
+      await until(() => vitre.model.list().some(t => t.title.includes('Gort')), 10000);
       vitre.dock.hide();
       await sleep(100);
       const rest = notch.dataset.island;
