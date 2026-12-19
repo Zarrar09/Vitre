@@ -347,7 +347,7 @@ test('navigation uses Firefox commands and reports when back or forward change',
   assert.ok(disconnected);
 });
 
-function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPEG', size = 1000 } = {}) {
+function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPEG', size = 1000, broken = false } = {}) {
   const files = new Map([['/profile/vitre-backgrounds/background-1.png', 1]]);
   const ops = [];
   const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path } };
@@ -362,9 +362,31 @@ function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPE
       copy: async (a, b) => { ops.push(['copy', a, b]); files.set(b, 1); },
       getChildren: async () => [...files.keys()],
       remove: async p => { ops.push(['remove', p]); files.delete(p); },
+      read: async () => new Uint8Array(4),
+      write: async (p, bytes) => files.set(p, bytes.length),
+    },
+    Blob, Uint8Array,
+    createImageBitmap: async () => { if (broken) throw new Error('not an image'); return { width: 400, height: 300, close() {} }; },
+    OffscreenCanvas: class {
+      constructor(w, hgt) { ops.push(['canvas', w, hgt]); }
+      getContext() { return { drawImage: (_, ...at) => ops.push(['draw', ...at]) }; }
+      async convertToBlob() { return new Blob(['small']); }
     },
   };
 }
+
+test('a profile photo is kept as a small square from its middle', async () => {
+  const win = photoWindow();
+  const files = new FirefoxFiles(win);
+  const name = await files.pickPicture();
+  assert.match(name, /^picture-\d+\.webp$/);
+  assert.deepEqual(win.ops.filter(([op]) => op === 'draw'), [['draw', 50, 0, 300, 300, 0, 0, 128, 128]]);
+  assert.equal(files.pictureUrl(name), `file:///profile/vitre-pictures/${name}`);
+  assert.equal(win.files.get(`/profile/vitre-pictures/${name}`), 5);
+  for (const bad of ['', '🦊', '../picture-1.webp', 'picture-1.png']) assert.equal(files.pictureUrl(bad), null, bad);
+  assert.equal(await new FirefoxFiles(photoWindow({ cancel: true })).pickPicture(), null);
+  await assert.rejects(new FirefoxFiles(photoWindow({ broken: true })).pickPicture(), { reason: 'That file could not be read as a photo' });
+});
 
 test('a background photo is copied into the profile and only the newest is kept', async () => {
   const win = photoWindow();

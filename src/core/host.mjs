@@ -11,6 +11,9 @@
 //                                               root's client coordinates and when it was seen
 //   files: { save(name, text), open() }          optional: native save and open dialogs;
 //                                               open() resolves to the file text or null
+//     pickPicture(), pictureUrl(name)          optional: asks for a photo for the profile button,
+//                                               keeps a small square copy and resolves to its
+//                                               name, or null; the address of one it kept
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks

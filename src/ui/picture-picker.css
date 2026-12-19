@@ -1,0 +1,51 @@
+/* A small panel that belongs to a button (popover.mjs). Like a menu, it takes the plain colour
+   of the window's background and not its picture. Over settings, where it is used too. */
+.vitre .vt-popover {
+  --vt-bg: var(--vt-bg-color, var(--vt-window));
+  position: absolute; z-index: 74; box-sizing: border-box; border-radius: var(--vt-radius-lg); outline: none;
+}
+
+/* The picture on the profile button (issue #119, picture-picker.mjs) */
+.vt-picture { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; line-height: 1; user-select: none; }
+img.vt-picture { display: block; object-fit: cover; }
+.vt-picture[data-kind="emoji"] { font-size: 17px; }
+.vt-picture[data-kind="initials"] { font-size: 12px; font-weight: 650; letter-spacing: 0.02em; }
+.vitre .vt-sb-profile[data-picture] { outline: 1.5px solid color-mix(in srgb, var(--vt-accent) 75%, transparent); outline-offset: 1.5px; }
+
+.vitre .vt-pic { display: flex; flex-direction: column; width: 296px; padding: 12px; gap: 10px; }
+.vitre .vt-pic-search {
+  height: 34px; padding: 0 12px; border: 0; border-radius: 99px; outline: none; box-sizing: border-box;
+  background: var(--vt-hover); color: var(--vt-text); font: inherit; font-size: 13px;
+}
+.vt-pic-search::placeholder { color: var(--vt-text-dim); }
+.vitre .vt-pic-search:focus-visible { box-shadow: var(--vt-focus); }
+.vt-pic-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-height: 196px; padding: 2px; overflow: hidden auto; scrollbar-width: none; }
+.vitre .vt-pic-item {
+  display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 12px;
+  background: none; color: inherit; cursor: pointer; transition: scale var(--vt-pop), background-color 120ms;
+}
+.vt-pic-item .vt-picture[data-kind="emoji"] { font-size: 22px; }
+.vt-pic-item .vt-picture[data-kind="initials"] { font-size: 15px; }
+.vitre .vt-pic-item:hover { background: var(--vt-hover); scale: 1.12; }
+.vitre .vt-pic-item:active { scale: 0.92; }
+.vitre .vt-pic-item[aria-pressed="true"] { background: var(--vt-selected); }
+/* What Enter takes while the field has the keyboard. */
+.vitre .vt-pic:has(.vt-pic-search:focus) .vt-pic-grid[data-found] > :first-child { background: var(--vt-selected); box-shadow: inset 0 0 0 2px var(--vt-accent); }
+.vt-pic-note { margin: 0 4px; font-size: 12px; line-height: 1.4; color: var(--vt-text-dim); }
+.vt-pic-actions { display: flex; gap: 8px; }
+.vitre .vt-pic-action {
+  display: flex; align-items: center; justify-content: center; gap: 7px; flex: 1; height: 32px; padding: 0 12px; border: 0; border-radius: 99px;
+  background: var(--vt-hover); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; transition: background-color 120ms;
+}
+.vitre .vt-pic-action:hover { background: var(--vt-selected); }
+.vt-pic-action > .vt-svg { width: 15px; height: 15px; }
+
+/* In settings, the same circle opens the same panel. */
+.vitre .vt-st-picture {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--vt-hover); color: inherit; cursor: pointer; transition: scale var(--vt-pop), background-color 120ms;
+}
+.vitre .vt-st-picture:hover { background: var(--vt-selected); scale: 1.08; }
+.vt-st-picture .vt-picture[data-kind="emoji"] { font-size: 20px; }
+.vt-st-picture .vt-picture[data-kind="initials"] { font-size: 13.5px; }
+.vitre[data-vt-motion="off"] :is(.vt-pic-item, .vt-st-picture) { transition: none; }

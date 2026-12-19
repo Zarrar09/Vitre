@@ -16,6 +16,7 @@ import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
+import { PicturePicker } from './ui/picture-picker.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
 import { Switcher } from './ui/switcher.mjs';
@@ -24,7 +25,7 @@ import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/bookmarks.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/bookmarks.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -103,10 +104,13 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const vitre = { host, root, content, settings, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
+  vitre.picturePicker = new PicturePicker({ settings, files: host.files ?? null, motion, root });
+  const choosePicture = anchor => vitre.picturePicker.toggle(anchor);
   const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
+      choosePicture, choosingPicture: () => vitre.picturePicker.isOpen, files: host.files ?? null,
       ...actions,
     } });
   root.append(sidebar.el);
@@ -172,7 +176,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, openUrl: url => host.tabs.open({ url }) });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, openUrl: url => host.tabs.open({ url }) });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.updates = new UpdateChecker({

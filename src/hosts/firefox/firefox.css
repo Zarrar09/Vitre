@@ -15,7 +15,7 @@
    container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
    window controls' pill, and at home the window's background, which is all there is. */
 :root[vitre][data-vt-home] #tabbrowser-tabbox { -moz-window-dragging: drag; }
-#vitre-root > :is(.vt-notch, .vt-edge, .vt-island-card, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-search, .vt-settings),
+#vitre-root > :is(.vt-notch, .vt-edge, .vt-island-card, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-popover, .vt-search, .vt-settings),
 :root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
 #vitre-root > .vt-sidebar,
 #vitre-root > .vt-notch,
@@ -26,6 +26,7 @@
 #vitre-root > .vt-notice,
 #vitre-root > .vt-undo,
 #vitre-root > .vt-marks,
+#vitre-root > .vt-popover,
 #vitre-root > .vt-search,
 #vitre-root > .vt-settings { pointer-events: auto; }
 

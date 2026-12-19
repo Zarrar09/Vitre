@@ -1,6 +1,8 @@
 // Every Vitre setting. The settings page is generated from this table,
 // so a new entry here gets a control with no extra code.
 
+import { PICTURE } from './profile-picture.mjs';
+
 export const SCHEMA_VERSION = 1;
 
 // The settings page: five short pages, each a few groups of rows. A setting on no page is
@@ -15,7 +17,7 @@ export const PAGES = [
     { keys: ['motion.mode'] },
   ] },
   { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
-    { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width'] },
+    { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width', 'profile.picture'] },
     { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
     { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder'] },
   ] },
@@ -55,6 +57,9 @@ export const SCHEMA = {
   'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass opacity' },
   'appearance.radius': { type: 'number', min: 0, max: 24, step: 1, default: 16, unit: 'px', label: 'Corners', stops: [[4, 'Sharp'], [10, 'Soft'], [16, 'Round']] },
   'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'full', label: 'Transparency', help: 'Reduced makes every surface solid. System follows Windows.' },
+
+  // Yours, not part of the look, so a shared theme leaves it out.
+  'profile.picture': { type: 'string', control: 'picture', default: '', pattern: PICTURE, maxLength: 40, label: 'Your picture', help: 'On the round button at the foot of the sidebar: an emoji, your initials or a photo.' },
 
   'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Show', help: 'Auto hide brings it in with Ctrl+L or the top edge of the window.' },
   'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Position' },
