@@ -124,7 +124,7 @@ export function installDroplet(launcher, { settings, motion, root }) {
     motion.animate(launcher.element, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
     items.forEach((el, i) => {
       const t = el.style.transform;
-      motion.animate(el, [{ opacity: 0, transform: `${t} scale(0.6)` }, { opacity: 1, transform: `${t} scale(1)` }], { spring: 'bouncy', delay: i * 12 });
+      motion.animate(el, [{ opacity: 0, transform: `${t} scale(0.6)` }, { opacity: 1, transform: `${t} scale(1)` }], { spring: 'bouncy', delay: i * 12, fill: 'backwards' });
     });
   }
 

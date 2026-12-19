@@ -150,7 +150,9 @@
   pointer-events: none !important;
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar-customization-target { justify-content: flex-end; }
-:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(toolbarbutton, toolbaritem, .titlebar-buttonbox-container) { pointer-events: auto; }
+/* Only what can be seen takes the pointer: the address bar while it is in, and the window
+   controls. Everything else here lies over the page, and would take its clicks (issue #128). */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container { pointer-events: auto; }
 
 /* The window controls: a small glass pill that fades in under the pointer at the top corner. */
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container {
@@ -169,10 +171,26 @@
   padding-inline-start: 10px;
   -moz-window-dragging: drag;
 }
-:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within) { opacity: 1; }
+:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within),
+:root[vitre][data-vt-addressbar="auto"][data-vt-controls="shown"] #nav-bar .titlebar-buttonbox-container { opacity: 1; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
   padding-block: 8px !important;
   padding-inline: 14px !important;
+}
+/* Out of the way until the pointer reaches their corner of the top edge (window-controls.mjs),
+   and while the sidebar, which has its own, is open (issue #84). Windows goes on treating the
+   last place a window button was painted as that button, hidden or not, so they are painted
+   a pixel wide instead of hidden. */
+:root[vitre][data-vt-addressbar="auto"]:not([data-vt-home], [data-vt-controls="shown"]) #nav-bar .titlebar-buttonbox-container,
+:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) #nav-bar .titlebar-buttonbox-container {
+  opacity: 0;
+  padding: 0;
+  -moz-window-dragging: default;
+}
+:root[vitre][data-vt-addressbar="auto"]:not([data-vt-home], [data-vt-controls="shown"]) #nav-bar .titlebar-button,
+:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) #nav-bar .titlebar-button {
+  width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important;
+  padding: 0 !important; margin: 0 !important; overflow: hidden;
 }
 
 /* The address bar itself floats in at the top centre. */
@@ -186,6 +204,7 @@
   margin: 0 auto !important;
 }
 :root[vitre][data-vt-addressbar="auto"] #urlbar {
+  pointer-events: auto;
   transition: opacity 140ms ease-out, translate 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 :root[vitre][data-vt-addressbar="auto"]:not([data-vt-urlbar="shown"]) #urlbar {
@@ -199,7 +218,7 @@
 @media (prefers-reduced-motion: reduce) {
   :root[vitre][data-vt-addressbar="auto"] #urlbar { transition: none; }
 }
-#vitre-root > .vt-topstrip:not([hidden]) { pointer-events: auto; }
+#vitre-root > :is(.vt-topstrip, .vt-cornerstrip):not([hidden]) { pointer-events: auto; }
 
 /* Placement (issue #57). The hidden address bar can come in at the centre of the window. */
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar-container { top: 26vh; }
@@ -240,6 +259,10 @@
   border-radius: var(--vt-radius-lg) !important;
 }
 :root[vitre][data-vt-addressbar-at="home"] #urlbar-input { font-size: 16px; }
+/* The suggestions end inside the window (issue #128); past that they scroll. */
+:root[vitre][data-vt-addressbar-at="home"] #urlbar { --vt-suggest-max: calc(54vh - 52px); }
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar { --vt-suggest-max: calc(74vh - 64px); }
+:root[vitre] #urlbar .urlbarView-body-outer { max-height: var(--vt-suggest-max, calc(100vh - 96px)); overflow: hidden auto; scrollbar-width: thin; }
 
 /* The search engine switcher (issue #108): a small pill inside the bar, clear until hovered,
    instead of Firefox's box that filled the bar's height and crowded its rounded edge. */
@@ -256,12 +279,6 @@
 }
 :root[vitre] #urlbar .searchmode-switcher[open] { --button-background-color: var(--vt-selected, rgb(128 128 128 / 0.24)); }
 :root[vitre] #urlbar[focused] .searchmode-switcher:not(:hover, [open]) { --button-background-color: transparent; }
-
-/* Round 6 sidebar (issue #84): the window buttons are in the sidebar while it shows, so
-   Firefox's own make way and come back when the sidebar folds to its notch. */
-:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) #nav-bar .titlebar-buttonbox-container {
-  visibility: hidden;
-}
 
 /* Private windows (issue #104): Vitre's home with one quiet line under the bar, in place of
    Firefox's purple page and the mask in the corner. */

@@ -4,6 +4,7 @@ import { createFirefoxHost } from './host.mjs';
 import { registerPointerActor } from './pointer.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
+import { WindowControls } from './window-controls.mjs';
 import { mount } from '../../vitre.mjs';
 
 const win = globalThis;
@@ -44,12 +45,13 @@ function boot() {
   // Firefox already focuses it on those keys; the site info and permission panels count as
   // still using the bar while they are open.
   const urlbar = doc.getElementById('urlbar');
+  const panelOpenFrom = el => [...doc.querySelectorAll('panel, menupopup')].some(p => p.state === 'open' && p.anchorNode && el.contains(p.anchorNode));
   const addressBar = {
     target: doc.documentElement,
     bar: urlbar,
     input: doc.getElementById('urlbar-input'),
     popupOpen: () => urlbar.hasAttribute('open'),
-    busy: () => [...doc.querySelectorAll('panel, menupopup')].some(p => p.state === 'open' && p.anchorNode && urlbar.contains(p.anchorNode)),
+    busy: () => panelOpenFrom(urlbar),
     leave: () => win.gBrowser.selectedBrowser.focus(),
   };
 
@@ -68,6 +70,8 @@ function boot() {
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),
       // uBlock Origin's panel, from the sidebar's shield (blocker.mjs).
       openBlocker: anchor => blocker?.open(anchor),
+      // The sidebar stays while a panel of Firefox's hangs from it: the blocker's, the star's.
+      panelOpenFrom,
       newTab: ({ background = false } = {}) => {
         if (background) return host.tabs.open({ background: true });
         if (win.BrowserCommands?.openTab) win.BrowserCommands.openTab();
@@ -78,6 +82,10 @@ function boot() {
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win, doc);
   if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar, ChromeUtils: win.ChromeUtils });
+  // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
+  urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
+  const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
+  const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons });
   // The window buttons live in the sidebar while it shows, so Firefox's own step aside then.
   const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
   mirror();
@@ -91,6 +99,7 @@ function boot() {
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   win.addEventListener('unload', () => {
     blocker?.dispose();
+    controls?.dispose();
     win.vitre?.dispose();
     host.dispose();
     win.vitre = null;

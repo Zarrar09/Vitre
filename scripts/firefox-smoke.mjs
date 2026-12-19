@@ -455,6 +455,81 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.on && v.panels === 'hidden' && v.bar && v.middle && v.away,
       `home ${v.on}, page ${v.panels}, bar in ${v.bar}, in the middle ${v.middle}, page back on a site ${v.away}`]);
 
+    // On a page nothing unseen may lie over it (issue #128): every point along its top, where
+    // the hidden toolbar is, must belong to the page. The window buttons come in when asked.
+    await check('Hidden toolbar leaves the page its clicks', `
+      const gb = win.gBrowser;
+      const before = gb.selectedTab;
+      const autoHide = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', true);
+      const tab = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = tab;
+      const root = doc.documentElement;
+      await until(() => !root.hasAttribute('data-vt-home') && tab.linkedBrowser.currentURI.spec === 'about:robots', 8000);
+      tab.linkedBrowser.focus();
+      vitre.dock.hide();
+      vitre.addressBar.hide();
+      await sleep(400);
+      const taken = new Set();
+      let points = 0;
+      for (let y = 14; y < 90; y += 6) for (let x = 12; x < win.innerWidth - 12; x += 12) {
+        points++;
+        const el = doc.elementFromPoint(x, y);
+        if (el?.localName !== 'browser') taken.add(el ? el.id || el.className || el.localName : 'nothing');
+      }
+      const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
+      const rest = Math.round(box?.getBoundingClientRect().width ?? 0);
+      root.dataset.vtControls = 'shown';
+      const shown = Math.round(box?.getBoundingClientRect().width ?? 0);
+      delete root.dataset.vtControls;
+      gb.selectedTab = before;
+      gb.removeTab(tab, { animate: false });
+      vitre.settings.set('sidebar.autoHide', autoHide);
+      return { points, taken: [...taken].slice(0, 5), rest, shown };`,
+    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown > 60),
+      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
+
+    // The launcher's list (issue #129) opens in one piece and stays where it opened while you
+    // type: its rows are inside the panel, in order and never over each other.
+    await check('Launcher list holds still while typing', `
+      const gb = win.gBrowser;
+      const layout = vitre.settings.get('launcher.layout');
+      const sys = Services.scriptSecurityManager.getSystemPrincipal();
+      const tabs = Array.from({ length: 14 }, () => gb.addTab('about:robots', { triggeringPrincipal: sys }));
+      const L = vitre.launcher;
+      const look = () => {
+        const panel = L.element.querySelector('.vt-ln-panel').getBoundingClientRect();
+        const stage = L.element.querySelector('.vt-ln-stage').getBoundingClientRect();
+        const rows = [...L.element.querySelectorAll('.vt-ln-item')].map(el => el.getBoundingClientRect()).filter(r => r.bottom > stage.top && r.top < stage.bottom);
+        return { x: panel.left, y: panel.top, height: panel.height, rows: rows.length,
+          inside: rows.every(r => r.left >= panel.left && r.right <= panel.right),
+          apart: rows.every((r, i) => !i || r.top >= rows[i - 1].bottom - 0.5),
+          fits: panel.bottom <= win.innerHeight };
+      };
+      try {
+        vitre.settings.set('launcher.layout', 'list');
+        await L.open();
+        await sleep(700);
+        const open = look();
+        const last = L.items.length - 1;
+        L.setIndex(last);
+        const row = L.items[last].getBoundingClientRect(), box = L.element.querySelector('.vt-ln-stage').getBoundingClientRect();
+        const reached = row.top >= box.top && row.bottom <= box.bottom;
+        L.input.value = 'no tab is called this';
+        L.input.dispatchEvent(new win.Event('input'));
+        const none = look();
+        L.input.value = '';
+        L.input.dispatchEvent(new win.Event('input'));
+        const again = look();
+        return { open, none, again, reached, still: none.x === open.x && none.y === open.y && again.y === open.y };
+      } finally {
+        await L.close({ animate: false });
+        vitre.settings.set('launcher.layout', layout);
+        for (const tab of tabs) gb.removeTab(tab, { animate: false });
+      }`,
+    v => [v.still && v.reached && v.none.rows === 0 && [v.open, v.again].every(l => l.inside && l.apart && l.fits && l.rows > 5),
+      `${v.open.rows} rows inside ${v.open.inside}, apart ${v.open.apart}, stays put ${v.still}, last row reached ${v.reached}`]);
+
     // The Round 6 sidebar (issue #84): Back follows Firefox, the address pill names the
     // site, and the window buttons sit in the sidebar while Firefox's own step aside.
     await check('Sidebar navigation, address and window buttons', `
@@ -468,14 +543,14 @@ user_pref("browser.dom.window.dump.enabled", true);
         back: !!sb.backBtn && sb.backBtn.disabled === !win.gBrowser.canGoBack,
         address: sb.addressText?.textContent ?? '',
         winbtns: sb.el.querySelectorAll('.vt-sb-winbtn').length,
-        firefoxButtons: box ? win.getComputedStyle(box).visibility : 'none',
+        firefoxButtons: Math.round(box?.getBoundingClientRect().width ?? 0),
         bottom: sb.el.querySelectorAll('.vt-sb-bottom button').length,
       };
       vitre.settings.set('sidebar.autoHide', autoHide);
       await sleep(300);
       return result;`,
-    v => [v.back && v.address.length > 0 && v.winbtns === 3 && v.firefoxButtons !== 'visible' && v.bottom >= 3,
-      `back in step ${v.back}, address "${v.address}", ${v.winbtns} window buttons, Firefox's ${v.firefoxButtons}, ${v.bottom} buttons at the foot`]);
+    v => [v.back && v.address.length > 0 && v.winbtns === 3 && v.firefoxButtons < 10 && v.bottom >= 3,
+      `back in step ${v.back}, address "${v.address}", ${v.winbtns} window buttons, Firefox's ${v.firefoxButtons} px wide, ${v.bottom} buttons at the foot`]);
 
     if (opened) {
       await check('Closed tab leaves the tab model', `

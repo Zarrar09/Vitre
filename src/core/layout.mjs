@@ -56,6 +56,8 @@ export function radialLayout({
 
 // A vertical list that opens down and to the right of the anchor, flipping when it would overflow.
 // Returns the panel box, how many rows fit, and the row positions.
+// most: rows shown at once at the most; the rest scroll.
+// at: the corner of a list that is already open, which stays there as its rows change.
 export function listLayout({
   count,
   anchor,
@@ -66,13 +68,18 @@ export function listLayout({
   viewport,
   margin = 12,
   offset = 10,
+  most = Infinity,
+  at = null,
 }) {
-  const maxRows = Math.max(1, Math.floor((viewport.height - margin * 2 - padding * 2 - header) / itemHeight));
+  const top = at ? at.y : margin;
+  const maxRows = Math.max(1, Math.min(most, Math.floor((viewport.height - margin - top - padding * 2 - header) / itemHeight)));
   const rows = Math.min(count, maxRows);
   const height = header + padding * 2 + rows * itemHeight;
+  if (at) return { x: at.x, y: at.y, width, height, rows, flipX: false, flipY: false, items: [], scrolls: count > rows };
   let x = anchor.x + offset, y = anchor.y + offset, flipX = false, flipY = false;
   if (x + width + margin > viewport.width) { x = anchor.x - offset - width; flipX = true; }
-  if (y + height + margin > viewport.height) { y = anchor.y - offset - height; flipY = true; }
+  // Above the anchor only where it fits there; otherwise it slides up just enough to fit.
+  if (y + height + margin > viewport.height && anchor.y - offset - height >= margin) { y = anchor.y - offset - height; flipY = true; }
   x = clamp(x, margin, viewport.width - width - margin);
   y = clamp(y, margin, viewport.height - height - margin);
   const items = Array.from({ length: rows }, (_, i) => ({ x, y: y + header + padding + i * itemHeight }));
