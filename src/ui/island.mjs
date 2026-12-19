@@ -9,7 +9,8 @@
 // nothing inside reflows while the shape moves: a new body fades in as the old one fades out.
 //
 // Hovering shows the tabs pinned to the notch as icons, a slot that pins the current one, what
-// is playing, and the chosen widgets at the foot. The other tabs are in the sidebar (issue #146).
+// is playing, and the chosen widgets at the foot. The other tabs are in the sidebar (issue #146),
+// which has its button here.
 // Everything follows events. While nothing happens nothing runs: the meter and the fill are
 // CSS animations that exist only while they show, the tick goes when its animation ends, and
 // a running timer redraws only when the number it shows changes.
@@ -30,7 +31,6 @@ const CARD_LEAVE_MS = 700;
 const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 const CARD_WIDTH = 260;   // a widget's card, and the space around what is in it
 const CARD_PADDING = 16;
-const REACH_PX = 14;     // the window's edge this far above and below the pill counts as the pill
 
 // What the island shows. Pure, so it is tested on its own.
 // activity: a running tool from NotchTools.activity(), or null.
@@ -77,7 +77,7 @@ export class NotchIsland {
   #shape; #cardShape;    // the springs of the pill and of the card
   #enter; #leave;
 
-  // actions: { newTab(), openBookmarks(from) }, the second optional. tools: a NotchTools, or null for no widgets.
+  // actions: { newTab(), openSidebar(), openBookmarks(from) }, the last optional. tools: a NotchTools, or null for no widgets.
   constructor({ notch, model, tabs, downloads = null, settings, actions, tools = null, motion = null }) {
     this.#notch = notch;
     this.#model = model;
@@ -159,14 +159,9 @@ export class NotchIsland {
 
   get card() { return this.#card?.name ?? null; }
 
-  // The pointer is at the window's edge beside the pill, at height y, or left it (null). The
-  // pill sits a little way in, and a pointer thrown at the edge means the pill.
-  reach(y) {
-    if (this.#settings.get('sidebar.notch') !== 'all') return;
-    const r = this.#notch.getBoundingClientRect();
-    if (y !== null && y >= r.top - REACH_PX && y <= r.bottom + REACH_PX) this.#enter();
-    else this.#leave();
-  }
+  // The pointer is at the window's edge beside the pill, or left it. The pill sits a little way
+  // in, and a pointer thrown at the edge there means the pill.
+  reach(on) { if (on) this.#enter(); else this.#leave(); }
 
   // Called by the dock for a click on the notch. True when the island used it; otherwise the
   // dock opens the sidebar. A keyboard press (detail 0) always opens the sidebar.
@@ -191,6 +186,7 @@ export class NotchIsland {
     }
     else if (act === 'pin') this.#pin(item.dataset.tab, true);
     else if (act === 'new') this.#actions.newTab();
+    else if (act === 'sidebar') this.#actions.openSidebar();
     else if (act === 'bookmarks') this.#actions.openBookmarks(item);
     else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
     else return false;
@@ -485,7 +481,7 @@ export class NotchIsland {
   // How many tabs fit in the hover column beside the other items, in this window.
   #maxTabs(widgets) {
     const tall = this.#notch.ownerDocument.defaultView?.innerHeight ?? 800;
-    const others = 3 + (widgets ? widgets + 0.5 : 0);
+    const others = 4 + (widgets ? widgets + 0.5 : 0);
     return Math.max(3, Math.min(MAX_PEEK, Math.floor((tall - 96) / CELL - others)));
   }
 
@@ -565,6 +561,7 @@ export class NotchIsland {
     }
     if (items.length) rule('pins');
     add('new', '', h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
+    add('sidebar', '', h('span', { class: 'vt-island-new', 'data-act': 'sidebar', title: 'All tabs, in the sidebar' }, icon('sidebar')));
     if (this.#actions.openBookmarks) add('bookmarks', '', h('span', { class: 'vt-island-new', 'data-act': 'bookmarks', title: 'Bookmarks' }, icon('bookmark')));
     if (s.playing.length) rule('playing');
     for (const t of s.playing) {

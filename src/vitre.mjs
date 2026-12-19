@@ -122,7 +122,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
-    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})),
+    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), openSidebar: () => vitre.dock.peek(),
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null } });
 
   // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.

@@ -432,9 +432,6 @@
 .vitre[data-vt-motion="off"] { --vt-pop: 1ms linear; }
 .vitre[data-vt-motion="off"] :is(.vt-island-meter > span, .vt-island-spin, .vt-island-bell, .vt-island-sound) { animation: none; }
 
-.vt-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; z-index: 19; }
-.vitre:not([data-vt-sidebar="hidden"]) > .vt-edge { display: none; }
-
 .vitre[data-vt-sidebar="peek"] > .vt-sidebar { --vt-glass-shadow: 0 18px 50px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.12); }
 
 /* Drag to reorder */
@@ -479,7 +476,6 @@
 /* Sidebar on the right (sidebar.side, issue #57) */
 .vitre[data-vt-side="right"] > .vt-sidebar { left: auto; right: var(--vt-gap); }
 .vitre[data-vt-side="right"] > .vt-notch { left: auto; right: var(--vt-notch-gap); }
-.vitre[data-vt-side="right"] > .vt-edge { left: auto; right: 0; }
 
 /* Round 6 glass (issues #86 and #100). The page slides aside while the sidebar is open, so
    the panel sits over Vitre's background (glass.css) and never over page text. The notch
