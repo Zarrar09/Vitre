@@ -30,17 +30,19 @@
 /* Firefox's own parts take the accent too when one is picked (issue #110): the address bar's
    focus ring and caret, its highlighted result, and the focus rings and primary buttons of
    its panels and menus. */
-:root[vitre][data-vt-accent] {
-  --focus-outline-color: var(--vt-user-accent);
-  --color-accent-primary: var(--vt-user-accent);
-  --color-accent-primary-hover: color-mix(in oklab, var(--vt-user-accent) 88%, black);
-  --color-accent-primary-active: color-mix(in oklab, var(--vt-user-accent) 76%, black);
-  --button-text-color-primary: var(--vt-user-accent-contrast);
-  --toolbarbutton-icon-fill-attention: var(--vt-user-accent);
-  --urlbarView-highlight-background: var(--vt-user-accent);
-  --urlbarView-highlight-color: var(--vt-user-accent-contrast);
+@media not (forced-colors) {
+  :root[vitre][data-vt-accent] {
+    --focus-outline-color: var(--vt-user-accent);
+    --color-accent-primary: var(--vt-user-accent);
+    --color-accent-primary-hover: color-mix(in oklab, var(--vt-user-accent) 88%, black);
+    --color-accent-primary-active: color-mix(in oklab, var(--vt-user-accent) 76%, black);
+    --button-text-color-primary: var(--vt-user-accent-contrast);
+    --toolbarbutton-icon-fill-attention: var(--vt-user-accent);
+    --urlbarView-highlight-background: var(--vt-user-accent);
+    --urlbarView-highlight-color: var(--vt-user-accent-contrast);
+  }
+  :root[vitre][data-vt-accent] #urlbar-input { caret-color: var(--vt-user-accent); }
 }
-:root[vitre][data-vt-accent] #urlbar-input { caret-color: var(--vt-user-accent); }
 
 /* The page as a card while the sidebar is open (src/ui/notch.mjs). The dock sets the margin
    on the sidebar's side and slides the card with a transform, so the page is resized once. */
@@ -283,4 +285,13 @@
   font: 500 12.5px/1.4 var(--vt-font, system-ui);
   color: var(--vt-text-2, rgb(128 128 128));
   pointer-events: none;
+}
+
+/* High contrast (issue #138, contrast.css): the tokens are system colours there, but these two
+   work their tint out from the glass colour, and the page card needs a line around it. The
+   address bar takes Field, the colour that goes with the text Firefox puts on it. */
+@media (forced-colors) {
+  :root[vitre] .urlbar-background { --vt-glass-tint: Field; }
+  :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container { --vt-glass-tint: Canvas; }
+  #tabbrowser-tabbox.vt-page-card { box-shadow: 0 0 0 1px CanvasText; }
 }

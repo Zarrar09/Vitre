@@ -194,13 +194,6 @@
 }
 .vitre[data-vt-transparency="reduced"], .vitre-tokens[data-vt-transparency="reduced"] { --vt-glass-floor: 1; --vt-glass-sheen: none; --vt-glass-rim: var(--vt-glass-rim-low); }
 
-/* Windows high contrast and other forced colour modes: system colours, visible edges. */
-@media (forced-colors: active) {
-  .vt-glass { background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
-  .vt-glass::before { display: none; }
-  .vitre :focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
-}
-
 /* What is hidden stays hidden, whatever display its own style asks for. A setting's reset
    button keeps its place in the row instead (settings.css). */
 .vitre [hidden]:not(.vt-st-reset) { display: none !important; }

@@ -499,6 +499,38 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { n: parts.length, shown: parts.filter(e => win.getComputedStyle(e).display !== 'none').map(e => String(e.className)) };`,
     v => [v.n > 0 && !v.shown.length, `${v.n} hidden, ${v.shown.length ? 'showing anyway: ' + v.shown.join(', ') : 'none of them showing'}`]);
 
+    // High contrast (issue #138): every token a system colour, over an accent and a background
+    // of the person's own, and all of it back afterwards. The probe is left out of Firefox's own
+    // recolouring, so it shows what Vitre's rules say.
+    await check('High contrast: the system colours, and the look back after it', `
+      const root = vitre.root, bc = win.browsingContext, s = vitre.settings;
+      const saved = ['appearance.accent', 'appearance.background', 'appearance.backgroundColor'].map(k => [k, s.get(k)]);
+      const probe = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+      probe.style.forcedColorAdjust = 'none';
+      const colour = (parent, value) => { parent.append(probe); probe.style.backgroundColor = ''; probe.style.backgroundColor = value; const c = win.getComputedStyle(probe).backgroundColor; probe.remove(); return c; };
+      const parts = [root, root.querySelector('.vt-sidebar'), vitre.dock.notch];
+      const read = () => parts.map(p => ['--vt-text', '--vt-text-dim', '--vt-bg', '--vt-accent', '--vt-accent-contrast', '--vt-glass-rim-low'].map(t => colour(p, 'var(' + t + ')')).join(' '));
+      try {
+        s.set('appearance.accent', '#ff00aa'); s.set('appearance.backgroundColor', '#123456'); s.set('appearance.background', 'colour');
+        await sleep(100);
+        const before = read();
+        bc.forcedColorsOverride = 'active';
+        const on = await until(() => win.matchMedia('(forced-colors)').matches, 3000);
+        await sleep(50);
+        const want = ['CanvasText', 'CanvasText', 'Canvas', 'SelectedItem', 'SelectedItemText', 'CanvasText'].map(c => colour(root, c)).join(' ');
+        const got = read();
+        const lens = win.getComputedStyle(root.querySelector('.vt-sidebar'), '::before').display;
+        bc.forcedColorsOverride = 'none';
+        await until(() => !win.matchMedia('(forced-colors)').matches, 3000);
+        await sleep(50);
+        return { on: !!on, want, got, lens, changed: before[0] !== got[0], back: JSON.stringify(read()) === JSON.stringify(before) };
+      } finally {
+        bc.forcedColorsOverride = 'none';
+        for (const [k, v] of saved) s.set(k, v);
+      }`,
+    v => [v.on && v.got.every(g => g === v.want) && v.lens === 'none' && v.changed && v.back,
+      `on ${v.on}, system colours on the window, sidebar and notch ${v.got.every(g => g === v.want)}${v.got.every(g => g === v.want) ? '' : ` (${JSON.stringify(v.got)} for ${v.want})`}, no sheen ${v.lens === 'none'}, the look back after it ${v.back}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).
