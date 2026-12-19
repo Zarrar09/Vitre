@@ -1,8 +1,8 @@
 // The notch as an island (issue #85, Round 6). At rest it is a small black pill a little way
 // in from the window's edge, and it grows only while something is happening: a tab playing
 // sound shows its icon and a level meter, the pill fills while the current page loads, a
-// download shows a ring and then a tick, and a running timer or stopwatch (issue #105) shows
-// its time. A finished timer stays until it is dismissed, or clears itself (issue #130).
+// download shows a ring and then a tick, a page just bookmarked shows a star (issue #117), and
+// a running timer or stopwatch (issue #105) shows its time. A finished timer stays until it is dismissed, or clears itself (issue #130).
 //
 // Drawing: the pill is only a shape that springs from size to size (spring-box.mjs). What
 // it shows is a body laid out at its final size in the middle of the pill, which clips it. So
@@ -15,7 +15,7 @@
 // CSS animations that exist only while they show, the tick goes when its animation ends, and
 // a running timer redraws only when the number it shows changes.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h, icon, letterIcon, swallowClick } from './dom.mjs';
 import { clockText, compactTime } from '../core/notch-tools.mjs';
 import { notchSections } from '../core/notch-tabs.mjs';
 import { Menu } from './menu.mjs';
@@ -36,7 +36,7 @@ const REACH_PX = 14;     // the window's edge this far above and below the pill 
 // activity: a running tool from NotchTools.activity(), or null.
 // played: ids of tabs that played sound and still have the page that did, oldest first, so
 // a paused tab keeps its place in the playing section and can be played again (issue #115).
-export function islandState({ tabs, download = null, mode = 'all', hovered = false, activity = null, widgets = [], maxTabs = MAX_PEEK, played = [] }) {
+export function islandState({ tabs, download = null, saved = false, mode = 'all', hovered = false, activity = null, widgets = [], maxTabs = MAX_PEEK, played = [] }) {
   if (mode === 'line') return { kind: 'rest' };
   const active = tabs.find(t => t.active) ?? null;
   // A muted tab is as good as paused: the island shows only what can be heard.
@@ -46,6 +46,7 @@ export function islandState({ tabs, download = null, mode = 'all', hovered = fal
   // the pointer used to take that click away (issue #130).
   if (activity?.kind === 'alarm') return { kind: 'alarm', length: activity.length ?? 0 };
   if (hovered && mode === 'all') return { kind: 'peek', ...notchSections(tabs, { active, max: maxTabs, played }), activeId: active?.id ?? null, widgets };
+  if (saved) return { kind: 'saved' };
   if (download?.active > 0) return { kind: 'download', progress: download.progress };
   if (download?.done) return { kind: 'done' };
   if (activity?.kind === 'timer') return { kind: 'timer', remaining: activity.remaining, length: activity.length };
@@ -58,6 +59,7 @@ export function islandState({ tabs, download = null, mode = 'all', hovered = fal
 export class NotchIsland {
   #notch; #model; #tabs; #settings; #actions; #tools; #motion;
   #download = null;
+  #saved = false;        // a page was just bookmarked while the sidebar was away
   #hovered = false;
   #enterTimer = 0;
   #leaveTimer = 0;
@@ -126,7 +128,10 @@ export class NotchIsland {
     notch.addEventListener('wheel', e => this.#wheel(e), { passive: false });
     // The tick and the end of the fill go when their animations end.
     notch.addEventListener('animationend', e => {
-      if (e.animationName === 'vt-island-done') { this.#download = null; this.render(); }
+      if (e.animationName === 'vt-island-done') {
+        if (this.state === 'saved') this.#saved = false; else this.#download = null;
+        this.render();
+      }
       else if (e.animationName === 'vt-island-fill-end') e.target.closest('.vt-island-body')?.remove();
     });
     // The card stays while the pointer or focus is in it, and folds a moment after both left.
@@ -145,6 +150,9 @@ export class NotchIsland {
   }
 
   get state() { return this.#notch.dataset.island ?? 'rest'; }
+
+  // A page was bookmarked: shows a star for a moment.
+  saved() { this.#saved = true; this.render(); }
 
   // True while the pointer is on the island or its card, or just left.
   get hovered() { return this.#hovered || !!this.#card; }
@@ -318,10 +326,7 @@ export class NotchIsland {
       ghost.remove();
       item.classList.remove('vt-island-lifted');
       notch.removeAttribute('data-drop-pin');
-      // The click that ends a drag is not a click on the tab.
-      const swallow = c => { c.stopPropagation(); c.preventDefault(); };
-      notch.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => notch.removeEventListener('click', swallow, { capture: true }), 0);
+      swallowClick(notch);
       if (ev.type !== 'pointerup') return;
       const pin = pinZone(ev.clientX, ev.clientY);
       if (pin === (this.#model.get(id)?.notch > 0)) return;
@@ -369,10 +374,11 @@ export class NotchIsland {
     const activity = tools?.activity(now) ?? null;
     const tabs = this.#model.list();
     const s = islandState({
-      tabs, download: this.#download, mode: this.#settings.get('sidebar.notch'),
+      tabs, download: this.#download, saved: this.#saved, mode: this.#settings.get('sidebar.notch'),
       hovered: this.#hovered && !this.#card, activity, widgets: tools?.widgets ?? [], maxTabs: this.#maxTabs(tools?.widgets.length ?? 0),
       played: this.#trackPlayed(tabs),
     });
+    if (s.kind !== 'saved') this.#saved = false;   // it is for now or not at all
     // A running tool redraws when what it shows changes, and only then.
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
     if (wait) this.#tick = setTimeout(() => this.#redraw(), wait);
@@ -477,6 +483,7 @@ export class NotchIsland {
       case 'download': return 'Downloading';
       case 'timer': return 'Timer running';
       case 'stopwatch': return 'Stopwatch running';
+      case 'saved': return 'Bookmarked';
       case 'alarm': return 'Time is up. Click to dismiss.';
       default: return 'Show tabs';
     }
@@ -503,6 +510,7 @@ export class NotchIsland {
       case 'playing': return [...playingTile(s.playing), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null].filter(Boolean);
       case 'download': return ring(s.progress, s.progress === null ? null : icon('download'), s.progress === null ? '' : `${Math.floor(s.progress * 100)}%`);
       case 'done': return [h('span', { class: 'vt-island-tick' }, icon('check'))];
+      case 'saved': return [h('span', { class: 'vt-island-tick' }, icon('starFilled'))];
       case 'alarm': return [
         h('span', { class: 'vt-island-bell' }, icon('hourglass')),
         h('span', { class: 'vt-island-time', text: '0:00' }),

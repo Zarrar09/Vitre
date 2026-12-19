@@ -60,7 +60,7 @@ export class ShelfModel {
     if (!this.openItems.some(n => n.id === id)) this.#leave(0);
     this.#path.push(id);
     await this.#tree.expand(id);
-    this.#piled(this.openItems);
+    this.#piled();
   }
 
   back() { this.#leave(this.#path.length - 1); }
@@ -77,14 +77,15 @@ export class ShelfModel {
     // A folder that went away, or moved somewhere else, closes along with what was inside it.
     const gone = this.#path.findIndex(id => !this.#tree.isExpanded(id));
     if (gone !== -1) this.#path.length = gone;
-    this.#piled([...this.items, ...this.openItems]);
+    this.#piled();
     this.#events.emit('change', {});
   }
 
   #reading = new Map();
 
-  #piled(nodes) {
-    const folders = new Set(nodes.filter(n => n.type === 'folder').map(n => n.id));
+  // Reads the pile of each folder now on show, and lets go of the others.
+  #piled() {
+    const folders = new Set([...this.items, ...this.openItems].filter(n => n.type === 'folder').map(n => n.id));
     for (const id of this.#piles.keys()) if (!folders.has(id)) this.#piles.delete(id);
     for (const id of folders) if (!this.#piles.has(id)) { this.#piles.set(id, []); this.#pile(id); }
   }

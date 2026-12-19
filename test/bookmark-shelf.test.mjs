@@ -41,6 +41,7 @@ test('one folder is open at a time, with the way back from the folders inside it
   const { shelf, id } = await setup();
   await shelf.enter(id('Reading'));
   assert.deepEqual(shelf.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
+  assert.equal(shelf.pile(id('Reading')).length, 4, 'its pile on the shelf stays');
   await shelf.enter(id('Deep'));
   assert.equal(shelf.depth, 2);
   assert.deepEqual(shelf.openItems.map(n => n.title), ['X']);

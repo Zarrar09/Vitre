@@ -152,7 +152,7 @@ export class FirefoxTabs {
   load(id, url) {
     const tab = this.#tab(id);
     if (!tab) return null;
-    const triggeringPrincipal = tab.ownerGlobal.Services.scriptSecurityManager.getSystemPrincipal();
+    const triggeringPrincipal = tab.ownerDocument.defaultView.Services.scriptSecurityManager.getSystemPrincipal();
     tab.linkedBrowser.fixupAndLoadURIString(url, { triggeringPrincipal });
     return id;
   }

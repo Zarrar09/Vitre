@@ -5,7 +5,7 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, icon, flip, letterIcon } from './dom.mjs';
+import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel, isHomePage } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
@@ -462,10 +462,7 @@ export class Sidebar {
       drag = null;
       if (drop && target) this.#drop(row.dataset.id, target);
       settle();
-      // Swallow the click that follows a drag.
-      const swallow = stop => stop.stopPropagation();
-      this.el.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => this.el.removeEventListener('click', swallow, { capture: true }), 0);
+      swallowClick(this.el, { held: !ev });
     };
     const up = ev => finish(ev, { drop: true });
     const cancel = ev => finish(ev, { drop: false });

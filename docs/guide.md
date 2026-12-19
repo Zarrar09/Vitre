@@ -26,7 +26,7 @@ Every button works from the keyboard and has a name for screen readers.
 
 The shelf above the foot of the sidebar holds your bookmarks toolbar folder as a row of site icons, six at a time; the wheel moves along it. The bookmark button at the foot hides the shelf and brings it back. These are Firefox's own bookmarks, so the Library window, import and sync all see the same ones, and changes made there show up at once.
 
-- **The star**, or **Ctrl+D**, saves the page you are on. Its icon flies to its place on the shelf.
+- **The star**, or **Ctrl+D**, saves the page you are on at once, and its icon flies to its place on the shelf. With the sidebar away, the notch shows a star for a moment instead. Press it again to change the name or folder, or to remove it.
 - **Click** a bookmark to open it in a new tab, or in place of the home page if that is what you are on. **Ctrl+click** or **middle click** opens it in the background.
 - A **folder** shows the first few icons inside it. Click it and it fans out above the shelf, inside the sidebar, so the page stays in view. Click its name to change it. Escape or a click anywhere else closes it.
 - **Drag** a bookmark along the shelf to move it, onto a folder to put it inside, or onto another bookmark to make a folder of the two. Drag it into the tab list to open it at that place, or out of the sidebar to remove it, which you can undo for a few seconds. Escape cancels the drag.

@@ -111,6 +111,12 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     tools: vitre.notchTools, motion,
     actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})) } });
 
+  // A page bookmarked while the sidebar is away: the notch says so. With the sidebar out, the
+  // page's icon flies to the shelf instead (bookmark-shelf.mjs).
+  if (host.bookmarks) unsubs.push(host.bookmarks.on('change', ({ added = [] } = {}) => {
+    if (vitre.dock.state === 'hidden' && added.some(b => b.url === model.active()?.url)) vitre.island.saved();
+  }));
+
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;
   const removeDroplet = installDroplet(launcher, { settings, motion, root });

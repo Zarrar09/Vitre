@@ -7,13 +7,14 @@
 // onto another bookmark to make a folder of the two, into the tab list to open it there, and
 // out of the sidebar to take it away, with a way to undo that.
 
-import { h, icon, flip, letterIcon } from './dom.mjs';
+import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { ShelfModel, dropSpot } from '../core/bookmark-shelf.mjs';
 
 const DRAG_START = 5;        // pixels before a press becomes a drag
 const REMOVE_AT = 28;        // pixels outside the sidebar where letting go removes
+const NEAR = 12;             // pixels around the shelf that still count as on it
 const COLUMNS = 4;           // of the open folder's grid (sidebar.css)
 const EAGER = { row: 6, grid: 16 };   // icons drawn at once; the rest when they come near
 const FLIGHT_MS = 560;
@@ -165,7 +166,10 @@ export class BookmarkShelf {
     place.order = order;
     if (slide) {
       slide();
-      for (const mark of fresh) this.#motion.animate(mark.el, [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], { spring: 'pop' });
+      for (const mark of fresh) {
+        if (mark.node.id === this.#landing?.id) continue;   // it arrives in a way of its own
+        this.#motion.animate(mark.el, [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], { spring: 'pop' });
+      }
     }
     if (changed) this.#syncStops(place);
     // A focused mark that went away hands focus to the one now in its place.
@@ -472,7 +476,7 @@ export class BookmarkShelf {
   // The stack or the row at x, y, the stack first since it lies over the rest.
   #placeAt(x, y) {
     if (this.#shown && this.#inside(this.stackEl, x, y)) return this.#grid;
-    return this.#inside(this.el, x, y) ? this.#row : null;
+    return this.#inside(this.el, x, y, NEAR) ? this.#row : null;
   }
 
   // Lights up a folder, or stands a line in a gap whose two neighbours lean apart.
@@ -567,11 +571,7 @@ export class BookmarkShelf {
       } else held.remove();
       if (drop && spot) this.#put(node, spot, from);
       else this.#glide(el, from);
-      // Swallow the click that follows a drag.
-      const side = this.#sidebar;
-      const swallow = stop => { stop.stopPropagation(); stop.preventDefault(); };
-      side.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => side.removeEventListener('click', swallow, { capture: true }), 0);
+      swallowClick(this.#sidebar, { held: !ev });
     };
     const up = ev => finish(ev, true);
     const cancel = ev => finish(ev, false);
@@ -623,7 +623,7 @@ export class BookmarkShelf {
     const mark = id && (this.#row.marks.get(id) ?? this.#grid.marks.get(id) ?? (arc && this.#row.marks.get(parentId)));
     if (!mark) return;
     this.#landing = null;
-    mark.el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    mark.el.scrollIntoView?.({ block: 'nearest', inline: arc ? 'center' : 'nearest' });
     if (arc) this.#fly(mark, rect); else this.#glide(mark.el, rect);
   }
 
@@ -641,10 +641,15 @@ export class BookmarkShelf {
     const side = this.#sidebar.getBoundingClientRect(), to = tile.getBoundingClientRect();
     const dx = from.left + from.width / 2 - to.left - to.width / 2, dy = from.top + from.height / 2 - to.top - to.height / 2;
     const flier = tile.cloneNode(true);
+    const own = mark.node.type !== 'folder';
+    if (own) {
+      const img = h('img', { alt: '' });   // its place in the row may not have been drawn yet
+      flier.replaceChildren(img);
+      showSiteIcon(img, mark.icons[0]);
+    }
     const path = h('span', { class: 'vt-mark-flight', 'aria-hidden': 'true',
       style: { left: `${to.left - side.left}px`, top: `${to.top - side.top}px`, width: `${to.width}px`, height: `${to.height}px` } }, flier);
     this.#sidebar.append(path);
-    const own = mark.node.type !== 'folder';
     if (own) mark.el.style.visibility = 'hidden';
     const duration = FLIGHT_MS / this.#motion.speed;
     path.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration, easing: 'cubic-bezier(0.3, 0, 0.5, 1)' });
