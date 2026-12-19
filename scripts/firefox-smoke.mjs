@@ -325,6 +325,31 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons === 1 && v.tabs > 1 && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
       `at rest ${v.rest}, on hover ${v.peek} with the ${v.icons} pinned of ${v.tabs} tabs, its icon under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
+    // The sidebar opens the moment the pointer is pushed at the window's edge, at any height but
+    // the notch's own, and stays while it is there (issue #153).
+    await check('The sidebar opens at the window edge, and the notch beside itself', `
+      const dock = vitre.dock, page = win.gBrowser.selectedBrowser;
+      const move = (x, y) => page.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+      const pill = dock.notch.getBoundingClientRect();
+      const push = async y => {
+        move(400, y); dock.hide();
+        await until(() => dock.state === 'hidden' && vitre.island.state !== 'peek' && dock.notch.getBoundingClientRect().height <= pill.height + 2, 4000);
+        move(400, y); move(0, y);
+        const side = dock.state;
+        await sleep(120);
+        return side === 'peek' ? 'sidebar' : vitre.island.state === 'peek' ? 'notch' : 'nothing';
+      };
+      dock.hide();
+      const opened = [];
+      for (const y of [20, pill.top - 24, pill.top + pill.height / 2, pill.bottom + 24, win.innerHeight - 20]) opened.push(await push(y));
+      await sleep(vitre.settings.get('sidebar.hideDelay') + 300);
+      const stays = dock.state;
+      move(700, 300);
+      await until(() => dock.state === 'hidden', 4000);
+      return { opened, stays, folds: dock.state };`,
+    v => [v.opened.join() === 'sidebar,sidebar,notch,sidebar,sidebar' && v.stays === 'peek' && v.folds === 'hidden',
+      `from top to bottom ${v.opened.join(', ')}; at the edge it stays ${v.stays}, then ${v.folds}`]);
+
     // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
     // and Alt+1 opens the first. Ctrl+Tab offers them right after the last used tab, so the
     // second press lands on the pinned one and not on the tab used more recently than it.

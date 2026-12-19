@@ -47,7 +47,7 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
 - **Loading:** the line fills as the current page loads.
 - **Downloads:** a ring shows how far along your downloads are, then a tick when they finish.
-- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. Every other tab is in the sidebar.
+- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, + for a new tab, or the button under it for the sidebar, where every other tab is.
 - **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
 - **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
   - **Timer:** pick 1, 5, 10 or 25 minutes, or type your own. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
@@ -60,8 +60,8 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 
 Bring the sidebar back by:
 
-- clicking the notch anywhere else, or pressing Enter on it,
-- pushing the pointer against the left edge of the window, or
+- pushing the pointer against the left edge of the window, anywhere but beside the notch. It opens the moment the pointer touches the edge or goes past it, and when it rests close to it,
+- clicking the sidebar button in the notch, or pressing Enter on the notch, or
 - pressing its shortcut.
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
