@@ -888,12 +888,12 @@ user_pref("browser.dom.window.dump.enabled", true);
       const had = new Set(gb.tabs);
       const result = { pages: [] };
       try {
-        for (const label of ['History', 'Downloads']) {
+        for (const [label, page] of [['History', 'about:firefoxview'], ['Downloads', 'about:downloads']]) {
           sidebar.menuBtn.click();
           const items = [...doc.querySelectorAll('#vitre-root .vt-menu-item')];
           result.labels = items.map(el => el.firstElementChild.textContent);
           items.find(el => el.firstElementChild.textContent === label)?.click();
-          await until(() => !had.has(gb.selectedTab) && win.vitre.model.active().url.startsWith('about:'), 5000);
+          await until(() => win.vitre.model.active().url.startsWith(page), 5000);
           result.pages.push(win.vitre.model.active().url);
           gb.selectedTab = before;
         }
