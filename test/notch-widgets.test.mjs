@@ -32,7 +32,11 @@ test('a running tool is what the resting island shows, and it says when to redra
   tools.timer = timerStart(5 * 60000, now.t);
   now.t += 60000;
   assert.deepEqual(tools.activity(), { kind: 'timer', remaining: 4 * 60000, length: 5 * 60000 });
-  assert.equal(tools.next(tools.activity(), null), 60000, 'whole minutes: the next redraw is a minute away');
+  assert.equal(tools.next(tools.activity(), null), 1000, 'the island shows m:ss, so it redraws as the second changes');
+  now.t += 400;
+  assert.equal(tools.next(tools.activity(), null), 600, 'and only then');
+  tools.timer = timerStart(90 * 60000, now.t);
+  assert.equal(tools.next(tools.activity(), null), 60000, 'past an hour it shows h:mm, so once a minute');
   tools.timer = { end: 0, left: 0, length: 0 };
   tools.watch = stopwatchStart(STOPWATCH_OFF, now.t);
   now.t += 2500;
@@ -72,4 +76,23 @@ test('the media widget remembers the tab that played last until it closes', () =
   tabs.close(id);
   assert.equal(tools.mediaTab(), null);
   tools.dispose();
+});
+
+test('a tab\'s volume from the notch starts full, stays between 0 and 1, and is left out where the host cannot', () => {
+  const { tabs, tools } = setup();
+  const id = tabs.open({ url: 'https://music.example/' }).id;
+  assert.equal(tools.volumeOf(id), 1);
+  assert.equal(tools.setVolume(id, 0.456), 0.46);
+  assert.equal(tabs.volumes[id], 0.46);
+  assert.equal(tools.setVolume(id, 1.3), 1);
+  assert.equal(tools.setVolume(id, -0.2), 0);
+  assert.equal(tools.volumeOf(id), 0);
+  tools.dispose();
+
+  const bare = setup();
+  Object.defineProperty(bare.tabs, 'canSetVolume', { value: false });
+  const other = bare.tabs.open({ url: 'https://music.example/' }).id;
+  assert.equal(bare.tools.setVolume(other, 0.5), null);
+  assert.equal(bare.tools.volumeOf(other), 1);
+  bare.tools.dispose();
 });

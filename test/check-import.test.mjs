@@ -12,6 +12,8 @@ import { fakeAddons } from './helpers/addons.mjs';
 
 const addons = fakeAddons();
 
+const MEDIA_CONTROLLER = '//\n'.repeat(69) + '  undefined seekForward(double seekOffset);\n  undefined skipAd();\n  undefined seekTo(double seekTime, optional boolean fastSeek = false);\n};\n\n[ChromeOnly,Exposed=Window,HeaderFile="mozilla/dom/MediaControlService.h"]\nnamespace MediaControlService {\n};\n';
+
 function fakeEngine() {
   const dir = mkdtempSync(join(tmpdir(), 'vitre-check-'));
   const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
@@ -21,6 +23,8 @@ function fakeEngine() {
   w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
   // The lines engine/patches/0001-firefox-user-agent.patch changes, at the same place.
   w('browser/moz.configure', '# 1\n# 2\n# 3\n# 4\n# 5\n# 6\n# 7\n# 8\n# 9\n# 10\n# 11' + MOZ_CONFIGURE);
+  // The lines engine/patches/0002-media-controller-volume.patch changes, at line 70 as in Firefox.
+  w('dom/chrome-webidl/MediaController.webidl', MEDIA_CONTROLLER);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/branding.nsi', Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "x"`).join('\n') + '\n');
   w('toolkit/mozapps/installer/windows/nsis/setup.ico', 'generic icon');

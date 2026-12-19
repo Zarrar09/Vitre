@@ -11,6 +11,7 @@ import { NotchIsland } from './ui/island.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
 import { GlassLens } from './ui/lens.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
+import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { installDroplet } from './ui/droplet.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
@@ -121,6 +122,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
+  // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
+  // open them in the order they were pinned.
+  hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const t = model.active(); if (t) host.tabs.setNotch(t.id, !(t.notch > 0)); } });
+  for (let n = 1; n <= NOTCH_KEYS; n++) {
+    hotkeys.register(`notchTab${n}`, null, {
+      combo: `Alt+${n}`,
+      when: () => settings.get('notch.jumpKeys') && notchTabs(model.list()).length >= n,
+      onDown: () => host.tabs.activate(notchTabs(model.list())[n - 1].id),
+    });
+  }
   // Ctrl+Tab in recently used order. Off in Firefox order, so the key falls through to Firefox.
   const switcher = new Switcher({ model, settings, motion, root });
   vitre.switcher = switcher;

@@ -290,6 +290,49 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.reachable && v.rest === 'rest' && v.peek === 'peek' && v.icons >= Math.min(v.tabs, 3) && v.icons <= Math.min(v.tabs, 12) && v.switched && v.sidebar === 'hidden' && v.held === 'peek' && v.after !== 'peek',
       `at rest ${v.rest}, on hover ${v.peek} with ${v.icons} of ${v.tabs} tabs, icons under the pointer ${v.reachable}, switched ${v.switched}, sidebar ${v.sidebar}, just after leaving ${v.held}, then ${v.after}`]);
 
+    // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
+    // and Alt+1 opens the first. Ctrl+Tab offers them right after the last used tab, so the
+    // second press lands on the pinned one and not on the tab used more recently than it.
+    await check('Notch tabs: pinned at the top, Alt+1, Ctrl+Tab and kept in the session', `
+      const gb = win.gBrowser;
+      const before = gb.selectedTab;
+      const system = { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() };
+      const [other, third, fourth] = ['about:robots', 'about:mozilla', 'about:license'].map(url => gb.addTab(url, system));
+      const notch = vitre.dock.notch;
+      try {
+        await sleep(300);
+        const id = vitre.model.list().find(t => t.url === 'about:robots').id;
+        vitre.host.tabs.setNotch(id, true);
+        await sleep(100);
+        const kept = !!win.SessionStore.getCustomTabValue(other, 'vitre.notch');
+        vitre.dock.hide();
+        notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+        await sleep(150);
+        const first = notch.querySelector('.vt-island-tab');
+        const top = first?.dataset.tab === id && first.classList.contains('vt-island-pin');
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        gb.selectedTab = third;
+        await sleep(100);
+        doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: '1', code: 'Digit1', altKey: true, bubbles: true, cancelable: true }));
+        await sleep(150);
+        const alt = gb.selectedTab === other;
+        for (const tab of [fourth, third, before]) { gb.selectedTab = tab; await sleep(60); }
+        vitre.switcher.press();
+        vitre.switcher.press();
+        const ctrlTab = vitre.switcher.highlighted === id;
+        vitre.switcher.cancel();
+        vitre.host.tabs.setNotch(id, false);
+        await sleep(100);
+        const off = !win.SessionStore.getCustomTabValue(other, 'vitre.notch') && !(vitre.model.get(id)?.notch > 0);
+        return { kept, top, alt, ctrlTab, off };
+      } finally {
+        vitre.switcher.cancel();
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        gb.selectedTab = before;
+        for (const tab of [other, third, fourth]) gb.removeTab(tab, { animate: false });
+      }`,
+    v => [v.kept && v.top && v.alt && v.ctrlTab && v.off, `kept in the session ${v.kept}, at the top ${v.top}, Alt+1 ${v.alt}, second in Ctrl+Tab ${v.ctrlTab}, taken off ${v.off}`]);
+
     // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
     // started from its card shows on the resting island and goes when it is reset.
     await check('Notch widgets: a timer card from the island, and the timer at rest', `
@@ -319,7 +362,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
       await sleep(100);
       return { widgets, open, reachable, big, rest, time, after: notch.dataset.island };`,
-    v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^5m$/.test(v.time) && v.after === 'rest',
+    v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
       `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
