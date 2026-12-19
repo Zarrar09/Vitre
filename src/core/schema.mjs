@@ -78,10 +78,9 @@ export const SCHEMA = {
   'notch.note': { type: 'boolean', default: false, label: 'Note', help: 'A short note that stays between sessions.' },
   'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your tabs on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
-  'sidebar.bookmarks': { type: 'boolean', default: false, label: 'Show bookmarks', help: 'The bookmark button in the sidebar does this too.' },
+  'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Bookmarks shelf', help: 'A row of site icons at the foot of the sidebar. The bookmark button there does this too.' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder' },
   // Set by the section's own heading, so it is not on the settings page.
-  'sidebar.bookmarksFolded': { type: 'boolean', default: false, hidden: true, label: 'Fold the bookmarks section' },
 
   'search.layout': { type: 'enum', values: ['grid', 'list'], default: 'grid', label: 'Layout', help: 'Grid shows large tiles, like an app launcher.' },
 

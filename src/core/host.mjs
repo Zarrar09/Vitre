@@ -68,11 +68,16 @@
 //   roots: { toolbar, menu, other }         folder ids of the built in roots
 //   children(folderId): Promise<BookmarkNode[]>   one level, in order; [] when empty or gone
 //   get(id): Promise<BookmarkNode | null>
+//   preview(folderId, limit): Promise<BookmarkNode[]>   the first few bookmarks in a folder
 //   insert({ parentId, url, title, index }): Promise<id>   index omitted means the end
+//   createFolder({ parentId, title, index }): Promise<id>
+//   move(id, { parentId, index }): Promise   index counts the folder's other items only
+//   remove(id): Promise<() => Promise>      a folder goes with what is in it; call the result to undo
 //   open(id, { background, index, pinned }): Promise<tab id | null>   opens a bookmark in a new tab
 //   search(query, limit): Promise<BookmarkNode[]>   bookmarks whose title or URL match, best first
-//   on('change', fn): unsubscribe           fn({ folders, removed }): ids of folders whose
-//                                           children changed, and ids of removed items
+//   on('change', fn): unsubscribe           fn({ folders, removed, added }): ids of folders whose
+//                                           children changed, ids of removed items, and the new
+//                                           bookmarks as { id, parentId, url }
 //
 // BookmarkNode
 //   { id, parentId, index, type: 'bookmark' | 'folder' | 'separator', title, url, icon, childCount }
@@ -289,21 +294,44 @@ export class MockBookmarks {
     this.#items.set(id, { id, parentId, type, title, url, icon, kids: type === 'folder' ? [] : null });
     const at = index == null || index < 0 ? parent.kids.length : Math.min(index, parent.kids.length);
     parent.kids.splice(at, 0, id);
-    this.#events.emit('change', { folders: [parentId], removed: [] });
+    this.#events.emit('change', { folders: [parentId], removed: [], added: type === 'bookmark' ? [{ id, parentId, url }] : [] });
     return id;
+  }
+
+  async preview(folderId, limit = 3) {
+    return (await this.children(folderId)).filter(n => n.type === 'bookmark').slice(0, limit);
   }
 
   async insert(info) { return this.add({ ...info, type: 'bookmark' }); }
 
-  remove(id) {
+  async createFolder({ parentId, title = '', index }) { return this.add({ parentId, title, index, type: 'folder' }); }
+
+  async move(id, { parentId, index }) {
+    const item = this.#items.get(id), to = this.#items.get(parentId);
+    if (!item?.parentId || !to?.kids) return;
+    for (let p = to; p; p = this.#items.get(p.parentId)) if (p === item) return;   // not into itself
+    const from = this.#items.get(item.parentId);
+    from.kids.splice(from.kids.indexOf(id), 1);
+    to.kids.splice(index ?? to.kids.length, 0, id);
+    item.parentId = parentId;
+    this.#events.emit('change', { folders: [...new Set([from.id, to.id])], removed: [] });
+  }
+
+  async remove(id) {
     const item = this.#items.get(id);
-    if (!item || !item.parentId) return;
+    if (!item || !item.parentId) return async () => {};
     const removed = [];
-    const drop = it => { removed.push(it.id); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
+    const drop = it => { removed.push(it); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
     drop(item);
     const parent = this.#items.get(item.parentId);
-    parent.kids.splice(parent.kids.indexOf(id), 1);
-    this.#events.emit('change', { folders: [item.parentId], removed });
+    const at = parent.kids.indexOf(id);
+    parent.kids.splice(at, 1);
+    this.#events.emit('change', { folders: [item.parentId], removed: removed.map(it => it.id) });
+    return async () => {
+      for (const it of removed) this.#items.set(it.id, it);
+      parent.kids.splice(Math.min(at, parent.kids.length), 0, id);
+      this.#events.emit('change', { folders: [item.parentId], removed: [] });
+    };
   }
 
   rename(id, title) {
