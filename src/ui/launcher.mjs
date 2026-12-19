@@ -3,6 +3,7 @@
 // created on first use and reused.
 
 import { h, icon, letterIcon } from './dom.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 import { radialLayout, listLayout, stackLayout, nearestByAngle } from '../core/layout.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
 
@@ -244,7 +245,7 @@ export class Launcher {
       }
       const img = el.querySelector('.vt-ln-icon');
       const src = tab.icon || letterIcon(tab);
-      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      showSiteIcon(img, src);
       setMarked(el.querySelector('.vt-ln-label'), tab.title || tab.url, this.#marks.get(tab.id));
       el.querySelector('.vt-ln-host').textContent = hostOf(tab.url);
       el.dataset.index = String(i);
@@ -365,7 +366,9 @@ export class Launcher {
       el.style.width = '';
       if (shown && !el.querySelector('.vt-ln-shot')) {
         const src = el.querySelector('.vt-ln-icon').getAttribute('src');
-        el.prepend(h('span', { class: 'vt-ln-shot', 'aria-hidden': 'true' }, h('img', { class: 'vt-ln-shot-icon', alt: '', draggable: 'false', src })));
+        const shot = h('img', { class: 'vt-ln-shot-icon', alt: '', draggable: 'false' });
+        showSiteIcon(shot, src);
+        el.prepend(h('span', { class: 'vt-ln-shot', 'aria-hidden': 'true' }, shot));
       }
     });
     this.#stack();

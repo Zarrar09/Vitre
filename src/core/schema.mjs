@@ -9,7 +9,7 @@ export const SCHEMA_VERSION = 1;
 export const PAGES = [
   { id: 'appearance', label: 'Appearance', icon: 'appearance', groups: [
     { presets: true },
-    { keys: ['appearance.theme', 'appearance.accent', 'appearance.radius'] },
+    { keys: ['appearance.theme', 'appearance.accent', 'appearance.siteIcons', 'appearance.radius'] },
     { title: 'Background', background: true },
     { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.lens', 'appearance.tint', 'appearance.transparency'] },
     { keys: ['motion.mode'] },
@@ -41,6 +41,7 @@ export const PAGES = [
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
   'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, label: 'Accent colour', help: 'Colours what is chosen across Vitre: the current tab, settings, highlights. None keeps it in greys.' },
+  'appearance.siteIcons': { type: 'enum', values: ['clear', 'colour'], default: 'clear', label: 'Site icons', help: 'Clear draws every site in one tone, like clear icons on a phone. Colour keeps their own colours.' },
   'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
   // What Vitre paints behind its glass (issue #100). The window is never see-through.
   'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },

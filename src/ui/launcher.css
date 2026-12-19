@@ -1,6 +1,5 @@
 /* Cursor tab launcher */
 .vt-launcher { position: absolute; inset: 0; z-index: 50; }
-.vt-launcher[hidden] { display: none; }
 .vt-ln-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.08); }
 .vt-ln-stage { position: absolute; inset: 0; pointer-events: none; }
 .vt-ln-stage > * { pointer-events: auto; }
@@ -20,7 +19,6 @@
 .vt-ln-hub-plus { display: grid; color: var(--vt-text-dim); }
 .vt-ln-hub:hover .vt-ln-hub-plus { color: var(--vt-accent); }
 .vt-ln-hub:has(.vt-ln-hub-text:not(:empty)) .vt-ln-hub-plus { display: none; }
-.vt-ln-hub[hidden] { display: none; }
 .vt-ln-hub:has(.vt-ln-hub-text:not(:empty)) { padding: 0 14px; pointer-events: none; }
 .vt-ln-caption {
   position: absolute; left: 0; top: 0;
@@ -79,9 +77,8 @@
 
 /* List mode: one panel with a field for what is typed, and a scroller with the rows. */
 .vt-ln-panel { position: absolute; left: 0; top: 0; }
-.vt-ln-panel[hidden] { display: none; }
 .vt-ln-panel > .vt-svg { position: absolute; left: 17px; top: 15px; width: 16px; height: 16px; color: var(--vt-text-dim); }
-.vitre .vt-launcher[data-layout="list"] .vt-ln-panel { border-radius: var(--vt-radius-lg); --vt-glass-min: 0.86; }
+.vitre .vt-launcher[data-layout="list"] .vt-ln-panel { border-radius: var(--vt-radius-lg); }
 .vitre .vt-launcher[data-layout="list"] .vt-ln-input {
   left: 0; box-sizing: border-box; opacity: 1; padding: 0 16px 0 43px; border: 0; border-radius: var(--vt-radius-lg) var(--vt-radius-lg) 0 0; outline: none;
   appearance: none; background: transparent; box-shadow: none; color: var(--vt-text); font: inherit; font-size: 14px;
@@ -101,7 +98,7 @@
   display: flex; align-items: center; gap: 10px;
   padding: 0 10px; border-radius: var(--vt-radius-sm); cursor: default;
 }
-.vt-launcher[data-layout="list"] .vt-ln-bubble { position: static; width: auto; height: auto; background: none; box-shadow: none; backdrop-filter: none; border-radius: 0; }
+.vt-launcher[data-layout="list"] .vt-ln-bubble { position: static; width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; }
 .vt-launcher[data-layout="list"] .vt-ln-bubble::before { display: none; }
 .vt-launcher[data-layout="list"] .vt-ln-icon { width: 18px; height: 18px; border-radius: 5px; }
 .vt-launcher[data-layout="list"] .vt-ln-label { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -116,11 +113,10 @@
 /* The caption is the line shown when nothing matches. */
 .vt-launcher[data-layout="list"] .vt-ln-caption { display: none; }
 .vitre .vt-launcher[data-layout="list"].vt-empty .vt-ln-caption {
-  display: block; width: 336px; box-sizing: border-box; padding: 11px 20px; background: none; box-shadow: none; backdrop-filter: none;
+  display: block; width: 336px; box-sizing: border-box; padding: 11px 20px; background: none; box-shadow: none;
   font-weight: 400; color: var(--vt-text-dim);
 }
 .vitre .vt-launcher[data-layout="list"] .vt-ln-caption::before { display: none; }
-.vt-launcher[data-layout] .vt-ln-item[hidden] { display: none; }
 .vt-launcher[data-layout="list"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { display: none; }
 
 /* Tight ring: icon bubbles packed close around the pointer */
@@ -133,9 +129,8 @@
 .vt-launcher[data-layout="ring"] .vt-ln-item.vt-active-tab .vt-ln-bubble::after { bottom: 3px; width: 4px; height: 4px; }
 .vt-launcher[data-layout="ring"] .vt-goo-blob { width: 40px; height: 40px; }
 
-/* Cards: a stack of page previews. Opaque instead of blurred: a blur behind each of several
-   overlapping cards would cost far more to draw, and see-through cards show the labels of
-   the cards under them. */
+/* Cards: a stack of page previews, opaque: see-through cards show the labels of the cards
+   under them. */
 .vt-ln-shot { display: none; }
 .vt-launcher[data-layout="cards"] .vt-ln-item {
   width: 220px; height: 172px; padding: 6px;
@@ -158,7 +153,7 @@
 .vt-ln-canvas { display: block; width: 100%; height: 100%; }
 .vt-launcher[data-layout="cards"] .vt-ln-bubble {
   position: static; width: auto; height: auto; margin-inline-start: 4px;
-  background: none; box-shadow: none; backdrop-filter: none; border-radius: 0;
+  background: none; box-shadow: none; border-radius: 0;
 }
 .vt-launcher[data-layout="cards"] .vt-ln-bubble::before,
 .vt-launcher[data-layout="cards"] .vt-ln-item .vt-ln-bubble::after { display: none; }

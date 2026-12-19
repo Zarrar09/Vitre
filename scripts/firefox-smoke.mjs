@@ -268,7 +268,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       const gb = win.gBrowser;
       const before = gb.selectedTab;
       const other = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      await sleep(300);
+      // Its icon is found by the page's title below, so the page has to be in first.
+      await until(() => vitre.model.list().some(t => t.title.includes('Gort')), 10000);
       vitre.dock.hide();
       await sleep(100);
       const rest = notch.dataset.island;
@@ -444,6 +445,59 @@ user_pref("browser.dom.window.dump.enabled", true);
         win.gBrowser.removeTab(tab, { animate: false });
       }`,
     v => [v.shown && v.held === 'peek' && v.refocused && v.folds && v.gone, `count shown ${v.shown}, with a panel open ${v.held}, focus back on the shield ${v.refocused}, folds after it closes ${v.folds}, no blocker no shield ${v.gone}`]);
+
+    // Clear icons (issue #135): site icons are symbols in the text colour on clear tiles, and the
+    // open notch is the sidebar's glass, so both follow light and dark.
+    await check('Notch icons: one tone on clear glass, in light and dark', `
+      const notch = vitre.dock.notch;
+      const theme = vitre.settings.get('appearance.theme');
+      const seen = {};
+      vitre.dock.hide();
+      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+      try {
+        for (const t of ['light', 'dark']) {
+          vitre.settings.set('appearance.theme', t);
+          await until(() => notch.querySelector('.vt-island-tab .vt-glyph') && !notch.getAnimations().length, 5000);
+          const tabs = [...notch.querySelectorAll('.vt-island-tab')];
+          const glyphs = tabs.map(el => el.querySelector('.vt-glyph'));
+          const text = win.getComputedStyle(notch).color;
+          const glass = win.getComputedStyle(notch, '::after');
+          seen[t] = { kind: notch.dataset.island, all: tabs.length > 0 && glyphs.every(g => g && win.getComputedStyle(g).backgroundColor === text && win.getComputedStyle(g).maskImage.includes('data:image/png')),
+            text, glass: glass.backgroundImage, shown: glass.opacity === '1' };
+        }
+      } finally {
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        vitre.settings.set('appearance.theme', theme);
+      }
+      return seen;`,
+    v => [v.light.all && v.dark.all && v.light.shown && v.dark.shown && v.light.text !== v.dark.text && v.light.glass !== v.dark.glass,
+      `every icon a symbol ${v.light.all && v.dark.all}, ${v.light.text} in light and ${v.dark.text} in dark, on the sidebar's glass ${v.light.shown && v.dark.shown && v.light.glass !== v.dark.glass}`]);
+
+    // Site icons in the tab list take the text colour, so a dark one shows on a dark sidebar
+    // (issue #139), and the setting gives them their own colours back.
+    await check('Site icons: one tone in the tab list, or their own colours', `
+      const bar = vitre.sidebar.el;
+      const theme = vitre.settings.get('appearance.theme');
+      const read = () => [...bar.querySelectorAll('.vt-tab-icon')].map(i => { const s = win.getComputedStyle(i); return { on: s.maskImage.includes('data:image/png'), fits: s.backgroundColor === s.color, color: s.color }; });
+      const seen = {};
+      try {
+        await until(() => read().length && read().every(i => i.on), 5000);
+        for (const t of ['light', 'dark']) { vitre.settings.set('appearance.theme', t); seen[t] = read(); }
+        vitre.settings.set('appearance.siteIcons', 'colour');
+        seen.colour = read();
+      } finally {
+        vitre.settings.reset('appearance.siteIcons');
+        vitre.settings.set('appearance.theme', theme);
+      }
+      return { n: seen.light.length, clear: ['light', 'dark'].every(t => seen[t].length && seen[t].every(i => i.on && i.fits)), follows: seen.light[0]?.color !== seen.dark[0]?.color, colour: seen.colour.every(i => !i.on) };`,
+    v => [v.n > 0 && v.clear && v.follows && v.colour, `${v.n} icons, in the text colour ${v.clear}, follow the theme ${v.follows}, own colours when asked ${v.colour}`]);
+
+    // A page that cannot be bookmarked hides the star and the shield, which used to stay there, on
+    // top of the address (issue #137).
+    await check('Hidden parts do not show', `
+      const parts = [...vitre.root.querySelectorAll('[hidden]:not(.vt-st-reset)')];
+      return { n: parts.length, shown: parts.filter(e => win.getComputedStyle(e).display !== 'none').map(e => String(e.className)) };`,
+    v => [v.n > 0 && !v.shown.length, `${v.n} hidden, ${v.shown.length ? 'showing anyway: ' + v.shown.join(', ') : 'none of them showing'}`]);
 
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so

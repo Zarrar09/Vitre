@@ -4,7 +4,7 @@
 // download shows a ring and then a tick, and a running timer or stopwatch (issue #105) shows
 // its time. A finished timer stays until it is dismissed, or clears itself (issue #130).
 //
-// Drawing: the pill is only a black shape that springs from size to size (spring-box.mjs). What
+// Drawing: the pill is only a shape that springs from size to size (spring-box.mjs). What
 // it shows is a body laid out at its final size in the middle of the pill, which clips it. So
 // nothing inside reflows while the shape moves: a new body fades in as the old one fades out.
 //
@@ -20,7 +20,7 @@ import { clockText, compactTime } from '../core/notch-tools.mjs';
 import { notchSections } from '../core/notch-tabs.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
-import { iconTile } from './icon-tile.mjs';
+import { iconTile } from './site-icon.mjs';
 
 const MAX_PEEK = 12;
 const CELL = 42;          // one row of the hover column, gap included
@@ -301,7 +301,7 @@ export class NotchIsland {
         if (Math.abs(ev.clientY - startY) < 6) return;
         this.#stopDwell();
         // The tab's icon follows the pointer, above the notch.
-        ghost = h('span', { class: 'vt-island-ghost', 'aria-hidden': 'true' }, iconTile(item.querySelector('img')?.src ?? ''));
+        ghost = h('span', { class: 'vt-island-ghost', 'aria-hidden': 'true' }, item.querySelector('.vt-tile')?.cloneNode(true));
         notch.after(ghost);
         item.classList.add('vt-island-lifted');
         // The column stays open while the tab is carried, even past its edge.
@@ -577,9 +577,9 @@ export function islandClock(ms) {
   return clockText(ms, { ceil: true });
 }
 
-// A playing tab's icon and what sits under it, which takes the icon's colour.
+// A playing tab's icon and what sits under it.
 function playingTile(tab, under = meter()) {
-  return [iconTile(tab.icon || letterIcon(tab), { beside: under }), under];
+  return [iconTile(tab.icon || letterIcon(tab)), under];
 }
 
 function meter() {

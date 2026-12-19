@@ -61,6 +61,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       radius: settings.get('appearance.radius'),
       transparency: settings.get('appearance.transparency'),
       tint: settings.get('appearance.tint'),
+      icons: settings.get('appearance.siteIcons'),
       background: {
         kind: settings.get('appearance.background'),
         color: settings.get('appearance.backgroundColor'),

@@ -23,3 +23,14 @@ export function siteLabel(url) {
   // about:, moz-extension: and the like: the page's own name is the clearest.
   return { text: url.replace(/[?#].*$/, ''), icon: 'globe', secure: false };
 }
+
+// A page's address in a line under its name: the site and path, and no address at all for
+// Vitre's home, whose own one means nothing to anybody.
+export function shortAddress(url) {
+  if (isHomePage(url)) return 'Home';
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) return url;
+    return u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname);
+  } catch { return url; }
+}

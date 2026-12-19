@@ -4,7 +4,8 @@
 // follow through aria-activedescendant, Enter opens it and Escape closes the launcher.
 
 import { h, icon, letterIcon } from './dom.mjs';
-import { isHomePage } from '../core/address.mjs';
+import { showSiteIcon } from './site-icon.mjs';
+import { shortAddress } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
 
 let launchers = 0;
@@ -118,13 +119,15 @@ export class SearchLauncher {
   }
 
   #itemEl(item, i) {
+    const img = h('img', { class: 'vt-sr-icon', alt: '', draggable: 'false' });
+    showSiteIcon(img, item.icon || letterIcon(item));
     return h('div', {
       class: 'vt-sr-item', role: 'option', id: `${this.list.id}-${i}`, 'data-index': String(i), 'data-kind': item.kind,
       'aria-selected': 'false', title: `${item.title}\n${item.url}`,
     },
-    h('img', { class: 'vt-sr-icon', alt: '', draggable: 'false', src: item.icon || letterIcon(item) }),
+    img,
     h('span', { class: 'vt-sr-title' }, marked(item.title, item.indices)),
-    h('span', { class: 'vt-sr-url', text: shortUrl(item.url) }));
+    h('span', { class: 'vt-sr-url', text: shortAddress(item.url) }));
   }
 
   #highlight() {
@@ -212,13 +215,4 @@ function marked(text, indices = []) {
   }
   flush();
   return out;
-}
-
-function shortUrl(url) {
-  if (isHomePage(url)) return 'Home';
-  try {
-    const u = new URL(url);
-    if (!/^https?:$/.test(u.protocol)) return url;
-    return u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname);
-  } catch { return url; }
 }

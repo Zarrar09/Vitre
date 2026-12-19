@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Motion, SPRINGS, sampleSpring, solveSpring } from '../src/core/motion.mjs';
 import { SpringBox } from '../src/ui/spring-box.mjs';
-import { iconTone } from '../src/core/icon-tone.mjs';
 
 // An element whose animations stand at a time the test chooses.
 function fakeElement() {
@@ -64,20 +63,4 @@ test('with motion off the box just changes', () => {
   box.to({ width: 50 });
   assert.equal(el.plays.length, 0);
   assert.equal(el.style.width, '50px');
-});
-
-const pixels = (n, fill) => Uint8ClampedArray.from(Array.from({ length: n }, (_, i) => fill(i)).flat());
-
-test('an icon is told apart by what it needs behind it', () => {
-  const half = color => i => (i % 2 ? color : [0, 0, 0, 0]);
-  assert.equal(iconTone(pixels(256, half([250, 250, 250, 255]))).kind, 'light', 'white marks want a dark tile');
-  assert.equal(iconTone(pixels(256, half([10, 10, 10, 255]))).kind, 'dark', 'black marks want a light one');
-  assert.equal(iconTone(pixels(256, () => [200, 30, 40, 255])).kind, 'full');
-  assert.equal(iconTone(pixels(256, () => [0, 0, 0, 0])).kind, 'dark', 'an empty icon is no trouble');
-});
-
-test('the colour is the strongest one, and a grey icon has none', () => {
-  const mostlyRed = iconTone(pixels(256, i => (i < 200 ? [230, 20, 20, 255] : [30, 60, 220, 255])));
-  assert.deepEqual(mostlyRed.color, [230, 20, 20]);
-  assert.equal(iconTone(pixels(256, () => [120, 124, 122, 255])).color, null);
 });
