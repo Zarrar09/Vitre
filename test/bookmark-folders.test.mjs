@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ShelfModel, dropSpot } from '../src/core/bookmark-shelf.mjs';
+import { BookmarkFolders, dropSpot } from '../src/core/bookmark-folders.mjs';
 import { MockBookmarks, MockTabs } from '../src/core/host.mjs';
 import { FirefoxBookmarks } from '../src/hosts/firefox/host.mjs';
 
@@ -13,80 +13,83 @@ async function setup() {
     { title: 'Reading', children: [site('A'), { title: 'Deep', children: [site('X')] }, site('B'), site('C'), site('D')] },
     site('Two'), site('Three'),
   ]);
-  const shelf = new ShelfModel(host);
-  await shelf.ready();
-  const names = () => shelf.items.map(n => n.title);
-  const id = title => [...shelf.items, ...shelf.openItems].find(n => n.title === title).id;
-  return { host, shelf, names, id };
+  const folders = new BookmarkFolders(host);
+  await folders.ready();
+  const names = () => folders.items.map(n => n.title);
+  const id = title => [...folders.items, ...folders.openItems].find(n => n.title === title).id;
+  return { host, folders, names, id };
 }
 
-test('the shelf is one folder in order, with the first four bookmarks of each folder on its pile', async () => {
-  const { shelf, names, id } = await setup();
-  assert.equal(shelf.loaded, true);
+test('a folder is shown in order, with the first four bookmarks of each folder on its pile', async () => {
+  const { folders, names, id } = await setup();
+  assert.equal(folders.loaded, true);
   assert.deepEqual(names(), ['One', 'Reading', 'Two', 'Three']);
-  assert.deepEqual(shelf.pile(id('Reading')).map(n => n.title), ['A', 'B', 'C', 'D'], 'folders inside are skipped');
-  assert.deepEqual(shelf.pile(id('One')), []);
-  shelf.dispose();
+  assert.deepEqual(folders.pile(id('Reading')).map(n => n.title), ['A', 'B', 'C', 'D'], 'folders inside are skipped');
+  assert.equal(folders.pile(id('One')), null);
+  folders.dispose();
 });
 
 test('a pile follows what is in its folder', async () => {
-  const { host, shelf, id } = await setup();
+  const { host, folders, id } = await setup();
   await host.insert({ parentId: id('Reading'), url: 'https://new.test/', title: 'New', index: 0 });
-  await shelf.ready();
-  assert.deepEqual(shelf.pile(id('Reading')).map(n => n.title), ['New', 'A', 'B', 'C']);
-  shelf.dispose();
+  await folders.ready();
+  assert.deepEqual(folders.pile(id('Reading')).map(n => n.title), ['New', 'A', 'B', 'C']);
+  folders.dispose();
 });
 
 test('one folder is open at a time, with the way back from the folders inside it', async () => {
-  const { shelf, id } = await setup();
-  await shelf.enter(id('Reading'));
-  assert.deepEqual(shelf.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
-  assert.equal(shelf.pile(id('Reading')).length, 4, 'its pile on the shelf stays');
-  await shelf.enter(id('Deep'));
-  assert.equal(shelf.depth, 2);
-  assert.deepEqual(shelf.openItems.map(n => n.title), ['X']);
-  shelf.back();
-  assert.deepEqual(shelf.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
-  shelf.close();
-  assert.equal(shelf.open, null);
-  assert.deepEqual(shelf.openItems, []);
-  shelf.dispose();
+  const { folders, id } = await setup();
+  await folders.enter(id('Reading'));
+  assert.deepEqual(folders.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
+  assert.equal(folders.pile(id('Reading')).length, 4, 'its own pile stays');
+  await folders.enter(id('Deep'));
+  assert.equal(folders.depth, 2);
+  assert.equal(folders.parent, folders.items.find(n => n.title === 'Reading').id);
+  assert.deepEqual(folders.openItems.map(n => n.title), ['X']);
+  folders.back();
+  assert.deepEqual(folders.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
+  folders.close();
+  assert.equal(folders.open, null);
+  assert.deepEqual(folders.openItems, []);
+  assert.deepEqual([folders.folder, folders.parent], [folders.rootId, null]);
+  assert.deepEqual(folders.shown, folders.items, 'back at the root');
+  folders.dispose();
 });
 
 test('an open folder that is removed closes', async () => {
-  const { host, shelf, id } = await setup();
-  await shelf.enter(id('Reading'));
-  await host.remove(shelf.open);
-  await shelf.ready();
-  assert.equal(shelf.open, null);
-  shelf.dispose();
+  const { host, folders, id } = await setup();
+  await folders.enter(id('Reading'));
+  await host.remove(folders.open);
+  await folders.ready();
+  assert.equal(folders.open, null);
+  folders.dispose();
 });
 
-test('moving along the row counts the other items only', async () => {
-  const { shelf, names, id } = await setup();
-  await shelf.move(id('One'), id('Three'));
-  await shelf.ready();
+test('moving counts the other items only', async () => {
+  const { folders, names, id } = await setup();
+  await folders.move(id('One'), id('Three'));
+  await folders.ready();
   assert.deepEqual(names(), ['Reading', 'Two', 'One', 'Three'], 'forwards');
-  await shelf.move(id('Three'), id('Reading'));
-  await shelf.ready();
+  await folders.move(id('Three'), id('Reading'));
+  await folders.ready();
   assert.deepEqual(names(), ['Three', 'Reading', 'Two', 'One'], 'backwards');
-  await shelf.move(id('Three'), null);
-  await shelf.ready();
+  await folders.move(id('Three'), null);
+  await folders.ready();
   assert.deepEqual(names(), ['Reading', 'Two', 'One', 'Three'], 'to the end');
-  shelf.dispose();
+  folders.dispose();
 });
 
-test('moving inside an open folder leaves the row alone', async () => {
-  const { shelf, names, id } = await setup();
-  await shelf.enter(id('Reading'));
-  await shelf.move(id('D'), id('A'), shelf.open);
-  await shelf.ready();
-  assert.deepEqual(shelf.openItems.map(n => n.title), ['D', 'A', 'Deep', 'B', 'C']);
-  await shelf.move(id('D'), null, shelf.open);
-  await shelf.ready();
-  assert.deepEqual(shelf.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
+test('moving inside an open folder leaves the one around it alone', async () => {
+  const { folders, names, id } = await setup();
+  await folders.enter(id('Reading'));
+  await folders.move(id('D'), id('A'));
+  await folders.ready();
+  assert.deepEqual(folders.openItems.map(n => n.title), ['D', 'A', 'Deep', 'B', 'C']);
+  await folders.move(id('D'), null);
+  await folders.ready();
+  assert.deepEqual(folders.openItems.map(n => n.title), ['A', 'Deep', 'B', 'C', 'D']);
   assert.deepEqual(names(), ['One', 'Reading', 'Two', 'Three']);
-  shelf.dispose();
+  folders.dispose();
 });
 
 test('a place among the icons is on one, or in the gap beside it', () => {
@@ -115,36 +118,36 @@ test('a bookmark can open in a tab that is already there', async () => {
   assert.deepEqual(tabs.list().map(t => t.url), ['https://one.test/']);
 });
 
-test('the bookmarks menu closes the row, and nothing lands behind it', async () => {
-  const { host, shelf, names, id } = await setup();
+test('the bookmarks menu comes last, and nothing lands behind it', async () => {
+  const { host, folders, names, id } = await setup();
   host.seed([site('Imported')], host.roots.menu);
-  await shelf.ready();
+  await folders.ready();
   assert.equal(names().at(-1), 'Bookmarks menu');
-  assert.equal(shelf.indexBefore(null), 4);
-  assert.equal(shelf.indexBefore(host.roots.menu, id('One')), 3);
-  shelf.dispose();
+  assert.equal(folders.indexBefore(null), 4);
+  assert.equal(folders.indexBefore(host.roots.menu, id('One')), 3);
+  folders.dispose();
 });
 
 test('a bookmark dropped on another makes a folder of both in its place', async () => {
-  const { host, shelf, names, id } = await setup();
-  const folder = await shelf.group(id('One'), id('Two'));
-  await shelf.ready();
+  const { host, folders, names, id } = await setup();
+  const folder = await folders.group(id('One'), id('Two'));
+  await folders.ready();
   assert.deepEqual(names(), ['Reading', 'New folder', 'Three']);
   assert.deepEqual((await host.children(folder)).map(n => n.title), ['Two', 'One']);
-  shelf.dispose();
+  folders.dispose();
 });
 
 test('removing a folder can be undone, contents and place included', async () => {
-  const { host, shelf, names, id } = await setup();
+  const { host, folders, names, id } = await setup();
   const folder = id('Reading');
   const undo = await host.remove(folder);
-  await shelf.ready();
+  await folders.ready();
   assert.deepEqual(names(), ['One', 'Two', 'Three']);
   await undo();
-  await shelf.ready();
+  await folders.ready();
   assert.deepEqual(names(), ['One', 'Reading', 'Two', 'Three']);
   assert.equal((await host.children(folder)).length, 5);
-  shelf.dispose();
+  folders.dispose();
 });
 
 // Firefox's side: what the host asks of Places.
@@ -162,6 +165,7 @@ function places() {
         items.filter(i => i.parentGuid === q.parentGuid).forEach(i => each?.(i));
         return null;
       },
+      search: async () => items,
     },
     observers: { addListener: (_, fn) => { listener = fn; }, removeListener() {} },
     toURI: url => url,
@@ -175,8 +179,9 @@ test('a page Firefox has no icon for is left without one, until its icon arrives
   const host = new FirefoxBookmarks(P, null);
   const changes = [];
   host.on('change', d => changes.push(d));
-  assert.deepEqual((await host.children('t')).map(n => n.icon), ['page-icon:https://known.test/', '']);
+  assert.deepEqual((await host.children('t')).map(n => n.icon), ['page-icon:https://known.test/#size=64', '']);
   assert.deepEqual((await host.preview('t', 1)).map(n => n.title), ['Known']);
+  assert.deepEqual((await host.search('known')).map(n => !!n.icon), [true, false], 'nor does a search show the globe');
   fire([{ type: 'favicon-changed', url: 'https://elsewhere.test/' }]);
   assert.equal(changes.length, 0, 'other pages are none of its business');
   fire([{ type: 'favicon-changed', url: 'https://unknown.test/' }]);

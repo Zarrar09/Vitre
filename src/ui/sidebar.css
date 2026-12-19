@@ -35,7 +35,7 @@
    Hover still works over a handle, since Firefox passes the pointer's moves through. The
    tab list has no scrollbar to grab; the bookmark tree's thin one is held out. */
 .vt-sidebar { -moz-window-dragging: drag; }
-.vt-sidebar :is(button, input, textarea, select, a, [role="button"], [tabindex], .vt-tab, .vt-shelf, .vt-stack, .vt-sb-pinned, .vt-sb-addressrow, .vt-menu) { -moz-window-dragging: no-drag; }
+.vt-sidebar :is(button, input, textarea, select, a, [role="button"], [tabindex], .vt-tab, .vt-sb-pinned, .vt-sb-addressrow, .vt-menu) { -moz-window-dragging: no-drag; }
 
 /* Window buttons: bare glyphs that light up under the pointer, close in red. */
 .vt-sb-winbtns { display: flex; align-items: center; gap: 2px; }
@@ -453,87 +453,6 @@
 .vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-selected); box-shadow: none; }
 .vt-menu-item[disabled] { opacity: 0.4; }
 .vt-menu-sep { height: 1px; margin: 4px 6px; background: var(--vt-glass-rim-low); }
-
-/* Bookmarks shelf (issue #117, bookmark-shelf.mjs): a row of site icons on the notch's clear
-   tiles, six at a time whatever the sidebar's width. */
-.vt-shelf { position: relative; flex: none; min-width: 0; padding-top: 10px; border-top: 1px solid var(--vt-glass-rim-low); }
-.vt-shelf-row {
-  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 30px) / 6); gap: 6px;
-  margin: -4px; padding: 4px;   /* room for a tile to swell, since the row clips */
-  overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain;
-}
-.vt-shelf-row[data-more="before"] { mask-image: linear-gradient(to right, transparent, #000 26px); }
-.vt-shelf-row[data-more="after"] { mask-image: linear-gradient(to left, transparent, #000 26px); }
-.vt-shelf-row[data-more="both"] { mask-image: linear-gradient(to right, transparent, #000 26px, #000 calc(100% - 26px), transparent); }
-.vt-shelf-hint, .vt-stack-empty { margin: 2px 6px 4px; font-size: 12px; line-height: 1.4; color: var(--vt-text-dim); }
-.vitre .vt-mark {
-  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0;
-  padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
-  transition: scale var(--vt-pop), translate 200ms var(--vt-ease), opacity 160ms;
-}
-.vt-mark > .vt-tile { width: 100%; max-width: 38px; height: auto; aspect-ratio: 1; border-radius: 11px; }
-.vt-mark .vt-svg { width: 18px; height: 18px; }
-.vitre .vt-mark:hover > .vt-tile, .vitre .vt-mark[aria-expanded="true"] > .vt-tile { background: var(--vt-tile-lit); }
-.vt-shelf-row > .vt-mark:hover { scale: 1.1; z-index: 1; }
-.vt-mark:active { scale: 0.92; }
-.vitre .vt-mark:focus-visible { box-shadow: none; }
-.vitre .vt-mark:focus-visible > .vt-tile { box-shadow: var(--vt-focus); }
-/* A folder: its first icons in one tile, as on a phone. */
-.vt-tile.vt-pile { box-sizing: border-box; grid-template: 11px 11px / 11px 11px; place-content: center; gap: 3px; padding: 0; }
-.vt-tile.vt-pile > img { width: 11px; height: 11px; border-radius: 2px; }
-
-/* The open folder, above the row and inside the sidebar, growing out of its tile. It is small and
-   lies on the sidebar, so it takes the plain colour of the background and not its picture. */
-.vt-stack, .vt-mark-ghost { --vt-bg: var(--vt-bg-color, var(--vt-window)); }
-.vt-stack {
-  position: absolute; left: 6px; right: 6px; z-index: 8;
-  display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
-  max-height: min(62%, 420px); padding: 10px 8px;
-  transform-origin: var(--vt-stack-x, 50%) 100%;
-}
-.vt-stack-head { display: flex; align-items: center; gap: 4px; flex: none; min-height: 24px; }
-.vitre .vt-stack-back { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.vitre .vt-stack-back:hover { background: var(--vt-hover); }
-.vt-stack-back > .vt-svg { width: 14px; height: 14px; }
-.vitre .vt-stack-title {
-  flex: 1; min-width: 0; height: 24px; padding: 0 8px; border: 0; border-radius: 8px; outline: none;
-  background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; text-overflow: ellipsis;
-}
-.vitre .vt-stack-title:not(:read-only):hover { background: var(--vt-hover); }
-.vt-stack-grid {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px; align-items: start;
-  min-height: 0; padding: 4px 2px; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain;
-}
-.vt-mark-name {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; width: 100%;
-  font-size: 11px; line-height: 1.25; text-align: center; overflow: hidden; overflow-wrap: anywhere;
-}
-.vt-mark-sep { grid-column: 1 / -1; height: 1px; margin: 0 6px; background: var(--vt-glass-rim-low); }
-
-/* Arranging: the one in hand, where it would go, and the neighbours leaning apart for it. */
-.vt-mark-ghost { position: absolute; left: 0; top: 0; z-index: 60; width: 0; height: 0; pointer-events: none; }
-.vt-mark-ghost > .vt-tile {
-  position: absolute; left: calc(var(--vt-mark-size) / -2); top: calc(var(--vt-mark-size) / -2);
-  width: var(--vt-mark-size); height: var(--vt-mark-size);
-  border-radius: 11px; scale: 1.14; transition: scale var(--vt-pop);
-}
-.vitre .vt-mark-ghost > .vt-tile { background: var(--vt-tile-lit), var(--vt-bg); box-shadow: var(--vt-tile-rim), 0 10px 24px rgb(0 0 0 / 0.35); }
-.vt-mark-ghost[data-remove] > .vt-tile { scale: 0.86; }
-.vt-mark-ghost-note {
-  position: absolute; left: 0; top: calc(var(--vt-mark-size) / 2 + 8px); translate: -50% 0; padding: 4px 10px; border-radius: 99px;
-  background: var(--vt-text); color: var(--vt-window); font-size: 11.5px; font-weight: 600; opacity: 0; transition: opacity 120ms;
-}
-.vt-mark-ghost[data-remove] > .vt-mark-ghost-note { opacity: 1; }
-.vitre .vt-mark.vt-mark-lifted { opacity: 0.25; }
-.vitre .vt-mark.vt-mark-into { scale: 1.16; }
-.vitre .vt-mark.vt-mark-into > .vt-tile { background: var(--vt-tile-lit); box-shadow: inset 0 0 0 2px var(--vt-accent); }
-.vt-mark-left { translate: -4px 0; }
-.vt-mark-right { translate: 4px 0; }
-.vt-shelf-into { border-radius: var(--vt-radius-sm); box-shadow: 0 0 0 2px var(--vt-accent); }
-.vt-shelf-line { position: absolute; left: -1px; top: 0; z-index: 9; width: 2px; border-radius: 2px; background: var(--vt-accent); pointer-events: none; }
-.vt-mark-flight { position: absolute; z-index: 9; pointer-events: none; }
-.vt-mark-flight > .vt-tile { width: 100%; height: 100%; border-radius: 11px; }
-.vitre[data-vt-motion="off"] .vt-mark { transition: none; }
 
 /* What was taken away, and the way to get it back (undo-pill.mjs). */
 .vt-undo {

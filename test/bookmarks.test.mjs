@@ -151,8 +151,7 @@ test('mock bookmarks insert at an index and open as tabs, pinned when asked', as
   assert.equal(await host.open(folder.id), null, 'a folder does not open');
 });
 
-test('the shelf shows from the start, with the toolbar folder in it', () => {
-  assert.equal(SCHEMA['sidebar.bookmarks'].default, true);
+test('the bookmark button opens the toolbar folder', () => {
   assert.equal(SCHEMA['sidebar.bookmarksFolder'].default, 'toolbar');
   assert.deepEqual(SCHEMA['sidebar.bookmarksFolder'].values, ['toolbar', 'menu', 'other']);
 });

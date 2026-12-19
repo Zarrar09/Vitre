@@ -77,8 +77,7 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 pref("vitre.revision", "0");
 
 // Bookmarks ------------------------------------------------------------------------
-// One press of the star saves the page, and its icon goes to the shelf (issue #117). Pressing
-// it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
+// One press of the star saves the page at once (issue #117). Pressing it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
 // was saved hangs on toolbar buttons Vitre hides; a count of 3 is how it knows to stop.
 pref("browser.bookmarks.editDialog.showForNewBookmarks", false);
 pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);

@@ -90,10 +90,10 @@ function boot() {
   const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
   mirror();
   new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar'] });
-  // While settings, search or the launcher is open, Vitre's layer goes over Firefox's toolbar
-  // (firefox.css), so the address bar at home dims with the rest of the window.
+  // While settings, search, bookmarks or the launcher is open, Vitre's layer goes over
+  // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it.
   const overlay = () => {
-    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-launcher):not([hidden])');
+    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-launcher):not([hidden])');
     doc.documentElement.toggleAttribute('data-vt-overlay', open);
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });

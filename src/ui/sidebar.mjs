@@ -1,7 +1,6 @@
 // The vertical tab sidebar, laid out as in the Round 6 design: back, forward, reload and the
 // window buttons along the top, the address as a pill, pinned tabs as favourite tiles, the
-// rest as pills with a New tab row, the browser's bookmarks as a shelf of icons, and home,
-// bookmarks, extensions and the menu along the foot.
+// rest as pills with a New tab row, and home, bookmarks, extensions and the menu along the foot.
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
@@ -9,7 +8,7 @@ import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel, isHomePage } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
-import { BookmarkShelf } from './bookmark-shelf.mjs';
+import { BookmarkPanel } from './bookmark-panel.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #nav; #window;
@@ -19,7 +18,7 @@ export class Sidebar {
   #web = false;          // the current page is a web page, where the shield shows
   #blocked = null;       // the content blocker's state, from setBlocked
 
-  // bookmarks: the host's BookmarkHost, or null for no bookmarks shelf.
+  // bookmarks: the host's BookmarkHost, or null for no bookmark button.
   // nav: the host's NavHost, or null for no back, forward, reload and home buttons.
   // windowControls: the host's window when it has window buttons, or null.
   constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null }) {
@@ -30,18 +29,6 @@ export class Sidebar {
     this.#actions = actions;
     this.#nav = nav;
     this.#window = windowControls;
-    if (bookmarks) {
-      this.bookmarks = new BookmarkShelf({ host: bookmarks, settings, motion, hooks: {
-        tabTarget: (x, y) => this.#tabAreaTarget(x, y),
-        showIndicator: t => this.#showIndicator(t),
-        open: (id, t) => this.#openBookmark(id, t),
-        dragging: on => this.el.classList.toggle('vt-drag-active', on),
-        homeTab: () => { const tab = model.active(); return tab && isHomePage(tab.url) && !tab.loading ? tab.id : null; },
-        savedFrom: url => this.starBtn && !this.el.inert && model.active()?.url === url ? this.starBtn : null,
-        menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args),
-        menuOpen: () => !!this.menu?.isOpen,
-      } });
-    }
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
@@ -69,7 +56,17 @@ export class Sidebar {
     this.addressRow = this.starBtn || this.shieldBtn
       ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.shieldBtn, this.starBtn)
       : this.addressEl;
-    this.bookmarksBtn = this.bookmarks ? pill('bookmark', 'Bookmarks', () => settings.set('sidebar.bookmarks', !settings.get('sidebar.bookmarks'))) : null;
+    // The bookmarks open over the page (issue #117).
+    this.bookmarksBtn = bookmarks ? pill('bookmark', 'Bookmarks', () => this.bookmarks.toggle({ from: this.bookmarksBtn })) : null;
+    this.bookmarks = bookmarks ? new BookmarkPanel({ host: bookmarks, button: this.bookmarksBtn, settings, motion, hooks: {
+      tabTarget: (x, y) => this.#tabAreaTarget(x, y),
+      showIndicator: t => this.#showIndicator(t),
+      open: (id, t) => this.#openBookmark(id, t),
+      dragging: on => this.el.classList.toggle('vt-drag-active', on),
+      homeTab: () => { const tab = model.active(); return tab && isHomePage(tab.url) && !tab.loading ? tab.id : null; },
+      menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args),
+      menuOpen: () => !!this.menu?.isOpen,
+    } }) : null;
     this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
     this.menuBtn.setAttribute('aria-haspopup', 'menu');
 
@@ -85,7 +82,6 @@ export class Sidebar {
       this.pinnedEl,
       h('div', { class: 'vt-sb-scroll' }, this.listEl,
         h('button', { class: 'vt-sb-newtab', type: 'button', onclick: () => this.#newTab() }, icon('plus'), h('span', { text: 'New tab' }))),
-      this.bookmarks?.el,
       h('div', { class: 'vt-sb-bottom' },
         nav ? pill('home', 'Home', () => nav.home()) : null,
         this.bookmarksBtn,
@@ -100,16 +96,13 @@ export class Sidebar {
     this.el.addEventListener('contextmenu', e => this.#onContextMenu(e));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
-    if (this.bookmarks) this.el.append(this.bookmarks.stackEl, this.bookmarks.lineEl);
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
     if (nav) this.#unsubs.push(nav.on('change', () => this.#syncNav()));
     if (windowControls) this.#unsubs.push(windowControls.on('change', () => this.#syncWindow()));
-    if (this.bookmarksBtn) this.#unsubs.push(settings.on('sidebar.bookmarks', () => this.#syncBookmarksBtn()));
     this.#syncNav();
     this.#syncWindow();
-    this.#syncBookmarksBtn();
     this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();
   }
@@ -129,10 +122,6 @@ export class Sidebar {
     this.maximizeBtn.title = label;
     this.maximizeBtn.setAttribute('aria-label', label);
     this.maximizeBtn.replaceChildren(icon(max ? 'restore' : 'maximize'));
-  }
-
-  #syncBookmarksBtn() {
-    this.bookmarksBtn?.setAttribute('aria-pressed', String(!!this.#settings.get('sidebar.bookmarks')));
   }
 
   // The address pill shows the active tab's site; the whole address is in the one bar.
@@ -173,6 +162,12 @@ export class Sidebar {
     btn.toggleAttribute('data-count', on);
     const label = count ? `Blocked on this page: ${count}. Open the blocker` : 'Nothing blocked on this page. Open the blocker';
     if (btn.title !== label) { btn.title = label; btn.setAttribute('aria-label', label); }
+  }
+
+  // The current page was just bookmarked: the star bounces, and the button it went behind.
+  saved() {
+    if (this.starBtn) this.#motion.animate(this.starBtn, [{ scale: '1.35' }, { scale: '1' }], { spring: 'bouncy' });
+    this.bookmarks?.nudge();
   }
 
   // Filled while the current page is bookmarked; the host tells us.
@@ -543,7 +538,7 @@ export class Sidebar {
 
   #openBookmark(id, { pinned, index }) {
     const pinnedCount = this.#model.pinned().length;
-    return this.bookmarks.open(id, { pinned, index: pinned ? index : pinnedCount + index });
+    return this.bookmarks.openAt(id, { pinned, index: pinned ? index : pinnedCount + index });
   }
 
   #onContextMenu(e) {
@@ -591,9 +586,6 @@ export class Sidebar {
   // True while the context menu or one of the browser's own panels hangs from the sidebar (the
   // blocker's, the bookmark star's), so the dock does not hide the sidebar under it.
   get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || this.el.classList.contains('vt-drag-active'); }
-
-  // The dock calls this when it folds the sidebar away.
-  onHide() { this.bookmarks?.close(); }
 
   dispose() {
     for (const u of this.#unsubs) u();

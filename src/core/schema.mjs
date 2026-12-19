@@ -17,7 +17,7 @@ export const PAGES = [
   { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
     { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width'] },
     { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
-    { title: 'Bookmarks', keys: ['sidebar.bookmarks', 'sidebar.bookmarksFolder'] },
+    { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder'] },
   ] },
   { id: 'notch', label: 'Notch', icon: 'apps', groups: [
     { keys: ['sidebar.notch'] },
@@ -29,7 +29,7 @@ export const PAGES = [
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
-    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
+    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.bookmarks', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
   { id: 'about', label: 'About', icon: 'info', groups: [
     { keys: ['updates.check'] },
@@ -79,8 +79,7 @@ export const SCHEMA = {
   'notch.note': { type: 'boolean', default: false, label: 'Note', help: 'A short note that stays between sessions.' },
   'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your tabs on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
-  'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Bookmarks shelf', help: 'A row of site icons at the foot of the sidebar. The bookmark button there does this too.' },
-  'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder' },
+  'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder', help: 'Where the bookmarks panel starts.' },
 
   'search.layout': { type: 'enum', values: ['grid', 'list'], default: 'grid', label: 'Layout', help: 'Grid shows large tiles, like an app launcher.' },
 
@@ -103,6 +102,7 @@ export const SCHEMA = {
   // GNOME and KDE both keep Alt+Space for themselves (window menu, KRunner), so Linux gets another default.
   'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', defaults: { linux: 'Ctrl+Alt+Space' }, label: 'Open tab launcher' },
   'hotkeys.search': { type: 'hotkey', default: 'Mod+Shift+F', label: 'Search tabs, bookmarks and history' },
+  'hotkeys.bookmarks': { type: 'hotkey', default: 'Mod+Shift+B', label: 'Open bookmarks' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.notchPin': { type: 'hotkey', default: 'Alt+N', label: 'Pin tab to the notch', help: 'Pins the current tab to the top of the notch, or takes it off. Right-click a tab for the same.' },

@@ -77,7 +77,7 @@ export class NotchIsland {
   #shape; #cardShape;    // the springs of the pill and of the card
   #enter; #leave;
 
-  // actions: { newTab() }. tools: a NotchTools, or null for no widgets.
+  // actions: { newTab(), openBookmarks(from) }, the second optional. tools: a NotchTools, or null for no widgets.
   constructor({ notch, model, tabs, downloads = null, settings, actions, tools = null, motion = null }) {
     this.#notch = notch;
     this.#model = model;
@@ -190,6 +190,7 @@ export class NotchIsland {
       else this.openCard('media', item.getBoundingClientRect(), { tab: item.dataset.tab });
     }
     else if (act === 'new') this.#actions.newTab();
+    else if (act === 'bookmarks') this.#actions.openBookmarks(item);
     else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
     else return false;
     return true;
@@ -473,7 +474,7 @@ export class NotchIsland {
   // How many tabs fit in the hover column beside the other items, in this window.
   #maxTabs(widgets) {
     const tall = this.#notch.ownerDocument.defaultView?.innerHeight ?? 800;
-    const others = 2 + (widgets ? widgets + 0.5 : 0);
+    const others = 3 + (widgets ? widgets + 0.5 : 0);
     return Math.max(3, Math.min(MAX_PEEK, Math.floor((tall - 96) / CELL - others)));
   }
 
@@ -547,6 +548,7 @@ export class NotchIsland {
     if (s.pinned.length) rule('pins');
     for (const t of s.tabs) tabItem(t, 'vt-island-tab');
     add('new', '', h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
+    if (this.#actions.openBookmarks) add('bookmarks', '', h('span', { class: 'vt-island-new', 'data-act': 'bookmarks', title: 'Bookmarks' }, icon('bookmark')));
     if (s.playing.length) rule('playing');
     for (const t of s.playing) {
       const on = t.audible && !t.muted;

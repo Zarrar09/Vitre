@@ -55,6 +55,7 @@
   .vt-island-ghost, .vt-goo-blob,
   .vt-launcher[data-layout="cards"] .vt-ln-item { background: Canvas; outline: 1px solid CanvasText; }
   .vt-island-sound { box-shadow: 0 0 0 2px Canvas; }
+  .vitre .vt-mark-ghost > .vt-tile { background: var(--vt-selected); }
   .vitre .vt-tool-btn.vt-tool-danger { color: CanvasText; }
 
   /* What is chosen has a line around it as well as a fill. */

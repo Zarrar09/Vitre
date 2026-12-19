@@ -1,6 +1,6 @@
-// What the bookmarks shelf shows (issue #117): one folder's bookmarks in a row, its folders as
-// piles of their first few icons, and at most one folder open at a time, with the way back up
-// from it. Only the row, the few icons on the piles and the open folder are ever read.
+// What the bookmark panel shows (issue #117): the bookmarks of one folder at a time, with the
+// folders among them as piles of their first few icons, and the way back up. Only the folders
+// on the way to the one shown, and the few icons on the piles, are ever read.
 
 import { Emitter } from './emitter.mjs';
 import { BookmarkTree } from './bookmarks.mjs';
@@ -19,10 +19,10 @@ export function dropSpot(boxes, x, y) {
   return { at: boxes.length, on: false };
 }
 
-export class ShelfModel {
+export class BookmarkFolders {
   #host; #tree;
   #piles = new Map();        // folder id -> the bookmarks on its pile
-  #path = [];                // the open folders, from the one on the shelf inward
+  #path = [];                // the open folders, from the one in the root inward
   #events = new Emitter();
   #offs;
 
@@ -36,16 +36,20 @@ export class ShelfModel {
   }
 
   get rootId() { return this.#tree.rootId; }
-  // False until the row has been read, when an empty row does not yet mean no bookmarks.
+  // False until the root has been read, when an empty one does not yet mean no bookmarks.
   get loaded() { return this.#tree.children(this.rootId) !== null; }
   get items() { return this.#tree.children(this.rootId) ?? []; }
   get open() { return this.#path.at(-1) ?? null; }
   get depth() { return this.#path.length; }
-  // False while the open folder is still being read.
-  get openLoaded() { return !!this.open && this.#tree.children(this.open) !== null; }
+  // The folder on show, what is in it, whether that has been read, and the folder around it.
+  get folder() { return this.open ?? this.rootId; }
+  get shown() { return this.#tree.children(this.folder) ?? []; }
+  get shownLoaded() { return this.#tree.children(this.folder) !== null; }
+  get parent() { return this.open ? this.#path.at(-2) ?? this.rootId : null; }
   get openItems() { return (this.open && this.#tree.children(this.open)) ?? []; }
 
-  pile(id) { return this.#piles.get(id) ?? []; }
+  // The bookmarks on a folder's pile, or null while they are not known.
+  pile(id) { return this.#piles.get(id) ?? null; }
   find(id) { return this.#tree.find(id); }
   setRoot(name) { this.#path = []; return this.#tree.setRoot(name); }
 
@@ -54,7 +58,7 @@ export class ShelfModel {
     await Promise.all([...this.#reading.values()]);
   }
 
-  // Opens a folder of the shelf, or one inside the open folder. Resolves once it is read.
+  // Opens a folder of the root, or one inside the open folder. Resolves once it is read.
   async enter(id) {
     if (this.find(id)?.type !== 'folder' || this.#path.includes(id)) return;
     if (!this.openItems.some(n => n.id === id)) this.#leave(0);
@@ -87,7 +91,7 @@ export class ShelfModel {
   #piled() {
     const folders = new Set([...this.items, ...this.openItems].filter(n => n.type === 'folder').map(n => n.id));
     for (const id of this.#piles.keys()) if (!folders.has(id)) this.#piles.delete(id);
-    for (const id of folders) if (!this.#piles.has(id)) { this.#piles.set(id, []); this.#pile(id); }
+    for (const id of folders) if (!this.#piles.has(id)) { this.#piles.set(id, null); this.#pile(id); }
   }
 
   #pile(id) {
@@ -102,22 +106,22 @@ export class ShelfModel {
   }
 
   // Where something put before another item goes, counting the other items only, as the host's
-  // move() does. before: null for the end. folder: the row's, or the open one. The menu and
-  // other bookmarks, which close the toolbar's row, are not really in it, so nothing goes
-  // after them.
-  indexBefore(before, moving = null, folder = this.rootId) {
+  // move() does. before: null for the end. The menu and other bookmarks, which follow in the
+  // toolbar's folder, are not really in it, so nothing goes after them.
+  indexBefore(before, moving = null, folder = this.folder) {
     const own = (this.#tree.children(folder) ?? []).filter(n => !n.root && n.id !== moving);
     const at = own.findIndex(n => n.id === before);
     return at === -1 ? own.length : at;
   }
 
-  move(id, before, folder = this.rootId) { return this.#host.move(id, { parentId: folder, index: this.indexBefore(before, id, folder) }); }
+  // Moves something within the folder on show.
+  move(id, before, folder = this.folder) { return this.#host.move(id, { parentId: folder, index: this.indexBefore(before, id, folder) }); }
   moveInto(id, folderId) { return this.#host.move(id, { parentId: folderId }); }
 
   // One bookmark dropped on another: both go into a new folder in the place of the second.
-  async group(id, onto) {
-    const index = this.indexBefore(onto);
-    const folder = await this.#host.createFolder({ parentId: this.rootId, title: 'New folder', index });
+  async group(id, onto, parentId = this.folder) {
+    const index = this.indexBefore(onto, null, parentId);
+    const folder = await this.#host.createFolder({ parentId, title: 'New folder', index });
     await this.#host.move(onto, { parentId: folder });
     await this.#host.move(id, { parentId: folder });
     return folder;

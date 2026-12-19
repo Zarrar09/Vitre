@@ -391,6 +391,8 @@ export function firefoxRelease(win, prefs) {
 // Bookmarks through PlacesUtils, so sync, import and the Library window all see the same
 // data. Folders are fetched one level at a time when asked for; icons are page-icon: URLs,
 // which Firefox answers from its favicon cache without fetching anything.
+// It gives the 16 pixel icon unless asked for a size, and tiles are drawn larger than that.
+const pageIcon = url => (/^(https?|file|ftp):/.test(url) ? `page-icon:${url}#size=64` : '');
 const BOOKMARK_TOPICS = ['bookmark-added', 'bookmark-removed', 'bookmark-moved', 'bookmark-title-changed', 'bookmark-url-changed', 'favicon-changed'];
 const PREVIEW_LOOKS_AT = 6;   // of a folder's items, to find the few bookmarks its pile shows
 
@@ -429,8 +431,7 @@ export class FirefoxBookmarks {
     const b = this.#places.bookmarks;
     const url = r.url ? String(r.url.href ?? r.url) : '';
     const type = r.type === b.TYPE_FOLDER ? 'folder' : r.type === b.TYPE_SEPARATOR ? 'separator' : 'bookmark';
-    const icon = /^(https?|file|ftp):/.test(url) ? `page-icon:${url}` : '';
-    return { id: r.guid, parentId: r.parentGuid, index: r.index, type, title: r.title ?? '', url, icon, childCount: r.childCount ?? 0 };
+    return { id: r.guid, parentId: r.parentGuid, index: r.index, type, title: r.title ?? '', url, icon: pageIcon(url), childCount: r.childCount ?? 0 };
   }
 
   async children(folderId) {
@@ -504,7 +505,7 @@ export class FirefoxBookmarks {
   // Places' own matching, the same as for bookmarks in the address bar.
   async search(query, limit = 20) {
     const found = await this.#places.bookmarks.search(query);
-    return found.filter(r => r.url).slice(0, limit).map(r => this.#node(r));
+    return this.#checkIcons(found.filter(r => r.url).slice(0, limit).map(r => this.#node(r)));
   }
 
   on(type, fn) { return this.#events.on(type, fn); }
@@ -533,7 +534,7 @@ export class FirefoxHistory {
       LIMIT :limit`, { query, match: this.#ac.MATCH_BOUNDARY, behavior: this.#ac.BEHAVIOR_HISTORY, limit });
     return rows.map(row => {
       const url = row.getResultByName('url');
-      return { url, title: row.getResultByName('title') ?? '', icon: /^(https?|file|ftp):/.test(url) ? `page-icon:${url}` : '' };
+      return { url, title: row.getResultByName('title') ?? '', icon: pageIcon(url) };
     });
   }
 }
