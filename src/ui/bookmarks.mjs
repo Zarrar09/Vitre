@@ -5,6 +5,7 @@
 // fetched and nothing is kept: BookmarkTree only exists while the tree is on screen.
 
 import { h, icon, letterIcon } from './dom.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 import { BookmarkTree } from '../core/bookmarks.mjs';
 
 const LABELS = { toolbar: 'Bookmarks', menu: 'Bookmarks menu', other: 'Other bookmarks' };
@@ -142,7 +143,7 @@ export class BookmarkSection {
     } else {
       const img = el.querySelector('img');
       const src = node.icon || letterIcon({ title: node.title, url: node.url });
-      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      showSiteIcon(img, src);
     }
   }
 

@@ -26,6 +26,7 @@ export function applyTheme(root, t = {}) {
   if (t.theme) setAttr(root, 'data-vt-theme', t.theme === 'system' ? null : t.theme);
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
   if (t.tint) setAttr(root, 'data-vt-tint', t.tint === 'none' ? null : t.tint);
+  if (t.icons) setAttr(root, 'data-vt-icons', t.icons === 'clear' ? null : t.icons);
   if (t.background) {
     // { kind, color, image }: image is the photo's address. Without one, or a colour, it is
     // Vitre's own background (glass.css), as it is while a photo loads or if it is gone.
@@ -55,7 +56,7 @@ export function radii(radius) {
 }
 
 const PROPS = ['--vt-bg-color', '--vt-bg-photo', '--vt-user-accent', '--vt-user-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
-const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint', 'data-vt-accent'];
+const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint', 'data-vt-icons', 'data-vt-accent'];
 
 // Undoes applyTheme, for when Vitre is unmounted.
 export function clearTheme(root) {

@@ -147,6 +147,14 @@
   --vt-bg-veil: rgb(0 0 0 / 0.22);
 }
 
+/* A site's icon as a symbol in the text colour (site-icon.mjs). The icon itself is moved out
+   of its box, and the text colour shows through the symbol's shape. */
+.vitre:not([data-vt-icons="colour"]) img.vt-glyph {
+  border-radius: 0; object-position: -999px 0;
+  background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat;
+}
+.vitre:not([data-vt-icons="colour"]) img.vt-glyph-plain { filter: grayscale(1); }
+
 /* A glass surface. Use on any floating Vitre panel.
    The tint is worked out on the surface itself, so a surface can ask for a minimum
    tint with --vt-glass-min (menus and dialogs stay readable over busy pages). */

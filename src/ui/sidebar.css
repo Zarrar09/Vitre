@@ -244,10 +244,8 @@
 .vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss, .vt-tool-btn, .vt-tool-minutes) {
   background: var(--vt-tile); box-shadow: var(--vt-tile-rim); color: var(--vt-text);
 }
-/* A site's icon as a symbol in the text colour (icon-tile.mjs). */
 .vt-tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 10px; }
-.vt-glyph { display: block; width: 20px; height: 20px; background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat; }
-.vt-glyph-plain { width: 20px; height: 20px; filter: grayscale(1); }
+.vt-tile > img { width: 20px; height: 20px; border-radius: 4px; }
 
 /* Playing: the tab's icon over a level meter. */
 .vt-island-body[data-kind="playing"] { width: 46px; height: 92px; justify-content: space-between; padding: 7px 0 13px; }
@@ -371,7 +369,7 @@
 .vitre .vt-tool-track:hover { background: var(--vt-hover); }
 .vt-tool-art { flex: none; }
 .vt-tool-art > .vt-tile { width: 40px; height: 40px; border-radius: 12px; }
-.vt-tool-art .vt-glyph { width: 24px; height: 24px; }
+.vt-tool-art .vt-tile > img { width: 24px; height: 24px; }
 .vt-tool-track-text { display: flex; flex-direction: column; min-width: 0; }
 .vt-tool-title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-tool-track-text > .vt-tool-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
