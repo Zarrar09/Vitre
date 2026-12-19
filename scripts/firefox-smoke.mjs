@@ -261,6 +261,31 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.after === v.size + 1 && v.added === 1, `${v.size} tabs before, ${v.after} after, ${v.added} new in the model, sidebar ${v.sidebar}`]);
     await shot('tab-opened');
 
+    // A window opened cold, its stylesheets not in yet, shows nothing of Vitre until they are, and
+    // then everything in its place: the notch used to sweep across it (issue #150).
+    await check('A new window opens with the notch in its place', `
+      win.ChromeUtils.clearResourceCache({ chrome: true, types: ['stylesheet'] });
+      const opened = win.OpenBrowserWindow();
+      const seen = { notch: 0, sidebar: 0, widths: new Set() };
+      try {
+        const there = () => opened.document?.querySelector?.('#vitre-root > .vt-notch');
+        await until(there, 10000);
+        const start = win.performance.now();
+        for (let shown = 0; !shown || win.performance.now() - shown < 900;) {
+          if (win.performance.now() - start > 10000) break;
+          const r = there().getBoundingClientRect();
+          if (r.width) {
+            shown ||= win.performance.now();
+            seen.widths.add(Math.round(r.width));
+            seen.notch = Math.max(seen.notch, r.width);
+            seen.sidebar = Math.max(seen.sidebar, opened.document.querySelector('.vt-sidebar').getBoundingClientRect().width);
+          }
+          await sleep(8);
+        }
+      } finally { opened.close(); win.focus(); }
+      return { notch: seen.notch, sidebar: seen.sidebar, widths: [...seen.widths].slice(0, 8) };`,
+    v => [v.notch > 0 && v.notch < 40 && v.sidebar < 500, `the notch at most ${Math.round(v.notch)} wide (${v.widths.join(', ')}), the sidebar ${Math.round(v.sidebar)}`]);
+
     // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
     // others (issue #146), and a click on one goes to it without opening the sidebar.
     await check('Notch island: a line at rest, pinned tabs on hover, click to switch', `

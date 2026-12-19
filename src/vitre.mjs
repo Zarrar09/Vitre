@@ -26,7 +26,9 @@ import { isHomePage } from './core/address.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/bookmarks.css', 'ui/contrast.css'];
 
+// Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
+  const added = [];
   for (const path of STYLES) {
     const href = new URL(path, base).href;
     if (doc.querySelector(`link[data-vitre="${path}"]`)) continue;
@@ -34,17 +36,25 @@ export function loadStyles(doc = document, base = import.meta.url) {
     link.rel = 'stylesheet';
     link.href = href;
     link.dataset.vitre = path;
+    added.push(linkLoaded(link));
     doc.head?.append(link) ?? doc.documentElement.append(link);
   }
+  return Promise.all(added);
 }
+
+export const linkLoaded = link => new Promise(done => { link.onload = link.onerror = () => done(); });
 
 // host: see src/core/host.mjs. root: element that holds the Vitre UI.
 // content: element that holds web content, offset when the sidebar is docked.
 // themeTargets: extra elements that should carry the theme variables, such as the
 // Firefox document element so the address bar can use the same glass tokens.
 // addressBar: the host's address bar parts, see src/ui/addressbar.mjs. Optional.
-export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [], addressBar = null }) {
-  if (styles) loadStyles(root.ownerDocument);
+// hostStyles: settles when the host's own sheet is in.
+export function mount({ host, root, content = null, styles = true, actions = {}, themeTargets = [], addressBar = null, hostStyles = null }) {
+  // Nothing shows, or can be measured, before it has its styles: the notch used to take the
+  // width of the window for its own and sweep across it at startup (issue #150).
+  root.style.display = 'none';
+  const styled = Promise.all([styles ? loadStyles(root.ownerDocument) : null, hostStyles]);
   root.classList.add('vitre');
 
   const settings = new Settings(host.prefs, SCHEMA, { version: SCHEMA_VERSION, migrations: MIGRATIONS, platform: host.platform });
@@ -215,5 +225,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     reducedQuery?.removeEventListener?.('change', backdrop);
     root.classList.remove('vitre');
   };
+  styled.then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
   return vitre;
 }

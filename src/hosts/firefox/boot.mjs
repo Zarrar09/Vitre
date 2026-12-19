@@ -5,7 +5,7 @@ import { registerPointerActor } from './pointer.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
 import { WindowControls } from './window-controls.mjs';
-import { mount } from '../../vitre.mjs';
+import { mount, linkLoaded } from '../../vitre.mjs';
 
 const win = globalThis;
 const doc = win.document;
@@ -17,6 +17,7 @@ function boot() {
   const css = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
   css.rel = 'stylesheet';
   css.href = new URL('./firefox.css', import.meta.url).href;
+  const hostStyles = linkLoaded(css);
   doc.documentElement.append(css);
 
   // Vitre's layer covers the web content area. It ignores the pointer except on its own surfaces.
@@ -62,6 +63,7 @@ function boot() {
     content,
     themeTargets: [doc.documentElement],
     addressBar,
+    hostStyles,
     actions: {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
       openBrowserSettings: () => win.openPreferences?.(),
