@@ -335,45 +335,76 @@ export class FirefoxFiles {
     return path ? this.#win.IOUtils.readUTF8(path) : null;
   }
 
-  // A photo for the background (issue #100). It is copied into the profile, so it stays when
-  // the original moves, and only the newest is kept. Resolves to its file name for the
-  // appearance.backgroundImage setting, or null when the dialog was cancelled; throws with a
-  // message to show when the file will not do.
-  async pickImage() {
+  // Asks for a photo. Resolves to its { path, ext }, or null when the dialog was cancelled;
+  // throws with a message to show when the file will not do.
+  async #photo(title) {
     const win = this.#win;
     const Ci = win.Ci ?? win.Components.interfaces;
     const Cc = win.Cc ?? win.Components.classes;
     const fp = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
-    fp.init(win.browsingContext, 'Choose a background photo', Ci.nsIFilePicker.modeOpen);
+    fp.init(win.browsingContext, title, Ci.nsIFilePicker.modeOpen);
     fp.appendFilter('Photos', '*.jpg; *.jpeg; *.png; *.webp; *.avif');
     const result = await new Promise(resolve => fp.open(resolve));
     if (result === Ci.nsIFilePicker.returnCancel) return null;
-    const source = fp.file.path;
-    const ext = source.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase().replace('jpeg', 'jpg');
-    const refuse = reason => Object.assign(new Error(reason), { reason });
+    const { path } = fp.file;
+    const ext = path.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase().replace('jpeg', 'jpg');
     if (!ext) throw refuse('Use a JPEG, PNG, WebP or AVIF photo');
-    const { IOUtils, PathUtils } = win;
-    if ((await IOUtils.stat(source)).size > MAX_PHOTO) throw refuse('That photo is over 40 MB');
-    const dir = PathUtils.join(PathUtils.profileDir, PHOTO_DIR);
+    if ((await win.IOUtils.stat(path)).size > MAX_PHOTO) throw refuse('That photo is over 40 MB');
+    return { path, ext };
+  }
+
+  // Keeps a file in a folder of the profile, as the only one there. write(target) puts it there.
+  async #keep(folder, name, write) {
+    const { IOUtils, PathUtils } = this.#win;
+    const dir = PathUtils.join(PathUtils.profileDir, folder);
     await IOUtils.makeDirectory(dir, { ignoreExisting: true });
-    const name = `background-${Date.now()}.${ext}`;
     const target = PathUtils.join(dir, name);
-    await IOUtils.copy(source, target);
+    await write(target);
     for (const old of await IOUtils.getChildren(dir)) if (old !== target) await IOUtils.remove(old).catch(() => {});
     return name;
   }
 
-  // The address of a photo pickImage kept, or null for anything else.
-  imageUrl(name) {
-    if (!PHOTO_NAME.test(name ?? '')) return null;
+  #kept(folder, name) {
     const { PathUtils } = this.#win;
-    return PathUtils.toFileURI(PathUtils.join(PathUtils.profileDir, PHOTO_DIR, name));
+    return PathUtils.toFileURI(PathUtils.join(PathUtils.profileDir, folder, name));
   }
+
+  // A photo for the background (issue #100). It is copied into the profile, so it stays when
+  // the original moves. Resolves to its file name for the appearance.backgroundImage setting.
+  async pickImage() {
+    const photo = await this.#photo('Choose a background photo');
+    return photo && this.#keep(BACKGROUNDS, `background-${Date.now()}.${photo.ext}`, target => this.#win.IOUtils.copy(photo.path, target));
+  }
+
+  // The address of a photo pickImage kept, or null for anything else.
+  imageUrl(name) { return BACKGROUND_NAME.test(name ?? '') ? this.#kept(BACKGROUNDS, name) : null; }
+
+  // A photo for the profile button (issue #119): its middle square, made small once and kept in
+  // the profile. Resolves to its file name for the profile.picture setting.
+  async pickPicture() {
+    const photo = await this.#photo('Choose your picture');
+    if (!photo) return null;
+    const win = this.#win;
+    const bitmap = await win.createImageBitmap(new win.Blob([await win.IOUtils.read(photo.path)])).catch(() => { throw refuse('That file could not be read as a photo'); });
+    const { width, height } = bitmap, side = Math.min(width, height);
+    const canvas = new win.OffscreenCanvas(PICTURE_SIZE, PICTURE_SIZE), ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, PICTURE_SIZE, PICTURE_SIZE);
+    bitmap.close();
+    const small = await (await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer();
+    return this.#keep(PICTURES, `picture-${Date.now()}.webp`, target => win.IOUtils.write(target, new win.Uint8Array(small)));
+  }
+
+  // The address of a photo pickPicture kept, or null for anything else.
+  pictureUrl(name) { return PICTURE_NAME.test(name ?? '') ? this.#kept(PICTURES, name) : null; }
 }
 
-const PHOTO_DIR = 'vitre-backgrounds';
-const PHOTO_NAME = /^background-\d+\.(jpg|png|webp|avif)$/;
+// Each is a folder in the profile, and what its files are called.
+const BACKGROUNDS = 'vitre-backgrounds', BACKGROUND_NAME = /^background-\d+\.(jpg|png|webp|avif)$/;
+const PICTURES = 'vitre-pictures', PICTURE_NAME = /^picture-\d+\.webp$/;
+const PICTURE_SIZE = 128;
 const MAX_PHOTO = 40 * 1024 * 1024;
+const refuse = reason => Object.assign(new Error(reason), { reason });
 
 // This build's version and the latest Vitre release. A Vitre only release on the same engine
 // sets the vitre.revision default pref, which makes the version "153.9.0-1".

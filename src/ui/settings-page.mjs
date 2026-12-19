@@ -3,6 +3,7 @@
 // appear, and on which page, comes from PAGES in schema.mjs. Built on first open.
 
 import { h, icon } from './dom.mjs';
+import { pictureEl } from './picture-picker.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
@@ -18,7 +19,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidd
 const capital = v => v[0].toUpperCase() + v.slice(1);
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #openUrl;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #openUrl;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -28,13 +29,14 @@ export class SettingsPage {
   // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, openUrl = null }) {
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, openUrl = null }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
     this.#motion = motion;
     this.#root = root;
     this.#files = files;
+    this.#choosePicture = choosePicture;
     this.#openUrl = openUrl;
     this.isOpen = false;
   }
@@ -155,6 +157,10 @@ export class SettingsPage {
 
   #control(key, def, id) {
     const s = this.#settings;
+    if (def.control === 'picture') {
+      const el = h('button', { id, class: 'vt-st-picture', type: 'button', title: 'Choose your picture', onclick: () => this.#choosePicture?.(el) });
+      return { el, update: v => el.replaceChildren(pictureEl(v, this.#files)) };
+    }
     switch (def.type) {
       case 'boolean': {
         const el = h('input', { id, type: 'checkbox', role: 'switch', class: 'vt-st-switch', onchange: e => s.set(key, e.target.checked) });

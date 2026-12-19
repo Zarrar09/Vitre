@@ -12,7 +12,7 @@ From the top:
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with Vitre settings, the tab launcher and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
 
 Every button works from the keyboard and has a name for screen readers.
 
@@ -118,7 +118,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The pages are listed on the left; the search field above them finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and animations. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, your picture, and animations. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side and width), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.

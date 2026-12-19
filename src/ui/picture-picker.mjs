@@ -1,0 +1,108 @@
+// Choosing the picture on the profile button (issue #119): one field that finds an emoji, takes
+// any emoji pasted in or your initials, a grid to pick from, and a photo from disk.
+
+import { h, icon } from './dom.mjs';
+import { Popover } from './popover.mjs';
+import { findPictures, pictureKind } from '../core/profile-picture.mjs';
+
+const SETTING = 'profile.picture';
+const COLUMNS = 7;   // of the grid (picture-picker.css)
+
+// What stands for a picture, drawn the same on the profile button and in settings. A photo
+// that is no longer there is the plain icon again.
+export function pictureEl(value, files = null) {
+  const kind = pictureKind(value);
+  const src = kind === 'photo' ? files?.pictureUrl?.(value) : null;
+  if (src) return h('img', { class: 'vt-picture', src, alt: '', draggable: 'false', onerror: e => e.target.replaceWith(icon('profile')) });
+  if (kind === 'emoji' || kind === 'initials') return h('span', { class: 'vt-picture', 'data-kind': kind, 'aria-hidden': 'true', text: value });
+  return icon('profile');
+}
+
+export class PicturePicker {
+  #settings; #files; #popover;
+
+  // files: the host's file dialogs; a photo is offered when they have pickPicture().
+  constructor({ settings, files = null, motion, root }) {
+    this.#settings = settings;
+    this.#files = files;
+    this.searchEl = h('input', { class: 'vt-pic-search', type: 'text', placeholder: 'Find an emoji, or type initials', 'aria-label': 'Find an emoji, or type initials', spellcheck: 'false', autocomplete: 'off', oninput: () => this.#render() });
+    this.gridEl = h('div', { class: 'vt-pic-grid', role: 'group', 'aria-label': 'Pictures' });
+    this.noteEl = h('p', { class: 'vt-pic-note', role: 'status', hidden: true });
+    this.photoBtn = files?.pickPicture ? h('button', { class: 'vt-pic-action', type: 'button', onclick: () => this.#choosePhoto() }, icon('image'), 'Photo') : null;
+    this.clearBtn = h('button', { class: 'vt-pic-action', type: 'button', onclick: () => this.#choose('') }, icon('profile'), 'None');
+    this.el = h('div', { class: 'vt-pic', 'aria-label': 'Choose your picture' },
+      this.searchEl, this.gridEl, this.noteEl, h('div', { class: 'vt-pic-actions' }, this.photoBtn, this.clearBtn));
+    root.append(this.el);
+    this.#popover = new Popover({ el: this.el, motion, onClose: () => { this.searchEl.value = ''; } });
+    this.gridEl.addEventListener('click', e => { const item = e.target.closest('.vt-pic-item'); if (item) this.#choose(item.dataset.value); });
+    this.el.addEventListener('keydown', e => this.#onKey(e));
+  }
+
+  get isOpen() { return this.#popover.isOpen; }
+
+  // anchor: the button it was asked for from.
+  toggle(anchor) {
+    if (this.isOpen) { this.#popover.close(); return; }
+    this.#note('');
+    this.clearBtn.hidden = !this.#settings.get(SETTING);
+    this.#render();
+    this.#popover.open(anchor);
+    this.searchEl.focus();
+  }
+
+  #render() {
+    const current = this.#settings.get(SETTING);
+    const found = findPictures(this.searchEl.value);
+    this.gridEl.replaceChildren(...found.map(({ value, name }, i) => h('button', {
+      class: 'vt-pic-item', type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(value === current), 'data-value': value, tabindex: i ? '-1' : '0',
+    }, pictureEl(value))));
+    this.gridEl.toggleAttribute('data-found', !!this.searchEl.value.trim());   // Enter takes the first
+    this.gridEl.scrollTop = 0;
+    this.#note(found.length ? '' : 'No emoji by that name. Paste any emoji here, or type one or two letters.');
+  }
+
+  #choose(value) {
+    this.#settings.set(SETTING, value);
+    this.#popover.close();
+  }
+
+  async #choosePhoto() {
+    try {
+      const name = await this.#files.pickPicture();
+      if (name) this.#choose(name);
+    } catch (e) {
+      this.#note(e?.reason ?? 'Could not use that photo');
+    }
+  }
+
+  #note(text) {
+    this.noteEl.textContent = text;
+    this.noteEl.hidden = !text;
+  }
+
+  // Focus stays in the field while typing. Down goes into the grid, where the arrows move and
+  // any letter goes back to the field.
+  #onKey(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const items = [...this.gridEl.children], i = items.indexOf(e.target);
+    let to = null;
+    if (e.target === this.searchEl) {
+      if (e.key === 'ArrowDown') to = items[0];
+      else if (e.key === 'Enter' && this.searchEl.value.trim()) { if (items[0]) this.#choose(items[0].dataset.value); }
+      else return;
+    } else if (i === -1) return;
+    else if (e.key === 'ArrowUp' && i < COLUMNS) to = this.searchEl;
+    else if (e.key === 'Home') to = items[0];
+    else if (e.key === 'End') to = items.at(-1);
+    else if (e.key.length === 1 && e.key !== ' ') { this.searchEl.focus(); return; }   // and the letter goes in it
+    else {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS }[e.key];
+      if (!step) return;
+      to = items[i + step];
+    }
+    e.preventDefault();
+    to?.focus();
+  }
+
+  dispose() { this.#popover.dispose(); }
+}

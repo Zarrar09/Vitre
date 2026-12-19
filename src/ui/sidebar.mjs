@@ -9,6 +9,7 @@ import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel, isHomePage } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
+import { pictureEl } from './picture-picker.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #nav; #window;
@@ -68,6 +69,7 @@ export class Sidebar {
       menuOpen: () => !!this.menu?.isOpen,
     } }) : null;
     this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
+    this.#syncPicture();
     this.menuBtn.setAttribute('aria-haspopup', 'menu');
 
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
@@ -98,6 +100,7 @@ export class Sidebar {
     this.el.append(this.indicator);
 
     this.#applyWidth();
+    this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
     if (nav) this.#unsubs.push(nav.on('change', () => this.#syncNav()));
     if (windowControls) this.#unsubs.push(windowControls.on('change', () => this.#syncWindow()));
@@ -187,8 +190,17 @@ export class Sidebar {
     this.menu.open([
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       { label: 'Tab launcher', run: () => this.#actions.openLauncher?.() },
+      this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       ...(this.#actions.openBrowserSettings ? ['separator', { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() }] : []),
     ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
+  }
+
+  // The picture on the profile button (issue #119).
+  #syncPicture() {
+    const picture = pictureEl(this.#settings.get('profile.picture'), this.#actions.files);
+    this.menuBtn.replaceChildren(picture);
+    this.menuBtn.toggleAttribute('data-picture', picture.classList.contains('vt-picture'));
+    return picture;
   }
 
   #applyWidth() {
@@ -542,6 +554,11 @@ export class Sidebar {
   }
 
   #onContextMenu(e) {
+    if (this.menuBtn.contains(e.target) && this.#actions.choosePicture) {
+      e.preventDefault();
+      this.#actions.choosePicture(this.menuBtn);
+      return;
+    }
     const row = this.#rowFrom(e.target);
     if (!row) return;
     e.preventDefault();
@@ -585,7 +602,7 @@ export class Sidebar {
 
   // True while the context menu or one of the browser's own panels hangs from the sidebar (the
   // blocker's, the bookmark star's), so the dock does not hide the sidebar under it.
-  get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || this.el.classList.contains('vt-drag-active'); }
+  get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || !!this.#actions.choosingPicture?.() || this.el.classList.contains('vt-drag-active'); }
 
   dispose() {
     for (const u of this.#unsubs) u();
