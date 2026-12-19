@@ -13,7 +13,8 @@ import {
 export const TIMER_KEY = 'state.notchTimer';
 export const WATCH_KEY = 'state.notchWatch';
 export const NOTE_KEY = 'state.notchNote';
-const ALARM_SHOWS_MS = 2 * 60000;
+// A finished timer shows this long, then clears itself (issue #130).
+const ALARM_SHOWS_MS = 60000;
 const NOTE_MAX = 2000;
 const WIDGET_ICONS = { timer: 'hourglass', stopwatch: 'timer', clock: 'clock', media: 'play', note: 'note' };
 
@@ -57,7 +58,7 @@ export class NotchTools {
   // What a running tool shows on the resting island, or null.
   activity(now = this.#now()) {
     const t = timerView(this.timer, now);
-    if (t.status === 'done' && now - this.timer.end < ALARM_SHOWS_MS) return { kind: 'alarm' };
+    if (t.status === 'done' && now - this.timer.end < ALARM_SHOWS_MS) return { kind: 'alarm', length: t.length };
     if (t.status === 'running') return { kind: 'timer', remaining: t.remaining, length: t.length };
     const w = stopwatchView(this.watch, now);
     if (w.status === 'running') return { kind: 'stopwatch', elapsed: w.elapsed };
@@ -85,6 +86,9 @@ export class NotchTools {
     return waits.length ? Math.max(40, Math.min(...waits)) : 0;
   }
 
+  // One more minute for a timer that is done.
+  snooze() { this.timer = timerStart(60000, this.#now()); }
+
   dismissAlarm() { if (timerView(this.timer, this.#now()).status === 'done') this.timer = TIMER_OFF; }
 
   // A timer that ends while the browser runs pulses the island and posts one notification,
@@ -94,7 +98,11 @@ export class NotchTools {
     const t = this.timer;
     if (!(t.end > 0)) return;
     const wait = t.end - this.#now();
-    if (wait <= 0) return;
+    if (wait <= 0) {
+      // Finished, now or while the browser was closed: it goes by itself if no one clears it.
+      this.#alarm = setTimeout(() => this.dismissAlarm(), Math.max(0, wait + ALARM_SHOWS_MS));
+      return;
+    }
     this.#alarm = setTimeout(() => {
       this.#events.emit('change');
       const now = this.timer;
@@ -153,11 +161,11 @@ export class NotchTools {
       const t = this.timer;
       const v = timerView(t, now);
       // Off, the big time shows the length the Start button would set.
-      big.textContent = v.status === 'off' ? clockText(typedMinutes() * 60000) : v.status === 'done' ? 'Done' : clockText(v.remaining, { ceil: true });
+      big.textContent = v.status === 'off' ? clockText(typedMinutes() * 60000) : v.status === 'done' ? '0:00' : clockText(v.remaining, { ceil: true });
       bar.style.transform = `scaleX(${v.length ? Math.min(1, v.remaining / v.length) : 0})`;
       if (shown === v.status) return;
       shown = v.status;
-      const choosing = v.status === 'off' || v.status === 'done';
+      const choosing = v.status === 'off';
       controls.classList.toggle('vt-tool-presets', choosing);
       if (choosing) {
         controls.replaceChildren(
@@ -165,6 +173,8 @@ export class NotchTools {
           h('div', { class: 'vt-tool-custom' }, minutes, button('Start', () => {
             this.timer = timerStart(typedMinutes() * 60000, this.#now());
           }, 'vt-tool-primary')));
+      } else if (v.status === 'done') {
+        controls.replaceChildren(button('Done', () => this.dismissAlarm(), 'vt-tool-primary'), button('+1 min', () => this.snooze()), button('Repeat', () => { this.timer = timerStart(this.timer.length, this.#now()); }));
       } else if (v.status === 'running') {
         controls.replaceChildren(button('Pause', () => { this.timer = timerPause(this.timer, this.#now()); }, 'vt-tool-primary'), button('+1 min', () => { this.timer = timerAdd(this.timer, 60000, this.#now()); }), button('Reset', () => { this.timer = TIMER_OFF; }));
       } else {

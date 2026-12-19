@@ -365,6 +365,33 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
       `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
+    // A finished timer (issue #130): hovering used to swap it for the tab column, which took the
+    // click meant to dismiss it. The pill also sits clear of the window's edge, fully round.
+    await check('Notch timer: a finished one stays under the pointer and one click dismisses it', `
+      const notch = vitre.dock.notch;
+      vitre.dock.hide();
+      vitre.notchTools.timer = { end: Date.now() + 300, left: 0, length: 60000 };
+      await sleep(700);
+      const rang = notch.dataset.island;
+      notch.dispatchEvent(new win.PointerEvent('pointerenter'));
+      await sleep(400);
+      const hovered = notch.dataset.island;
+      const box = notch.getBoundingClientRect();
+      const edge = vitre.root.getBoundingClientRect();
+      const gap = Math.round(Math.min(box.left - edge.left, edge.right - box.right));
+      const round = parseFloat(win.getComputedStyle(notch).borderRadius) >= box.width / 2 - 1;
+      const under = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const hit = notch.contains(under);
+      under.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
+      notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+      await sleep(900);
+      const after = notch.dataset.island;
+      const left = vitre.notchTools.timer.end;
+      vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
+      return { rang, hovered, gap, round, hit, after, left, sidebar: vitre.dock.state };`,
+    v => [v.rang === 'alarm' && v.hovered === 'alarm' && v.gap >= 8 && v.round && v.hit && v.after !== 'alarm' && v.left === 0 && v.sidebar === 'hidden',
+      `rang ${v.rang}, under the pointer ${v.hovered}, ${v.gap}px from the edge, round ${v.round}, clickable ${v.hit}, after a click ${v.after}, sidebar ${v.sidebar}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).

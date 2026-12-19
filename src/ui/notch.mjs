@@ -49,7 +49,7 @@ export class SidebarDock {
     this.notch.addEventListener('keydown', e => {
       if (e.target !== this.notch || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
-      this.peek({ focus: true });
+      if (!this.island?.click(e)) this.peek({ focus: true });
     });
     this.edge = h('div', { class: 'vt-edge', 'aria-hidden': 'true' });
     root.append(this.edge, this.notch);
@@ -60,12 +60,12 @@ export class SidebarDock {
     this.notch.addEventListener('click', e => { if (!this.island?.click(e)) this.peek({ focus: true }); });
     const atEdge = e => {
       if (!this.#settings.get('sidebar.revealOnEdge')) return;
-      if (this.#besideNotch(e.clientY)) { clearTimeout(this.#edgeTimer); this.#edgeTimer = 0; return; }
+      if (this.#besideNotch(e.clientY)) { clearTimeout(this.#edgeTimer); this.#edgeTimer = 0; this.island?.reach(e.clientY); return; }
       if (!this.#edgeTimer) this.#edgeTimer = setTimeout(() => { this.#edgeTimer = 0; this.peek(); }, EDGE_DWELL_MS);
     };
     this.edge.addEventListener('pointerenter', atEdge);
     this.edge.addEventListener('pointermove', atEdge);
-    this.edge.addEventListener('pointerleave', () => { clearTimeout(this.#edgeTimer); this.#edgeTimer = 0; });
+    this.edge.addEventListener('pointerleave', () => { clearTimeout(this.#edgeTimer); this.#edgeTimer = 0; this.island?.reach(null); });
 
     const el = sidebar.el;
     // Leaving the panel hides it after the delay. In Firefox, pointer events over web
