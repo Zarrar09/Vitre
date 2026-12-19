@@ -46,8 +46,9 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
 - **Loading:** the line fills as the current page loads.
 - **Downloads:** a ring shows how far along your downloads are, then a tick when they finish.
-- **Hover:** the notch shows your tabs as icons, with what is playing on top. Click a tab to go to it, the sound to pause it, or + for a new tab.
-- **Widgets:** under the tabs, the hover column ends with small tools. Click one and the notch grows into a card for it:
+- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. Every other tab is in the sidebar.
+- **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
+- **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
   - **Timer:** pick 1, 5, 10 or 25 minutes, or type your own. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
   - **Clock:** the time and date, and a second time zone if you choose one.

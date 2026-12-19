@@ -26,23 +26,21 @@ test('a download shows its progress, then a tick, ahead of sound', () => {
   assert.equal(islandState({ tabs, download: { active: 0, progress: null, done: false } }).kind, 'playing');
 });
 
-test('hovering shows the tabs, pinned first, with the current one always there', () => {
-  const tabs = [tab('a'), tab('p', { pinned: true }), ...Array.from({ length: 14 }, (_, i) => tab(`t${i}`)), tab('z', { active: true })];
+test('hovering shows the pinned tabs, and which one is current', () => {
+  const tabs = [tab('a'), tab('n', { notch: 10 }), tab('z', { active: true })];
   const s = islandState({ tabs, hovered: true });
   assert.equal(s.kind, 'peek');
-  assert.equal(s.tabs.length, 12);
-  assert.equal(s.tabs[0].id, 'p');
-  assert.ok(s.tabs.some(t => t.id === 'z'), 'the current tab is shown');
+  assert.deepEqual(s.pinned.map(t => t.id), ['n']);
+  assert.equal(s.pinnable.id, 'z');
   assert.equal(s.activeId, 'z');
   assert.deepEqual(s.playing, []);
 });
 
-test('the hover column has sections: notch tabs, the others, then what plays (issue #115)', () => {
+test('the hover column has sections: notch tabs, then what plays (issue #115)', () => {
   const tabs = [tab('a'), tab('n2', { notch: 20 }), tab('b', { audible: true }), tab('n1', { notch: 10, audible: true }), tab('c', { active: true }), tab('d')];
   const s = islandState({ tabs, hovered: true, played: ['d'] });
   assert.deepEqual(s.pinned.map(t => t.id), ['n1', 'n2'], 'notch tabs in the order they were pinned, a playing one staying there');
   assert.deepEqual(s.playing.map(t => t.id), ['d', 'b'], 'a paused tab keeps its place, the newest sound last');
-  assert.deepEqual(s.tabs.map(t => t.id), ['a', 'c'], 'no tab twice');
 });
 
 test('more than one tab playing: the island shows the current or latest, with a count', () => {
@@ -79,11 +77,10 @@ test('a running timer or stopwatch shows on the island, after downloads and befo
 });
 
 test('the hover column carries the chosen widgets, and fewer tabs when the window is short', () => {
-  const tabs = Array.from({ length: 10 }, (_, i) => tab(`t${i}`, { active: i === 9 }));
+  const tabs = Array.from({ length: 10 }, (_, i) => tab(`t${i}`, { notch: i + 1 }));
   const s = islandState({ tabs, hovered: true, widgets: ['timer', 'clock'], maxTabs: 4 });
   assert.deepEqual(s.widgets, ['timer', 'clock']);
-  assert.equal(s.tabs.length, 4);
-  assert.equal(s.tabs.at(-1).id, 't9', 'the current tab still shows');
+  assert.equal(s.pinned.length, 4);
 });
 
 test('a muted tab does not grow the resting island', () => {
