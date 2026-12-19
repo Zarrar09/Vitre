@@ -101,13 +101,14 @@ test('discard reports whether Firefox unloaded the tab', () => {
   tabs.dispose();
 });
 
-test('a busy tab is loading until Firefox clears the attribute', () => {
+test('a busy tab is loading until Firefox clears the attribute', async () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
   const model = new TabModel(tabs);
   tabs.open({ url: 'https://a.example/' });
   const b = tabs.open({ url: 'https://b.example/', background: true });
   const tab = gBrowser.tabs.at(-1);
+  await Promise.resolve();
   const modified = () => { const e = new Event('TabAttrModified'); Object.defineProperty(e, 'target', { value: tab }); gBrowser.tabContainer.dispatchEvent(e); };
   tab.attrs.set('busy', 'true');
   modified();
@@ -118,6 +119,30 @@ test('a busy tab is loading until Firefox clears the attribute', () => {
   tab.attrs.set('busy', 'true');
   tab.attrs.set('pending', '');
   assert.equal(tabs.get(b).loading, false, 'an unloaded tab is not loading');
+  tabs.dispose();
+});
+
+// Firefox fires TabOpen while the new tab is still blank, then starts the load, and marks the
+// tab busy only once the load has begun (issue #144).
+test('a tab opened in the background is loading from the start until its page arrives', async () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  tabs.open({ url: 'https://a.example/' });
+  const open = () => { const id = tabs.open({ url: 'about:blank', background: true }); return [id, gBrowser.tabs.at(-1).linkedBrowser]; };
+  const [page, browser] = open();
+  assert.equal(model.get(page).loading, true, 'before the load has started');
+  browser.userTypedValue = 'https://b.example/';
+  const [blank] = open();
+  await Promise.resolve();
+  assert.equal(model.get(page).loading, true, 'on its way, though not yet busy');
+  assert.equal(tabs.discard(page), false, 'its address would be lost');
+  assert.equal(model.get(blank).loading, false, 'a blank tab waits for nothing');
+  browser.currentURI = { spec: 'https://b.example/' };
+  browser.userTypedValue = null;
+  gBrowser.progress.onLocationChange(browser, { isTopLevel: true });
+  assert.equal(model.get(page).loading, false);
+  assert.equal(tabs.discard(page), true);
   tabs.dispose();
 });
 
