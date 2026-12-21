@@ -1,0 +1,38 @@
+// Tabs pinned to the notch (issue #115): the ones someone uses all the time, kept at the
+// top of the notch's column, one press away in Ctrl+Tab and on Alt+1 to Alt+5. A tab's
+// notch value is when it was pinned there (0 when it is not), so the order is the order
+// they were pinned in, and the host keeps it through a restart.
+
+export const NOTCH_KEYS = 5;   // Alt+1 to Alt+5
+
+// The notch tabs, in the order they were pinned.
+export function notchTabs(tabs) {
+  return tabs.filter(t => t.notch > 0).sort((a, b) => a.notch - b.notch);
+}
+
+// Ctrl+Tab's order: the current tab, the one before it (so a quick press still goes back),
+// then the notch tabs, then everything else by when it was last used.
+export function switchOrder(mru, tabs = mru) {
+  const notch = notchTabs(tabs).map(t => t.id);
+  const ids = mru.map(t => t.id);
+  const head = ids.slice(0, 2);
+  const out = [...head, ...notch.filter(id => !head.includes(id))];
+  for (const id of ids) if (!out.includes(id)) out.push(id);
+  return out;
+}
+
+// What the notch's hover column shows of the tabs (issues #115 and #146). Only what someone put
+// there and what plays: every other tab is in the sidebar.
+//   pinned   tabs pinned to the notch, in pin order, at most max; one playing stays here, with
+//            its meter
+//   playing  tabs that play sound, or played it and were paused (played: their ids, oldest
+//            first), that are not pinned to the notch: the newest last
+//   pinnable the current tab while it is a page that could be pinned, or null
+export function notchSections(tabs, { active = tabs.find(t => t.active) ?? null, max = 12, played = [] } = {}) {
+  const byId = new Map(tabs.map(t => [t.id, t]));
+  const order = [...played, ...tabs.filter(t => t.audible && !played.includes(t.id)).map(t => t.id)];
+  const playing = order.map(id => byId.get(id)).filter(t => t && !(t.notch > 0));
+  const pinned = notchTabs(tabs).slice(0, Math.max(1, max - playing.length));
+  const pinnable = active && !(active.notch > 0) && /^(https?|file):/.test(active.url) ? active : null;
+  return { pinned, playing, pinnable };
+}

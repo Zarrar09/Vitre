@@ -6,13 +6,46 @@
 //   prefs: PrefStore
 //   now(): number            milliseconds, replaceable in tests
 //   platform: 'mac' | 'win' | 'linux'
+//   notify({ title, body })                  optional: a system notification
 //   pointer(): Promise<{ x, y, time } | null>    optional: last pointer position in the
 //                                               root's client coordinates and when it was seen
 //   files: { save(name, text), open() }          optional: native save and open dialogs;
 //                                               open() resolves to the file text or null
+//     pickPicture(), pictureUrl(name)          optional: asks for a photo for the profile button,
+//                                               keeps a small square copy and resolves to its
+//                                               name, or null; the address of one it kept
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
+//   spaces: SpaceHost                            optional: separate sets of tabs in the window
+//   history: HistoryHost                         optional: the pages that were visited
+//   copy(text)                                  optional: puts text on the clipboard
+//   documents(folder): DocumentHost             optional: small files of Vitre's own, kept
+//                                               between sessions
+//   window: WindowHost                          optional: the browser window
+//   nav: NavHost                                 optional: back, forward, reload and home for the
+//                                               active tab
+//
+// DocumentHost
+//   read(name): Promise<value | null>       null when there is none
+//   write(name, value): Promise             value: anything JSON can hold. Asked for by the time
+//                                           it returns, so a window that goes can still write
+//   remove(name): Promise, names(): Promise<string[]>
+//   shared: boolean                         whether the other windows have the same ones
+//
+// WindowHost
+//   backdrops, setBackdrop(kind)            what shows around the page when the sidebar is open:
+//                                           'clear' (see-through), 'frosted' (the system blurs
+//                                           what is behind) or 'solid'. setBackdrop returns the
+//                                           kind in use.
+//   minimize(), toggleMaximize(), close()   optional: the window buttons
+//   maximized: boolean
+//   on('change', fn): unsubscribe           after the window is maximized or restored
+//
+// NavHost
+//   back(), forward(), reload(), home()
+//   state(): { canGoBack, canGoForward }    for the active tab
+//   on('change', fn): unsubscribe           when state() may have changed
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
@@ -21,21 +54,95 @@
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
-//   discard(id): boolean                    unload the tab, keep its entry; false if refused
+//   load(id, url): id | null                opens an address in a tab that is already there
+//   discard(id): Promise<boolean>           save the tab and unload it, keep its entry; false if refused
+//   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
+//                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
+//   pauseMedia(id)                          optional: pauses what the tab is playing
+//   mediaAction(id, 'play' | 'pause' | 'previous' | 'next')   optional
+//   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
+//                                           playing, and whether it is (null when unknown)
+//   canSetVolume, setVolume(id, 0..1)      optional: the volume of what the tab plays
+//   split(id, otherId | null)              optional: shows another tab, or a new one, in a tile
+//                                           beside id; up to four (issue #49)
+//   leaveSplit(id), endSplit(id)            takes one tab out of its split, or all of them
+//   moveTile(id, 'left' | 'right' | 'up' | 'down')
+//   moveToSpace(id, space)                  optional: moves a tab to another space
+//   splitOf(id): { ids, layout, most }      the tabs on screen with it, itself included, their
+//                                           layout (src/core/tiles.mjs), and how many fit
+//   setNotch(id, on)                        optional: pins the tab to the notch or takes it
+//                                           off; kept through a restart (issue #115)
+//
+// DownloadHost (optional, host.downloads)
+//   on('change', fn): unsubscribe           fn({ active, progress, done }): downloads running,
+//                                           how far along they are together (0 to 1, or null
+//                                           when unknown), and done once when the last one
+//                                           finishes well
+//   on('list', fn): unsubscribe             something in the list changed; only asked for while
+//                                           the list shows
+//   recent(limit, { check, query }): Promise<DownloadInfo[]>   the latest files, newest first,
+//                                           those of earlier sessions too; check looks whether
+//                                           each file is still there; query: words to look for
+//   open(id)  show(id)  cancel(id)  retry(id)   show selects the file in its folder
+//   remove(id), clear(): Promise            take one off the list, or all that are over; the
+//                                           files stay
+//   openFolder()                            where files are saved
+//
+// DownloadInfo
+//   { id, name, url, time, size, loaded, total, canRetry, state }
+//   state: 'running' 'paused' 'done' 'missing' 'failed' 'cancelled' 'blocked'
+//
+// HistoryHost (optional, host.history)
+//   kept: boolean                           false in a private window, which keeps none
+//   search(query, limit)                    pages matching a query, best first, as
+//                                           [{ url, title, icon }]
+//   visits({ query, before, limit }): Promise<{ items, next }>   optional, for the library
+//                                           (issue #158): visits as [{ url, title, icon, time }],
+//                                           newest first; with a query, the pages that match at
+//                                           their last visit. next goes into before for the part
+//                                           after it, and is null at the end
+//   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
+//
+// ExtensionHost (optional, host.extensions)
+//   list(): [{ id, name, icon, badge, enabled, hasOptions }]   those allowed in this window, as
+//                                           they are for the tab in front
+//   run(id, anchor): 'popup' | 'ran' | ''   what the extension's own button does; a popup hangs
+//                                           from anchor
+//   options(id)
+//
+// SpaceHost (optional, host.spaces; issue #164)
+//   list: [{ id, name }], current: id
+//   switchTo(id), add(name): id | null, rename(id, name), remove(id)
+//   on('change', fn): unsubscribe           after any of it changed
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, sharing, hasFormInput, lastAccessed }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, away }
+//   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
+//   true while that space is not on screen.
+//   split is the number of the split the tab is in, or 0; beside is true while the tab is on
+//   screen next to the active one.
 //   loading is true while the tab's page is still loading.
+//   notch is when the tab was pinned to the notch, 0 when it is not.
 //
 // BookmarkHost
 //   roots: { toolbar, menu, other }         folder ids of the built in roots
 //   children(folderId): Promise<BookmarkNode[]>   one level, in order; [] when empty or gone
 //   get(id): Promise<BookmarkNode | null>
+//   preview(folderId, limit): Promise<BookmarkNode[]>   the first few bookmarks in a folder
 //   insert({ parentId, url, title, index }): Promise<id>   index omitted means the end
-//   open(id, { background, index, pinned }): Promise<tab id | null>   opens a bookmark in a new tab
-//   on('change', fn): unsubscribe           fn({ folders, removed }): ids of folders whose
-//                                           children changed, and ids of removed items
+//   createFolder({ parentId, title, index }): Promise<id>
+//   move(id, { parentId, index }): Promise   index counts the folder's other items only
+//   remove(id): Promise<() => Promise>      a folder goes with what is in it; call the result to undo
+//   removePage(url): Promise<(() => Promise) | null>   every bookmark of a page, with the same
+//                                           undo, or null when it has none
+//   rename(id, title): Promise
+//   open(id, { background, index, pinned, tab }): Promise<tab id | null>   opens a bookmark in a
+//                                           new tab, or in the tab with the id given as tab
+//   search(query, limit): Promise<BookmarkNode[]>   bookmarks whose title or URL match, best first
+//   on('change', fn): unsubscribe           fn({ folders, removed, added }): ids of folders whose
+//                                           children changed, ids of removed items, and the new
+//                                           bookmarks as { id, parentId, url }
 //
 // BookmarkNode
 //   { id, parentId, index, type: 'bookmark' | 'folder' | 'separator', title, url, icon, childCount }
@@ -118,8 +225,8 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, loading: false, audible: false, sharing: false, hasFormInput: false,
-      lastAccessed: this.#now(),
+      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: false, hasFormInput: false,
+      lastAccessed: this.#now(), notch: 0,
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);
     let at = index ?? this.#tabs.length;
@@ -130,6 +237,12 @@ export class MockTabs {
     this.#events.emit('open', { ...tab, index: at });
     if (!background || this.#tabs.length === 1) this.activate(tab.id);
     return tab.id;
+  }
+
+  load(id, url) {
+    if (!this.get(id)) return null;
+    this.patch(id, { url, title: url, icon: '' });
+    return id;
   }
 
   close(id) {
@@ -175,12 +288,29 @@ export class MockTabs {
     this.move(id, pinned ? pinnedCount : pinnedCount - 1);
   }
 
-  discard(id) {
+  async discard(id) {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab || tab.active || tab.discarded) return false;
     tab.discarded = true;
     this.#events.emit('update', { ...tab });
     return true;
+  }
+
+  pauseMedia(id) { this.patch(id, { audible: false }); }
+  mediaAction(id, action) {
+    if (action === 'pause') this.patch(id, { audible: false });
+    else if (action === 'play') this.patch(id, { audible: true });
+    (this.mediaLog ??= []).push([id, action]);
+  }
+  mediaInfo(id) { return this.media?.[id] ?? null; }
+
+  get canSetVolume() { return true; }
+  setVolume(id, volume) { (this.volumes ??= {})[id] = volume; return true; }
+
+  setNotch(id, on) {
+    const tab = this.#tabs.find(t => t.id === id);
+    if (!tab || (tab.notch > 0) === on) return;
+    this.patch(id, { notch: on ? this.#now() : 0 });
   }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.
@@ -235,33 +365,63 @@ export class MockBookmarks {
     this.#items.set(id, { id, parentId, type, title, url, icon, kids: type === 'folder' ? [] : null });
     const at = index == null || index < 0 ? parent.kids.length : Math.min(index, parent.kids.length);
     parent.kids.splice(at, 0, id);
-    this.#events.emit('change', { folders: [parentId], removed: [] });
+    this.#events.emit('change', { folders: [parentId], removed: [], added: type === 'bookmark' ? [{ id, parentId, url }] : [] });
     return id;
+  }
+
+  async preview(folderId, limit = 3) {
+    return (await this.children(folderId)).filter(n => n.type === 'bookmark').slice(0, limit);
   }
 
   async insert(info) { return this.add({ ...info, type: 'bookmark' }); }
 
-  remove(id) {
-    const item = this.#items.get(id);
-    if (!item || !item.parentId) return;
-    const removed = [];
-    const drop = it => { removed.push(it.id); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
-    drop(item);
-    const parent = this.#items.get(item.parentId);
-    parent.kids.splice(parent.kids.indexOf(id), 1);
-    this.#events.emit('change', { folders: [item.parentId], removed });
+  async createFolder({ parentId, title = '', index }) { return this.add({ parentId, title, index, type: 'folder' }); }
+
+  async move(id, { parentId, index }) {
+    const item = this.#items.get(id), to = this.#items.get(parentId);
+    if (!item?.parentId || !to?.kids) return;
+    for (let p = to; p; p = this.#items.get(p.parentId)) if (p === item) return;   // not into itself
+    const from = this.#items.get(item.parentId);
+    from.kids.splice(from.kids.indexOf(id), 1);
+    to.kids.splice(index ?? to.kids.length, 0, id);
+    item.parentId = parentId;
+    this.#events.emit('change', { folders: [...new Set([from.id, to.id])], removed: [] });
   }
 
-  rename(id, title) {
+  async removePage(url) {
+    const undo = [];
+    for (const it of [...this.#items.values()]) if (it.url === url) undo.unshift(await this.remove(it.id));
+    return undo.length ? async () => { for (const back of undo) await back(); } : null;
+  }
+
+  async remove(id) {
+    const item = this.#items.get(id);
+    if (!item || !item.parentId) return async () => {};
+    const removed = [];
+    const drop = it => { removed.push(it); this.#items.delete(it.id); for (const k of it.kids ?? []) drop(this.#items.get(k)); };
+    drop(item);
+    const parent = this.#items.get(item.parentId);
+    const at = parent.kids.indexOf(id);
+    parent.kids.splice(at, 1);
+    this.#events.emit('change', { folders: [item.parentId], removed: removed.map(it => it.id) });
+    return async () => {
+      for (const it of removed) this.#items.set(it.id, it);
+      parent.kids.splice(Math.min(at, parent.kids.length), 0, id);
+      this.#events.emit('change', { folders: [item.parentId], removed: [] });
+    };
+  }
+
+  async rename(id, title) {
     const item = this.#items.get(id);
     if (!item) return;
     item.title = title;
     this.#events.emit('change', { folders: [item.parentId], removed: [] });
   }
 
-  async open(id, { background = false, index, pinned = false } = {}) {
+  async open(id, { background = false, index, pinned = false, tab = null } = {}) {
     const item = this.#items.get(id);
     if (!item?.url || !this.#tabs) return null;
+    if (tab) return this.#tabs.load(tab, item.url);
     return this.#tabs.open({ url: item.url, title: item.title, icon: item.icon, background, index, pinned });
   }
 
@@ -275,9 +435,149 @@ export class MockBookmarks {
   }
 
   on(type, fn) { return this.#events.on(type, fn); }
+
+  // Bookmarks whose title or URL holds every word of the query.
+  async search(query, limit = 20) {
+    const words = wordsOf(query);
+    const out = [];
+    for (const item of this.#items.values()) {
+      if (out.length >= limit) break;
+      if (item.type === 'bookmark' && words.length && words.every(w => `${item.title} ${item.url}`.toLowerCase().includes(w))) out.push(this.#node(item));
+    }
+    return out;
+  }
+}
+
+const matches = ({ title, url }, words) => words.every(w => `${title} ${url}`.toLowerCase().includes(w));
+
+// In memory history. visit() records a page; search() finds pages like MockBookmarks does,
+// the most visited first.
+export class MockHistory {
+  #pages = new Map();
+  #visits = [];            // { page, time }, newest first
+  #now;
+  kept = true;
+
+  constructor({ now = () => Date.now() } = {}) { this.#now = now; }
+
+  visit({ url, title = '', icon = '', time = this.#now() }) {
+    const page = this.#pages.get(url) ?? { url, title, icon, visits: 0 };
+    page.title = title || page.title;
+    page.icon = icon || page.icon;
+    page.visits++;
+    this.#pages.set(url, page);
+    this.#visits.push({ page, time });
+    this.#visits.sort((a, b) => b.time - a.time);
+  }
+
+  async visits({ query = '', before = null, limit }) {
+    const words = wordsOf(query), last = new Set();
+    const found = this.#visits.filter(({ page, time }) => {
+      if (words.length && (last.has(page) || !matches(page, words))) return false;
+      last.add(page);
+      return time < (before ?? Infinity);
+    });
+    const part = found.slice(0, limit);
+    return {
+      items: part.map(({ page: { url, title, icon }, time }) => ({ url, title, icon, time })),
+      next: found.length > limit ? part.at(-1).time : null,
+    };
+  }
+
+  async remove(url) { this.#forget(({ page }) => page.url === url); }
+  async removeSite(host) { this.#forget(({ page }) => new URL(page.url).hostname === host); }
+  async removeBetween(from, to) { this.#forget(({ time }) => time >= from && time < to); }
+
+  #forget(gone) {
+    this.#visits = this.#visits.filter(v => !gone(v));
+    const left = new Set(this.#visits.map(v => v.page));
+    for (const [url, page] of this.#pages) if (!left.has(page)) this.#pages.delete(url);
+  }
+
+  async search(query, limit = 20) {
+    const words = wordsOf(query);
+    if (!words.length) return [];
+    return [...this.#pages.values()]
+      .filter(p => matches(p, words))
+      .sort((a, b) => b.visits - a.visits)
+      .slice(0, limit)
+      .map(({ url, title, icon }) => ({ url, title, icon }));
+  }
+}
+
+function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean); }
+
+// In memory back and forward for MockTabs: each tab keeps the addresses it has shown.
+// go(url) loads an address in the active tab, as following a link would.
+export class MockNav {
+  #tabs; #home;
+  #events = new Emitter();
+  #stacks = new Map();
+
+  constructor(tabs, { home = 'about:home' } = {}) {
+    this.#tabs = tabs;
+    this.#home = home;
+    tabs.on('activate', () => this.#events.emit('change'));
+    tabs.on('close', ({ id }) => this.#stacks.delete(id));
+  }
+
+  go(url) {
+    const tab = this.#active();
+    if (!tab) return;
+    const s = this.#stack(tab);
+    s.urls.splice(s.at + 1, Infinity, url);
+    s.at++;
+    this.#show(tab, s);
+  }
+
+  back() { this.#step(-1); }
+  forward() { this.#step(1); }
+  reload() { this.#events.emit('reload'); }
+  home() { this.go(this.#home); }
+
+  state() {
+    const tab = this.#active();
+    const s = tab ? this.#stack(tab) : null;
+    return { canGoBack: !!s && s.at > 0, canGoForward: !!s && s.at < s.urls.length - 1 };
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+
+  #active() { return this.#tabs.list().find(t => t.active) ?? null; }
+
+  #stack(tab) {
+    let s = this.#stacks.get(tab.id);
+    if (!s) this.#stacks.set(tab.id, (s = { urls: [tab.url], at: 0 }));
+    return s;
+  }
+
+  #step(by) {
+    const tab = this.#active();
+    if (!tab) return;
+    const s = this.#stack(tab);
+    const at = s.at + by;
+    if (at < 0 || at >= s.urls.length) return;
+    s.at = at;
+    this.#show(tab, s);
+  }
+
+  #show(tab, s) {
+    this.#tabs.patch(tab.id, { url: s.urls[s.at] });
+    this.#events.emit('change');
+  }
 }
 
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
-  return { tabs, bookmarks: new MockBookmarks({ tabs }), prefs: new MemoryPrefs(storage), now, platform };
+  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), prefs: new MemoryPrefs(storage), now, platform };
+}
+
+// In memory documents, for a window that keeps nothing.
+export class MemoryDocuments {
+  shared = false;
+  #kept = new Map();
+  async read(name) { const text = this.#kept.get(name); return text === undefined ? null : JSON.parse(text); }
+  async write(name, value) { this.#kept.set(name, JSON.stringify(value)); }
+  async remove(name) { this.#kept.delete(name); }
+  async names() { return [...this.#kept.keys()]; }
 }

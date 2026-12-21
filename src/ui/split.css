@@ -1,0 +1,14 @@
+/* Splitting the window (issue #49, split-picker.mjs). The grid is the one the tiles use
+   (firefox.css), so the panel that asks sits where the new tile will be. */
+.vitre > .vt-split { position: absolute; inset: 0; z-index: 44; display: grid; gap: var(--vt-gap); padding: var(--vt-gap); background: rgb(0 0 0 / 0.28); }
+.vt-split-keep { border-radius: var(--vt-radius); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16); }
+.vitre .vt-split-ask { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--vt-radius); }
+.vt-split-list { flex: 1; max-height: none; min-height: 0; margin: 0; padding: 0 12px 14px; }
+.vt-split-list > .vt-list-row > .vt-list-main { min-height: 54px; }
+.vt-split-list > .vt-list-row:hover { background: none; }
+.vt-split-list > .vt-list-row.vt-on { background: var(--vt-selected); }
+
+/* The tabs of a split sit together in the sidebar as one block. */
+.vt-split-tab { background: var(--vt-hover); }
+.vt-split-tab:has(+ .vt-split-tab) { border-end-start-radius: 8px; border-end-end-radius: 8px; }
+.vt-split-tab + .vt-split-tab { border-start-start-radius: 8px; border-start-end-radius: 8px; }

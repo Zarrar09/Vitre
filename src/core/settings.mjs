@@ -27,11 +27,17 @@ export function validate(def, value) {
     case 'enum':
       return def.values.includes(value) ? { ok: true, value } : { ok: false };
     case 'color':
+      // An empty colour means none: the surface uses greys, white and black (def.none).
+      if (value === '' && def.none) return { ok: true, value };
       return typeof value === 'string' && HEX.test(value) ? { ok: true, value: value.toLowerCase() } : { ok: false };
     case 'hotkey':
       return typeof value === 'string' && (value === '' || HOTKEY.test(value)) ? { ok: true, value } : { ok: false };
-    case 'string':
-      return typeof value === 'string' ? { ok: true, value: value.slice(0, def.maxLength ?? 500) } : { ok: false };
+    case 'string': {
+      if (typeof value !== 'string') return { ok: false };
+      const v = value.slice(0, def.maxLength ?? 500);
+      // A pattern limits what the string may be; empty always means none.
+      return !def.pattern || v === '' || def.pattern.test(v) ? { ok: true, value: v } : { ok: false };
+    }
     default:
       return { ok: false };
   }

@@ -1,152 +1,73 @@
-// Water droplet animation for the launcher. Tabs flow out of the cursor as blobs that
-// stretch and separate like drops of water, then merge back when the launcher closes.
+// The launcher's dial opens like water (issue #165): drops leave the pointer ahead of a larger
+// one, which catches up with them and becomes the disc that the glass takes over from.
 //
-// The goo look comes from an SVG filter: blur the blobs, then raise alpha contrast so
-// nearby blobs fuse. The filter is applied to a separate layer of plain blobs, never to
-// the glass items, and the layer exists only while an animation runs. When the setting
-// is off, or motion is reduced, nothing here is created.
+// Shapes run together with an SVG filter: blur them, then raise the contrast of the edge. It is
+// on a layer of plain circles that is no larger than the dial and is there only while they move.
+// With the setting off, or motion reduced, none of it is made.
 
-import { SPRINGS, springEasing } from '../core/motion.mjs';
+import { h } from './dom.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
-let filterSeq = 0;
+const AROUND_PX = 30;      // room for the drops to overshoot
+const TAKE_OVER_MS = 90;   // the glass and its tabs come in, so that nobody waits for water
+const STAY_MS = 150;       // after that, until the water goes
+let made = 0;
 
-export function installDroplet(launcher, { settings, motion, root }) {
-  let layer = null;
-  // Bumped by every animation, so one that was overtaken (closed while opening, or
-  // reopened while closing) leaves the items alone when its promises settle.
-  let generation = 0;
-  const id = `vt-goo-${++filterSeq}`;
+export class Droplet {
+  #settings; #motion; #host;
+  #filter = `vt-goo-${++made}`;
+  #defs = null;
+  #layer = null;
 
-  const enabled = () => settings.get('launcher.droplet') && motion.effective === 'full';
-  // Every droplet animation runs at the droplet speed on top of the global speed.
-  const anim = (el, frames, opts = {}) => motion.animate(el, frames, { ...opts, speed: settings.get('launcher.dropletSpeed') });
+  // host(): the element the water goes into, under the dial.
+  constructor({ settings, motion, host }) {
+    this.#settings = settings;
+    this.#motion = motion;
+    this.#host = host;
+  }
 
-  function ensureDefs() {
-    const doc = root.ownerDocument;
-    if (doc.getElementById(id)) return;
-    const svg = doc.createElementNS(SVG, 'svg');
+  // Starts the drops for a dial (dialLayout). Returns after how many milliseconds the dial itself
+  // should come in, which is 0 when there is no water.
+  splash({ center, size, radii, items }) {
+    this.stop();
+    if (!this.#settings.get('launcher.droplet') || this.#motion.effective !== 'full') return 0;
+    const far = radii.at(-1), half = size + AROUND_PX;
+    const layer = this.#layer = h('div', { class: 'vt-goo', 'aria-hidden': 'true', style: {
+      left: `${center.x - half}px`, top: `${center.y - half}px`, width: `${half * 2}px`, height: `${half * 2}px`, filter: `url(#${this.#filter})` } });
+    const drop = (width, x, y, from, options) => {
+      const el = h('div', { class: 'vt-goo-drop', style: { width: `${width}px`, height: `${width}px`, margin: `${-width / 2}px` } });
+      layer.append(el);
+      this.#motion.animate(el, [{ transform: `translate(0px, 0px) scale(${from})` }, { transform: `translate(${x}px, ${y}px) scale(1)` }], { fill: 'both', ...options });
+    };
+    drop(size * 2, 0, 0, 0.1, { spring: 'snappy' });
+    const outer = items.filter(it => it.ring === radii.length - 1);
+    for (const it of outer) drop((size - far) * 2, it.x, it.y, 0.35, { spring: 'droplet', speed: 1.4 });
+    this.#host().prepend(this.#makeFilter(), layer);
+
+    this.#motion.animate(layer, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', delay: TAKE_OVER_MS + STAY_MS, fill: 'forwards' })
+      .then(() => { if (this.#layer === layer) this.stop(); });
+    return TAKE_OVER_MS;
+  }
+
+  stop() {
+    this.#layer?.remove();
+    this.#layer = null;
+  }
+
+  dispose() {
+    this.stop();
+    this.#defs?.remove();
+  }
+
+  #makeFilter() {
+    if (this.#defs) return this.#defs;
+    const svg = this.#host().ownerDocument.createElementNS(SVG, 'svg');
     svg.setAttribute('class', 'vt-goo-defs');
     svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blur"/>
-      <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo"/>
-      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    svg.innerHTML = `<defs><filter id="${this.#filter}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="9"/>
+      <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/>
     </filter></defs>`;
-    root.append(svg);
+    return this.#defs = svg;
   }
-
-  function makeLayer(count, center) {
-    layer?.remove();
-    ensureDefs();
-    const doc = root.ownerDocument;
-    layer = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-    layer.className = 'vt-goo';
-    layer.style.filter = `url(#${id})`;
-    const hub = blob(doc, 'vt-goo-hub');
-    hub.style.transform = `translate(${center.x}px, ${center.y}px) translate(-50%, -50%)`;
-    layer.append(hub);
-    const blobs = Array.from({ length: count }, () => {
-      const b = blob(doc);
-      b.style.transform = `translate(${center.x}px, ${center.y}px) translate(-50%, -50%) scale(0.35)`;
-      layer.append(b);
-      return b;
-    });
-    launcher.element.insertBefore(layer, launcher.element.querySelector('.vt-ln-stage'));
-    return { hub, blobs };
-  }
-
-  function dropLayer(l) {
-    if (layer === l) { layer.remove(); layer = null; }
-  }
-
-  const at = (p, s = 1) => `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s})`;
-
-  async function animateIn(items, layout) {
-    const gen = ++generation;
-    const caption = launcher.element.querySelector('.vt-ln-caption');
-    if (caption) caption.style.opacity = '';
-    if (!enabled() || !layout?.items || launcher.element.dataset.layout === 'list') return fallbackIn(items);
-    const c = layout.center;
-    const { hub, blobs } = makeLayer(items.length, c);
-    const mine = layer;
-    // Unscaled spring length; anim() applies the global and droplet speeds to delays.
-    const dropletMs = springEasing(SPRINGS.droplet).duration;
-    const stagger = Math.min(20, 180 / Math.max(1, items.length));
-    for (const el of items) el.style.opacity = '0';
-
-    const runs = [anim(hub, [{ transform: at(c, 0.2) }, { transform: at(c, 1.15) }, { transform: at(c, 0.55) }], { spring: 'snappy' })];
-    blobs.forEach((b, i) => {
-      const p = layout.items[i];
-      runs.push(anim(b, [{ transform: at(c, 0.35) }, { transform: at(p, 1) }], { spring: 'droplet', delay: i * stagger, fill: 'forwards' }));
-    });
-    // Glass items take over once their drop has nearly arrived.
-    items.forEach((el, i) => {
-      const t = el.style.transform;
-      anim(el, [{ opacity: 0, transform: `${t} scale(0.82)` }, { opacity: 1, transform: `${t} scale(1)` }],
-        { spring: 'snappy', delay: i * stagger + dropletMs * 0.42 })
-        .then(() => { if (gen === generation) el.style.opacity = ''; });
-    });
-    await Promise.all(runs);
-    if (gen !== generation) return;
-    // Fade the blob layer away under the items, then remove it and its filter work.
-    await anim(mine, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
-    dropLayer(mine);
-  }
-
-  async function animateOut(items, layout) {
-    const gen = ++generation;
-    const el = launcher.element;
-    if (!enabled() || !layout?.items || el.dataset.layout === 'list') return fallbackOut();
-    const c = layout.center;
-    const { hub, blobs } = makeLayer(items.length, c);
-    const mine = layer;
-    const stagger = Math.min(14, 160 / Math.max(1, items.length));
-    blobs.forEach((b, i) => { b.style.transform = at(layout.items[i]); });
-    for (const it of items) it.style.opacity = '0';
-    el.querySelector('.vt-ln-caption').style.opacity = '0';
-    const runs = blobs.map((b, i) => anim(b,
-      [{ transform: at(layout.items[i], 1) }, { transform: at(c, 0.3) }],
-      { spring: 'snappy', delay: (blobs.length - 1 - i) * stagger, fill: 'forwards' }));
-    runs.push(anim(hub, [{ transform: at(c, 0.55) }, { transform: at(c, 1.1) }], { spring: 'snappy', fill: 'forwards' }));
-    await Promise.all(runs);
-    if (gen !== generation) return;
-    await anim(mine, [{ transform: 'none', opacity: 1 }, { opacity: 0, transform: 'none' }], { spring: 'snappy', fill: 'forwards' });
-    dropLayer(mine);
-    if (gen !== generation) return;
-    for (const it of items) it.style.opacity = '';
-    el.querySelector('.vt-ln-caption').style.opacity = '';
-  }
-
-  function fallbackIn(items) {
-    motion.animate(launcher.element, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
-    items.forEach((el, i) => {
-      const t = el.style.transform;
-      motion.animate(el, [{ opacity: 0, transform: `${t} scale(0.6)` }, { opacity: 1, transform: `${t} scale(1)` }], { spring: 'bouncy', delay: i * 12 });
-    });
-  }
-
-  function fallbackOut() {
-    const el = launcher.element;
-    return motion.animate(el, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' })
-      .then(() => el.getAnimations?.().forEach(a => a.cancel()));
-  }
-
-  launcher.animateIn = animateIn;
-  launcher.animateOut = animateOut;
-
-  // Turning the setting off removes any layer and the filter definition from the DOM.
-  const off = settings.on('launcher.droplet', on => {
-    if (on) return;
-    layer?.remove();
-    layer = null;
-    root.ownerDocument.getElementById(id)?.closest('svg')?.remove();
-  });
-  return () => { off(); layer?.remove(); root.ownerDocument.getElementById(id)?.closest('svg')?.remove(); };
-}
-
-function blob(doc, extra = '') {
-  const b = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-  b.className = `vt-goo-blob ${extra}`.trim();
-  return b;
 }

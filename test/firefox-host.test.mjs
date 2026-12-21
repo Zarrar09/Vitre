@@ -1,7 +1,7 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, FirefoxDownloads, firefoxRelease, sharpIcon } from '../src/hosts/firefox/host.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -22,7 +22,7 @@ function fakeGBrowser() {
   const container = new EventTarget();
   const fire = (type, tab) => { const e = new Event(type); Object.defineProperty(e, 'target', { value: tab }); container.dispatchEvent(e); };
   const g = {
-    tabs: [], tabContainer: container, progress: null,
+    tabs: [], tabContainer: container, progress: null, saved: new Set(),
     get selectedTab() { return this.tabs.find(t => t.selected); },
     set selectedTab(tab) { for (const t of this.tabs) t.selected = t === tab; fire('TabSelect', tab); },
     addTabsProgressListener(l) { this.progress = l; },
@@ -39,6 +39,7 @@ function fakeGBrowser() {
     moveTabTo(tab, { tabIndex }) { this.tabs.splice(this.tabs.indexOf(tab), 1); this.tabs.splice(tabIndex, 0, tab); fire('TabMove', tab); },
     pinTab(tab) { tab.pinned = true; fire('TabPinned', tab); },
     unpinTab(tab) { tab.pinned = false; fire('TabUnpinned', tab); },
+    async prepareDiscardBrowser(tab) { this.saved.add(tab); },
     // Like Firefox, refuse the selected tab and about: pages.
     discardBrowser(tab) {
       if (tab.selected || tab.linkedBrowser.currentURI.spec.startsWith('about:')) return false;
@@ -51,7 +52,7 @@ function fakeGBrowser() {
   return g;
 }
 
-test('tabs map onto gBrowser and emit host events', () => {
+test('tabs map onto gBrowser and emit host events', async () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
   const model = new TabModel(tabs);
@@ -61,9 +62,9 @@ test('tabs map onto gBrowser and emit host events', () => {
   assert.equal(model.active().id, a);
   tabs.activate(b);
   assert.equal(model.active().id, b);
-  tabs.discard(a);
+  await tabs.discard(a);
   assert.equal(model.get(a).discarded, true);
-  tabs.discard(b);
+  await tabs.discard(b);
   assert.equal(model.get(b).discarded, false, 'selected tab is never discarded');
   tabs.move(b, 0);
   assert.deepEqual(model.list().map(t => t.id), [b, a]);
@@ -89,25 +90,36 @@ test('a tab opens at the asked position', () => {
   tabs.dispose();
 });
 
-test('discard reports whether Firefox unloaded the tab', () => {
+test('discard saves the tab, unloads it, and reports whether Firefox did', async () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
   const a = tabs.open({ url: 'https://a.example/' });
   const config = tabs.open({ url: 'about:config', background: true });
   const b = tabs.open({ url: 'https://b.example/', background: true });
-  assert.equal(tabs.discard(a), false, 'selected');
-  assert.equal(tabs.discard(config), false, 'refused by Firefox');
-  assert.equal(tabs.discard(b), true);
+  assert.equal(await tabs.discard(a), false, 'selected');
+  assert.equal(await tabs.discard(config), false, 'refused by Firefox');
+  const going = tabs.discard(b);
+  assert.equal(tabs.get(b).discarded, false, 'not before it is saved');
+  assert.equal(await going, true);
+  assert.ok(gBrowser.saved.has(gBrowser.tabs.at(-1)));
+  assert.equal(await tabs.discard(b), false, 'already unloaded');
+  // Selected while it was being saved: it stays.
+  const c = tabs.open({ url: 'https://c.example/', background: true });
+  const late = tabs.discard(c);
+  tabs.activate(c);
+  assert.equal(await late, false);
+  assert.equal(tabs.get(c).discarded, false);
   tabs.dispose();
 });
 
-test('a busy tab is loading until Firefox clears the attribute', () => {
+test('a busy tab is loading until Firefox clears the attribute', async () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
   const model = new TabModel(tabs);
   tabs.open({ url: 'https://a.example/' });
   const b = tabs.open({ url: 'https://b.example/', background: true });
   const tab = gBrowser.tabs.at(-1);
+  await Promise.resolve();
   const modified = () => { const e = new Event('TabAttrModified'); Object.defineProperty(e, 'target', { value: tab }); gBrowser.tabContainer.dispatchEvent(e); };
   tab.attrs.set('busy', 'true');
   modified();
@@ -118,6 +130,30 @@ test('a busy tab is loading until Firefox clears the attribute', () => {
   tab.attrs.set('busy', 'true');
   tab.attrs.set('pending', '');
   assert.equal(tabs.get(b).loading, false, 'an unloaded tab is not loading');
+  tabs.dispose();
+});
+
+// Firefox fires TabOpen while the new tab is still blank, then starts the load, and marks the
+// tab busy only once the load has begun (issue #144).
+test('a tab opened in the background is loading from the start until its page arrives', async () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  const model = new TabModel(tabs);
+  tabs.open({ url: 'https://a.example/' });
+  const open = () => { const id = tabs.open({ url: 'about:blank', background: true }); return [id, gBrowser.tabs.at(-1).linkedBrowser]; };
+  const [page, browser] = open();
+  assert.equal(model.get(page).loading, true, 'before the load has started');
+  browser.userTypedValue = 'https://b.example/';
+  const [blank] = open();
+  await Promise.resolve();
+  assert.equal(model.get(page).loading, true, 'on its way, though not yet busy');
+  assert.equal(await tabs.discard(page), false, 'its address would be lost');
+  assert.equal(model.get(blank).loading, false, 'a blank tab waits for nothing');
+  browser.currentURI = { spec: 'https://b.example/' };
+  browser.userTypedValue = null;
+  gBrowser.progress.onLocationChange(browser, { isTopLevel: true });
+  assert.equal(model.get(page).loading, false);
+  assert.equal(await tabs.discard(page), true);
   tabs.dispose();
 });
 
@@ -184,13 +220,13 @@ test('prefs store JSON under vitre.* and notify', () => {
   } };
   const p = new FirefoxPrefs(Services);
   const seen = [];
-  p.on('launcher.radius', v => seen.push(v));
-  p.set('launcher.radius', 180);
-  assert.equal(store.get('vitre.launcher.radius'), '180');
-  assert.equal(p.get('launcher.radius'), 180);
-  p.set('launcher.radius', undefined);
-  assert.equal(p.get('launcher.radius', 'dflt'), 'dflt');
-  assert.deepEqual(seen, [180, undefined]);
+  p.on('appearance.radius', v => seen.push(v));
+  p.set('appearance.radius', 18);
+  assert.equal(store.get('vitre.appearance.radius'), '18');
+  assert.equal(p.get('appearance.radius'), 18);
+  p.set('appearance.radius', undefined);
+  assert.equal(p.get('appearance.radius', 'dflt'), 'dflt');
+  assert.deepEqual(seen, [18, undefined]);
   p.dispose();
 });
 
@@ -211,4 +247,189 @@ test('the release source names this build and asks GitHub without credentials', 
   assert.equal(requests[0].options.credentials, 'omit');
   win.fetch = async () => ({ ok: false, status: 404 });
   assert.equal(await source.latest(), null);
+});
+
+function fakeWindow({ os = 'WINNT', build = '22631', user = {} } = {}) {
+  const values = new Map(Object.entries(user));
+  const attrs = new Map();
+  return {
+    attrs, values,
+    Services: {
+      appinfo: { OS: os },
+      sysinfo: { getProperty: k => { if (k === 'build') return build; throw new Error(k); } },
+      prefs: {
+        setBoolPref: (k, v) => values.set(k, v),
+        setIntPref: (k, v) => values.set(k, v),
+        getBoolPref: (k, d) => values.get(k) ?? d,
+        getIntPref: (k, d) => values.get(k) ?? d,
+        prefHasUserValue: k => values.has(k),
+        clearUserPref: k => values.delete(k),
+      },
+    },
+    document: { documentElement: { setAttribute: (k, v) => attrs.set(k, v) } },
+  };
+}
+
+test('the glass looks the same on every system, and the window is never see-through', () => {
+  for (const win of [fakeWindow(), fakeWindow({ build: '19045' }), fakeWindow({ os: 'Linux' })]) {
+    const w = new FirefoxWindow(win);
+    assert.deepEqual(w.backdrops, ['clear', 'frosted', 'solid']);
+    for (const kind of ['clear', 'frosted', 'solid']) {
+      assert.equal(w.setBackdrop(kind), kind);
+      assert.equal(win.attrs.get('vitre-backdrop'), kind);
+    }
+    assert.equal(win.values.size, 0, 'no system backdrop is asked for');
+  }
+  assert.equal(new FirefoxWindow(fakeWindow()).setBackdrop('junk'), 'solid');
+});
+
+test('the acrylic backdrop an older Vitre set for frosted is undone', () => {
+  const win = fakeWindow({ user: { 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 2 } });
+  new FirefoxWindow(win).setBackdrop('frosted');
+  assert.equal(win.values.size, 0);
+});
+
+test('a system backdrop set by hand is left alone', () => {
+  const win = fakeWindow({ user: { 'widget.windows.mica': true, 'widget.windows.mica.toplevel-backdrop': 1 } });
+  new FirefoxWindow(win).setBackdrop('clear');
+  assert.equal(win.values.get('widget.windows.mica'), true);
+  assert.equal(win.values.get('widget.windows.mica.toplevel-backdrop'), 1);
+});
+
+test('the window buttons minimize, maximize or restore, and close through Firefox', () => {
+  const calls = [];
+  const listeners = new Map();
+  const win = {
+    STATE_MAXIMIZED: 1, windowState: 3,
+    minimize: () => calls.push('minimize'),
+    maximize: () => { calls.push('maximize'); win.windowState = 1; },
+    restore: () => { calls.push('restore'); win.windowState = 3; },
+    BrowserCommands: { tryToCloseWindow: () => calls.push('try close') },
+    close: () => calls.push('close'),
+    addEventListener: (t, fn) => listeners.set(t, fn),
+    removeEventListener: t => listeners.delete(t),
+  };
+  const w = new FirefoxWindow(win);
+  let changes = 0;
+  const off = w.on('change', () => changes++);
+  w.minimize();
+  assert.equal(w.maximized, false);
+  w.toggleMaximize();
+  assert.equal(w.maximized, true);
+  w.toggleMaximize();
+  w.close();
+  assert.deepEqual(calls, ['minimize', 'maximize', 'restore', 'try close'], 'closing asks Firefox, which may confirm');
+  listeners.get('sizemodechange')();
+  assert.equal(changes, 1);
+  off();
+  assert.equal(listeners.size, 0);
+});
+
+test('navigation uses Firefox commands and reports when back or forward change', () => {
+  const calls = [];
+  let observed = null, disconnected = false;
+  const win = {
+    document: { getElementById: id => ({ id }) },
+    MutationObserver: class { constructor(fn) { this.fn = fn; observed = this; } observe(el) { (this.els ??= []).push(el.id); } disconnect() { disconnected = true; } },
+    BrowserCommands: { back: () => calls.push('back'), forward: () => calls.push('forward'), reload: () => calls.push('reload'), home: () => calls.push('home') },
+    gBrowser: { canGoBack: true, canGoForward: false },
+  };
+  const nav = new FirefoxNav(win);
+  assert.deepEqual(observed.els, ['Browser:Back', 'Browser:Forward']);
+  nav.back(); nav.forward(); nav.reload(); nav.home();
+  assert.deepEqual(calls, ['back', 'forward', 'reload', 'home']);
+  assert.deepEqual(nav.state(), { canGoBack: true, canGoForward: false });
+  let changes = 0;
+  nav.on('change', () => changes++);
+  observed.fn();
+  assert.equal(changes, 1);
+  nav.dispose();
+  assert.ok(disconnected);
+});
+
+function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPEG', size = 1000, broken = false } = {}) {
+  const files = new Map([['/profile/vitre-backgrounds/background-1.png', 1]]);
+  const ops = [];
+  const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path } };
+  return {
+    files, ops,
+    Ci: { nsIFilePicker: { modeOpen: 0, returnOK: 0, returnCancel: 1 } },
+    Cc: { '@mozilla.org/filepicker;1': { createInstance: () => fp } },
+    PathUtils: { profileDir: '/profile', join: (...p) => p.join('/'), toFileURI: p => `file://${p}` },
+    IOUtils: {
+      stat: async () => ({ size }),
+      makeDirectory: async d => ops.push(['mkdir', d]),
+      copy: async (a, b) => { ops.push(['copy', a, b]); files.set(b, 1); },
+      getChildren: async () => [...files.keys()],
+      remove: async p => { ops.push(['remove', p]); files.delete(p); },
+      read: async () => new Uint8Array(4),
+      write: async (p, bytes) => files.set(p, bytes.length),
+    },
+    Blob, Uint8Array,
+    createImageBitmap: async () => { if (broken) throw new Error('not an image'); return { width: 400, height: 300, close() {} }; },
+    OffscreenCanvas: class {
+      constructor(w, hgt) { ops.push(['canvas', w, hgt]); }
+      getContext() { return { drawImage: (_, ...at) => ops.push(['draw', ...at]) }; }
+      async convertToBlob() { return new Blob(['small']); }
+    },
+  };
+}
+
+test('a profile photo is kept as a small square from its middle', async () => {
+  const win = photoWindow();
+  const files = new FirefoxFiles(win);
+  const name = await files.pickPicture();
+  assert.match(name, /^picture-\d+\.webp$/);
+  assert.deepEqual(win.ops.filter(([op]) => op === 'draw'), [['draw', 50, 0, 300, 300, 0, 0, 128, 128]]);
+  assert.equal(files.pictureUrl(name), `file:///profile/vitre-pictures/${name}`);
+  assert.equal(win.files.get(`/profile/vitre-pictures/${name}`), 5);
+  for (const bad of ['', '🦊', '../picture-1.webp', 'picture-1.png']) assert.equal(files.pictureUrl(bad), null, bad);
+  assert.equal(await new FirefoxFiles(photoWindow({ cancel: true })).pickPicture(), null);
+  await assert.rejects(new FirefoxFiles(photoWindow({ broken: true })).pickPicture(), { reason: 'That file could not be read as a photo' });
+});
+
+test('a background photo is copied into the profile and only the newest is kept', async () => {
+  const win = photoWindow();
+  const files = new FirefoxFiles(win);
+  const name = await files.pickImage();
+  assert.match(name, /^background-\d+\.jpg$/);
+  assert.deepEqual([...win.files.keys()], [`/profile/vitre-backgrounds/${name}`]);
+  assert.equal(files.imageUrl(name), `file:///profile/vitre-backgrounds/${name}`);
+  for (const bad of ['', null, '../x.jpg', 'https://example.com/background-1.jpg', 'background-1.gif']) assert.equal(files.imageUrl(bad), null, String(bad));
+  assert.equal(await new FirefoxFiles(photoWindow({ cancel: true })).pickImage(), null);
+  await assert.rejects(new FirefoxFiles(photoWindow({ path: 'C:\\a.gif' })).pickImage(), { reason: 'Use a JPEG, PNG, WebP or AVIF photo' });
+  await assert.rejects(new FirefoxFiles(photoWindow({ size: 50 * 1024 * 1024 })).pickImage(), { reason: 'That photo is over 40 MB' });
+});
+
+test('downloads: running, how far along, and done once when the last finishes well', async () => {
+  let view;
+  const list = { addView: async v => { view = v; }, removeView: async () => {} };
+  const downloads = new FirefoxDownloads({ ALL: 'all', getList: async () => list });
+  await new Promise(r => setTimeout(r, 0));
+  const seen = [];
+  downloads.on('change', e => seen.push(e));
+  view.onDownloadAdded({ stopped: true, succeeded: true });
+  assert.equal(seen.length, 0, 'earlier downloads change nothing');
+  const d = { stopped: false, hasProgress: true, currentBytes: 25, totalBytes: 100 };
+  view.onDownloadAdded(d);
+  d.currentBytes = 25.4; view.onDownloadChanged(d);
+  d.currentBytes = 64; view.onDownloadChanged(d);
+  Object.assign(d, { stopped: true, succeeded: true, currentBytes: 100 }); view.onDownloadChanged(d);
+  assert.deepEqual(seen, [
+    { active: 1, progress: 0.25, done: false },
+    { active: 1, progress: 0.64, done: false },
+    { active: 0, progress: null, done: true },
+  ]);
+  const failed = { stopped: false, hasProgress: false };
+  view.onDownloadAdded(failed);
+  Object.assign(failed, { stopped: true, succeeded: false }); view.onDownloadChanged(failed);
+  assert.deepEqual(seen.slice(3), [{ active: 1, progress: null, done: false }, { active: 0, progress: null, done: false }]);
+  downloads.dispose();
+});
+
+test('an icon that Firefox draws small is asked for in the size Vitre shows', () => {
+  const svg = 'moz-remote-image://?url=data%3Aimage%2Fsvg%2Bxml%2C%3Csvg+width%3D%2216%22%2F%3E&height=16&width=16&colorScheme=dark';
+  assert.equal(sharpIcon(svg), svg.replace('height=16&width=16', 'height=64&width=64'));
+  assert.equal(sharpIcon('data:image/png;base64,width=16'), 'data:image/png;base64,width=16');
+  assert.equal(sharpIcon(''), '');
 });

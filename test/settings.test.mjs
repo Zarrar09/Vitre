@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Settings, validate } from '../src/core/settings.mjs';
 import { MemoryPrefs } from '../src/core/host.mjs';
-import { SCHEMA, SECTIONS } from '../src/core/schema.mjs';
+import { SCHEMA, PAGES } from '../src/core/schema.mjs';
 
 const make = (prefs = new MemoryPrefs()) => ({ prefs, s: new Settings(prefs, SCHEMA) });
 
@@ -20,6 +20,7 @@ test('values are coerced and clamped', () => {
   assert.equal(s.set('appearance.accent', '#FF00AA'), '#ff00aa');
   assert.throws(() => s.set('launcher.layout', 'triangle'));
   assert.throws(() => s.set('appearance.accent', 'red'));
+  assert.equal(s.set('appearance.accent', ''), '', 'the accent may be none');
   assert.throws(() => s.set('hotkeys.launcher', 'Alt+Banana'));
   assert.throws(() => s.get('nope'));
 });
@@ -82,11 +83,28 @@ test('migrations run once in order', () => {
 });
 
 test('schema entries are well formed', () => {
-  const sections = new Set(SECTIONS.map(([id]) => id));
   for (const [key, def] of Object.entries(SCHEMA)) {
-    assert.ok(sections.has(key.split('.')[0]), `${key} has a known section`);
     assert.ok(def.label, `${key} has a label`);
     assert.ok(validate(def, def.default).ok, `${key} default is valid`);
+    for (const [v] of def.stops ?? []) assert.ok(validate(def, v).ok, `${key} stop ${v} is valid`);
+  }
+});
+
+test('the settings pages show each setting once, and only real ones', () => {
+  const seen = new Set();
+  for (const page of PAGES) {
+    assert.ok(page.id && page.label && page.icon, 'a page has an id, a label and an icon');
+    for (const group of page.groups) for (const key of group.keys ?? []) {
+      assert.ok(SCHEMA[key], `${key} is a setting`);
+      assert.ok(!SCHEMA[key].hidden, `${key} is not a hidden setting`);
+      assert.ok(!seen.has(key), `${key} is on one page only`);
+      seen.add(key);
+    }
+  }
+  // The pages stay short: the point of the redesign.
+  for (const page of PAGES) {
+    const rows = page.groups.reduce((n, g) => n + (g.chips ? 1 : g.keys?.length ?? 0), 0);
+    assert.ok(rows <= 9, `${page.label} has ${rows} rows`);
   }
 });
 
@@ -116,8 +134,19 @@ test('a platform can have its own default', () => {
 test('one pref change emits one key event and one wildcard event', () => {
   const { s } = make();
   const seen = [];
-  s.on('launcher.radius', v => seen.push(['key', v]));
+  s.on('appearance.radius', v => seen.push(['key', v]));
   s.on('*', e => seen.push(['*', e.key, e.value]));
-  s.set('launcher.radius', 200);
-  assert.deepEqual(seen, [['key', 200], ['*', 'launcher.radius', 200]]);
+  s.set('appearance.radius', 20);
+  assert.deepEqual(seen, [['key', 20], ['*', 'appearance.radius', 20]]);
+});
+
+test('a background photo is only ever a file name Vitre made, never a path or an address', () => {
+  const def = SCHEMA['appearance.backgroundImage'];
+  assert.equal(validate(def, 'background-1734567890123.jpg').value, 'background-1734567890123.jpg');
+  assert.equal(validate(def, '').value, '');
+  for (const bad of ['https://example.com/a.jpg', 'C:\\photos\\a.jpg', '../background-1.jpg', 'background-1.gif', 'background-1.jpg?x']) {
+    assert.equal(validate(def, bad).ok, false, bad);
+  }
+  assert.equal(SCHEMA['appearance.background'].default, 'vitre');
+  assert.equal(SCHEMA['appearance.transparency'].default, 'full', 'glass by default, whatever the system says');
 });

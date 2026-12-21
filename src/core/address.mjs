@@ -1,0 +1,58 @@
+// What the sidebar's address pill shows for a page: the site, without the scheme and a
+// leading www, and an icon for how it was reached. The full address is in the one bar.
+
+// With Firefox's new tab page turned off (engine/prefs/vitre.js), a new tab shows blanktab.html.
+const START_PAGES = /^(about:(newtab|home|blank|privatebrowsing)|chrome:\/\/browser\/content\/blanktab\.html)$/i;
+
+// Pages that are Vitre's home: the window itself with the address bar in the middle
+// (issue #55). Private windows get it too, with a line of our own saying what private
+// means, in place of Firefox's purple page (issue #104).
+const HOME_PAGES = START_PAGES;
+export const isHomePage = url => !url || HOME_PAGES.test(url);
+
+// The browser's own pages by the name people know them by (issue #157).
+const OWN_PAGES = [
+  [/^about:(preferences|settings)/, 'Browser settings'], [/^about:addons/, 'Extensions'], [/^about:downloads/, 'Downloads'],
+  [/^about:firefoxview/, 'History'], [/^about:logins/, 'Passwords'], [/^about:config/, 'Advanced settings'],
+  [/^about:processes/, 'Task manager'], [/^about:support/, 'Troubleshooting'], [/^about:(certificate|policies|profiles|performance|memory|about|license|rights|credits|webrtc|networking|unloads)/, null],
+];
+
+// { title } for a page of the browser's own, with title undefined where the page's own name
+// will do, or null for any other page.
+export function browserPage(url) {
+  const own = OWN_PAGES.find(([page]) => page.test(url));
+  return own ? { title: own[1] ?? undefined } : null;
+}
+
+// { text, icon: 'lock' | 'globe' | 'search', secure }
+export function siteLabel(url) {
+  if (!url || START_PAGES.test(url)) return { text: 'Search or enter address', icon: 'search', secure: false };
+  const own = browserPage(url);
+  if (own?.title) return { text: own.title, icon: 'globe', secure: false };
+  let u;
+  try { u = new URL(url); } catch { return { text: url, icon: 'globe', secure: false }; }
+  if (u.protocol === 'https:' || u.protocol === 'http:') {
+    const secure = u.protocol === 'https:';
+    return { text: u.host.replace(/^www\./i, ''), icon: secure ? 'lock' : 'globe', secure };
+  }
+  if (u.protocol === 'file:') return { text: decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? url), icon: 'folder', secure: false };
+  // about:, moz-extension: and the like: the page's own name is the clearest.
+  return { text: url.replace(/[?#].*$/, ''), icon: 'globe', secure: false };
+}
+
+// Just the site of an address, or nothing for one without a site.
+export function siteOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+// A page's address in a line under its name: the site and path, and no address at all for
+// Vitre's home, whose own one means nothing to anybody.
+export function shortAddress(url) {
+  if (isHomePage(url)) return 'Home';
+  if (browserPage(url)) return 'Vitre';
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) return url;
+    return u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname);
+  } catch { return url; }
+}

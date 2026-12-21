@@ -1,0 +1,16 @@
+Load site icons for the size Vitre shows them at (issue #165). Firefox picks the icon closest to
+the 16 pixels of its own tab strip. Vitre draws them at 20 to 36, in the notch, the launcher and
+bookmarks, where a 16 pixel one is a blur.
+
+diff --git a/browser/modules/FaviconLoader.sys.mjs b/browser/modules/FaviconLoader.sys.mjs
+--- a/browser/modules/FaviconLoader.sys.mjs
++++ b/browser/modules/FaviconLoader.sys.mjs
+@@ -46,7 +46,7 @@
+ 
+ const FAVICON_PARSING_TIMEOUT = 100;
+ const FAVICON_RICH_ICON_MIN_WIDTH = 96;
+-const PREFERRED_WIDTH = 16;
++const PREFERRED_WIDTH = 32;
+ 
+ const MAX_FAVICON_EXPIRATION = 7 * 24 * 60 * 60 * 1000;
+ const MAX_ICON_SIZE = 2048;

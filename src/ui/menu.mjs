@@ -1,6 +1,6 @@
 // A small glass context menu. One instance is reused per owner.
 
-import { h } from './dom.mjs';
+import { h, icon } from './dom.mjs';
 
 export class Menu {
   #el;
@@ -24,20 +24,24 @@ export class Menu {
   get isOpen() { return !this.#el.hidden; }
   get element() { return this.#el; }
 
-  // items: [{ label, run, disabled }] or 'separator'.
+  // items: [{ label, run, disabled, keys, checked }] or 'separator'. keys: its shortcut, as it is
+  // read. checked: for one of several to choose from, whether it is the one.
   // x, y: where to open, in client coordinates. returnFocus: element to focus on close.
-  open(items, x, y, { returnFocus = null, label = 'Tab actions' } = {}) {
+  // above: open upwards from y, for a button at the foot of a surface. before: end at x, for
+  // one at the right of it.
+  open(items, x, y, { returnFocus = null, label = 'Tab actions', above = false, before = false } = {}) {
     const root = this.#el.parentElement;
     const box = root.getBoundingClientRect();
     this.#returnFocus = returnFocus;
     this.#el.setAttribute('aria-label', label);
-    this.#el.replaceChildren(...items.map(it => it === 'separator'
+    this.#el.replaceChildren(...items.filter(Boolean).map(it => it === 'separator'
       ? h('div', { class: 'vt-menu-sep', role: 'separator' })
-      : Object.assign(h('button', { class: 'vt-menu-item', role: 'menuitem', tabindex: '-1', disabled: it.disabled || null, text: it.label }), { _run: it.run })));
+      : Object.assign(h('button', { class: 'vt-menu-item', role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(it.checked), tabindex: '-1', disabled: it.disabled || null, 'aria-keyshortcuts': it.keys || null },
+        h('span', { text: it.label }), it.keys ? h('span', { class: 'vt-menu-keys', 'aria-hidden': 'true', text: it.keys }) : null, it.checked ? icon('check') : null), { _run: it.run })));
     this.#el.hidden = false;
     const w = this.#el.offsetWidth, hgt = this.#el.offsetHeight;
-    const left = Math.min(x - box.left, box.width - w - 8);
-    const top = Math.min(y - box.top, box.height - hgt - 8);
+    const left = Math.min(x - box.left - (before ? w : 0), box.width - w - 8);
+    const top = above ? y - box.top - hgt : Math.min(y - box.top, box.height - hgt - 8);
     this.#el.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, top)}px)`;
     this.#items()[0]?.focus();
     // Listen for outside presses from the next task on, so the press that opened the

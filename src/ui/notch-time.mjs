@@ -1,0 +1,123 @@
+// The notch's cards about time (issues #105 and #166): the timer, the stopwatch and the clock.
+// Each takes the NotchTools they belong to, which has the state, and returns { el, width,
+// update(now) }, where update redraws only what moves.
+
+import { h, icon } from './dom.mjs';
+import { wheelPicker } from './wheel-picker.mjs';
+import {
+  TIMER_OFF, STOPWATCH_OFF, timerView, timerStart, timerPause, timerResume, timerAdd,
+  stopwatchView, stopwatchStart, stopwatchPause, clockText, lengthText, timeParts, partsTime,
+} from '../core/notch-tools.mjs';
+
+const WIDTH = 320;
+const SVG = 'http://www.w3.org/2000/svg';
+const SECOND = 1000, MINUTE = 60 * SECOND;
+
+const button = (label, run, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); run(); } }, h('span', { text: label }));
+const card = (name, glyph, title, ...parts) => h('div', { class: `vt-tool vt-tool-wide vt-tool-${name}` },
+  h('div', { class: 'vt-tool-head' }, icon(glyph), h('span', { text: title })), ...parts);
+
+// A ring that empties. set(part): 0 to 1.
+function ring() {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 180 180');
+  svg.setAttribute('class', 'vt-dial-ring');
+  svg.setAttribute('aria-hidden', 'true');
+  const [, arc] = ['vt-dial-track', 'vt-dial-arc'].map(cls => {
+    const c = document.createElementNS(SVG, 'circle');
+    for (const [k, v] of Object.entries({ class: cls, cx: 90, cy: 90, r: 84, pathLength: 1 })) c.setAttribute(k, v);
+    svg.append(c);
+    return c;
+  });
+  return { el: svg, set(part) { arc.style.strokeDasharray = `${Math.max(0, Math.min(1, part))} 1`; } };
+}
+
+// Off, three wheels and a few times one click away; running, a ring around what is left.
+export function timerCard(tools) {
+  const now0 = () => tools.now();
+  const big = h('div', { class: 'vt-tool-big', role: 'timer' });
+  const sub = h('div', { class: 'vt-tool-sub' });
+  const dial = ring();
+  const running = h('div', { class: 'vt-dial' }, dial.el, h('div', { class: 'vt-dial-text' }, big, sub));
+
+  const start = ms => { if (ms > 0) tools.startTimer(ms); };
+  const picked = () => partsTime(wheels.map(w => w.value));
+  const go = button('Start', () => start(picked()), 'vt-tool-primary');
+  const ready = () => { go.disabled = !picked(); };
+  const parts = timeParts(tools.lastTime);
+  const wheels = [['Hours', 'h', 23], ['Minutes', 'min', 59], ['Seconds', 's', 59]]
+    .map(([label, unit, max], i) => wheelPicker({ label, unit, max, value: parts[i], onchange: ready }));
+  const picker = h('div', { class: 'vt-wheels', role: 'group', 'aria-label': 'Length' }, ...wheels.map(w => w.el));
+  picker.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); start(picked()); } });
+  ready();
+
+  const body = h('div', { class: 'vt-tool-body' });
+  const controls = h('div', { class: 'vt-tool-row vt-tool-even' });
+  const el = card('timer', 'hourglass', 'Timer', body, controls);
+  const views = {
+    off: () => [picker, h('div', { class: 'vt-tool-row vt-tool-quick' }, ...tools.quickTimes.map(ms => button(lengthText(ms), () => start(ms), 'vt-tool-chip')))],
+  };
+  const buttons = {
+    off: () => [go],
+    running: () => [button('Reset', () => { tools.timer = TIMER_OFF; }), button('+1 min', () => { tools.timer = timerAdd(tools.timer, MINUTE, now0()); }), button('Pause', () => { tools.timer = timerPause(tools.timer, now0()); }, 'vt-tool-primary')],
+    paused: () => [button('Reset', () => { tools.timer = TIMER_OFF; }), button('Resume', () => { tools.timer = timerResume(tools.timer, now0()); }, 'vt-tool-primary')],
+    done: () => [button('+1 min', () => tools.snooze()), button('Repeat', () => { tools.timer = timerStart(tools.timer.length, now0()); }), button('Done', () => tools.dismissAlarm(), 'vt-tool-primary')],
+  };
+  const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  let shown = '';
+  const update = (now = now0()) => {
+    const t = tools.timer;
+    const v = timerView(t, now);
+    if (v.status !== 'off') {
+      big.textContent = clockText(v.remaining, { ceil: true });
+      big.classList.toggle('vt-long', v.remaining >= 60 * MINUTE);
+      sub.textContent = v.status === 'running' ? `Ends ${clock.format(t.end)}` : v.status === 'paused' ? 'Paused' : `${lengthText(v.length)} is up`;
+      dial.set(v.length ? v.remaining / v.length : 0);
+    }
+    if (shown === v.status) return;
+    shown = v.status;
+    body.replaceChildren(...(views[v.status]?.() ?? [running]));
+    controls.replaceChildren(...buttons[v.status]());
+  };
+  update();
+  return { el, width: WIDTH, update };
+}
+
+export function stopwatchCard(tools) {
+  const big = h('div', { class: 'vt-tool-big', role: 'timer' });
+  const controls = h('div', { class: 'vt-tool-row vt-tool-even' });
+  const el = card('stopwatch', 'timer', 'Stopwatch', h('div', { class: 'vt-tool-face' }, big), controls);
+  let shown = '';
+  const update = (now = tools.now()) => {
+    const v = stopwatchView(tools.watch, now);
+    big.textContent = clockText(v.elapsed);
+    if (shown === v.status) return;
+    shown = v.status;
+    const reset = button('Reset', () => { tools.watch = STOPWATCH_OFF; });
+    if (v.status === 'running') controls.replaceChildren(reset, button('Pause', () => { tools.watch = stopwatchPause(tools.watch, tools.now()); }, 'vt-tool-primary'));
+    else controls.replaceChildren(...(v.status === 'paused' ? [reset] : []), button(v.status === 'paused' ? 'Resume' : 'Start', () => { tools.watch = stopwatchStart(tools.watch, tools.now()); }, 'vt-tool-primary'));
+  };
+  update();
+  return { el, width: WIDTH, update };
+}
+
+// zone(): the second time zone to show, or ''.
+export function clockCard(tools, zone) {
+  const big = h('div', { class: 'vt-tool-big' });
+  const date = h('div', { class: 'vt-tool-sub' });
+  const other = h('div', { class: 'vt-tool-zone' });
+  const el = card('clock', 'clock', 'Clock', h('div', { class: 'vt-tool-face' }, big, date), other);
+  const write = (options, now) => new Intl.DateTimeFormat(undefined, options).format(now);
+  const update = (now = tools.now()) => {
+    big.textContent = write({ hour: 'numeric', minute: '2-digit' }, now);
+    date.textContent = write({ weekday: 'long', day: 'numeric', month: 'long' }, now);
+    const timeZone = zone();
+    other.hidden = !timeZone;
+    if (!timeZone) return;
+    try {
+      other.replaceChildren(h('span', { text: timeZone.split('/').pop().replaceAll('_', ' ') }), h('span', { text: write({ hour: 'numeric', minute: '2-digit', timeZone }, now) }));
+    } catch { other.hidden = true; }
+  };
+  update();
+  return { el, width: WIDTH, update };
+}

@@ -27,6 +27,10 @@ host.bookmarks.seed([
   { separator: true },
   ...sites.slice(0, 4).map(s => ({ title: s.title, url: s.url, icon: faviconFor(s.url) })),
 ]);
+for (const s of sites) host.history.visit({ url: s.url, title: s.title, icon: faviconFor(s.url) });
+for (const [url, title] of [['https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter', 'backdrop-filter - CSS | MDN'], ['https://news.ycombinator.com/', 'Hacker News'], ['https://en.wikipedia.org/wiki/Glass', 'Glass - Wikipedia']]) {
+  host.history.visit({ url, title, icon: faviconFor(url) });
+}
 
 let n = 0;
 const vitre = mount({

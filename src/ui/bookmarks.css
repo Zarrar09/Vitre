@@ -1,0 +1,88 @@
+/* Bookmarks (issue #117, bookmark-panel.mjs): a small panel over the page. What is carried by
+   the pointer is too small for the window's background and takes its plain colour. */
+.vt-mark-ghost { --vt-bg: var(--vt-bg-color, var(--vt-window)); }
+/* Centred with margins, not a transform, so the opening animation owns transform. Under the
+   undo pill and the context menu, which belong to it. */
+.vitre .vt-marks {
+  position: absolute; left: 0; right: 0; top: max(20px, 14vh); z-index: 44;
+  display: flex; flex-direction: column; box-sizing: border-box;
+  width: min(640px, calc(100% - 40px)); max-height: min(68vh, 600px); margin-inline: auto;
+  border-radius: var(--vt-radius-lg); outline: none;
+}
+.vt-marks-bar { display: flex; align-items: center; gap: 10px; flex: none; height: 40px; margin: 16px 16px 14px; padding: 0 14px; border-radius: 99px; background: var(--vt-hover); box-shadow: inset 0 0 0 1px var(--vt-glass-rim-low); }
+.vt-marks-bar > .vt-svg { flex: none; width: 17px; height: 17px; color: var(--vt-text-dim); }
+.vt-marks-search { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--vt-text); font: inherit; font-size: 14.5px; }
+.vt-marks-search::placeholder { color: var(--vt-text-dim); }
+.vitre .vt-marks-search:focus-visible { box-shadow: none; outline: none; }
+
+.vt-marks-head { display: flex; align-items: center; gap: 4px; flex: none; padding: 0 18px 8px; }
+.vitre .vt-marks-back { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: scale var(--vt-pop); }
+.vitre .vt-marks-back:hover { background: var(--vt-hover); }
+.vt-marks-back > .vt-svg { width: 15px; height: 15px; }
+.vitre .vt-marks-title {
+  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; outline: none;
+  background: none; color: inherit; font: inherit; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; text-overflow: ellipsis;
+}
+.vitre .vt-marks-title:read-only { cursor: default; }
+.vitre .vt-marks-title:not(:read-only):hover { background: var(--vt-hover); }
+
+.vt-marks-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 20px 4px; align-items: start;
+  min-height: 0; padding: 8px 18px 24px; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain;
+}
+.vt-marks-empty { margin: 4px 20px 24px; font-size: 13px; line-height: 1.5; color: var(--vt-text-dim); }
+.vitre .vt-mark {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0;
+  position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
+  transition: scale var(--vt-pop), translate 200ms var(--vt-ease), opacity 160ms;
+}
+.vt-mark > .vt-tile { width: 60px; height: 60px; border-radius: 17px; box-shadow: var(--vt-tile-rim), 0 4px 12px rgb(0 0 0 / 0.1); }
+.vt-mark > .vt-tile > img, .vt-mark-ghost > .vt-tile > img { width: 34px; height: 34px; border-radius: 8px; }
+.vt-mark > .vt-tile > img { filter: var(--vt-icon-halo); }
+.vt-mark .vt-svg { width: 27px; height: 27px; }
+.vitre .vt-mark:hover { scale: 1.06; }
+.vitre .vt-mark:active { scale: 0.94; }
+.vitre .vt-mark:hover > .vt-tile { background: var(--vt-tile-lit); }
+.vitre .vt-mark:focus-visible { box-shadow: none; }
+.vitre .vt-mark:focus-visible > .vt-tile { box-shadow: var(--vt-focus); }
+/* What Enter opens while the search field has the keyboard. */
+.vitre .vt-marks:has(.vt-marks-search:focus) .vt-marks-grid[data-found] > .vt-mark:first-child > .vt-tile { background: var(--vt-tile-lit); box-shadow: inset 0 0 0 2px var(--vt-accent); }
+.vt-mark-name {
+  display: block; box-sizing: border-box; width: 100%; padding: 0 5px;
+  font-size: 12px; line-height: 1.35; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+/* On the corner of the tile a moment after the pointer is on it, so it is not there to be hit
+   by a quick click on the bookmark (issue #147). */
+.vt-mark-x {
+  position: absolute; left: calc(50% + 16px); top: -5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: color-mix(in srgb, var(--vt-text) 24%, var(--vt-window)); box-shadow: var(--vt-tile-rim), 0 2px 8px rgb(0 0 0 / 0.25);
+  opacity: 0; scale: 0.5; visibility: hidden; transition: opacity 120ms, scale var(--vt-pop), visibility 0s;
+}
+.vitre .vt-mark-x > .vt-svg { width: 11px; height: 11px; }
+.vt-mark:hover > .vt-mark-x { opacity: 1; scale: 1; visibility: visible; transition-delay: 260ms; }
+.vitre .vt-mark > .vt-mark-x:hover { scale: 1.15; transition-delay: 0s; background: var(--vt-text); color: var(--vt-window); }
+.vt-marks-grid:has(> .vt-mark-lifted) .vt-mark-x { visibility: hidden; }
+/* A folder: its first icons in one tile, as on a phone. */
+.vt-tile.vt-pile { box-sizing: border-box; grid-template: 19px 19px / 19px 19px; place-content: center; gap: 5px; padding: 0; }
+.vitre .vt-tile.vt-pile > img { width: 19px; height: 19px; border-radius: 5px; }
+.vt-mark-sep { grid-column: 1 / -1; height: 1px; margin: 0 6px; background: var(--vt-glass-rim-low); }
+
+/* Arranging: the one in hand, where it would go, and the neighbours leaning apart for it. */
+.vt-mark-ghost { position: absolute; left: 0; top: 0; z-index: 61; width: 0; height: 0; pointer-events: none; }
+.vt-mark-ghost > .vt-tile {
+  position: absolute; left: calc(var(--vt-mark-size) / -2); top: calc(var(--vt-mark-size) / -2);
+  width: var(--vt-mark-size); height: var(--vt-mark-size);
+  border-radius: 15px; scale: 1.1; transition: scale var(--vt-pop);
+}
+.vitre .vt-mark-ghost > .vt-tile { background: var(--vt-tile-lit), var(--vt-bg); box-shadow: var(--vt-tile-rim), 0 10px 24px rgb(0 0 0 / 0.35); }
+.vt-mark-ghost[data-into] > .vt-tile { scale: 0.6; }   /* small enough to see what it goes into */
+.vitre .vt-mark.vt-mark-lifted { opacity: 0.25; }
+.vitre :is(.vt-mark, .vt-marks-back, .vt-sb-pill).vt-mark-into { scale: 1.14; }
+.vitre .vt-mark.vt-mark-into > .vt-tile { background: var(--vt-tile-lit); box-shadow: inset 0 0 0 2px var(--vt-accent); }
+.vitre :is(.vt-marks-back, .vt-sb-pill).vt-mark-into { background: var(--vt-selected); box-shadow: inset 0 0 0 2px var(--vt-accent); }
+.vt-marks.vt-mark-into { outline: 2px solid var(--vt-accent); outline-offset: -2px; }
+.vt-mark-left { translate: -5px 0; }
+.vt-mark-right { translate: 5px 0; }
+.vt-marks-line { position: absolute; left: -1px; top: 0; z-index: 1; width: 2px; border-radius: 2px; background: var(--vt-accent); pointer-events: none; }
+.vitre .vt-sb-pill[aria-expanded="true"] { background: var(--vt-selected); }
+.vitre[data-vt-motion="off"] :is(.vt-mark, .vt-mark-x, .vt-marks-back, .vt-mark-ghost > .vt-tile) { transition: none; }

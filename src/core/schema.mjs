@@ -1,66 +1,139 @@
 // Every Vitre setting. The settings page is generated from this table,
 // so a new entry here gets a control with no extra code.
 
+import { PICTURE } from './profile-picture.mjs';
+import { PET_NAMES } from './pet.mjs';
+
 export const SCHEMA_VERSION = 1;
 
-export const SECTIONS = [
-  ['appearance', 'Appearance'],
-  ['layout', 'Layout'],
-  ['motion', 'Motion'],
-  ['sidebar', 'Sidebar'],
-  ['launcher', 'Tab launcher'],
-  ['tabs', 'Tabs'],
-  ['memory', 'Memory'],
-  ['hotkeys', 'Shortcuts'],
-  ['updates', 'Updates'],
+// The settings page: five short pages, each a few groups of rows. A setting on no page is
+// still a setting (presets, settings files and the code use it), just not one to show:
+// fine tuning such as blur strength, hide delay or launcher geometry is designed, not asked.
+export const PAGES = [
+  { id: 'appearance', label: 'Appearance', icon: 'appearance', groups: [
+    { presets: true },
+    { keys: ['appearance.theme', 'appearance.accent', 'appearance.siteIcons', 'appearance.radius'] },
+    { title: 'Background', background: true },
+    { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.lens', 'appearance.tint', 'appearance.transparency'] },
+    { keys: ['motion.mode'] },
+  ] },
+  { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
+    { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width', 'profile.picture'] },
+    { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
+    { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder', 'hotkeys.bookmarks'] },
+  ] },
+  { id: 'notch', label: 'Notch', icon: 'apps', groups: [
+    { keys: ['sidebar.notch'] },
+    { title: 'Shape', keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
+    { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
+    { title: 'Widgets', chips: true, keys: ['notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
+    { keys: ['notch.clockZone', 'notch.pet'] },
+  ] },
+  { id: 'tabs', label: 'Tabs', icon: 'tabs', groups: [
+    { title: 'Switching', keys: ['tabs.ctrlTabOrder', 'launcher.layout', 'launcher.trigger'] },
+    { title: 'Spaces', keys: ['tabs.ctrlTabSpaces', 'hotkeys.nextSpace', 'hotkeys.previousSpace'] },
+    { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
+  ] },
+  { id: 'split', label: 'Split', icon: 'split', groups: [
+    { keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
+    { title: 'Shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
+  ] },
+  { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
+    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
+  ] },
+  { id: 'about', label: 'About', icon: 'info', groups: [
+    { keys: ['updates.check'] },
+    { files: true },
+    { title: 'Built with', credits: true },
+  ] },
 ];
 
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
-  'appearance.accent': { type: 'color', default: '#0a84ff', label: 'Accent colour' },
+  'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, label: 'Accent colour', help: 'Colours what is chosen across Vitre: the current tab, settings, highlights. None keeps it in greys.' },
+  'appearance.siteIcons': { type: 'enum', values: ['clear', 'colour'], default: 'clear', label: 'Site icons', help: 'Clear draws every site in one tone, like clear icons on a phone. Colour keeps their own colours.' },
+  'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
+  // What Vitre paints behind its glass (issue #100). The window is never see-through.
+  'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },
+  'appearance.backgroundColor': { type: 'color', default: '#44506b', label: 'Background colour' },
+  // The photo's file name in the profile, never a path or an address, so nothing is loaded
+  // from elsewhere (FirefoxFiles.pickImage copies the photo in).
+  'appearance.backgroundImage': { type: 'string', default: '', pattern: /^background-\d+\.(jpg|png|webp|avif)$/, maxLength: 64, label: 'Background photo' },
+  'appearance.tint': { type: 'enum', values: ['none', 'light', 'dark'], default: 'none', label: 'Tint', help: 'A veil over busy backgrounds.' },
+  'appearance.lens': { type: 'boolean', default: true, label: 'Liquid edges', help: 'Bends the background at the edges of the glass, like thick crystal, with a light that follows the pointer.' },
   'appearance.blur': { type: 'number', min: 0, max: 80, step: 1, default: 28, unit: 'px', label: 'Glass blur' },
-  'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass tint' },
-  'appearance.radius': { type: 'number', min: 0, max: 32, step: 1, default: 16, unit: 'px', label: 'Corner radius' },
-  'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'system', label: 'Transparency', help: 'Reduced uses solid surfaces with no blur.' },
+  'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass opacity' },
+  'appearance.radius': { type: 'number', min: 0, max: 24, step: 1, default: 16, unit: 'px', label: 'Corners', stops: [[4, 'Sharp'], [10, 'Soft'], [16, 'Round']] },
+  'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'full', label: 'Transparency', help: 'Reduced makes every surface solid. System follows Windows.' },
 
-  'layout.addressBar': { type: 'enum', values: ['auto hide', 'always'], default: 'auto hide', label: 'Address bar', help: 'Auto hide keeps the page full height until Ctrl+L, Alt+D, F6 or the top edge brings the bar in.' },
+  // Yours, not part of the look, so a shared theme leaves it out.
+  'profile.picture': { type: 'string', control: 'picture', default: '', pattern: PICTURE, maxLength: 40, label: 'Your picture', help: 'On the round button at the foot of the sidebar: an emoji, your initials or a photo.' },
 
-  'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations', help: 'The system reduced motion setting is always respected.' },
+  'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Show', help: 'Auto hide brings it in with Ctrl+L or the top edge of the window.' },
+  'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Position' },
+
+  'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations' },
   'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },
 
-  'sidebar.autoHide': { type: 'boolean', default: true, label: 'Hide to a notch', help: 'Collapse the sidebar to a small notch when the pointer leaves it.' },
+  'sidebar.autoHide': { type: 'boolean', default: true, label: 'Hide to a notch', help: 'Folds away when the pointer leaves it.' },
   'sidebar.hideDelay': { type: 'number', min: 0, max: 3000, step: 50, default: 450, unit: 'ms', label: 'Hide delay' },
-  'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at screen edge', help: 'Push the pointer against the left edge to show the sidebar.' },
-  'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 264, unit: 'px', label: 'Width' },
-  'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
-  'sidebar.bookmarks': { type: 'boolean', default: true, label: 'Show bookmarks', help: 'A bookmarks section below the tabs.' },
-  'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Bookmarks folder', help: 'Which bookmarks folder the section shows.' },
-  // Set by the section's own heading, so it is not on the settings page.
-  'sidebar.bookmarksFolded': { type: 'boolean', default: false, hidden: true, label: 'Fold the bookmarks section' },
+  'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at the screen edge' },
+  'sidebar.side': { type: 'enum', values: ['left', 'right'], default: 'left', label: 'Side' },
+  'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 252, unit: 'px', label: 'Width' },
+  'notch.jumpKeys': { type: 'boolean', default: true, label: 'Alt+1 to Alt+5 open notch tabs', help: 'In the order they were pinned. Notch tabs also come right after the last tab in Ctrl+Tab.' },
+  // The notch's widgets (issue #105), shown on hover after the tabs, in this order.
+  'notch.downloads': { type: 'boolean', default: true, label: 'Downloads', help: 'Your latest files, to open or find in their folder.' },
+  'notch.extensions': { type: 'boolean', default: true, label: 'Extensions', help: 'A list to open your extensions from.' },
+  'notch.timer': { type: 'boolean', default: true, label: 'Timer' },
+  'notch.stopwatch': { type: 'boolean', default: false, label: 'Stopwatch' },
+  'notch.clock': { type: 'boolean', default: true, label: 'Clock', help: 'The time on the notch itself, hours over minutes.' },
+  'notch.clockZone': { type: 'enum', values: ['', 'UTC', 'America/Los_Angeles', 'America/New_York', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'],
+    names: { '': 'None', UTC: 'UTC', 'America/Los_Angeles': 'Los Angeles', 'America/New_York': 'New York', 'Europe/London': 'London', 'Europe/Paris': 'Paris', 'Asia/Dubai': 'Dubai', 'Asia/Karachi': 'Karachi', 'Asia/Kolkata': 'Kolkata', 'Asia/Singapore': 'Singapore', 'Asia/Tokyo': 'Tokyo', 'Australia/Sydney': 'Sydney' },
+    default: '', label: 'Second time zone', help: 'Shown under the time in the clock.' },
+  'notch.note': { type: 'boolean', default: true, label: 'Notes', help: 'A pad to write and draw on, in a window of its own.' },
+  // src/core/pet.mjs has the pets.
+  'notch.pet': { type: 'enum', values: ['none', ...Object.keys(PET_NAMES)], names: { none: 'None', ...PET_NAMES }, default: 'cat', label: 'Pet', help: 'Lives on top of the notch. Click it to feed it.' },
+  'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
+  'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], names: { small: 'Short', medium: 'Medium', large: 'Long' }, default: 'small', label: 'Length' },
+  'notch.thickness': { type: 'number', min: 80, max: 150, step: 5, default: 100, unit: '%', label: 'Thickness' },
+  'notch.roundness': { type: 'number', min: 20, max: 100, step: 5, default: 100, unit: '%', label: 'Roundness' },
+  'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder', help: 'Where the bookmarks panel starts.' },
 
-  'launcher.layout': { type: 'enum', values: ['circle', 'list'], default: 'circle', label: 'Layout' },
-  'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Trigger', help: 'Hold: release the shortcut to switch to the highlighted tab.' },
-  'launcher.radius': { type: 'number', min: 90, max: 320, step: 5, default: 150, unit: 'px', label: 'Circle radius' },
-  'launcher.perRing': { type: 'number', min: 4, max: 16, step: 1, default: 10, label: 'Tabs per ring' },
-  'launcher.maxItems': { type: 'number', min: 4, max: 40, step: 1, default: 24, label: 'Most tabs shown' },
+  'search.layout': { type: 'enum', values: ['grid', 'list'], default: 'grid', label: 'Layout', help: 'Grid shows large tiles, like an app launcher.' },
+
+  'launcher.layout': { type: 'enum', values: ['circle', 'ring', 'list', 'cards'], default: 'circle', label: 'Tab launcher' },
+  'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Launcher shortcut', help: 'Hold switches tab when you let go.' },
   'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
-  'launcher.dropletSpeed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Droplet speed' },
 
-  'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent: hold Ctrl and press Tab to step through tabs, most recently used first. Firefox: leave Ctrl+Tab to Firefox.' },
-  'hotkeys.switchTabs': { type: 'hotkey', default: 'Ctrl+Tab', label: 'Switch to recent tab', help: 'Hold the modifier and press again to step on. Add Shift to go back.' },
+  'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent steps through tabs by last use.' },
+  'tabs.ctrlTabSpaces': { type: 'enum', values: ['one', 'all'], names: { one: 'This space', all: 'All spaces' }, default: 'one', label: 'Ctrl+Tab goes through' },
+  'tabs.tileFollow': { type: 'boolean', default: true, label: 'Active tile follows the pointer', help: 'The page under the pointer is the one in use, without a click.' },
+  'tabs.tileMoveKeys': { type: 'enum', values: ['Alt', 'Ctrl+Alt'], default: 'Alt', label: 'Keys that move a tile', help: 'Held with an arrow key. In a split window, Alt and an arrow then move the tile instead of going back or forward.' },
+  'hotkeys.switchTabs': { type: 'hotkey', default: 'Ctrl+Tab', label: 'Switch to recent tab' },
 
-  'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs' },
-  'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'Unload after' },
+  'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs', help: 'A tab reloads when you go back to it.' },
+  'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'After' },
   'memory.maxLoaded': { type: 'number', min: 0, max: 100, step: 1, default: 10, label: 'Most loaded tabs', help: '0 means no limit.' },
   'memory.protectPinned': { type: 'boolean', default: true, label: 'Keep pinned tabs loaded' },
 
   // GNOME and KDE both keep Alt+Space for themselves (window menu, KRunner), so Linux gets another default.
   'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', defaults: { linux: 'Ctrl+Alt+Space' }, label: 'Open tab launcher' },
+  'hotkeys.search': { type: 'hotkey', default: 'Mod+Shift+F', label: 'Search tabs, bookmarks and history' },
+  'hotkeys.bookmarks': { type: 'hotkey', default: 'Mod+Shift+B', label: 'Open bookmarks' },
+  'hotkeys.history': { type: 'hotkey', default: 'Mod+H', defaults: { mac: 'Mod+Y' }, label: 'Open history' },
+  'hotkeys.downloads': { type: 'hotkey', default: 'Mod+J', defaults: { linux: 'Mod+Shift+Y' }, label: 'Open downloads' },
+  'hotkeys.pad': { type: 'hotkey', default: 'Alt+P', label: 'Open notes' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
+  'hotkeys.split': { type: 'hotkey', default: 'Alt+S', label: 'Split the window', help: 'Asks which tab goes beside this page. Up to four fit.' },
+  'hotkeys.leaveSplit': { type: 'hotkey', default: 'Alt+Shift+S', label: 'Take this page out of the split' },
+  'hotkeys.nextSpace': { type: 'hotkey', default: 'Alt+Shift+ArrowRight', label: 'Next space' },
+  'hotkeys.previousSpace': { type: 'hotkey', default: 'Alt+Shift+ArrowLeft', label: 'Previous space' },
+  'hotkeys.nextTile': { type: 'hotkey', default: 'Alt+W', label: 'Go to the next tile' },
+  'hotkeys.notchPin': { type: 'hotkey', default: 'Alt+N', label: 'Pin tab to the notch', help: 'Pins the current tab to the top of the notch, or takes it off. Right-click a tab for the same.' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },
 
-  'updates.check': { type: 'boolean', default: true, label: 'Tell me about new releases', help: 'Once a day Vitre asks GitHub for the latest release. When this is off, Vitre makes no request.' },
+  'updates.check': { type: 'boolean', default: true, label: 'Tell me about new releases', help: 'Asks GitHub once a day. Off means no request at all.' },
 };
 
 export const MIGRATIONS = [];

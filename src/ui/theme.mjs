@@ -4,9 +4,16 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export function applyTheme(root, t = {}) {
   const s = root.style;
+  // The stylesheet works out the accent family from these (glass.css, issue #110).
   if (t.accent) {
-    s.setProperty('--vt-accent', t.accent);
-    s.setProperty('--vt-accent-contrast', contrastText(t.accent));
+    s.setProperty('--vt-user-accent', t.accent);
+    s.setProperty('--vt-user-accent-contrast', contrastText(t.accent));
+    setAttr(root, 'data-vt-accent', '');
+  } else if (t.accent === '') {
+    // No colour of our own: the neutral accent, the text colour, which follows the theme.
+    s.removeProperty('--vt-user-accent');
+    s.removeProperty('--vt-user-accent-contrast');
+    setAttr(root, 'data-vt-accent', null);
   }
   if (t.blur != null) {
     const blur = clamp(t.blur, 0, 80);
@@ -15,16 +22,41 @@ export function applyTheme(root, t = {}) {
     setAttr(root, 'data-vt-blur', blur === 0 ? 'none' : null);
   }
   if (t.opacity != null) s.setProperty('--vt-glass-opacity', String(clamp(t.opacity, 0.05, 1)));
-  if (t.radius != null) {
-    s.setProperty('--vt-radius', `${clamp(t.radius, 0, 32)}px`);
-    s.setProperty('--vt-radius-sm', `${Math.round(clamp(t.radius, 0, 32) * 0.62)}px`);
-  }
+  if (t.radius != null) for (const [name, px] of Object.entries(radii(t.radius))) s.setProperty(name, `${px}px`);
   if (t.theme) setAttr(root, 'data-vt-theme', t.theme === 'system' ? null : t.theme);
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
+  if (t.tint) setAttr(root, 'data-vt-tint', t.tint === 'none' ? null : t.tint);
+  if (t.icons) setAttr(root, 'data-vt-icons', t.icons === 'clear' ? null : t.icons);
+  if (t.background) {
+    // { kind, color, image }: image is the photo's address. Without one, or a colour, it is
+    // Vitre's own background (glass.css), as it is while a photo loads or if it is gone.
+    const { kind, color, image } = t.background;
+    const use = (kind === 'photo' && !image) || (kind === 'colour' && !color) ? 'vitre' : kind;
+    setAttr(root, 'data-vt-bg', use && use !== 'vitre' ? use : null);
+    if (use === 'colour') s.setProperty('--vt-bg-color', color); else s.removeProperty('--vt-bg-color');
+    if (use === 'photo') s.setProperty('--vt-bg-photo', `url(${cssString(image)})`); else s.removeProperty('--vt-bg-photo');
+  }
 }
 
-const PROPS = ['--vt-accent', '--vt-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-sm'];
-const ATTRS = ['data-vt-theme', 'data-vt-transparency', 'data-vt-blur'];
+function cssString(text) {
+  return `"${String(text).replace(/[\\"]/g, c => `\\${c}`).replace(/[\n\r\f]/g, '')}"`;
+}
+
+// The corner scale for a base radius (see glass.css). Rows inside a panel sit 6px in, so
+// their radius is the panel's less 6px and the two curves share a centre; pills are round
+// at the default and square off with the rest.
+export function radii(radius) {
+  const r = clamp(Math.round(radius), 0, 24);
+  return {
+    '--vt-radius': r,
+    '--vt-radius-lg': r + 6,
+    '--vt-radius-sm': Math.max(r - 6, 2),
+    '--vt-radius-pill': Math.round(r * 1.15),
+  };
+}
+
+const PROPS = ['--vt-bg-color', '--vt-bg-photo', '--vt-user-accent', '--vt-user-accent-contrast', '--vt-glass-blur', '--vt-glass-opacity', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
+const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-blur', 'data-vt-tint', 'data-vt-icons', 'data-vt-accent'];
 
 // Undoes applyTheme, for when Vitre is unmounted.
 export function clearTheme(root) {

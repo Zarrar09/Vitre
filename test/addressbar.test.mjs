@@ -139,3 +139,57 @@ test('dispose removes the strip and the marks', () => {
   assert.equal(target.dataset.vtUrlbar, undefined);
   assert.equal(target.dataset.vtAddressbar, undefined);
 });
+
+test('keyboard only leaves out the top edge, focus still brings the bar in', async () => {
+  const { input, target, ab } = setup({ mode: 'keyboard only' });
+  assert.equal(target.dataset.vtAddressbar, 'auto');
+  assert.equal(ab.strip.hidden, true);
+  input.focus();
+  assert.equal(target.dataset.vtUrlbar, 'shown');
+  input.blur();
+  await tick();
+  assert.equal(target.dataset.vtUrlbar, undefined);
+});
+
+test('the position setting marks where the bar comes in, live', () => {
+  const { target, settings, ab } = setup();
+  assert.equal(target.dataset.vtAddressbarAt, 'top');
+  settings.set('layout.addressBarPosition', 'centre');
+  assert.equal(target.dataset.vtAddressbarAt, 'centre');
+  ab.dispose();
+  assert.equal(target.dataset.vtAddressbarAt, undefined);
+});
+
+test('a bar at the bottom moves the edge strip to the bottom', () => {
+  const { ab, settings, target } = setup();
+  settings.set('layout.addressBarPosition', 'bottom');
+  assert.equal(target.dataset.vtAddressbarAt, 'bottom');
+  assert.equal(ab.strip.style.bottom, '0');
+  assert.equal(ab.strip.style.top, '');
+  settings.set('layout.addressBarPosition', 'top');
+  assert.equal(ab.strip.style.top, '0');
+});
+
+test('home: on a start page the bar stays in, in the middle, until the tab goes elsewhere', async () => {
+  const { input, target, settings, ab } = setup();
+  settings.set('layout.addressBarPosition', 'bottom');
+  ab.setHome(true);
+  assert.equal(ab.home, true);
+  assert.equal(target.dataset.vtHome, '');
+  assert.equal(target.dataset.vtUrlbar, 'shown');
+  assert.equal(target.dataset.vtAddressbarAt, 'home', 'home is in the middle wherever the bar usually comes in');
+  input.focus();
+  input.blur();
+  await tick();
+  assert.equal(target.dataset.vtUrlbar, 'shown', 'losing focus does not send it away');
+  input.focus();
+  input.dispatchEvent(key('Escape'));
+  await tick();
+  assert.equal(target.dataset.vtUrlbar, 'shown', 'nor does Escape');
+  input.blur();
+  ab.setHome(false);
+  await tick();
+  assert.equal(target.dataset.vtHome, undefined);
+  assert.equal(target.dataset.vtUrlbar, undefined, 'leaving home lets the bar go');
+  assert.equal(target.dataset.vtAddressbarAt, 'bottom');
+});

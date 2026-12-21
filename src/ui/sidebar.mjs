@@ -1,46 +1,108 @@
-// The vertical tab sidebar. Pinned tabs sit in an icon grid, the rest in rows,
-// and the browser's bookmarks in a section below them.
+// The vertical tab sidebar, laid out as in the Round 6 design: back, forward, reload and the
+// window buttons along the top, the address as a pill, pinned tabs as favourite tiles, the
+// rest as pills with a New tab row, and home, bookmarks, extensions and the menu along the foot.
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, icon, flip, letterIcon } from './dom.mjs';
+import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
+import { showSiteIcon } from './site-icon.mjs';
+import { siteLabel } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
-import { BookmarkSection } from './bookmarks.mjs';
+import { BookmarkPanel } from './bookmark-panel.mjs';
+import { pictureEl } from './picture-picker.mjs';
+import { SpaceSwitcher } from './space-switcher.mjs';
+
+const SPACES_IN_MENU = 2;    // more than these get a menu of their own
 
 export class Sidebar {
-  #model; #tabs; #settings; #motion;
+  #model; #tabs; #settings; #motion; #nav; #window; #spaces; #shownSpace;
   #rows = new Map();
   #unsubs = [];
   #actions;
+  #web = false;          // the current page is a web page, where the shield shows
+  #blocked = null;       // the content blocker's state, from setBlocked
 
-  // bookmarks: the host's BookmarkHost, or null for no bookmarks section.
-  constructor({ model, settings, motion, actions = {}, bookmarks = null }) {
+  // bookmarks: the host's BookmarkHost, or null for no bookmark button.
+  // nav: the host's NavHost, or null for no back, forward, reload and home buttons.
+  // windowControls: the host's window when it has window buttons, or null.
+  // spaces: the host's SpaceHost, or null for one set of tabs.
+  constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null, spaces = null }) {
     this.#model = model;
     this.#tabs = model.host;
     this.#settings = settings;
     this.#motion = motion;
     this.#actions = actions;
-    if (bookmarks) {
-      this.bookmarks = new BookmarkSection({ host: bookmarks, settings, hooks: {
-        tabTarget: (x, y) => this.#tabAreaTarget(x, y),
-        showIndicator: t => this.#showIndicator(t),
-        open: (id, t) => this.#openBookmark(id, t),
-        dragging: on => this.el.classList.toggle('vt-drag-active', on),
-      } });
-    }
+    this.#nav = nav;
+    this.#window = windowControls;
+    this.#spaces = spaces;
+    this.#shownSpace = spaces?.current;
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
+    const pill = (name, label, run, cls = 'vt-sb-pill') => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name));
+    if (nav) {
+      this.backBtn = pill('back', 'Back', () => nav.back());
+      this.forwardBtn = pill('forward', 'Forward', () => nav.forward());
+    }
+    if (windowControls) this.maximizeBtn = pill('maximize', 'Maximize', () => windowControls.toggleMaximize(), 'vt-sb-winbtn');
+    this.addressIcon = h('span', { class: 'vt-sb-address-icon', 'aria-hidden': 'true' });
+    this.addressText = h('span', { class: 'vt-sb-address-text' });
+    this.addressEl = actions.openAddressBar
+      ? h('button', { class: 'vt-sb-address', type: 'button', onclick: () => this.#actions.openAddressBar() }, this.addressIcon, this.addressText)
+      : null;
+    // A star at the end of the pill bookmarks the page, as in every browser (issue #104), and
+    // takes the bookmark away again. A right click on it changes the name or the folder.
+    this.starBtn = this.addressEl && actions.bookmarkPage
+      ? h('button', { class: 'vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#star() }, icon('star'))
+      : null;
+    // A shield before it: what the content blocker stopped on the page, and its panel
+    // (issue #106). It shows once the host says a blocker runs (setBlocked).
+    this.shieldCount = h('b', { class: 'vt-sb-shield-count' });
+    this.shieldBtn = this.addressEl && actions.openBlocker
+      ? h('button', { class: 'vt-sb-shield', type: 'button', hidden: true, onclick: () => this.#actions.openBlocker(this.shieldBtn) }, icon('shield'), this.shieldCount)
+      : null;
+    this.addressRow = this.starBtn || this.shieldBtn
+      ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.shieldBtn, this.starBtn)
+      : this.addressEl;
+    // The bookmarks open over the page (issue #117).
+    this.bookmarksBtn = bookmarks ? pill('bookmark', 'Bookmarks', () => this.bookmarks.toggle({ from: this.bookmarksBtn })) : null;
+    this.bookmarks = bookmarks ? new BookmarkPanel({ host: bookmarks, button: this.bookmarksBtn, settings, motion, hooks: {
+      tabTarget: (x, y) => this.#tabAreaTarget(x, y),
+      showIndicator: t => this.#showIndicator(t),
+      open: (id, t) => this.#openBookmark(id, t),
+      dragging: on => this.el.classList.toggle('vt-drag-active', on),
+      homeTab: () => model.home()?.id ?? null,
+      menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args),
+      menuOpen: () => !!this.menu?.isOpen,
+    } }) : null;
+    this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
+    this.#syncPicture();
+    this.menuBtn.setAttribute('aria-haspopup', 'menu');
+
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
-      h('div', { class: 'vt-sb-header' },
-        h('span', { class: 'vt-sb-brand', text: 'Vitre' }),
-        h('button', { class: 'vt-icon-button vt-sb-new', title: 'New tab', 'aria-label': 'New tab', onclick: () => this.#newTab() }, icon('plus'))),
+      h('div', { class: 'vt-sb-top' },
+        nav ? [this.backBtn, this.forwardBtn, pill('reload', 'Reload', () => nav.reload())] : null,
+        h('span', { class: 'vt-sb-spacer' }),
+        windowControls ? h('div', { class: 'vt-sb-winbtns' },
+          pill('minimize', 'Minimize', () => windowControls.minimize(), 'vt-sb-winbtn'),
+          this.maximizeBtn,
+          pill('close', 'Close window', () => windowControls.close(), 'vt-sb-winbtn vt-sb-winclose')) : null),
+      this.addressRow,
       this.pinnedEl,
-      h('div', { class: 'vt-sb-scroll' }, this.listEl),
-      this.bookmarks?.el,
-      h('div', { class: 'vt-sb-footer' },
-        h('button', { class: 'vt-icon-button', title: 'Tab launcher', 'aria-label': 'Open tab launcher', onclick: e => this.#actions.openLauncher?.(e) }, icon('orbit')),
-        h('button', { class: 'vt-icon-button', title: 'Vitre settings', 'aria-label': 'Open Vitre settings', onclick: () => this.#actions.openSettings?.() }, icon('gear'))));
+      h('div', { class: 'vt-sb-scroll' }, this.listEl,
+        h('button', { class: 'vt-sb-newtab', type: 'button', onclick: () => this.#newTab() }, icon('plus'), h('span', { text: 'New tab' }))),
+      h('div', { class: 'vt-sb-bottom' },
+        nav ? pill('home', 'Home', () => nav.home()) : null,
+        this.bookmarksBtn,
+        h('span', { class: 'vt-sb-spacer' }),
+        actions.openExtensions ? pill('extensions', 'Extensions', () => this.#actions.openExtensions()) : null,
+        this.menuBtn));
+
+    if (spaces) {
+      this.spaces = new SpaceSwitcher({ spaces, motion, area: this.el, list: this.el.querySelector('.vt-sb-scroll'),
+        menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args) });
+      this.el.querySelector('.vt-sb-bottom').before(this.spaces.el);
+    }
 
     this.el.addEventListener('click', e => this.#onClick(e));
     this.el.addEventListener('auxclick', e => this.#onAuxClick(e));
@@ -51,9 +113,114 @@ export class Sidebar {
     this.el.append(this.indicator);
 
     this.#applyWidth();
+    this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
-    this.#unsubs.push(model.on('change', diff => this.#update(diff)));
+    if (nav) this.#unsubs.push(nav.on('change', () => this.#syncNav()));
+    if (windowControls) this.#unsubs.push(windowControls.on('change', () => this.#syncWindow()));
+    this.#syncNav();
+    this.#syncWindow();
+    this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();
+  }
+
+  #syncNav() {
+    if (!this.#nav) return;
+    const { canGoBack, canGoForward } = this.#nav.state();
+    this.backBtn.disabled = !canGoBack;
+    this.forwardBtn.disabled = !canGoForward;
+  }
+
+  #syncWindow() {
+    if (!this.#window) return;
+    const max = !!this.#window.maximized;
+    const label = max ? 'Restore' : 'Maximize';
+    if (this.maximizeBtn.title === label) return;
+    this.maximizeBtn.title = label;
+    this.maximizeBtn.setAttribute('aria-label', label);
+    this.maximizeBtn.replaceChildren(icon(max ? 'restore' : 'maximize'));
+  }
+
+  // The address pill shows the active tab's site; the whole address is in the one bar.
+  #syncAddress() {
+    if (!this.addressEl) return;
+    const tab = this.#model.active();
+    const site = siteLabel(tab?.url);
+    if (this.addressText.textContent !== site.text) this.addressText.textContent = site.text;
+    if (this.addressIcon.dataset.icon !== site.icon) {
+      this.addressIcon.dataset.icon = site.icon;
+      this.addressIcon.replaceChildren(icon(site.icon));
+    }
+    setAttr(this.addressEl, 'aria-label', `Edit address, ${site.text}${site.secure ? ', secure' : ''}`);
+    setAttr(this.addressEl, 'title', tab?.url ?? '');
+    if (this.starBtn) this.starBtn.hidden = !/^(https?|file):/.test(tab?.url ?? '');
+    this.#web = /^https?:/.test(tab?.url ?? '');
+    this.#showShield();
+  }
+
+  // The content blocker's state for the current page: null while none runs, else
+  // { count }, the text it gives for what it blocked ('' for nothing yet).
+  setBlocked(state) {
+    this.#blocked = state;
+    this.#showShield();
+  }
+
+  #showShield() {
+    const btn = this.shieldBtn;
+    if (!btn) return;
+    const state = this.#web ? this.#blocked : null;
+    btn.hidden = !state;
+    if (!state) return;
+    const count = state.count ?? '';
+    if (this.shieldCount.textContent !== count) this.shieldCount.textContent = count;
+    const on = count !== '';
+    // Filled once it has stopped something, as the star is once the page is saved.
+    if (btn.hasAttribute('data-count') !== on) btn.querySelector('.vt-svg')?.replaceWith(icon(on ? 'shieldFilled' : 'shield'));
+    btn.toggleAttribute('data-count', on);
+    const label = count ? `Blocked on this page: ${count}. Open the blocker` : 'Nothing blocked on this page. Open the blocker';
+    if (btn.title !== label) { btn.title = label; btn.setAttribute('aria-label', label); }
+  }
+
+  // The current page was just bookmarked: the star bounces, and the button it went behind.
+  saved() {
+    if (this.starBtn) this.#motion.animate(this.starBtn, [{ scale: '1.35' }, { scale: '1' }], { spring: 'bouncy' });
+    this.bookmarks?.nudge();
+  }
+
+  #star() {
+    const tab = this.#model.active();
+    if (this.bookmarks && tab && this.starBtn.getAttribute('aria-pressed') === 'true') this.bookmarks.removePage(tab);
+    else this.#actions.bookmarkPage();
+  }
+
+  // Filled while the current page is bookmarked; the host tells us.
+  setStarred(on) {
+    if (!this.starBtn || this.starBtn.getAttribute('aria-pressed') === String(on)) return;
+    this.starBtn.setAttribute('aria-pressed', String(on));
+    this.starBtn.replaceChildren(icon(on ? 'starFilled' : 'star'));
+    const label = !on ? 'Bookmark this page' : this.bookmarks ? 'Remove bookmark' : 'Edit bookmark';
+    this.starBtn.title = on && this.bookmarks ? `${label}. Right click to edit it` : label;
+    this.starBtn.setAttribute('aria-label', label);
+  }
+
+  // What has no button of its own, there being no toolbar: Vitre's windows and the host's own, then
+  // Vitre's settings and the browser's.
+  #openMainMenu() {
+    const r = this.menuBtn.getBoundingClientRect();
+    this.menu ??= new Menu(this.el.parentElement);
+    this.menu.open([
+      ...(this.#actions.windowsMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
+      { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
+      this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
+      this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
+    ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
+  }
+
+  // The picture on the profile button (issue #119).
+  #syncPicture() {
+    const picture = pictureEl(this.#settings.get('profile.picture'), this.#actions.files);
+    this.menuBtn.replaceChildren(picture);
+    this.menuBtn.toggleAttribute('data-picture', picture.classList.contains('vt-picture'));
+    return picture;
   }
 
   #applyWidth() {
@@ -67,6 +234,7 @@ export class Sidebar {
   #renderAll() {
     for (const tab of this.#model.list()) this.#rows.set(tab.id, this.#createRow(tab));
     this.#placeRows();
+    this.#syncAddress();
   }
 
   #createRow(tab) {
@@ -84,7 +252,7 @@ export class Sidebar {
   #patchRow(el, tab) {
     const img = el.querySelector('.vt-tab-icon');
     const src = tab.icon || letterIcon(tab);
-    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    showSiteIcon(img, src);
     const text = tab.title || tab.url;
     const title = el.querySelector('.vt-tab-title');
     if (title.textContent !== text) title.textContent = text;
@@ -93,6 +261,7 @@ export class Sidebar {
     el.classList.toggle('vt-active', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);
     setAttr(el, 'aria-selected', String(tab.active));
+    el.classList.toggle('vt-split-tab', tab.split > 0);
     const state = el.querySelector('.vt-tab-state');
     const want = tab.audible ? 'speaker' : tab.discarded ? 'sleep' : '';
     if (state.dataset.icon !== want) {
@@ -184,6 +353,9 @@ export class Sidebar {
   }
 
   #update({ added, removed, changed, moved }) {
+    // Another space: its tabs come in together (space-switcher.mjs), not one by one.
+    const elsewhere = this.#spaces && this.#shownSpace !== this.#spaces.current;
+    if (elsewhere) this.#shownSpace = this.#spaces.current;
     // Most updates only change a title or an icon. Those patch the row and stop there:
     // no measuring, no reordering, no animation.
     const wrongSection = id => {
@@ -225,6 +397,7 @@ export class Sidebar {
       const next = ids[Math.min(refocus, ids.length - 1)];
       if (next) this.#focusRow(next);
     }
+    if (elsewhere) return;
     doFlip();
     doFlipPinned();
     for (const id of added) {
@@ -321,10 +494,7 @@ export class Sidebar {
       drag = null;
       if (drop && target) this.#drop(row.dataset.id, target);
       settle();
-      // Swallow the click that follows a drag.
-      const swallow = stop => stop.stopPropagation();
-      this.el.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => this.el.removeEventListener('click', swallow, { capture: true }), 0);
+      swallowClick(this.el, { held: !ev });
     };
     const up = ev => finish(ev, { drop: true });
     const cancel = ev => finish(ev, { drop: false });
@@ -361,7 +531,7 @@ export class Sidebar {
   }
 
   #showIndicator(t) {
-    if (t?.bookmark) { this.bookmarks.showTarget(t, this.indicator, this.el.getBoundingClientRect()); return; }
+    if (t?.bookmark) { this.indicator.hidden = true; this.bookmarks.showTarget(t); return; }
     this.bookmarks?.clearTarget();
     if (!t) { this.indicator.hidden = true; return; }
     const host = this.el.getBoundingClientRect();
@@ -405,10 +575,20 @@ export class Sidebar {
 
   #openBookmark(id, { pinned, index }) {
     const pinnedCount = this.#model.pinned().length;
-    return this.bookmarks.open(id, { pinned, index: pinned ? index : pinnedCount + index });
+    return this.bookmarks.openAt(id, { pinned, index: pinned ? index : pinnedCount + index });
   }
 
   #onContextMenu(e) {
+    if (this.menuBtn.contains(e.target) && this.#actions.choosePicture) {
+      e.preventDefault();
+      this.#actions.choosePicture(this.menuBtn);
+      return;
+    }
+    if (this.starBtn?.contains(e.target)) {
+      e.preventDefault();
+      if (this.starBtn.getAttribute('aria-pressed') === 'true') this.#actions.bookmarkPage();   // opens the host's editor
+      return;
+    }
     const row = this.#rowFrom(e.target);
     if (!row) return;
     e.preventDefault();
@@ -422,11 +602,36 @@ export class Sidebar {
     const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
     this.menu.open([
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
+      this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
+      ...this.#splitItems(tab),
+      ...this.#spaceItems(tab, items => this.menu.open(items, x, y, { returnFocus, label: 'Move to a space' })),
       { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
       { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
       'separator',
       { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
     ], x, y, { returnFocus, label: `Actions for ${tab.title || tab.url}` });
+  }
+
+  #splitItems(tab) {
+    const tabs = this.#tabs;
+    if (!tabs.split) return [];
+    if (tab.split) {
+      return [
+        { label: 'Take out of the split', run: () => tabs.leaveSplit(tab.id) },
+        tabs.splitOf(tab.id).ids.length > 2 ? { label: 'End the split', run: () => tabs.endSplit(tab.id) } : null,
+      ];
+    }
+    const front = this.#model.active();
+    if (!front || front.id === tab.id) return [{ label: 'Split with\u2026', run: () => this.#actions.split?.(tab.id) }];
+    return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
+  }
+
+  // again(items): opens the menu once more in the same place, with these.
+  #spaceItems(tab, again) {
+    if (!this.#spaces || tab.pinned) return [];
+    const others = this.#spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => this.#tabs.moveToSpace(tab.id, s.id) }));
+    if (others.length <= SPACES_IN_MENU) return others.map(({ name, run }) => ({ label: `Move to ${name}`, run }));
+    return [{ label: 'Move to a space\u2026', run: () => again(others.map(({ name, run }) => ({ label: name, run }))) }];
   }
 
   // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.
@@ -449,13 +654,15 @@ export class Sidebar {
 
   rowFor(id) { return this.#rows.get(id) ?? null; }
 
-  // True while the context menu is open, so the dock does not hide the sidebar under it.
-  get busy() { return !!this.menu?.isOpen || this.el.classList.contains('vt-drag-active'); }
+  // True while the context menu or one of the browser's own panels hangs from the sidebar (the
+  // blocker's, the bookmark star's), so the dock does not hide the sidebar under it.
+  get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || !!this.#actions.choosingPicture?.() || this.el.classList.contains('vt-drag-active'); }
 
   dispose() {
     for (const u of this.#unsubs) u();
     this.bookmarks?.dispose();
     this.menu?.dispose();
+    this.spaces?.dispose();
     this.el.remove();
   }
 }

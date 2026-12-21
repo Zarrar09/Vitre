@@ -1,0 +1,77 @@
+/* High contrast (issue #138): Windows contrast themes and forced colours elsewhere. Loaded
+   last. The person has picked the colours, so every token takes a system colour and the glass
+   goes flat: no tint, sheen, photo or shadow, and a real line around every surface.
+
+   The query has no value on purpose. Firefox reports its own windows as `requested`, which
+   `(forced-colors: active)` does not match; nothing recolours them, so it is done here.
+   The tokens are important so they win over each glass mode, and over the accent, colour and
+   photo that theme.mjs writes on the root. */
+@media (forced-colors) {
+  /* The previews of the looks in settings keep their own colours: they are pictures. */
+  .vitre, .vitre-tokens:not(.vt-st-preview), .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card) {
+    --vt-text: CanvasText !important;
+    --vt-text-dim: CanvasText !important;
+    --vt-window: Canvas !important;
+    --vt-bg: Canvas !important;
+
+    --vt-user-accent: SelectedItem !important;
+    --vt-user-accent-contrast: SelectedItemText !important;
+    --vt-accent-text: CanvasText !important;
+    --vt-accent-soft: var(--vt-selected) !important;
+    --vt-accent-ring: SelectedItem !important;
+
+    --vt-hover: color-mix(in srgb, SelectedItem 16%, Canvas) !important;
+    --vt-selected: color-mix(in srgb, SelectedItem 30%, Canvas) !important;
+    --vt-raise: var(--vt-selected) !important;
+    --vt-group: Canvas !important;
+    --vt-separator: CanvasText !important;
+
+    --vt-glass-rim: CanvasText !important;
+    --vt-glass-rim-low: CanvasText !important;
+    --vt-glass-sheen: none !important; --vt-icon-halo: none;
+    --vt-glass-shadow: 0 0 transparent !important;
+    --vt-sheet: Canvas !important;
+    --vt-sheet-veil: transparent !important;
+    --vt-sheet-shadow: inset 0 0 0 1px CanvasText !important;
+    --vt-sheet-halo: none !important;
+
+    --vt-tile: Canvas !important;
+    --vt-tile-lit: var(--vt-selected) !important;
+    --vt-tile-rim: inset 0 0 0 1px CanvasText !important;
+  }
+  /* The line goes around the outside, where nothing inside the panel can paint over it. */
+  .vt-glass { --vt-glass-tint: Canvas !important; box-shadow: 0 0 0 1px CanvasText; }
+
+  /* Only Canvas is behind the sidebar, so there is nothing to bend, blur or light. */
+  .vitre > .vt-sidebar { backdrop-filter: none !important; }
+  .vitre > .vt-sidebar::before,
+  .vitre > .vt-sidebar > :is(.vt-lens, .vt-lens-light) { display: none !important; }
+
+  /* At rest the notch is a solid pill with a gap around it, to be seen on any page. */
+  .vitre > .vt-notch:is([data-island="rest"], [data-island="loading"]) { background-color: CanvasText; box-shadow: 0 0 0 2px Canvas; }
+  .vt-island-lens, .vt-island-fill { background: Canvas; box-shadow: none; }
+
+  /* What paints with the glass colour itself, which has no system colour to take. */
+  .vt-island-ghost, .vt-goo-drop { background: Canvas; outline: 1px solid CanvasText; }
+  .vt-island-sound { box-shadow: 0 0 0 2px Canvas; }
+  .vitre .vt-mark-ghost > .vt-tile { background: var(--vt-selected); }
+  .vitre .vt-tool-btn.vt-tool-danger { color: CanvasText; }
+
+  /* What is chosen has a line around it as well as a fill. */
+  .vitre :is(.vt-tab.vt-active, .vt-sr-item.vt-selected, .vt-sw-card.vt-highlight, .vt-st-seg input:checked + span),
+  .vt-launcher .vt-ln-spot { outline: 2px solid SelectedItem; outline-offset: -2px; }
+
+  /* Nothing is faint. Grey is for what cannot be pressed and for tabs that are unloaded. */
+  .vitre :is(.vt-sb-winbtn, .vt-sb-star, .vt-sb-shield, .vt-sb-address-icon, .vt-sb-newtab, .vt-tab-state) { opacity: 1; }
+  .vitre :is(.vt-sb-pill:disabled, .vt-menu-item[disabled], .vt-tab.vt-discarded),
+  .vitre :is(.vt-tab.vt-discarded .vt-tab-icon, .vt-ln-item.vt-discarded .vt-ln-icon, .vt-sw-card.vt-discarded .vt-sw-icon) { opacity: 1; color: GrayText; }
+
+  /* Half a pixel is a hint of an edge. Here it has to be a line. */
+  .vt-st-group:not(.vt-st-group-bare), .vt-st-bg-swatch, .vt-st-preview { box-shadow: inset 0 0 0 1px CanvasText; }
+
+  /* Controls: lines for the tracks, and knobs that show on and off. */
+  .vt-st-switch, .vt-st-segmented, .vitre :is(.vt-st-hotkey, .vt-st-select) { box-shadow: inset 0 0 0 1px CanvasText; }
+  .vt-st-switch::after { background: CanvasText; box-shadow: none; }
+  .vt-st-range input::-moz-range-track, .vt-tool-volume::-moz-range-track { background: GrayText; }
+  .vt-st-range input::-moz-range-thumb, .vt-tool-volume::-moz-range-thumb { background: CanvasText; box-shadow: none; }
+}

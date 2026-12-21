@@ -6,12 +6,19 @@ import { tmpdir } from 'node:os';
 import { importInto, INSTALLER_BRANDING } from '../scripts/import.mjs';
 import { checkAnchors, checkResult } from '../scripts/check-import.mjs';
 
+import { fakeAddons } from './helpers/addons.mjs';
+import { patchedFiles } from './patched-files.mjs';
+
+const addons = fakeAddons();
+
 function fakeEngine() {
   const dir = mkdtempSync(join(tmpdir(), 'vitre-check-'));
   const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
   w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
+  w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
+  for (const [path, text] of patchedFiles()) w(path, text);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/branding.nsi', Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "x"`).join('\n') + '\n');
   w('toolkit/mozapps/installer/windows/nsis/setup.ico', 'generic icon');
@@ -51,15 +58,15 @@ test('a missing file is reported by name', () => {
 test('the result of the import passes the check', () => {
   const dir = fakeEngine();
   assert.ok(checkResult(dir).length > 0, 'an engine tree before the import fails');
-  importInto(dir, { log() {} });
+  importInto(dir, { addons, log() {} });
   assert.deepEqual(checkResult(dir), []);
-  importInto(dir, { log() {} });
+  importInto(dir, { addons, log() {} });
   assert.deepEqual(checkResult(dir), []);
 });
 
 test('each missing part of the result is reported', () => {
   const dir = fakeEngine();
-  importInto(dir, { log() {} });
+  importInto(dir, { addons, log() {} });
   const edit = (p, fn) => writeFileSync(join(dir, p), fn(readFileSync(join(dir, p), 'utf8')));
 
   edit('browser/base/jar.mn', t => t.replace(/ {8}content\/browser\/vitre\/vitre\.mjs.*\n/, ''));

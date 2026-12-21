@@ -1,15 +1,45 @@
 // Docking behaviour for the sidebar: docked open, hidden behind a small notch,
 // or peeking over the page after a hover, an edge push or a shortcut.
 
-import { h } from './dom.mjs';
+import { h, pointerIn } from './dom.mjs';
+import { EdgeReach } from '../core/edge-reach.mjs';
 
-const EDGE_DWELL_MS = 90;
+// The window's edge beside the notch, and this far above and below it, belongs to the notch:
+// reaching for it often goes past it.
+const NOTCH_REACH_PX = 16;
+// The pointer went past the window's edge: how long what it opened waits for it to come back.
+const AWAY_MS = 900;
+// Around the open panel, its gap to the window's edge with it, the pointer still counts as on it.
+const AROUND_PX = 16;
+
+// Where the page goes for each sidebar state (issue #118).
+//   docked  the page is resized once to sit beside the sidebar, as a card. Docking is a choice
+//           that lasts, so one layout is worth it.
+//   peek    the sidebar is passing through, so the page keeps its size and only slides aside,
+//           which the compositor does without the page laying itself out again. Resizing a
+//           heavy page on every hover is what made the opening stutter. Its far edge runs
+//           past the window meanwhile.
+//   hidden  back in place.
+export function pagePlacement(state, { shift, right = false }) {
+  const docked = state === 'docked', peek = state === 'peek';
+  const margin = docked ? `${shift}px` : '';
+  return {
+    card: docked,
+    peek,
+    marginStart: right ? '' : margin,
+    marginEnd: right ? margin : '',
+    translate: peek ? `${right ? -shift : shift}px 0px` : '',
+  };
+}
 
 export class SidebarDock {
   #sidebar; #root; #content; #settings; #motion;
   #state = 'docked';
   #hideTimer = 0;
-  #edgeTimer = 0;
+  #leftForPanel = false;   // the pointer left while a panel hung from the sidebar
+  #atNotch = false;        // the pointer is at the edge beside the notch
+  #awayTimer = 0;
+  #pointer = null;         // where it is in the window, or null
   #unsubs = [];
   #tracking = false;
 
@@ -20,18 +50,27 @@ export class SidebarDock {
     this.#settings = settings;
     this.#motion = motion;
 
-    this.notch = h('button', { class: 'vt-notch vt-glass', 'aria-label': 'Show tabs', title: 'Show tabs', 'aria-expanded': 'false' });
-    this.edge = h('div', { class: 'vt-edge', 'aria-hidden': 'true' });
-    root.append(this.edge, this.notch);
-
-    this.notch.addEventListener('pointerenter', () => this.peek());
-    this.notch.addEventListener('click', () => this.peek({ focus: true }));
-    this.edge.addEventListener('pointerenter', () => {
-      if (!this.#settings.get('sidebar.revealOnEdge')) return;
-      clearTimeout(this.#edgeTimer);
-      this.#edgeTimer = setTimeout(() => this.peek(), EDGE_DWELL_MS);
+    // A div acting as a button: Firefox sends every click inside a real <button> to the
+    // button itself, so the island's icons could never be clicked (issue #104).
+    this.notch = h('div', { class: 'vt-notch', role: 'button', tabindex: '0', 'aria-label': 'Show tabs', title: 'Show tabs', 'aria-expanded': 'false' });
+    this.notch.addEventListener('keydown', e => {
+      if (e.target !== this.notch || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      if (!this.island?.click(e)) this.peek({ focus: true });
     });
-    this.edge.addEventListener('pointerleave', () => clearTimeout(this.#edgeTimer));
+    root.append(this.notch);
+
+    // With the notch showing everything, hovering it shows the tabs as icons (island.mjs)
+    // and a click opens the sidebar; otherwise hovering opens it.
+    this.notch.addEventListener('pointerenter', () => { if (settings.get('sidebar.notch') !== 'all') this.peek(); });
+    this.notch.addEventListener('click', e => { if (!this.island?.click(e)) this.peek({ focus: true }); });
+    // The window hears the pointer over a page too, so nothing has to lie over the page's edge.
+    const win = root.ownerDocument.defaultView;
+    this.reach = new EdgeReach(() => { if (this.#state === 'hidden') this.peek(this.#pointer ? {} : { wait: AWAY_MS }); });
+    this.onEdgeMove = e => this.#edgeMove(e);
+    this.onWindowLeave = e => this.#windowLeave(e);
+    win.addEventListener('pointermove', this.onEdgeMove, { passive: true });
+    root.ownerDocument.documentElement.addEventListener('mouseleave', this.onWindowLeave);
 
     const el = sidebar.el;
     // Leaving the panel hides it after the delay. In Firefox, pointer events over web
@@ -43,40 +82,122 @@ export class SidebarDock {
     // a pointer that then never crosses its edge.
     this.onPointerMove = e => {
       if (e.buttons !== 0) return;
-      const r = el.getBoundingClientRect();
-      const inside = e.clientX <= r.right + 16 && e.clientY >= r.top - 16 && e.clientY <= r.bottom + 16;
-      if (inside) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
+      const { x, y } = pointerIn(win, e);
+      if (this.#onPanel(x, y)) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
     };
-    el.addEventListener('focusin', () => this.#cancelHide());
+    // Focus also comes back here by itself when a panel opened from the sidebar closes. If the
+    // pointer left meanwhile, that is no reason to stay.
+    el.addEventListener('focusin', () => { if (!this.#leftForPanel) this.#cancelHide(); });
     el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) this.#scheduleHide(); });
     el.addEventListener('keydown', e => {
       if (e.key === 'Escape' && this.#state === 'peek') { e.stopPropagation(); this.hide(); this.notch.focus(); }
     });
 
     this.#unsubs.push(settings.on('sidebar.autoHide', () => this.#fromSettings(true)));
-    this.#unsubs.push(settings.on('sidebar.notchSize', () => this.#applyNotchSize()));
+    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.roundness']) this.#unsubs.push(settings.on(key, () => this.#applyNotchShape()));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyOffset()));
-    this.#applyNotchSize();
+    this.#unsubs.push(settings.on('sidebar.side', () => this.#applySide()));
+    this.#applyNotchShape();
+    this.#applySide(false);
     this.#fromSettings(false);
   }
 
   get state() { return this.#state; }
 
+  #onPanel(x, y) {
+    const r = this.#sidebar.el.getBoundingClientRect();
+    const across = this.#right ? x >= r.left - AROUND_PX : x <= r.right + AROUND_PX;
+    return across && y >= r.top - AROUND_PX && y <= r.bottom + AROUND_PX;
+  }
+
+  #fromEdge(x) { return this.#right ? this.#root.ownerDocument.defaultView.innerWidth - 1 - x : x; }
+
+  // Only while the notch has something of its own to show there.
+  #besideNotch(y) {
+    if (this.#settings.get('sidebar.notch') !== 'all') return false;
+    if (this.island?.card) return true;
+    const r = this.notch.getBoundingClientRect();
+    return r.height > 0 && y >= r.top - NOTCH_REACH_PX && y <= r.bottom + NOTCH_REACH_PX;
+  }
+
+  #edgeMove(e) {
+    const { x, y } = this.#pointer = pointerIn(this.#root.ownerDocument.defaultView, e);
+    if (this.#state !== 'hidden' || !this.#settings.get('sidebar.revealOnEdge')) return;
+    clearTimeout(this.#awayTimer);
+    const distance = this.#fromEdge(x);
+    // Over something of Vitre's, such as the settings, the edge is not the sidebar's.
+    const own = this.#root.contains(e.target);
+    if (!own && EdgeReach.near(distance) && e.buttons === 0 && this.#besideNotch(y)) {
+      this.reach.reset();
+      if (!this.#atNotch) { this.#atNotch = true; this.island?.reach(true); }
+      return;
+    }
+    if (this.#atNotch) {
+      this.#atNotch = false;
+      if (!own) this.island?.reach(false);
+    }
+    if (own) this.reach.reset(); else this.reach.move({ distance, y, held: e.buttons !== 0 });
+  }
+
+  // Pushed past the edge of a window that does not fill the screen.
+  #windowLeave(e) {
+    this.#pointer = null;
+    if (!this.#hideTimer) this.#scheduleHide();
+    if (this.#state !== 'hidden' || !this.#settings.get('sidebar.revealOnEdge')) return;
+    const win = this.#root.ownerDocument.defaultView;
+    const past = this.#fromEdge(e.clientX) <= 0 && e.clientY >= 0 && e.clientY <= win.innerHeight;
+    if (!past || !this.#besideNotch(e.clientY)) { this.reach.leave({ past, y: e.clientY, held: e.buttons !== 0 }); return; }
+    this.reach.reset();
+    this.island?.reach(true);
+    this.#awayTimer = setTimeout(() => { this.#atNotch = false; this.island?.reach(false); }, AWAY_MS);
+  }
+
   #fromSettings(animate) {
     this.#set(this.#settings.get('sidebar.autoHide') ? 'hidden' : 'docked', animate);
   }
 
-  #applyNotchSize() {
+  // notch-cards.css works the notch's sizes out from these (issue #148).
+  #applyNotchShape() {
     this.notch.dataset.size = this.#settings.get('sidebar.notchSize');
+    for (const [name, key] of [['--vt-notch-thick', 'notch.thickness'], ['--vt-notch-round', 'notch.roundness']]) this.#root.style.setProperty(name, String(this.#settings.get(key) / 100));
   }
 
-  #applyOffset() {
-    if (!this.#content) return;
-    const docked = this.#state === 'docked';
-    this.#content.style.marginInlineStart = docked ? `calc(${this.#settings.get('sidebar.width')}px + var(--vt-gap) * 2)` : '';
+  get #right() { return this.#settings.get('sidebar.side') === 'right'; }
+
+  // The sidebar and the notch sit on the left or right edge (issue #57).
+  #applySide(live = true) {
+    this.#root.dataset.vtSide = this.#right ? 'right' : 'left';
+    if (!live) return;
+    this.#set(this.#state, false);
+    this.#motion.animate(this.#sidebar.el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
   }
 
-  #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; }
+  // While the sidebar is open the page steps aside (Round 6, issue #86), so the glass never
+  // sits over page text. See pagePlacement for how. Whatever moves, it gets there with a
+  // transform from where it was, so the motion never resizes the page frame by frame.
+  #applyOffset(animate = false) {
+    const page = this.#content;
+    if (!page) return;
+    // The panel's own width, padding included, so the page starts clear of it.
+    const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
+    const gap = parseFloat(getComputedStyle(page).getPropertyValue('--vt-gap')) || 8;
+    const place = pagePlacement(this.#state, { shift: width + gap * 2, right: this.#right });
+    const before = animate && this.#motion.effective !== 'off' ? page.getBoundingClientRect() : null;
+    // Measured first, so an open that interrupts a close starts from where the page is.
+    for (const a of page.getAnimations?.() ?? []) a.cancel();
+    page.classList.toggle('vt-page-card', place.card);
+    page.classList.toggle('vt-page-peek', place.peek);
+    page.style.marginInlineStart = place.marginStart;
+    page.style.marginInlineEnd = place.marginEnd;
+    page.style.translate = place.translate;
+    if (!before) return;
+    const after = page.getBoundingClientRect();
+    const dx = before.left - after.left, dy = before.top - after.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    this.#motion.animate(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: 'glide' });
+  }
+
+  #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; this.#leftForPanel = false; }
 
   #track(on) {
     if (on === this.#tracking) return;
@@ -88,26 +209,31 @@ export class SidebarDock {
 
   // Hides after the delay unless the pointer is over the panel, keyboard focus is in it,
   // or its menu or a drag is in progress.
-  #scheduleHide() {
+  #scheduleHide(wait = this.#settings.get('sidebar.hideDelay')) {
     if (this.#state !== 'peek') return;
     this.#cancelHide();
+    this.#leftForPanel = this.#sidebar.busy;
     this.#hideTimer = setTimeout(() => {
       this.#hideTimer = 0;
+      this.#leftForPanel = false;
       const el = this.#sidebar.el;
       if (this.#sidebar.busy) { this.#scheduleHide(); return; }
-      if (el.matches(':hover') || el.querySelector(':focus-visible')) return;
+      // Where the pointer is, and not only :hover, which waits for it to move.
+      const { x, y } = this.#pointer ?? {};
+      if (el.matches(':hover') || (this.#pointer && this.#onPanel(x, y)) || el.querySelector(':focus-visible')) return;
       this.hide();
-    }, this.#settings.get('sidebar.hideDelay'));
+    }, wait);
   }
 
-  peek({ focus = false } = {}) {
+  // wait: how long it stays for a pointer that is not on it yet.
+  peek({ focus = false, wait } = {}) {
     if (this.#state === 'docked') { if (focus) this.#focusActive(); return; }
     this.#cancelHide();
     this.#set('peek', true);
     if (focus) this.#focusActive();
     // If the pointer has already moved on (a quick brush past the notch or the edge),
     // nothing else would ever tell us, so check once after the delay.
-    else this.#scheduleHide();
+    else this.#scheduleHide(wait);
   }
 
   hide() {
@@ -138,7 +264,7 @@ export class SidebarDock {
 
     const from = animate ? getComputedStyle(el).transform : null;
     for (const a of el.getAnimations?.() ?? []) a.cancel();
-    const to = shown ? 'none' : 'translateX(calc(-100% - var(--vt-gap) * 2))';
+    const to = shown ? 'none' : `translateX(calc(${this.#right ? '' : '-'}100% ${this.#right ? '+' : '-'} var(--vt-gap) * 2))`;
     el.style.transform = to;
     // Once hidden the panel is also made invisible, so the browser stops painting it and can
     // drop its blurred backdrop instead of keeping it in memory off screen.
@@ -146,20 +272,27 @@ export class SidebarDock {
     const settle = () => { if (this.#state === 'hidden') el.style.visibility = 'hidden'; };
     if (animate && prev !== state && from) {
       const target = getComputedStyle(el).transform;
-      const run = this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: shown ? 'snappy' : 'gentle' });
+      const run = this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: 'glide' });
       if (!shown) run.then(settle);
     } else if (!shown) {
       settle();
     }
-    this.#applyOffset();
+    this.#applyOffset(animate && prev !== state);
   }
 
   dispose() {
     this.#cancelHide();
     this.#track(false);
-    clearTimeout(this.#edgeTimer);
+    clearTimeout(this.#awayTimer);
+    this.reach.reset();
+    const doc = this.#root.ownerDocument;
+    doc.defaultView.removeEventListener('pointermove', this.onEdgeMove);
+    doc.documentElement.removeEventListener('mouseleave', this.onWindowLeave);
     for (const u of this.#unsubs) u();
     this.notch.remove();
-    this.edge.remove();
+    if (this.#content) {
+      this.#content.classList.remove('vt-page-card');
+      this.#content.style.marginInlineStart = this.#content.style.marginInlineEnd = '';
+    }
   }
 }

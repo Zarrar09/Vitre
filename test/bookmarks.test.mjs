@@ -44,7 +44,7 @@ test('folders load when opened and are let go when closed', async () => {
   const calls = counting(host);
   const tree = new BookmarkTree(host);
   await tree.ready();
-  assert.deepEqual(calls, ['toolbar']);
+  assert.deepEqual(calls, ['toolbar', 'menu', 'other'], 'the other roots are checked for anything in them');
   const reading = tree.rows()[0].node.id;
   await tree.expand(reading);
   assert.deepEqual(titles(tree), ['Reading', '  MDN', '  Specs', '---', 'Example']);
@@ -55,7 +55,7 @@ test('folders load when opened and are let go when closed', async () => {
   assert.deepEqual(titles(tree), ['Reading', '---', 'Example']);
   assert.equal(tree.children(reading), null, 'children are dropped');
   assert.equal(tree.isExpanded(specs), false, 'folders below close too');
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 5);
 });
 
 test('a host change refetches only loaded folders, once per batch', async () => {
@@ -67,11 +67,15 @@ test('a host change refetches only loaded folders, once per batch', async () => 
   tree.on('change', () => changes++);
   host.add({ parentId: host.roots.toolbar, title: 'A', url: 'https://a.test/' });
   host.add({ parentId: host.roots.toolbar, title: 'B', url: 'https://b.test/' });
-  host.add({ parentId: host.roots.menu, title: 'Elsewhere', url: 'https://c.test/' });
   await tree.ready();
-  assert.deepEqual(calls, ['toolbar'], 'one fetch for two changes, none for the unloaded menu');
+  assert.deepEqual(calls, ['toolbar', 'menu', 'other'], 'one fetch for two changes');
   assert.equal(changes, 1);
   assert.deepEqual(titles(tree).slice(-2), ['A', 'B']);
+  calls.length = 0;
+  host.add({ parentId: host.roots.menu, title: 'Elsewhere', url: 'https://c.test/' });
+  await tree.ready();
+  assert.deepEqual(titles(tree).slice(-1), ['Bookmarks menu'], 'a root that gets its first bookmark shows up');
+  assert.equal(tree.rows().at(-1).node.root, true);
 });
 
 test('a removed open folder closes', async () => {
@@ -95,7 +99,9 @@ test('another root folder replaces everything loaded', async () => {
   await tree.setRoot('other');
   assert.deepEqual(titles(tree), ['Unsorted']);
   await tree.setRoot('nonsense');
-  assert.deepEqual(titles(tree), ['Reading', '---', 'Example'], 'an unknown root falls back to the toolbar');
+  assert.deepEqual(titles(tree), ['Reading', '---', 'Example', 'Other bookmarks'], 'an unknown root falls back to the toolbar, other bookmarks after it');
+  await tree.expand(tree.rows()[3].node.id);
+  assert.deepEqual(titles(tree).slice(-2), ['Other bookmarks', '  Unsorted'], 'and opens like any folder');
 });
 
 test('a slow fetch for a folder closed meanwhile is ignored', async () => {
@@ -145,8 +151,7 @@ test('mock bookmarks insert at an index and open as tabs, pinned when asked', as
   assert.equal(await host.open(folder.id), null, 'a folder does not open');
 });
 
-test('the folded state is kept off the settings page', () => {
-  assert.equal(SCHEMA['sidebar.bookmarksFolded'].hidden, true);
-  assert.equal(SCHEMA['sidebar.bookmarks'].default, true);
+test('the bookmark button opens the toolbar folder', () => {
+  assert.equal(SCHEMA['sidebar.bookmarksFolder'].default, 'toolbar');
   assert.deepEqual(SCHEMA['sidebar.bookmarksFolder'].values, ['toolbar', 'menu', 'other']);
 });

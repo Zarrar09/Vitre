@@ -56,6 +56,16 @@ pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 
 // Vitre owns the tab UI -----------------------------------------------------------------
+// Home is the window itself with the address bar in the middle (issue #55), so Firefox's
+// new tab page is never loaded or kept preloaded: no network requests, no content process
+// held for it, and a new tab opens at once.
+pref("browser.newtabpage.enabled", false);
+// No separate "Vitre Private Browsing" shortcut in the Start menu, and private windows share
+// Vitre's taskbar icon. Firefox made that shortcut on first run, and it was the only Vitre
+// entry in the Start menu, so it got pinned and every window opened private (issue #104).
+pref("browser.privateWindowSeparation.enabled", false);
+pref("browser.newtab.preload", false);
+pref("browser.startup.homepage", "about:blank");
 // Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar.
 pref("sidebar.revamp", false);
 pref("sidebar.verticalTabs", false);
@@ -65,3 +75,16 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
 // notice compares this build's version, with this revision, to the latest release.
 pref("vitre.revision", "0");
+
+// Bookmarks ------------------------------------------------------------------------
+// One press of the star saves the page at once (issue #117). Pressing it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
+// was saved hangs on toolbar buttons Vitre hides; a count of 3 is how it knows to stop.
+pref("browser.bookmarks.editDialog.showForNewBookmarks", false);
+pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
+
+// Address bar -----------------------------------------------------------------------
+// The bar sits in the middle of the window at home, so its suggestions have half of it.
+pref("browser.urlbar.maxRichResults", 8);
+
+// The notch shows downloads (issue #156), so Firefox's own panel does not open over the page.
+pref("browser.download.alwaysOpenPanel", false);

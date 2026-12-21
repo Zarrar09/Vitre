@@ -36,9 +36,15 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 | `prefs` | get, set and observe values under the `vitre.` prefix |
 | `now()` | clock used by the memory policy, replaceable in tests |
 | `release` | optional: this build's version and the latest Vitre release, for the release notice |
-| `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, open in a tab, and change events |
+| `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, rename, move, remove with undo, search, open in a tab, and change events |
+| `history` | optional: search visited pages, best first; read them by day, a part at a time, and remove them |
+| `spaces` | optional: separate sets of tabs: list, switch, add, rename, remove |
 
 `harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto `gBrowser` and `Services.prefs`.
+
+A split window is made of small parts: `src/core/tiles.mjs` has the rules (which tile goes where, what moving one does), `src/hosts/firefox/tiles.mjs` applies them on top of Firefox's split view, `tile-focus.mjs` makes the tile under the pointer the active one, `tile-bar.mjs` puts the address bar over it, and `src/ui/split-picker.mjs` asks which tab goes in.
+
+Spaces, the separate sets of tabs, are made the same way: `src/core/spaces.mjs` has the list and what can be done with it, `src/core/swipe.mjs` reads a touchpad swipe out of wheel events, `src/hosts/firefox/spaces.mjs` hides the tabs of the spaces that are not on screen and saves all of it with the session, and `src/ui/space-switcher.mjs` is the row in the sidebar. `TabModel.list()` has the tabs of the space on screen, and `all()` those of every space.
 
 ### 3. Engine layer
 

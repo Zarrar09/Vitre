@@ -4,10 +4,8 @@
   display: grid; place-items: center;
   pointer-events: none;
 }
-.vt-switcher[hidden] { display: none; }
 
 .vt-sw-panel {
-  --vt-glass-min: 0.72;
   pointer-events: auto;
   max-width: calc(100% - 48px);
   padding: 6px 4px 10px;
@@ -60,6 +58,3 @@
 
 .vitre[data-vt-motion="off"] .vt-sw-card,
 .vitre[data-vt-motion="reduced"] .vt-sw-card { transition: none; }
-@media (forced-colors: active) {
-  .vt-sw-card.vt-highlight { outline: 2px solid Highlight; box-shadow: none; }
-}

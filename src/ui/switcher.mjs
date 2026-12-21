@@ -3,7 +3,10 @@
 // switches to the highlighted tab, Escape cancels. A quick tap shows nothing and flips
 // to the tab used before the current one.
 
+import { switchOrder } from '../core/notch-tabs.mjs';
 import { h, letterIcon } from './dom.mjs';
+import { shortAddress } from '../core/address.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 
 // How long Ctrl must stay down before the overlay appears.
 export const SHOW_DELAY = 150;
@@ -74,10 +77,16 @@ export class Switcher {
   get isShown() { return this.#shown; }
   get highlighted() { return this.#cycle?.current ?? null; }
 
+  // The tabs of this space, or of all of them (issue #164). Notch tabs are always among them.
+  #ids() {
+    const m = this.#model;
+    return switchOrder(this.#settings.get('tabs.ctrlTabSpaces') === 'all' ? m.allMru() : m.mru(), m.all());
+  }
+
   // One press of the shortcut. The first press starts a cycle, later ones step it.
   press(back = false) {
     if (!this.#cycle) {
-      const ids = this.#model.mru().map(t => t.id);
+      const ids = this.#ids();
       if (ids.length < 2) return;
       this.#cycle = new TabCycle(ids);
       this.#win.addEventListener('keydown', this.onKey, true);
@@ -151,7 +160,7 @@ export class Switcher {
   }
 
   #sync() {
-    const ids = this.#model.mru().map(t => t.id);
+    const ids = this.#ids();
     if (ids.length < 2) { this.cancel(); return; }
     this.#cycle.update(ids);
     if (this.#shown) this.#render();
@@ -175,7 +184,7 @@ export class Switcher {
       }
       const src = tab.icon || letterIcon(tab);
       const img = card.querySelector('img');
-      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      showSiteIcon(img, src);
       const title = tab.title || tab.url || 'New tab';
       card.lastChild.textContent = title;
       card.title = title;
@@ -191,7 +200,7 @@ export class Switcher {
     this.#el.dataset.moreBefore = start > 0 ? 'true' : 'false';
     this.#el.dataset.moreAfter = start + ids.length < total ? 'true' : 'false';
     const cur = this.#model.get(this.#cycle.current);
-    this.caption.textContent = cur ? (cur.url || '') : '';
+    this.caption.textContent = cur ? shortAddress(cur.url) : '';
   }
 
   dispose() {

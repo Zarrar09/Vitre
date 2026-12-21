@@ -3,7 +3,10 @@
 // the target element, so CSS can float it in over the page:
 //
 //   data-vt-addressbar="auto" | "always"   follows the layout.addressBar setting
+//   data-vt-addressbar-at="top" | "centre" | "bottom" | "home"   where the bar comes in
 //   data-vt-urlbar="shown"                 set while the bar is in (auto mode only)
+//   data-vt-home                           set on a start page, where the bar stays in,
+//                                          large, in the middle of the window (issue #55)
 //
 // It shows when its input takes focus (Ctrl+L, Alt+D and F6 all focus it), when the
 // pointer rests on a thin strip along the top edge, or when the strip is clicked. It leaves
@@ -21,7 +24,7 @@ const LEAVE_DELAY = 420;
 
 export class AddressBar {
   #s; #root; #target; #bar; #input; #popupOpen; #busy; #leave;
-  #strip; #shown = false; #hovering = false;
+  #strip; #shown = false; #hovering = false; #home = false;
   #timer = null; #offs = [];
 
   constructor({ settings, root, target, bar, input, popupOpen = () => false, busy = () => false, leave = () => input.blur() }) {
@@ -47,7 +50,7 @@ export class AddressBar {
     on(bar, 'focusout', () => this.#later(0, () => this.#settle()));
     on(input, 'keydown', e => {
       // Seen before the bar's own handler, so an open suggestion list closes first.
-      if (e.key !== 'Escape' || !this.auto || this.#popupOpen()) return;
+      if (e.key !== 'Escape' || !this.auto || this.#home || this.#popupOpen()) return;
       this.#later(0, () => { this.hide(); this.#leave(); });
     }, true);
     on(strip, 'pointerenter', () => { this.#hovering = true; this.#later(HOVER_DELAY, () => this.show()); });
@@ -57,12 +60,24 @@ export class AddressBar {
     on(bar, 'pointerleave', () => { this.#hovering = false; this.#later(LEAVE_DELAY, () => this.#settle()); });
 
     this.#offs.push(settings.on('layout.addressBar', () => this.#apply()));
+    this.#offs.push(settings.on('layout.addressBarPosition', () => this.#apply()));
     this.#apply();
   }
 
   get auto() { return this.#s.get('layout.addressBar') !== 'always'; }
   get shown() { return !this.auto || this.#shown; }
   get strip() { return this.#strip; }
+  get home() { return this.#home; }
+
+  // On a start page the bar is the page: it stays in until the tab goes somewhere else.
+  setHome(on) {
+    on = !!on;
+    if (on === this.#home) return;
+    this.#home = on;
+    this.#place();
+    if (on) { this.#target.dataset.vtHome = ''; this.show(); }
+    else { delete this.#target.dataset.vtHome; this.#later(0, () => this.#settle()); }
+  }
 
   show({ focus = false } = {}) {
     this.#clear();
@@ -95,13 +110,24 @@ export class AddressBar {
     this.#strip.remove();
     delete this.#target.dataset.vtUrlbar;
     delete this.#target.dataset.vtAddressbar;
+    delete this.#target.dataset.vtAddressbarAt;
+    delete this.#target.dataset.vtHome;
   }
 
   #apply() {
     const auto = this.auto;
     this.#target.dataset.vtAddressbar = auto ? 'auto' : 'always';
-    this.#strip.hidden = !auto;
+    this.#place();
+    // Keyboard only: Ctrl+L, Alt+D and F6 still bring the bar in, the top edge does not.
+    this.#strip.hidden = !auto || this.#s.get('layout.addressBar') === 'keyboard only';
     if (!auto) { this.#shown = false; delete this.#target.dataset.vtUrlbar; } else if (this.#hasFocus()) this.show();
+  }
+
+  #place() {
+    const at = this.#s.get('layout.addressBarPosition');
+    this.#target.dataset.vtAddressbarAt = this.#home ? 'home' : at === 'centre' || at === 'bottom' ? at : 'top';
+    // The edge strip follows a bar at the bottom.
+    Object.assign(this.#strip.style, at === 'bottom' ? { top: '', bottom: '0' } : { top: '0', bottom: '' });
   }
 
   #hasFocus() {
@@ -110,7 +136,7 @@ export class AddressBar {
   }
 
   #settle() {
-    if (!this.#shown || this.#hovering || this.#hasFocus() || this.#busy()) return;
+    if (!this.#shown || this.#home || this.#hovering || this.#hasFocus() || this.#busy()) return;
     this.hide();
   }
 

@@ -8,12 +8,19 @@ import { ENGINE } from '../scripts/engine-lib.mjs';
 
 const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
 
+import { fakeAddons } from './helpers/addons.mjs';
+import { patchedFiles } from './patched-files.mjs';
+
+const addons = fakeAddons();
+
 function fakeEngine() {
   const dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'));
   const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
   w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
+  w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
+  for (const [path, text] of patchedFiles()) w(path, text);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/default16.png', 'png');
   w('browser/branding/unofficial/branding.nsi', NSI);
@@ -35,8 +42,18 @@ test('replaceBlock inserts once and replaces on rerun', () => {
 test('import copies UI, patches browser files and is idempotent', () => {
   const dir = fakeEngine();
   const log = () => {};
-  importInto(dir, { log });
-  importInto(dir, { log });
+  importInto(dir, { addons, log });
+  importInto(dir, { addons, log });
+  // The built-in add-ons ship from distribution/extensions, listed once, and the ones allowed
+  // in private windows are named in a pref.
+  const distribution = readFileSync(join(dir, 'browser/app/distribution/moz.build'), 'utf8');
+  assert.equal(distribution.match(/vitre-begin/g).length, 1);
+  assert.ok(distribution.startsWith('DIST_SUBDIR = ""'));
+  for (const addon of addons) {
+    assert.ok(distribution.includes(`"extensions/${addon.id}.xpi"`), addon.name);
+    assert.equal(readFileSync(join(dir, 'browser/app/distribution/extensions', `${addon.id}.xpi`), 'utf8'), `stand-in for ${addon.name}`);
+  }
+  assert.match(readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8'), /pref\("vitre\.addons\.privateBrowsing", "uBlock0@raymondhill\.net"\);/);
   const jar = readFileSync(join(dir, 'browser/base/jar.mn'), 'utf8');
   assert.equal(jar.match(/vitre-begin/g).length, 1);
   assert.ok(jar.includes('content/browser/vitre/vitre.mjs  (content/vitre/vitre.mjs)'));
@@ -68,4 +85,15 @@ test('setNsisDefines changes only the named defines and refuses missing ones', (
 
 test('import refuses a folder that is not a Firefox tree', () => {
   assert.throws(() => importInto(mkdtempSync(join(tmpdir(), 'vitre-empty-')), { log() {} }), /does not look like/);
+});
+
+test('imported UI files are stamped now, so an incremental build picks every change up', async () => {
+  const { statSync, readdirSync } = await import('node:fs');
+  const engine = fakeEngine();
+  const before = Date.now() - 2000;
+  importInto(engine, { addons, log: () => {} });
+  const dir = join(engine, 'browser', 'base', 'content', 'vitre');
+  const mtime = statSync(join(dir, 'vitre.mjs')).mtimeMs;
+  assert.ok(mtime >= before, `stamped ${new Date(mtime).toISOString()}`);
+  assert.ok(readdirSync(dir).length > 0);
 });
