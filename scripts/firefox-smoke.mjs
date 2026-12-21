@@ -958,6 +958,38 @@ user_pref("browser.dom.window.dump.enabled", true);
         v => [!v.open && !v.focused, `open ${v.open}, focused ${v.focused}`]);
     }
 
+    // Several pages at once, moved and closed again (issue #49): four, or the two a Firefox
+    // without Vitre's engine patches can hold.
+    await check('A split window holds its tiles, moves them and closes down to one page', `
+      const b = win.gBrowser, tabs = vitre.host.tabs;
+      const before = b.selectedTab;
+      const added = [1, 2, 3, 4].map(n => b.addTrustedTab('data:text/html,<title>Tile ' + n + '</title>'));
+      const idOf = tab => vitre.model.list()[[...b.tabs].filter(t => !t.hidden).indexOf(tab)].id;
+      const order = () => (b.activeSplitView?.tabs ?? []).map(t => added.indexOf(t) + 1).join('');
+      b.selectedTab = added[0];
+      const { most } = tabs.splitOf(idOf(added[0]));
+      const used = added.slice(0, most);
+      for (const tab of used.slice(1)) { tabs.split(idOf(added[0]), idOf(tab)); await sleep(60); }
+      const full = order();
+      const places = new Set(used.map(t => { const r = doc.getElementById(t.linkedPanel).getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })).size;
+      tabs.moveTile(idOf(used.at(-1)), most === 4 ? 'up' : 'left');
+      const moved = order();
+      b.selectedTab = before;
+      await sleep(60);
+      const left = doc.getElementById('tabbrowser-tabbox').dataset.vtTiles ?? '';
+      b.selectedTab = added[1];
+      b.removeTab(added[1]);
+      await sleep(60);
+      const closed = order();
+      b.selectedTab = before;
+      for (const tab of [added[0], added[2], added[3]]) b.removeTab(tab);
+      await sleep(60);
+      return { most, full, places, moved, left, closed, splits: b.splitViews.length };`,
+      v => {
+        const want = v.most === 4 ? { full: '1234', moved: '4231', closed: '431' } : { full: '12', moved: '21', closed: '' };
+        return [v.places === v.most && v.left === '' && v.splits === 0 && Object.entries(want).every(([k, x]) => v[k] === x), JSON.stringify(v)];
+      });
+
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
       await until(() => vitre.launcher.ready, 3000);

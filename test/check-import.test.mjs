@@ -6,13 +6,10 @@ import { tmpdir } from 'node:os';
 import { importInto, INSTALLER_BRANDING } from '../scripts/import.mjs';
 import { checkAnchors, checkResult } from '../scripts/check-import.mjs';
 
-const MOZ_CONFIGURE = '\n\nimply_option("MOZ_APP_VENDOR", "Mozilla")\nimply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")\n# Include the DevTools client, not just the server (which is the default)\nimply_option("MOZ_DEVTOOLS", "all")\nimply_option("BROWSER_CHROME_URL", "chrome://browser/content/browser.xhtml")\n';
-
 import { fakeAddons } from './helpers/addons.mjs';
+import { patchedFiles } from './patched-files.mjs';
 
 const addons = fakeAddons();
-
-const MEDIA_CONTROLLER = '//\n'.repeat(69) + '  undefined seekForward(double seekOffset);\n  undefined skipAd();\n  undefined seekTo(double seekTime, optional boolean fastSeek = false);\n};\n\n[ChromeOnly,Exposed=Window,HeaderFile="mozilla/dom/MediaControlService.h"]\nnamespace MediaControlService {\n};\n';
 
 function fakeEngine() {
   const dir = mkdtempSync(join(tmpdir(), 'vitre-check-'));
@@ -21,10 +18,7 @@ function fakeEngine() {
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
   w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
-  // The lines engine/patches/0001-firefox-user-agent.patch changes, at the same place.
-  w('browser/moz.configure', '# 1\n# 2\n# 3\n# 4\n# 5\n# 6\n# 7\n# 8\n# 9\n# 10\n# 11' + MOZ_CONFIGURE);
-  // The lines engine/patches/0002-media-controller-volume.patch changes, at line 70 as in Firefox.
-  w('dom/chrome-webidl/MediaController.webidl', MEDIA_CONTROLLER);
+  for (const [path, text] of patchedFiles()) w(path, text);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/branding.nsi', Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "x"`).join('\n') + '\n');
   w('toolkit/mozapps/installer/windows/nsis/setup.ico', 'generic icon');

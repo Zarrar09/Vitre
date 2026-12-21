@@ -41,6 +41,8 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 
 `harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto `gBrowser` and `Services.prefs`.
 
+A split window is made of small parts: `src/core/tiles.mjs` has the rules (which tile goes where, what moving one does), `src/hosts/firefox/tiles.mjs` applies them on top of Firefox's split view, `tile-focus.mjs` makes the tile under the pointer the active one, `tile-bar.mjs` puts the address bar over it, and `src/ui/split-picker.mjs` asks which tab goes in.
+
 ### 3. Engine layer
 
 `engine/firefox.json` pins the Firefox ESR version. Two paths load Vitre into Firefox:

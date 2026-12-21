@@ -5,7 +5,7 @@
 // an unloaded tab once it has arrived, so unloading a tab still on its way to its first page
 // would leave it blank. When the load ends the tab changes and the policy runs again.
 export function isProtected(tab, { protectPinned = true } = {}) {
-  return tab.active || tab.loading || tab.audible || tab.sharing || tab.hasFormInput || (protectPinned && tab.pinned);
+  return tab.active || tab.beside || tab.loading || tab.audible || tab.sharing || tab.hasFormInput || (protectPinned && tab.pinned);
 }
 
 // Returns ids to unload, least recently used first.

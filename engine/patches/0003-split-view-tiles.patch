@@ -1,0 +1,56 @@
+Let a split view hold more than two tabs (issue #49). Firefox keeps the tabs of a split view
+in a private list that only its own two tab commands update, so with three or four a closed
+tab stayed in it. The list now follows the tabs that are there, and placeTabs() puts them in
+any order. Where the pages go on screen is up to Vitre (src/hosts/firefox/tiles.mjs).
+
+--- a/browser/components/tabbrowser/content/tabsplitview.js
++++ b/browser/components/tabbrowser/content/tabsplitview.js
+@@ -153,6 +153,7 @@
+       if (!this.#tabChangeObserver) {
+         this.#tabChangeObserver = new window.MutationObserver(mutations => {
+           if (this.tabs.length) {
++            this.#dropMissingTabs();
+             this.hasActiveTab = this.tabs.some(tab => tab.selected);
+             this.tabs.forEach((tab, index) => {
+               // Renumber tabs so that a11y tools can tell users that a given
+@@ -186,6 +187,40 @@
+       });
+     }
+ 
++    // Vitre: a split view holds up to four tabs (issue #49), so it goes on when one of them
++    // is closed or moved out.
++    #dropMissingTabs() {
++      const missing = this.#tabs.filter(tab => tab.splitview !== this);
++      if (!missing.length) {
++        return;
++      }
++      this.#tabs = this.#tabs.filter(tab => tab.splitview === this);
++      gBrowser.tabpanels.removeTabsFromSplitview(missing);
++      if (this.tabs.some(tab => tab.selected)) {
++        this.#activate();
++      }
++    }
++
++    /**
++     * Vitre: put the tabs of this split view in a new order (issue #49).
++     *
++     * @param {MozTabbrowserTab[]} tabs
++     *   All of its tabs.
++     */
++    placeTabs(tabs) {
++      this.#dropMissingTabs();
++      this.#shouldMoveAllTabsAtOnce = false;
++      gBrowser.moveTabBefore(tabs[0], this.tabs[0]);
++      for (let i = 1; i < tabs.length; i++) {
++        gBrowser.moveTabAfter(tabs[i], tabs[i - 1]);
++      }
++      this.#shouldMoveAllTabsAtOnce = true;
++      this.#tabs = [...tabs];
++      if (this.hasActiveTab) {
++        gBrowser.showSplitViewPanels(this.#tabs);
++      }
++    }
++
+     get splitViewId() {
+       return parseInt(this.getAttribute("splitViewId"));
+     }

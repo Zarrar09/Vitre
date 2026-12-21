@@ -5,6 +5,8 @@ import { registerPointerActor } from './pointer.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
 import { WindowControls } from './window-controls.mjs';
+import { TileFocus } from './tile-focus.mjs';
+import { TileBar } from './tile-bar.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 
 const win = globalThis;
@@ -110,12 +112,16 @@ function boot() {
   // While settings, search, bookmarks or the launcher is open, Vitre's layer goes over
   // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it.
   const overlay = () => {
-    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-launcher):not([hidden])');
+    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-split, .vt-launcher):not([hidden])');
     doc.documentElement.toggleAttribute('data-vt-overlay', open);
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  const tileBar = new TileBar({ win, tiles: host.tabs.tiles });
+  const tileFocus = new TileFocus({ win, tiles: host.tabs.tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') });
   win.addEventListener('unload', () => {
     blocker?.dispose();
+    tileFocus.dispose();
+    tileBar.dispose();
     controls?.dispose();
     win.vitre?.dispose();
     host.dispose();

@@ -8,6 +8,8 @@ import { applyTheme, clearTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
+import { SplitPicker } from './ui/split-picker.mjs';
+import { registerTileKeys } from './ui/tile-keys.mjs';
 import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
 import { downloadsCard, extensionsCard } from './ui/notch-lists.mjs';
@@ -27,7 +29,7 @@ import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/split.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -113,6 +115,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
+      split: id => vitre.split?.open(id),
       choosePicture, choosingPicture: () => vitre.picturePicker.isOpen, files: host.files ?? null,
       ...actions,
     } });
@@ -150,6 +153,11 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
+  // Several pages at once, as tiles (issue #49).
+  if (host.tabs.split) {
+    vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
+    registerTileKeys({ hotkeys, settings, model, tabs: host.tabs, picker: vitre.split, root });
+  }
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.
   hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const t = model.active(); if (t) host.tabs.setNotch(t.id, !(t.notch > 0)); } });
@@ -218,6 +226,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     launcher.dispose();
     switcher.dispose();
     vitre.search.dispose();
+    vitre.split?.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();
     vitre.lens?.dispose();

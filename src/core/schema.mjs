@@ -32,6 +32,10 @@ export const PAGES = [
     { title: 'Switching', keys: ['tabs.ctrlTabOrder', 'launcher.layout', 'launcher.trigger'] },
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
+  { id: 'split', label: 'Split', icon: 'split', groups: [
+    { keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
+    { title: 'Shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
+  ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.bookmarks', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
@@ -102,6 +106,8 @@ export const SCHEMA = {
   'launcher.dropletSpeed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Droplet speed' },
 
   'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent steps through tabs by last use.' },
+  'tabs.tileFollow': { type: 'boolean', default: true, label: 'Active tile follows the pointer', help: 'The page under the pointer is the one in use, without a click.' },
+  'tabs.tileMoveKeys': { type: 'enum', values: ['Alt', 'Alt+Shift', 'Ctrl+Alt'], default: 'Alt', label: 'Keys that move a tile', help: 'Held with an arrow key. In a split window, Alt and an arrow then move the tile instead of going back or forward.' },
   'hotkeys.switchTabs': { type: 'hotkey', default: 'Ctrl+Tab', label: 'Switch to recent tab' },
 
   'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs', help: 'A tab reloads when you go back to it.' },
@@ -115,6 +121,9 @@ export const SCHEMA = {
   'hotkeys.bookmarks': { type: 'hotkey', default: 'Mod+Shift+B', label: 'Open bookmarks' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
+  'hotkeys.split': { type: 'hotkey', default: 'Alt+S', label: 'Split the window', help: 'Asks which tab goes beside this page. Up to four fit.' },
+  'hotkeys.leaveSplit': { type: 'hotkey', default: 'Alt+Shift+S', label: 'Take this page out of the split' },
+  'hotkeys.nextTile': { type: 'hotkey', default: 'Alt+W', label: 'Go to the next tile' },
   'hotkeys.notchPin': { type: 'hotkey', default: 'Alt+N', label: 'Pin tab to the notch', help: 'Pins the current tab to the top of the notch, or takes it off. Right-click a tab for the same.' },
   'hotkeys.unloadTab': { type: 'hotkey', default: 'Mod+Shift+U', label: 'Unload current tab' },
 

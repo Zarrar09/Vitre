@@ -54,6 +54,12 @@
 //   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
 //                                           playing, and whether it is (null when unknown)
 //   canSetVolume, setVolume(id, 0..1)      optional: the volume of what the tab plays
+//   split(id, otherId | null)              optional: shows another tab, or a new one, in a tile
+//                                           beside id; up to four (issue #49)
+//   leaveSplit(id), endSplit(id)            takes one tab out of its split, or all of them
+//   moveTile(id, 'left' | 'right' | 'up' | 'down')
+//   splitOf(id): { ids, layout, most }      the tabs on screen with it, itself included, their
+//                                           layout (src/core/tiles.mjs), and how many fit
 //   setNotch(id, on)                        optional: pins the tab to the notch or takes it
 //                                           off; kept through a restart (issue #115)
 //
@@ -81,7 +87,9 @@
 //   options(id)
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside }
+//   split is the number of the split the tab is in, or 0; beside is true while the tab is on
+//   screen next to the active one.
 //   loading is true while the tab's page is still loading.
 //   notch is when the tab was pinned to the notch, 0 when it is not.
 //
