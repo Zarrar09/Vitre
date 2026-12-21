@@ -77,10 +77,16 @@ export class Switcher {
   get isShown() { return this.#shown; }
   get highlighted() { return this.#cycle?.current ?? null; }
 
+  // The tabs of this space, or of all of them (issue #164). Notch tabs are always among them.
+  #ids() {
+    const m = this.#model;
+    return switchOrder(this.#settings.get('tabs.ctrlTabSpaces') === 'all' ? m.allMru() : m.mru(), m.all());
+  }
+
   // One press of the shortcut. The first press starts a cycle, later ones step it.
   press(back = false) {
     if (!this.#cycle) {
-      const ids = switchOrder(this.#model.mru(), this.#model.list());
+      const ids = this.#ids();
       if (ids.length < 2) return;
       this.#cycle = new TabCycle(ids);
       this.#win.addEventListener('keydown', this.onKey, true);
@@ -154,7 +160,7 @@ export class Switcher {
   }
 
   #sync() {
-    const ids = switchOrder(this.#model.mru(), this.#model.list());
+    const ids = this.#ids();
     if (ids.length < 2) { this.cancel(); return; }
     this.#cycle.update(ids);
     if (this.#shown) this.#render();

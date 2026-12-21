@@ -95,7 +95,7 @@ export class UnloadScheduler {
     this.#timer = null;
     if (!this.#settings.get('memory.unload')) return [];
     const opts = this.#opts();
-    const staying = () => this.#model.list().filter(t => !this.#leaving.has(t.id));
+    const staying = () => this.#model.all().filter(t => !this.#leaving.has(t.id));
     const tabs = staying();
     const ids = selectUnloads(tabs, { ...opts, skip: this.#skip(tabs) });
     const unloading = ids.map(id => this.#unload(id));

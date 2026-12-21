@@ -104,6 +104,16 @@ With two pages, Alt+Up or Alt+Down puts one above the other. Drag a gap to chang
 
 In a split window Alt+Left and Alt+Right move the tile, so they do not go back and forward there. Under **Split** in settings you can pick other keys for moving, and turn off the active tile following the pointer.
 
+## Spaces
+
+A space is a set of tabs of its own, for work, school or anything you want to keep apart. Move the pointer to the foot of the sidebar and a small row comes up: the space you are in by its name, a dot for each of the others, and a **+** for a new one. Otherwise it stays out of sight.
+
+- **Switch:** click a dot, slide two fingers sideways on the touchpad over the sidebar, or press **Alt+Shift+Right** and **Alt+Shift+Left**. Over a page, sliding does what the page wants.
+- **Name or remove one:** double click its name, or right click it. Removing a space moves its tabs to the one next to it.
+- **Move a tab:** right click it in the sidebar. Pages in a split move together.
+
+Pinned tabs, and the notch, are the same in every space. Search finds the tabs of all of them. **Ctrl+Tab** stays in the space you are in; **Ctrl+Tab goes through** under Tabs in settings makes it go through all of them. Your spaces come back after a restart.
+
 ## The tab launcher
 
 ![The tab launcher in circle mode](images/launcher.jpg)
@@ -162,6 +172,7 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Search tabs, bookmarks and history | Mod+Shift+F |
 | Open bookmarks | Mod+Shift+B |
 | Split the window | Alt+S |
+| Next space, previous space | Alt+Shift+Right, Alt+Shift+Left |
 
 **Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 

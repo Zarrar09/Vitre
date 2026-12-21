@@ -28,8 +28,9 @@ import { Search } from './core/search.mjs';
 import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
+import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/split.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -111,7 +112,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
   vitre.picturePicker = new PicturePicker({ settings, files: host.files ?? null, motion, root });
   const choosePicture = anchor => vitre.picturePicker.toggle(anchor);
-  const sidebar = new Sidebar({ model, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
+  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
@@ -153,6 +154,12 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
+  if (host.spaces) {
+    const several = () => host.spaces.list.length > 1;
+    const go = step => host.spaces.switchTo(spaceBeside(host.spaces, step, { round: true }));
+    hotkeys.register('nextSpace', 'hotkeys.nextSpace', { when: several, onDown: () => go(1) });
+    hotkeys.register('previousSpace', 'hotkeys.previousSpace', { when: several, onDown: () => go(-1) });
+  }
   // Several pages at once, as tiles (issue #49).
   if (host.tabs.split) {
     vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
@@ -164,8 +171,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   for (let n = 1; n <= NOTCH_KEYS; n++) {
     hotkeys.register(`notchTab${n}`, null, {
       combo: `Alt+${n}`,
-      when: () => settings.get('notch.jumpKeys') && notchTabs(model.list()).length >= n,
-      onDown: () => host.tabs.activate(notchTabs(model.list())[n - 1].id),
+      when: () => settings.get('notch.jumpKeys') && notchTabs(model.all()).length >= n,
+      onDown: () => host.tabs.activate(notchTabs(model.all())[n - 1].id),
     });
   }
   // Ctrl+Tab in recently used order. Off in Firefox order, so the key falls through to Firefox.
