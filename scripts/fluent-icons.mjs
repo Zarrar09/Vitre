@@ -30,6 +30,7 @@ export const ICONS = {
   home: 'home_20_regular',
   bookmark: 'bookmark_20_regular',
   extensions: 'puzzle_piece_20_regular',
+  split: 'layout_column_two_20_regular',
   globe: 'globe_20_regular',
   lock: 'lock_closed_20_regular',
   minimize: 'subtract_20_regular',

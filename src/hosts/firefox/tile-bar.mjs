@@ -1,0 +1,47 @@
+// The address bar belongs to the tile in use, so in a split window it comes in over that one
+// (issue #49). This measures the tile for firefox.css, on the root element:
+//
+//   data-vt-split                                             while a split shows
+//   --vt-tile-left, -top, -width, -height, -below            the tile, and the room under it
+
+import { TILES_CHANGED } from './tiles.mjs';
+
+const MOVES = ['TabSelect', 'TabSplitViewActivate', 'TabSplitViewDeactivate', 'SplitViewTabChange', TILES_CHANGED];
+const SIDES = ['left', 'top', 'width', 'height', 'below'];
+
+export class TileBar {
+  #win; #tiles; #root; #box; #seen;
+
+  // tiles: FirefoxTiles.
+  constructor({ win, tiles }) {
+    this.#win = win;
+    this.#tiles = tiles;
+    this.#root = win.document.documentElement;
+    this.#box = win.document.getElementById('tabbrowser-tabbox');
+    this.#seen = new win.ResizeObserver(() => this.#settle());
+    this.#seen.observe(win.gBrowser.tabpanels);
+    for (const type of MOVES) win.addEventListener(type, this.#measure);
+  }
+
+  // The pages slide when the sidebar opens, and are only in place once that is done.
+  async #settle() {
+    this.#measure();
+    await Promise.allSettled(this.#box.getAnimations().map(a => a.finished));
+    this.#measure();
+  }
+
+  #measure = () => {
+    const shown = this.#tiles.shown.length > 1;
+    this.#root.toggleAttribute('data-vt-split', shown);
+    if (!shown) return;
+    const panel = this.#win.document.getElementById(this.#win.gBrowser.selectedTab.linkedPanel);
+    const r = panel.getBoundingClientRect();
+    const values = { left: r.left, top: r.top, width: r.width, height: r.height, below: this.#win.innerHeight - r.bottom };
+    for (const side of SIDES) this.#root.style.setProperty(`--vt-tile-${side}`, `${Math.round(values[side])}px`);
+  };
+
+  dispose() {
+    this.#seen.disconnect();
+    for (const type of MOVES) this.#win.removeEventListener(type, this.#measure);
+  }
+}

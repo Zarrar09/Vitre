@@ -28,6 +28,6 @@ test('the sidebar, the home background and the window controls move the window',
   const drag = file => rules(file).filter(r => /-moz-window-dragging:\s*drag/.test(r.body)).flatMap(r => r.selectors);
   assert.ok(drag('ui/sidebar.css').includes('.vt-sidebar'));
   const firefox = drag('hosts/firefox/firefox.css');
-  assert.ok(firefox.some(s => s.endsWith('#tabbrowser-tabbox') && s.includes('data-vt-home')));
+  assert.ok(firefox.some(s => s.includes('#tabbrowser-tabbox') && s.includes('data-vt-home')));
   assert.ok(firefox.some(s => s.includes('.titlebar-buttonbox-container')));
 });

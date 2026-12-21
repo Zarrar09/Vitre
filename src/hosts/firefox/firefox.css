@@ -14,8 +14,8 @@
    the default, which counts for neither, and only what takes a press is no-drag: a no-drag
    container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
    window controls' pill, and at home the window's background, which is all there is. */
-:root[vitre][data-vt-home] #tabbrowser-tabbox { -moz-window-dragging: drag; }
-#vitre-root > :is(.vt-notch, .vt-island-card, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-popover, .vt-search, .vt-settings),
+:root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { -moz-window-dragging: drag; }
+#vitre-root > :is(.vt-notch, .vt-island-card, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-split, .vt-popover, .vt-search, .vt-settings),
 :root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
 #vitre-root > .vt-sidebar,
 #vitre-root > .vt-notch,
@@ -25,6 +25,7 @@
 #vitre-root > .vt-notice,
 #vitre-root > .vt-undo,
 #vitre-root > .vt-marks,
+#vitre-root > .vt-split:not([hidden]),
 #vitre-root > .vt-popover,
 #vitre-root > .vt-search,
 #vitre-root > .vt-settings { pointer-events: auto; }
@@ -239,8 +240,8 @@
 
 /* Home (issue #55, src/ui/addressbar.mjs). On a start page there is no page: Vitre's
    background fills the window and the address bar stays in, large, a little above the middle. */
-:root[vitre][data-vt-home] #tabbrowser-tabpanels { visibility: hidden; }
-:root[vitre][data-vt-home] #tabbrowser-tabbox { background: transparent !important; box-shadow: none !important; }
+:root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) > #tabbrowser-tabpanels { visibility: hidden; }
+:root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { background: transparent !important; box-shadow: none !important; }
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] {
   --urlbar-min-height: 48px;
 }
@@ -279,7 +280,7 @@
 /* Private windows (issue #104): Vitre's home with one quiet line under the bar, in place of
    Firefox's purple page and the mask in the corner. */
 :root[vitre] .private-browsing-indicator-with-label { display: none !important; }
-:root[vitre][privatebrowsingmode][data-vt-home] #tabbrowser-tabbox::after {
+:root[vitre][privatebrowsingmode][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles])::after {
   content: "Private window. History, cookies and searches are forgotten when you close it.";
   position: fixed;
   inset: calc(46vh + 40px) 0 auto;
@@ -308,3 +309,74 @@
     color: #fff !important;
   }
 }
+
+/* Several pages at once (issue #49, tiles.mjs), as tiles on Vitre's background: an even gap
+   around and between them, round corners, and the accent around the one in use. The places are
+   those of src/core/tiles.mjs. */
+#tabbrowser-tabbox[data-vt-tiles] {
+  position: relative;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#tabbrowser-tabbox[data-vt-tiles] > #tabbrowser-tabpanels {
+  background: transparent !important;
+  > .split-view-splitter, split-view-footer { display: none !important; }
+}
+:root:not([inDOMFullscreen]) #tabbrowser-tabbox[data-vt-tiles] > #tabbrowser-tabpanels {
+  display: grid;
+  grid-template: var(--vt-tile-rows) / var(--vt-tile-cols);
+  gap: var(--vt-gap, 8px);
+  padding: var(--vt-gap, 8px);
+  > .split-view-panel-active { margin: 0 !important; min-width: 0; min-height: 0; max-width: none; width: auto; }
+  > [column="0"] { grid-area: 1 / 1; }
+  > [column="1"] { grid-area: 1 / 2; }
+  > [column="2"] { grid-area: 2 / 2; }
+  > [column="3"] { grid-area: 2 / 1; }
+  > .split-view-panel-active > .browserContainer {
+    border: 0;
+    border-radius: var(--vt-radius, 14px);
+    outline: 2px solid transparent;
+    box-shadow: 0 6px 22px rgb(0 0 0 / 0.22);
+    transition: outline-color 140ms;
+  }
+  > .split-view-panel-active.deck-selected > .browserContainer { outline-color: var(--vt-user-accent, var(--vt-text)); }
+}
+#tabbrowser-tabbox[data-vt-tiles="2"] > #tabbrowser-tabpanels > :is([column="0"], [column="1"]),
+#tabbrowser-tabbox[data-vt-tiles="3"] > #tabbrowser-tabpanels > [column="0"] { grid-row-end: span 2 !important; }
+#tabbrowser-tabbox[data-vt-stacked] > #tabbrowser-tabpanels {
+  > [column="1"] { grid-area: 2 / 1 !important; }
+  > [column="3"] { grid-area: 1 / 2 !important; }
+}
+#tabbrowser-tabbox[data-vt-stacked][data-vt-tiles="2"] > #tabbrowser-tabpanels > :is([column="0"], [column="1"]),
+#tabbrowser-tabbox[data-vt-stacked][data-vt-tiles="3"] > #tabbrowser-tabpanels > [column="0"] { grid-row-end: auto !important; grid-column-end: span 2 !important; }
+
+/* The gaps can be dragged. Each lies over the grid's own, and a short bar shows on hover. */
+.vt-tile-gap { display: none; position: absolute; z-index: 2; place-items: center; touch-action: none; }
+#tabbrowser-tabbox[data-vt-tiles] {
+  --vt-g: var(--vt-gap, 8px);
+  > .vt-tile-gap[data-axis="x"] { inset-block: var(--vt-g); left: calc(var(--vt-g) + (100% - 3 * var(--vt-g)) * var(--vt-tile-x)); width: var(--vt-g); cursor: ew-resize; }
+  > .vt-tile-gap[data-axis="y"] { inset-inline: var(--vt-g); top: calc(var(--vt-g) + (100% - 3 * var(--vt-g)) * var(--vt-tile-y)); height: var(--vt-g); cursor: ns-resize; }
+}
+:root:not([inDOMFullscreen]) #tabbrowser-tabbox:is([data-vt-tiles="3"], [data-vt-tiles="4"]) > .vt-tile-gap,
+:root:not([inDOMFullscreen]) #tabbrowser-tabbox[data-vt-tiles="2"]:not([data-vt-stacked]) > .vt-tile-gap[data-axis="x"],
+:root:not([inDOMFullscreen]) #tabbrowser-tabbox[data-vt-tiles="2"][data-vt-stacked] > .vt-tile-gap[data-axis="y"] { display: grid; }
+/* With three, one gap only runs along the two smaller tiles. */
+#tabbrowser-tabbox[data-vt-tiles="3"]:not([data-vt-stacked]) > .vt-tile-gap[data-axis="y"] { left: calc(2 * var(--vt-g) + (100% - 3 * var(--vt-g)) * var(--vt-tile-x)); }
+#tabbrowser-tabbox[data-vt-tiles="3"][data-vt-stacked] > .vt-tile-gap[data-axis="x"] { top: calc(2 * var(--vt-g) + (100% - 3 * var(--vt-g)) * var(--vt-tile-y)); }
+.vt-tile-gap::after { content: ""; width: 4px; height: 44px; border-radius: 2px; background: var(--vt-user-accent, var(--vt-text)); opacity: 0; transition: opacity 160ms; }
+.vt-tile-gap[data-axis="y"]::after { width: 44px; height: 4px; }
+.vt-tile-gap:is(:hover, [data-dragging], :focus-visible)::after { opacity: 0.9; }
+.vt-tile-gap:focus-visible { outline: none; }
+
+/* The address bar comes in over the tile in use (tile-bar.mjs), and in the middle of a new tab. */
+:root[vitre][data-vt-split][data-vt-addressbar="auto"] #urlbar-container {
+  --vt-bar-width: min(720px, var(--vt-tile-width) - 32px);
+  inset-inline: auto;
+  left: calc(var(--vt-tile-left) + (var(--vt-tile-width) - var(--vt-bar-width)) / 2);
+  top: calc(var(--vt-tile-top) + 8px);
+  width: var(--vt-bar-width) !important;
+}
+:root[vitre][data-vt-split][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar-container { top: calc(var(--vt-tile-top) + var(--vt-tile-height) * 0.26); }
+:root[vitre][data-vt-split][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] #urlbar-container { top: calc(var(--vt-tile-top) + var(--vt-tile-height) * 0.46 - 24px); }
+:root[vitre][data-vt-split][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"] #urlbar-container { top: auto; bottom: calc(var(--vt-tile-below) + 8px); }
+:root[vitre][data-vt-split][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"] #urlbar[breakout] { bottom: calc(var(--vt-tile-below) + 8px); }

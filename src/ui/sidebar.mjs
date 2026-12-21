@@ -249,6 +249,7 @@ export class Sidebar {
     el.classList.toggle('vt-active', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);
     setAttr(el, 'aria-selected', String(tab.active));
+    el.classList.toggle('vt-split-tab', tab.split > 0);
     const state = el.querySelector('.vt-tab-state');
     const want = tab.audible ? 'speaker' : tab.discarded ? 'sleep' : '';
     if (state.dataset.icon !== want) {
@@ -586,11 +587,26 @@ export class Sidebar {
     this.menu.open([
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
       this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
+      ...this.#splitItems(tab),
       { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
       { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
       'separator',
       { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
     ], x, y, { returnFocus, label: `Actions for ${tab.title || tab.url}` });
+  }
+
+  #splitItems(tab) {
+    const tabs = this.#tabs;
+    if (!tabs.split) return [];
+    if (tab.split) {
+      return [
+        { label: 'Take out of the split', run: () => tabs.leaveSplit(tab.id) },
+        tabs.splitOf(tab.id).ids.length > 2 ? { label: 'End the split', run: () => tabs.endSplit(tab.id) } : null,
+      ];
+    }
+    const front = this.#model.active();
+    if (!front || front.id === tab.id) return [{ label: 'Split with\u2026', run: () => this.#actions.split?.(tab.id) }];
+    return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
   }
 
   // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.

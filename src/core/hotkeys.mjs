@@ -92,12 +92,13 @@ export class Hotkeys {
   // Shift added also run onDown, and onRelease waits for Ctrl, Alt or Meta to be released.
   // when(): the binding only applies while it returns true, so the key falls through otherwise.
   // settingKey names the setting that holds the combo. With none, combo is a fixed one, for
-  // keys such as Alt+1 to Alt+5 that come as a set rather than one at a time.
+  // keys such as Alt+1 to Alt+5 that come as a set rather than one at a time, or a function
+  // that returns it when it depends on a setting.
   register(action, settingKey, { onDown, onRelease, hold = false, when = null, combo = '' } = {}) {
     this.#bindings.set(action, { settingKey, combo, onDown, onRelease, hold, when });
   }
 
-  #text(b) { return b.settingKey ? this.#settings.get(b.settingKey) : b.combo; }
+  #text(b) { return b.settingKey ? this.#settings.get(b.settingKey) : typeof b.combo === 'function' ? b.combo() : b.combo; }
 
   comboFor(action) {
     const b = this.#bindings.get(action);

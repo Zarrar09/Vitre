@@ -1,6 +1,7 @@
 // Firefox host: the host contract (src/core/host.mjs) on top of gBrowser and Services.prefs.
 // Runs inside a browser window (chrome://browser/content/browser.xhtml).
 
+import { FirefoxTiles } from './tiles.mjs';
 import { Emitter } from '../../core/emitter.mjs';
 import { requestPointer } from './pointer.mjs';
 import { RELEASES_API } from '../../core/updates.mjs';
@@ -28,7 +29,7 @@ const NOTCH_KEY = 'vitre.notch';
 const LOGO = 'chrome://branding/content/icon64.png';
 
 export class FirefoxTabs {
-  #win; #gBrowser;
+  #win; #gBrowser; #tiles;
   #ids = new WeakMap();
   #seen = new WeakMap();
   #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
@@ -37,12 +38,20 @@ export class FirefoxTabs {
   #events = new Emitter();
   #listeners = [];
 
-  constructor(win) {
+  // tiles: FirefoxTiles, which places the pages of a split window.
+  constructor(win, { tiles = null } = {}) {
     this.#win = win;
     this.#gBrowser = win.gBrowser;
+    this.#tiles = tiles;
     const container = this.#gBrowser.tabContainer;
     for (const [type, mapped] of Object.entries(TAB_EVENTS)) {
       const fn = e => { if (mapped === 'open') this.#opens(e.target); this.#emit(mapped, e.target); };
+      container.addEventListener(type, fn);
+      this.#listeners.push(() => container.removeEventListener(type, fn));
+    }
+    // Splitting moves tabs without a tab event for each, so the whole list is read again.
+    for (const type of ['SplitViewCreated', 'SplitViewTabChange', 'SplitViewRemoved']) {
+      const fn = () => this.#emit('move', null);
       container.addEventListener(type, fn);
       this.#listeners.push(() => container.removeEventListener(type, fn));
     }
@@ -57,6 +66,8 @@ export class FirefoxTabs {
     this.#gBrowser.addTabsProgressListener(progress);
     this.#listeners.push(() => this.#gBrowser.removeTabsProgressListener(progress));
   }
+
+  get tiles() { return this.#tiles; }
 
   #id(tab) {
     let id = this.#ids.get(tab);
@@ -98,6 +109,8 @@ export class FirefoxTabs {
       hasFormInput: this.#hasFormInput(tab, browser),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
       notch: this.#notch(tab),
+      split: tab.splitview?.splitViewId || 0,
+      beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
     };
   }
 
@@ -130,6 +143,29 @@ export class FirefoxTabs {
     if (on) store.setCustomTabValue(tab, NOTCH_KEY, String(Date.now()));
     else store.deleteCustomTabValue(tab, NOTCH_KEY);
     this.#emit('update', tab);
+  }
+
+  // Several pages at once (issue #49, tiles.mjs). Puts a tab, or a new one, beside another.
+  split(id, otherId = null) {
+    const tab = this.#unpinned(this.#tab(id));
+    const other = otherId ? this.#unpinned(this.#tab(otherId)) : this.#gBrowser.addTrustedTab('about:newtab', { inBackground: true });
+    if (tab && other) this.#tiles.add(tab, other);
+  }
+
+  leaveSplit(id) { const tab = this.#tab(id); if (tab) this.#tiles.leave(tab); }
+
+  endSplit(id) { const tab = this.#tab(id); if (tab) this.#tiles.end(tab); }
+
+  moveTile(id, direction) { const tab = this.#tab(id); if (tab) this.#tiles.move(tab, direction); }
+
+  splitOf(id) {
+    const split = this.#tab(id)?.splitview;
+    return { ids: split ? split.tabs.map(t => this.#id(t)) : [id], layout: this.#tiles.layoutOf(split) };
+  }
+
+  // Firefox takes no pinned tab into a split, so its page opens again in a tab of its own.
+  #unpinned(tab) {
+    return tab?.pinned ? this.#gBrowser.duplicateTab(tab, true, { inBackground: true }) : tab;
   }
 
   // A tab opened in the background and never selected reports lastAccessed 0, which would
@@ -296,7 +332,7 @@ export class FirefoxTabs {
 
   on(type, fn) { return this.#events.on(type, fn); }
 
-  dispose() { for (const off of this.#listeners) off(); }
+  dispose() { for (const off of this.#listeners) off(); this.#tiles?.dispose(); }
 }
 
 // Values are stored as JSON strings under vitre.* so any type round trips.
@@ -824,7 +860,7 @@ export function firefoxNotify(win, { title, body }) {
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
-  const tabs = new FirefoxTabs(win);
+  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win) });
   const nav = new FirefoxNav(win);
   let downloads;
   try {

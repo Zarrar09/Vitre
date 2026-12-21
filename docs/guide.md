@@ -87,6 +87,23 @@ Everything Firefox's address bar does still works there: suggestions, search, si
 
 A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
 
+## Several pages at once
+
+Press **Alt+S** and the window splits, as in a tiling desktop. The new tile asks what goes there: your open tabs are listed with the last one used first, and typing narrows them. **New tab** at the top starts an empty one. Up to four pages fit, and with all four in place Alt+S changes the page in the active tile. A right click on a tab in the sidebar offers **Open beside this page**.
+
+The tile under the pointer is the active one, with your accent colour around it. Typing, shortcuts and the address bar go to it without a click. Vitre leaves it where it is while you are typing in the address bar or have a menu open.
+
+| Key | Action |
+| --- | --- |
+| Alt+S | Add a tile |
+| Alt and an arrow | Move the active tile; it changes places with the one there |
+| Alt+W | Go to the next tile |
+| Alt+Shift+S | Take the active page out of the split |
+
+With two pages, Alt+Up or Alt+Down puts one above the other. Drag a gap to change the sizes, and double click it to make them even. Your tiles and their sizes come back after a restart.
+
+In a split window Alt+Left and Alt+Right move the tile, so they do not go back and forward there. Under **Split** in settings you can pick other keys for moving, and turn off the active tile following the pointer.
+
 ## The tab launcher
 
 ![The tab launcher in circle mode](images/launcher.jpg)
@@ -125,6 +142,7 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The 
 - **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and animations. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
+- **Split:** whether the active tile follows the pointer, and the keys of a split window.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 - **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
 
@@ -143,6 +161,7 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Switch to the last used tab | Ctrl+Tab |
 | Search tabs, bookmarks and history | Mod+Shift+F |
 | Open bookmarks | Mod+Shift+B |
+| Split the window | Alt+S |
 
 **Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 
