@@ -54,6 +54,7 @@ export function smokeOptions(argv, env = {}) {
     shots: { type: 'string' },
     port: { type: 'string', default: '2829' },
     timeout: { type: 'string', default: '300' },
+    part: { type: 'string', default: '1/1' },
   });
   const firefox = v.firefox ?? env.VITRE_FIREFOX;
   if (!firefox) throw new Error('Pass --firefox <Firefox ESR folder> or set VITRE_FIREFOX.');
@@ -61,7 +62,9 @@ export function smokeOptions(argv, env = {}) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`--port must be a number from 1024 to 65535, not ${v.port}`);
   const timeout = Number(v.timeout);
   if (!(timeout > 0)) throw new Error(`--timeout must be a number of seconds, not ${v.timeout}`);
-  return { firefox: resolve(firefox), headless: v.headless, built: v.built, shots: v.shots ? resolve(v.shots) : null, port, timeout };
+  const [part, parts] = (/^([1-9]\d?)\/([1-9]\d?)$/.exec(v.part) ?? []).slice(1).map(Number);
+  if (!(part <= parts)) throw new Error(`--part must be like 2/4, not ${v.part}`);
+  return { firefox: resolve(firefox), headless: v.headless, built: v.built, shots: v.shots ? resolve(v.shots) : null, port, timeout, part, parts };
 }
 
 // Options for fetch-firefox.mjs.
