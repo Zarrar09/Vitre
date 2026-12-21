@@ -158,11 +158,20 @@
 
 /* A site's icon as a symbol in the text colour (site-icon.mjs). The icon itself is moved out
    of its box, and the text colour shows through the symbol's shape. */
-.vitre:not([data-vt-icons="colour"]) img.vt-glyph {
+.vitre:not([data-vt-icons="colour"]) img.vt-glyph:not(.vt-own-colours),
+.vitre[data-vt-theme="light"] img.vt-glyph[data-vt-tone="light"], .vitre[data-vt-theme="dark"] img.vt-glyph[data-vt-tone="dark"] {
   border-radius: 0; object-position: -999px 0;
   background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat;
 }
-.vitre:not([data-vt-icons="colour"]) img.vt-glyph-plain { filter: grayscale(1); }
+/* In the sites' own colours too, an icon that is all in the tone of the glass is a symbol: white
+   on light glass, as many sites' are for a computer set to dark, or black on dark (issue #163). */
+@media (prefers-color-scheme: light) {
+  .vitre:not([data-vt-theme="dark"]) img.vt-glyph[data-vt-tone="light"] { border-radius: 0; object-position: -999px 0; background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat; }
+}
+@media (prefers-color-scheme: dark) {
+  .vitre:not([data-vt-theme="light"]) img.vt-glyph[data-vt-tone="dark"] { border-radius: 0; object-position: -999px 0; background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat; }
+}
+.vitre:not([data-vt-icons="colour"]) img.vt-glyph-plain:not(.vt-own-colours) { filter: grayscale(1); }
 
 /* A glass surface. Use on any floating Vitre panel.
    It is glass over Vitre's own background, which it paints under its tint, and not over what is
