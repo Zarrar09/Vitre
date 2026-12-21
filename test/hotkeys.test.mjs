@@ -34,6 +34,7 @@ test('normalize and format', () => {
   assert.equal(normalize('Shift+Mod+u', 'win'), normalize('Mod+Shift+U', 'win'));
   assert.equal(formatCombo('Mod+Shift+U', 'mac'), '\u2318\u21e7U');
   assert.equal(formatCombo('Mod+B', 'win'), 'Ctrl+B');
+  assert.equal(formatCombo('Alt+Shift+ArrowLeft', 'win'), 'Alt+Shift+Left', 'as it is on the key');
 });
 
 function setup(platform = 'win') {

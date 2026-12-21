@@ -369,11 +369,12 @@ user_pref("browser.dom.window.dump.enabled", true);
       const left = b.addTrustedTab('data:text/html,<title>Left</title>'), right = b.addTrustedTab('about:preferences');
       b.selectedTab = left;
       b.addTabSplitView([left, right], { insertBefore: left });
-      const page = right.linkedBrowser;
-      await until(() => page.contentDocument?.readyState === 'complete' && page.getBoundingClientRect().left > 200, 8000);
-      const r = page.getBoundingClientRect(), y = r.top + r.height * 0.8;
+      const page = right.linkedBrowser, at = () => page.getBoundingClientRect().left;
       dock.hide();
-      await until(() => dock.state === 'hidden', 2000);
+      await until(() => page.contentDocument?.URL === 'about:preferences' && page.contentDocument.readyState === 'complete' && at() > 200, 8000);
+      // An open sidebar has the page aside, until it has slid back.
+      for (let was = -1; was !== at();) { was = at(); await sleep(120); }
+      const r = page.getBoundingClientRect(), y = r.top + r.height * 0.8;
       let views = 0;
       const seen = e => { if (e.view !== win) views++; };
       win.addEventListener('pointermove', seen);
@@ -1015,6 +1016,34 @@ user_pref("browser.dom.window.dump.enabled", true);
         const want = v.most === 4 ? { full: '1234', moved: '4231', closed: '431' } : { full: '12', moved: '21', closed: '' };
         return [v.places === v.most && v.left === '' && v.splits === 0 && Object.entries(want).every(([k, x]) => v[k] === x), JSON.stringify(v)];
       });
+
+    // Spaces (issue #164): a set of tabs each, the others hidden, and a swipe over the sidebar
+    // or going to one of its tabs switches.
+    await check('Spaces keep their tabs apart, and a swipe in the sidebar switches', `
+      const b = win.gBrowser, spaces = vitre.host.spaces, before = b.selectedTab;
+      const names = () => vitre.model.list().map(t => t.title).filter(t => /^In /.test(t)).join(', ');
+      const add = n => b.addTrustedTab('data:text/html,<title>In ' + n + '</title>');
+      const first = spaces.current;
+      const a = add('one');
+      await until(() => names() === 'In one', 4000);
+      const second = spaces.add('Second');
+      const c = add('two');
+      await until(() => names() === 'In two', 4000);
+      const there = names(), start = b.selectedTab.label;
+      // A quick swipe that fades out, first over the page and then over the sidebar.
+      const swipe = el => { for (const d of [-8, -20, -30, -30, -20, -10, -5, -2]) el.dispatchEvent(new win.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: d })); };
+      swipe(b.selectedBrowser);
+      const page = spaces.current === second;
+      swipe(vitre.sidebar.listEl);
+      const back = spaces.current === first && names() === 'In one' && b.selectedTab === before;
+      b.selectedTab = c;
+      const followed = spaces.current === second;
+      spaces.remove(second);
+      const joined = names(), left = spaces.list.length;
+      b.selectedTab = before;
+      for (const tab of [...b.tabs]) if (tab === a || tab === c || (tab !== before && tab.label === start && tab.isEmpty)) b.removeTab(tab);
+      return { there, page, back, followed, joined, left };`,
+      v => [v.there === 'In two' && v.page && v.back && v.followed && v.joined === 'In one, In two' && v.left === 1, JSON.stringify(v)]);
 
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
