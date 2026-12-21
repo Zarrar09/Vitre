@@ -8,6 +8,8 @@ import { requestPointer } from './pointer.mjs';
 import { RELEASES_API } from '../../core/updates.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
+import { FirefoxDocuments } from './documents.mjs';
+import { MemoryDocuments } from '../../core/host.mjs';
 import { matchesDownload } from '../../core/library.mjs';
 
 const TAB_EVENTS = {
@@ -956,6 +958,8 @@ export function createFirefoxHost(win) {
       () => win.ChromeUtils.importESModule('resource://gre/modules/PlacesTransactions.sys.mjs').PlacesTransactions) : undefined,
     history: win.PlacesUtils ? new FirefoxHistory(win.PlacesUtils, win.Ci, { isPrivate }) : undefined,
     copy: text => win.Cc['@mozilla.org/widget/clipboardhelper;1'].getService(win.Ci.nsIClipboardHelper).copyString(text),
+    // What a private window writes down goes with it.
+    documents: folder => (isPrivate ? new MemoryDocuments() : new FirefoxDocuments(win, folder)),
     prefs,
     release: firefoxRelease(win, prefs),
     // The pref and bookmark observers live in services that outlive the window. Left in

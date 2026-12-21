@@ -16,10 +16,8 @@ import {
 export const TIMER_KEY = 'state.notchTimer';
 export const TIMES_KEY = 'state.notchTimes';
 export const WATCH_KEY = 'state.notchWatch';
-export const NOTE_KEY = 'state.notchNote';
 // A finished timer shows this long, then clears itself (issue #130).
 const ALARM_SHOWS_MS = 60000;
-const NOTE_MAX = 2000;
 const HOSTED = ['downloads', 'extensions'];
 export const WIDGET_ICONS = { downloads: 'download', extensions: 'extensions', timer: 'hourglass', stopwatch: 'timer', clock: 'clock', note: 'note' };
 
@@ -30,7 +28,6 @@ export class NotchTools {
   #alarm = 0;
   #media = null;     // id of the tab that played sound last
   #volumes = new Map();  // tab id -> the volume set from the notch, 0 to 1
-  #noteTimer = 0;
 
   // notify({ title, body }): optional, a system notification.
   // lists: the widgets that show something of the host's, by name, as functions that make their
@@ -166,7 +163,6 @@ export class NotchTools {
       case 'stopwatch': return stopwatchCard(this);
       case 'clock': return clockCard(this, () => this.#settings.get('notch.clockZone'));
       case 'media': return this.#mediaCard(tab ?? this.#media, close);
-      case 'note': return this.#noteCard();
       default: return { el: h('div'), update() {} };
     }
   }
@@ -236,21 +232,8 @@ export class NotchTools {
     return { el, update, dispose: () => clearTimeout(soon) };
   }
 
-  #noteCard() {
-    const area = h('textarea', { class: 'vt-tool-note', rows: '5', maxlength: String(NOTE_MAX), placeholder: 'A note for later', 'aria-label': 'Note', spellcheck: 'true' });
-    area.value = this.#prefs.get(NOTE_KEY, '') ?? '';
-    area.addEventListener('input', () => {
-      clearTimeout(this.#noteTimer);
-      this.#noteTimer = setTimeout(() => this.#prefs.set(NOTE_KEY, area.value.slice(0, NOTE_MAX) || undefined), 400);
-    });
-    area.addEventListener('keydown', e => e.stopPropagation());
-    const el = h('div', { class: 'vt-tool vt-tool-notecard' }, h('div', { class: 'vt-tool-head' }, icon('note'), h('span', { text: 'Note' })), area);
-    return { el, update() {}, focus: () => area.focus() };
-  }
-
   dispose() {
     for (const u of this.#unsubs) u();
     clearTimeout(this.#alarm);
-    clearTimeout(this.#noteTimer);
   }
 }

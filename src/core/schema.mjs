@@ -20,7 +20,7 @@ export const PAGES = [
   { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
     { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width', 'profile.picture'] },
     { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
-    { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder'] },
+    { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder', 'hotkeys.bookmarks'] },
   ] },
   { id: 'notch', label: 'Notch', icon: 'apps', groups: [
     { keys: ['sidebar.notch'] },
@@ -39,7 +39,7 @@ export const PAGES = [
     { title: 'Shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
-    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.bookmarks', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
+    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
   { id: 'about', label: 'About', icon: 'info', groups: [
     { keys: ['updates.check'] },
@@ -90,7 +90,7 @@ export const SCHEMA = {
   'notch.clockZone': { type: 'enum', values: ['', 'UTC', 'America/Los_Angeles', 'America/New_York', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'],
     names: { '': 'None', UTC: 'UTC', 'America/Los_Angeles': 'Los Angeles', 'America/New_York': 'New York', 'Europe/London': 'London', 'Europe/Paris': 'Paris', 'Asia/Dubai': 'Dubai', 'Asia/Karachi': 'Karachi', 'Asia/Kolkata': 'Kolkata', 'Asia/Singapore': 'Singapore', 'Asia/Tokyo': 'Tokyo', 'Australia/Sydney': 'Sydney' },
     default: '', label: 'Second time zone', help: 'Shown under the time in the clock.' },
-  'notch.note': { type: 'boolean', default: false, label: 'Note', help: 'A short note that stays between sessions.' },
+  'notch.note': { type: 'boolean', default: true, label: 'Notes', help: 'A pad to write and draw on, in a window of its own.' },
   // src/core/pet.mjs has the pets.
   'notch.pet': { type: 'enum', values: ['none', ...Object.keys(PET_NAMES)], names: { none: 'None', ...PET_NAMES }, default: 'cat', label: 'Pet', help: 'Lives on top of the notch. Click it to feed it.' },
   'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
@@ -122,6 +122,7 @@ export const SCHEMA = {
   'hotkeys.bookmarks': { type: 'hotkey', default: 'Mod+Shift+B', label: 'Open bookmarks' },
   'hotkeys.history': { type: 'hotkey', default: 'Mod+H', defaults: { mac: 'Mod+Y' }, label: 'Open history' },
   'hotkeys.downloads': { type: 'hotkey', default: 'Mod+J', defaults: { linux: 'Mod+Shift+Y' }, label: 'Open downloads' },
+  'hotkeys.pad': { type: 'hotkey', default: 'Alt+P', label: 'Open notes' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.split': { type: 'hotkey', default: 'Alt+S', label: 'Split the window', help: 'Asks which tab goes beside this page. Up to four fit.' },
