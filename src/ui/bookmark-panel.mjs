@@ -575,11 +575,11 @@ export class BookmarkPanel {
   // on the button for a moment, it opens the panel, to choose a place in it.
   target(x, y) {
     const spot = this.#spotAt(x, y);
-    if (spot?.folder) return { bookmark: true, parentId: spot.folder, spot };
-    if (spot) return { bookmark: true, parentId: this.#model.folder, index: this.#model.indexBefore(spot.before?.node.id ?? null), spot };
+    if (spot?.folder) return { parentId: spot.folder, spot };
+    if (spot) return { parentId: this.#model.folder, index: this.#model.indexBefore(spot.before?.node.id ?? null), spot };
     if (!this.#inside(this.button, x, y, 6)) return null;
     const { roots } = this.#host;
-    return { bookmark: true, parentId: roots[this.#settings.get('sidebar.bookmarksFolder')] ?? roots.toolbar, spot: { into: this.button } };
+    return { parentId: roots[this.#settings.get('sidebar.bookmarksFolder')] ?? roots.toolbar, spot: { into: this.button } };
   }
 
   showTarget({ spot }) {
@@ -595,7 +595,8 @@ export class BookmarkPanel {
 
   #unspring() { clearTimeout(this.#spring); this.#spring = 0; }
 
-  async bookmarkTab(tab, { parentId, index }) {
+  // Bookmarks a tab that was dropped there.
+  async take(tab, { parentId, index }) {
     if (!tab?.url) return null;
     const id = await this.#host.insert({ parentId, url: tab.url, title: tab.title || tab.url, index }).catch(() => null);
     if (id && !this.isOpen) this.nudge();

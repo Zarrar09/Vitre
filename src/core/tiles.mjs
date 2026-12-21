@@ -74,3 +74,27 @@ export function moveTile({ count, index, direction, stacked = false }) {
   if (index !== place) swap(0, 1);
   return { order, stacked: !stacked };
 }
+
+// Where a tab that is dropped on the pages goes. x and y: the point, as shares of the window.
+// Over a page of its own it takes the half next to the nearest edge; beside others it takes the
+// next free place, and when there is none the place of the tile it is over.
+// Returns { area, direction, onto }: the part of the window it fills, which way to move the new
+// tile once it is there, or null, and the tile it takes the place of, or -1.
+export function tileDrop({ count, most, layout, x, y }) {
+  if (count === 1) {
+    const [direction] = Object.entries({ left: x, right: 1 - x, up: y, down: 1 - y }).sort((a, b) => a[1] - b[1])[0];
+    const stacked = direction === 'up' || direction === 'down', first = direction === 'left' || direction === 'up';
+    return { area: tileArea(tileCells(2, stacked)[first ? 0 : 1], tileLayout()), direction: direction === 'right' ? null : direction, onto: -1 };
+  }
+  if (count < most) return { area: tileArea(tileCells(count + 1, layout.stacked)[count], layout), direction: null, onto: -1 };
+  const areas = tileCells(count, layout.stacked).map(c => tileArea(c, layout));
+  const onto = areas.findIndex(a => x >= a.left && x <= a.left + a.width && y >= a.top && y <= a.top + a.height);
+  return { area: areas[Math.max(0, onto)], direction: null, onto: Math.max(0, onto) };
+}
+
+// The part of the window a cell fills, as shares of it.
+export function tileArea({ row, col, rows, cols }, { x, y }) {
+  const along = (from, size, share) => (size === 2 ? [0, 1] : from === 1 ? [0, share] : [share, 1 - share]);
+  const [left, width] = along(col, cols, x), [top, height] = along(row, rows, y);
+  return { left, top, width, height };
+}
