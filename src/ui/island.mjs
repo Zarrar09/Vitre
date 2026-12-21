@@ -31,7 +31,7 @@ const CARD_LEAVE_MS = 700;
 const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 const CARD_WIDTH = 260;   // a widget's card that says no other, and the space around what is in it
 const CARD_PADDING = 16;
-const DWELLS = '[data-act="media"], [data-widget="downloads"], [data-widget="extensions"]';
+const PLAYING = '[data-act="media"]';
 const EDGE = 8;           // the column stays this far inside the window
 
 // What the island shows. Pure, so it is tested on its own.
@@ -129,12 +129,12 @@ export class NotchIsland {
     this.#leave = leave;
     notch.addEventListener('pointerenter', e => { this.#pointerY = e.clientY; enter(); });
     notch.addEventListener('pointerleave', leave);
-    // Resting on a playing tab, the downloads or the extensions opens them, as a click does
-    // (issues #115 and #161). Only a pointer that moved there counts, or one that was on the
-    // same thing before the column grew (#keepUnder).
+    // Resting on a playing tab opens its controls, as a click does (issue #115). Only a pointer
+    // that moved there counts, or one that was on it before the column grew (#keepUnder). The
+    // widgets wait for a click: the pointer often passes them on its way (issue #172).
     notch.addEventListener('pointermove', e => {
       this.#pointerY = e.clientY;
-      if (e.movementX || e.movementY) this.#dwellOn(e.target.closest?.(DWELLS));
+      if (e.movementX || e.movementY) this.#dwellOn(e.target.closest?.(PLAYING));
     });
     // Right-click a tab's icon to pin it to the notch or take it off, or to close it, and a
     // widget's to take that off.
@@ -378,9 +378,9 @@ export class NotchIsland {
     doc.addEventListener('pointercancel', finish, true);
   }
 
+  // item: what the pointer is on. Only a tab has something to open.
   #dwellOn(item) {
-    const keyOf = el => el.dataset.tab ?? el.dataset.widget;
-    const key = this.state === 'peek' && item ? keyOf(item) : null;
+    const key = (this.state === 'peek' && item?.dataset.tab) || null;
     if (key === this.#dwellKey) return;
     this.#stopDwell();
     if (!key) return;
@@ -388,8 +388,8 @@ export class NotchIsland {
     this.#dwell = setTimeout(() => {
       this.#dwellKey = null;
       // The column may have redrawn meanwhile: find the icon again.
-      const now = [...this.#body.querySelectorAll(DWELLS)].find(el => keyOf(el) === key);
-      if (now?.matches(':hover')) this.openCard(now.dataset.widget ?? 'media', now.getBoundingClientRect(), { tab: now.dataset.tab ?? null, hover: true });
+      const now = [...this.#body.querySelectorAll(PLAYING)].find(el => el.dataset.tab === key);
+      if (now?.matches(':hover')) this.openCard('media', now.getBoundingClientRect(), { tab: key, hover: true });
     }, DWELL_MS);
   }
 

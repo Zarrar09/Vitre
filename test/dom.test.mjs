@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { letterIcon } from '../src/ui/dom.mjs';
+import { letterIcon, pointerIn } from '../src/ui/dom.mjs';
 
 const decode = src => decodeURIComponent(src.slice('data:image/svg+xml,'.length));
 
@@ -13,6 +13,16 @@ test('letter icons use the host, are stable, and escape markup', () => {
   assert.equal(letterIcon({ url: 'about:blank', title: 'x' }), letterIcon({ url: 'about:home', title: 'y' }));
   assert.match(decode(letterIcon({ url: 'about:robots', title: '&&' })), />\?<\/text>/);
   assert.match(decode(letterIcon({ url: 'https://école.fr/', title: 'École' })), />É<\/text>/);
+});
+
+test('a pointer over one of the browser\'s own pages is placed in the window', () => {
+  const win = { devicePixelRatio: 2, mozInnerScreenX: 100, mozInnerScreenY: 50 };
+  assert.deepEqual(pointerIn(win, { view: win, clientX: 7, clientY: 9 }), { x: 7, y: 9 });
+  assert.deepEqual(pointerIn(win, { clientX: 7, clientY: 9 }), { x: 7, y: 9 }, 'an event made by a script');
+  const page = { devicePixelRatio: 2 };
+  assert.deepEqual(pointerIn(win, { view: page, clientX: 4, clientY: 10, screenX: 804, screenY: 160 }), { x: 704, y: 110 });
+  const zoomed = { devicePixelRatio: 4 };
+  assert.deepEqual(pointerIn(win, { view: zoomed, clientX: 2, clientY: 5, screenX: 402, screenY: 80 }), { x: 704, y: 110 }, 'the same place in a page at 200%');
 });
 
 test('h sets custom properties from a style object', async () => {

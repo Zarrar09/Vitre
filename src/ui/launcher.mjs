@@ -2,7 +2,7 @@
 // pointer, as a circle, a tight ring of icons, a list or a stack of page cards. The DOM is
 // created on first use and reused.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h, icon, letterIcon, pointerIn } from './dom.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { radialLayout, listLayout, stackLayout, nearestByAngle } from '../core/layout.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
@@ -56,7 +56,7 @@ export class Launcher {
 
     // Remember the last pointer position and when it was seen. Passive, a few numbers only.
     const win = root.ownerDocument.defaultView;
-    this.onPointerMove = e => { this.#pointer = { x: e.clientX, y: e.clientY, time: Date.now() }; };
+    this.onPointerMove = e => { this.#pointer = { ...pointerIn(win, e), time: Date.now() }; };
     win.addEventListener('pointermove', this.onPointerMove, { passive: true });
     this.#unsubs.push(() => win.removeEventListener('pointermove', this.onPointerMove));
     this.#unsubs.push(model.on('change', diff => { if (this.isOpen && (diff.removed.length || diff.added.length)) this.#refresh(); }));
