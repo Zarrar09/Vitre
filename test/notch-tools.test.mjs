@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   timerView, timerStart, timerPause, timerResume, timerAdd, TIMER_OFF,
-  stopwatchView, stopwatchStart, stopwatchPause, STOPWATCH_OFF, clockText, compactTime, nextTick,
-} from '../src/core/notch-tools.mjs';
+  stopwatchView, stopwatchStart, stopwatchPause, STOPWATCH_OFF, clockText, compactTime, nextTick, quickTimes, usedTime, timeParts, partsTime, lengthText } from '../src/core/notch-tools.mjs';
+import { typeDigit } from '../src/ui/wheel-picker.mjs';
 
 test('a timer runs, pauses, resumes, takes more time and ends', () => {
   let t = timerStart(5 * 60000, 1000);
@@ -45,4 +45,21 @@ test('a running timer redraws only when what it shows changes', () => {
   assert.equal(nextTick(42300, { ceil: true }), 300, 'seconds: until 43 s becomes 42 s');
   assert.equal(nextTick(3400), 600, 'a stopwatch: until the next whole second');
   assert.equal(nextTick(130000), 50000, 'a stopwatch past 99 s: until the next minute');
+});
+
+test('any time can be set, and the last ones are offered again (issue #166)', () => {
+  assert.deepEqual(quickTimes().map(lengthText), ['1 min', '5 min', '10 min', '25 min']);
+  const recent = usedTime(usedTime([], 90000), 3 * 3600000);
+  assert.deepEqual(quickTimes(recent).map(lengthText), ['1 min', '1:30', '5 min', '3 h']);
+  assert.deepEqual(usedTime(recent, 90000), [90000, 3 * 3600000], 'the same time is kept once');
+  assert.deepEqual(timeParts(3723000), [1, 2, 3]);
+  assert.equal(partsTime([1, 2, 3]), 3723000);
+  assert.equal(lengthText(45000), '45 s');
+});
+
+test('digits typed on a wheel make one number while it has it', () => {
+  assert.equal(typeDigit('', '4', 59), 4);
+  assert.equal(typeDigit('4', '5', 59), 45);
+  assert.equal(typeDigit('45', '7', 59), 7);
+  assert.equal(typeDigit('2', '4', 23), 4);
 });

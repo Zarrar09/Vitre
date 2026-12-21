@@ -27,7 +27,7 @@ import { SearchLauncher } from './ui/search.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/bookmarks.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {

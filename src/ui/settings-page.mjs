@@ -206,7 +206,7 @@ export class SettingsPage {
         const name = `${id}-group`;
         const buttons = def.values.map(v => h('label', { class: 'vt-st-seg' },
           h('input', { type: 'radio', name, value: v, id: v === def.values[0] ? id : null, onchange: () => s.set(key, v) }),
-          h('span', { text: capital(v) })));
+          h('span', { text: def.names?.[v] ?? capital(v) })));
         const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label }, ...buttons);
         return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = b.value === v; } };
       }
