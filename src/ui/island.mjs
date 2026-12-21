@@ -168,6 +168,17 @@ export class NotchIsland {
 
   get state() { return this.#notch.dataset.island ?? 'rest'; }
 
+  // For the pet (pet.mjs), which stands on whichever of the two boxes is on screen.
+  get notch() { return this.#notch; }
+  get perch() { return this.#card ? this.cardEl : this.#notch; }
+  carry(rider) { for (const box of [this.#shape, this.#cardShape]) box.carry(rider); }
+  // Its pointer keeps the column or a card open, but does not open them.
+  hold(on) {
+    if (this.#card) { if (on) clearTimeout(this.#cardLeave); else this.#cardLeaveSoon(); }
+    else if (on) clearTimeout(this.#leaveTimer);
+    else if (this.#hovered) this.#leave();
+  }
+
   // A page was bookmarked: shows a star for a moment.
   saved() { this.#saved = true; this.render(); }
 

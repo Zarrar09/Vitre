@@ -16,11 +16,15 @@ export class SpringBox {
   #el; #motion;
   #runs = new Map();      // property -> { anim, from, to, spring } while it moves
   #at = new Map();        // property -> where it is, or is going
+  #rider = null;
 
   constructor(el, motion = null) {
     this.#el = el;
     this.#motion = motion;
   }
+
+  // rider(from, to, spring): told when the box goes up or down, for what stands on it; or null.
+  carry(rider) { this.#rider = rider; }
 
   // Where a property is now, and its speed in pixels a second.
   now(prop) {
@@ -44,9 +48,10 @@ export class SpringBox {
       if (prop === 'y') this.#el.style.translate = to ? STYLE.y(to).translate : '';
       else this.#el.style[prop] = `${to}px`;
       const way = to - start.value;
-      if (Math.abs(way) < MIN_MOVE || !this.#motion) continue;
-      const velocity = Math.max(-24, Math.min(24, Math.round((start.speed / way) * 2) / 2));
+      const velocity = Math.max(-24, Math.min(24, Math.round((start.speed / (way || 1)) * 2) / 2));
       const shape = { ...SPRINGS[spring], velocity };
+      if (prop === 'y') this.#rider?.(start.value, to, shape);
+      if (Math.abs(way) < MIN_MOVE || !this.#motion) continue;
       const anim = this.#motion.play(this.#el, [STYLE[prop](start.value), STYLE[prop](to)], { spring: shape });
       if (!anim) continue;
       const run = { anim, from: start.value, to, spring: shape };

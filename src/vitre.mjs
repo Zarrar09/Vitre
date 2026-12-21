@@ -8,6 +8,7 @@ import { applyTheme, clearTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
+import { NotchPet } from './ui/pet.mjs';
 import { SplitPicker } from './ui/split-picker.mjs';
 import { registerTileKeys } from './ui/tile-keys.mjs';
 import { alignGlass } from './ui/glass-align.mjs';
@@ -31,7 +32,7 @@ import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -140,6 +141,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     tools: vitre.notchTools, motion,
     actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null } });
+  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
 
   // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.
   if (host.bookmarks) unsubs.push(host.bookmarks.on('change', ({ added = [] } = {}) => {
@@ -240,6 +242,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.search.dispose();
     vitre.library.dispose();
     vitre.split?.dispose();
+    vitre.pet.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();
     vitre.lens?.dispose();
