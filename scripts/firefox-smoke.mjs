@@ -789,6 +789,65 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.still && v.reached && v.none.rows === 0 && [v.open, v.again].every(l => l.inside && l.apart && l.fits && l.rows > 5),
       `${v.open.rows} rows inside ${v.open.inside}, apart ${v.open.apart}, stays put ${v.still}, last row reached ${v.reached}`]);
 
+    // A tab that gets its page changes icon while the one before it is loading. Each has to get its
+    // own symbol, and not the one the tab had (issue #165).
+    await check('An icon that changes fast gets its own symbol', `
+      const glass = [...doc.querySelectorAll('link')].find(l => l.href.endsWith('/ui/glass.css')).href;
+      const { showSiteIcon } = win.ChromeUtils.importESModule(glass.replace('glass.css', 'site-icon.mjs'), { global: 'current' });
+      const icon = (d, n) => 'moz-remote-image://?url=' + encodeURIComponent('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="' + d + '"/><!--' + n + '--></svg>')) + '&height=64&width=64&colorScheme=dark';
+      const symbol = async (...sources) => {
+        const img = doc.createElementNS('http://www.w3.org/1999/xhtml', 'img');
+        vitre.root.append(img);
+        for (const src of sources) { showSiteIcon(img, src); await sleep(1); }
+        await until(() => img.classList.contains('vt-glyph'), 2000);
+        const found = img.style.getPropertyValue('--vt-glyph');
+        img.remove();
+        return found;
+      };
+      const first = icon('M2 2h28v6H2z', 0), second = n => icon('M12 2h8v28h-8z', n);
+      const old = await symbol(first), right = await symbol(second('alone'));
+      const found = await Promise.all(Array.from({ length: 40 }, (_, n) => symbol(first, second(n))));
+      return { differ: old !== right, wrong: found.filter(f => f !== right).length, of: found.length };`,
+    v => [v.differ && v.wrong === 0, `${v.wrong} of ${v.of} wrong`]);
+
+    // Every look of the launcher (issue #165): its tabs are on the panel and apart, an arrow key
+    // moves the marker, and a tab closed from it leaves the others in place.
+    await check('Launcher looks place, aim and close tabs', `
+      const gb = win.gBrowser;
+      const layout = vitre.settings.get('launcher.layout');
+      const sys = Services.scriptSecurityManager.getSystemPrincipal();
+      const tabs = Array.from({ length: 17 }, () => gb.addTab('about:robots', { triggeringPrincipal: sys, skipAnimation: true }));
+      const L = vitre.launcher;
+      const box = el => el.getBoundingClientRect();
+      const apart = (a, b) => Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
+      const faults = [];
+      try {
+        for (const look of ['circle', 'ring', 'cards']) {
+          vitre.settings.set('launcher.layout', look);
+          await L.open();
+          await sleep(700);
+          const panel = box(L.element.querySelector('.vt-ln-panel'));
+          const seen = L.items.map(box).filter(r => r.top < panel.bottom);
+          if (!seen.every(r => r.left >= panel.left && r.right <= panel.right && r.top >= panel.top)) faults.push(look + ': a tab is off the panel');
+          if (seen.some((a, i) => seen.some((b, j) => i < j && apart(a, b) < Math.min(a.width, a.height) - 1))) faults.push(look + ': tabs overlap');
+          L.setIndex(3);
+          await sleep(400);
+          const spot = box(L.element.querySelector('.vt-ln-spot')), at = box(L.items[3]);
+          if (apart(spot, at) > 3) faults.push(look + ': the marker is not on its tab');
+          const count = L.items.length;
+          L.closeTab(L.items.findIndex(el => vitre.model.get(el.dataset.id).url === 'about:robots'));
+          if (!(await until(() => L.items.length === count - 1, 2000))) faults.push(look + ': closing left ' + L.items.length + ' of ' + count);
+          await L.close({ animate: false });
+          if (L.element.querySelector('.vt-ln-item, .vt-goo')) faults.push(look + ': something is left behind');
+        }
+        return { faults };
+      } finally {
+        await L.close({ animate: false });
+        vitre.settings.set('launcher.layout', layout);
+        for (const tab of tabs) if (tab.isConnected && !tab.closing) gb.removeTab(tab, { animate: false });
+      }`,
+    v => [v.faults.length === 0, v.faults.join(', ') || 'circle, ring and cards']);
+
     // The Round 6 sidebar (issue #84): Back follows Firefox, the address pill names the
     // site, and the window buttons sit in the sidebar while Firefox's own step aside.
     await check('Sidebar navigation, address and window buttons', `

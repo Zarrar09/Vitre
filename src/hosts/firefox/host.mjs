@@ -29,6 +29,13 @@ const NOTCH_KEY = 'vitre.notch';
 
 const LOGO = 'chrome://branding/content/icon64.png';
 
+// Firefox has a page's SVG icon drawn for the 16 pixels of its own tab strip. Vitre shows icons
+// at up to 36 (issue #165), so it asks for a larger drawing.
+const ICON_PX = 64;
+export function sharpIcon(src) {
+  return src.startsWith('moz-remote-image:') ? src.replace(/([?&](?:width|height)=)\d+/g, (_, name) => name + ICON_PX) : src;
+}
+
 export class FirefoxTabs {
   #win; #gBrowser; #tiles; #spaces;
   #ids = new WeakMap();
@@ -100,7 +107,7 @@ export class FirefoxTabs {
       // Firefox gives about:newtab its logo but the first tab's blank page none, so home
       // tabs go without, and every new tab looks the same (issue #109).
       // The browser's own pages carry Vitre's logo (issue #157).
-      icon: isHomePage(url) ? '' : own ? LOGO : tab.image || '',
+      icon: isHomePage(url) ? '' : own ? LOGO : sharpIcon(tab.image || ''),
       pinned: tab.pinned,
       active: tab.selected,
       discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),
