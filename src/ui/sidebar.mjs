@@ -202,13 +202,13 @@ export class Sidebar {
     this.starBtn.setAttribute('aria-label', label);
   }
 
-  // What has no button of its own, there being no toolbar: the library and the host's own, then
+  // What has no button of its own, there being no toolbar: Vitre's windows and the host's own, then
   // Vitre's settings and the browser's.
   #openMainMenu() {
     const r = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
     this.menu.open([
-      ...(this.#actions.libraryMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
+      ...(this.#actions.windowsMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,

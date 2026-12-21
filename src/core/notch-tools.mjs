@@ -1,10 +1,10 @@
 // The small tools the notch carries (issue #105): a timer, a stopwatch, a clock, the media
-// that is playing and a note. Their state lives in settings, so every window shows the same
+// that is playing and the way to the pad. Their state lives in settings, so every window shows the same
 // timer and it survives a restart. Times are wall clock milliseconds, so nothing has to tick
 // while no one is looking: what is left is worked out from the clock when it is drawn.
 
 export const WIDGETS = ['downloads', 'extensions', 'timer', 'stopwatch', 'clock', 'note'];
-export const WIDGET_LABELS = { downloads: 'Downloads', extensions: 'Extensions', timer: 'Timer', stopwatch: 'Stopwatch', clock: 'Clock', note: 'Note' };
+export const WIDGET_LABELS = { downloads: 'Downloads', extensions: 'Extensions', timer: 'Timer', stopwatch: 'Stopwatch', clock: 'Clock', note: 'Notes' };
 const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE;
 const USUAL_TIMES = [1, 5, 10, 25].map(m => m * MINUTE);
 const QUICK = 4;

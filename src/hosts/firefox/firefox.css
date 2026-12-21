@@ -9,13 +9,15 @@
    bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
 :root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
 :root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
+/* What a window of Vitre's covers of the bar is cut out of it (bar-cover.mjs). */
+:root[vitre] #urlbar:not([focused]) { clip-path: var(--vt-bar-cut, none); }
 /* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
    marked no-drag, however they nest, and the property does not inherit. So containers keep
    the default, which counts for neither, and only what takes a press is no-drag: a no-drag
    container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
    window controls' pill, and at home the window's background, which is all there is. */
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { -moz-window-dragging: drag; }
-#vitre-root > :is(.vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-library, .vt-split, .vt-popover, .vt-search, .vt-settings),
+#vitre-root > :is(.vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-library, .vt-pad, .vt-split, .vt-popover, .vt-search, .vt-settings),
 :root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
 #vitre-root > .vt-sidebar,
 #vitre-root > .vt-notch,
@@ -27,6 +29,7 @@
 #vitre-root > .vt-undo,
 #vitre-root > .vt-marks,
 #vitre-root > .vt-library,
+#vitre-root > .vt-pad,
 #vitre-root > .vt-split:not([hidden]),
 #vitre-root > .vt-popover,
 #vitre-root > .vt-search,

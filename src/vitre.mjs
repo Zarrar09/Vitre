@@ -28,11 +28,13 @@ import { Search } from './core/search.mjs';
 import { SearchLauncher } from './ui/search.mjs';
 import { LibraryPanel } from './ui/library-panel.mjs';
 import { libraryViews } from './ui/library-views.mjs';
+import { PadWindow } from './ui/pad-window.mjs';
+import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -117,14 +119,18 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // History and downloads (issue #158), of what the host has.
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
+  // The pad to write and draw on (issue #112).
+  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       split: id => vitre.split?.open(id),
       choosePicture, choosingPicture: () => vitre.picturePicker.isOpen, files: host.files ?? null,
-      libraryMenu: () => Object.values(library).map(({ id, name }) => (
-        { label: name, keys: formatCombo(settings.get(`hotkeys.${id}`), host.platform), run: () => vitre.library.open(id, { from: sidebar.menuBtn }) })),
+      windowsMenu: () => [
+        ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
+        { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
+      ].map(({ id, name, open }) => ({ label: name, keys: formatCombo(settings.get(`hotkeys.${id}`), host.platform), run: () => open(sidebar.menuBtn) })),
       ...actions,
     } });
   root.append(sidebar.el);
@@ -132,7 +138,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
   // Crystal glass: the background bends at the sidebar's edges (issue #48).
   vitre.lens = root.ownerDocument?.defaultView?.ResizeObserver ? new GlassLens({ panel: sidebar.el, settings, motion }) : null;
-  // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and a note.
+  // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and the way to the pad.
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null, lists: {
     ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
     ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, openAll: actions.openExtensions, ...on }) } : {}),
@@ -140,7 +146,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
     actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), panelOpenFrom: actions.panelOpenFrom,
-      openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null } });
+      openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
+      windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
 
   // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.
@@ -161,6 +168,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
   for (const id of Object.keys(library)) hotkeys.register(id, `hotkeys.${id}`, { onDown: () => vitre.library.toggle(id) });
+  hotkeys.register('pad', 'hotkeys.pad', { onDown: () => vitre.pad.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : null }) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
   if (host.spaces) {
     const several = () => host.spaces.list.length > 1;
@@ -241,6 +249,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     switcher.dispose();
     vitre.search.dispose();
     vitre.library.dispose();
+    vitre.pad.dispose();
     vitre.split?.dispose();
     vitre.pet.dispose();
     vitre.island.dispose();

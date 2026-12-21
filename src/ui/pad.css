@@ -1,0 +1,93 @@
+/* A window of Vitre's own that floats over the page (floating-window.mjs). */
+/* Under the sidebar and the notch, which come and go. */
+.vitre .vt-window { position: absolute; z-index: 19; box-sizing: border-box; margin: 0; border-radius: var(--vt-radius-lg); outline: none; }
+.vt-window[hidden] { display: none; }
+.vt-window-head { cursor: grab; touch-action: none; user-select: none; }
+.vt-window-head:active { cursor: grabbing; }
+/* Inside it, as what is outside is cut off, and the corners as deep as they are round. */
+.vt-window-edge { position: absolute; z-index: 3; touch-action: none; }
+.vt-window-edge:is([data-edge="n"], [data-edge="s"]) { left: 24px; right: 24px; height: 7px; cursor: ns-resize; }
+.vt-window-edge:is([data-edge="e"], [data-edge="w"]) { top: 24px; bottom: 24px; width: 7px; cursor: ew-resize; }
+.vt-window-edge:is([data-edge="nw"], [data-edge="se"]) { width: 24px; height: 24px; cursor: nwse-resize; }
+.vt-window-edge:is([data-edge="ne"], [data-edge="sw"]) { width: 24px; height: 24px; cursor: nesw-resize; }
+.vt-window-edge[data-edge^="n"] { top: 0; }
+.vt-window-edge[data-edge^="s"] { bottom: 0; }
+.vt-window-edge[data-edge$="e"] { right: 0; }
+.vt-window-edge[data-edge$="w"] { left: 0; }
+
+/* The pad (issue #112, pad-window.mjs). Its colours are light-dark() pairs, so the ink that was
+   drawn in one theme reads in the other. */
+.vitre .vt-pad {
+  color-scheme: light dark; display: flex; flex-direction: column;
+  --vt-paper: light-dark(rgb(255 255 255), rgb(33 33 37));
+  --vt-paper-line: light-dark(rgb(40 70 140 / 0.16), rgb(190 205 255 / 0.13));
+  --vt-ink: light-dark(rgb(28 28 32), rgb(240 240 244));
+}
+.vitre[data-vt-theme="light"] .vt-pad { color-scheme: light; }
+.vitre[data-vt-theme="dark"] .vt-pad { color-scheme: dark; }
+.vitre .vt-pad[hidden] { display: none; }
+.vt-pad-head { display: flex; align-items: center; gap: 2px; flex: none; height: 48px; padding: 0 10px 0 18px; }
+.vt-pad-head > h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
+.vitre .vt-pad .vt-tool-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; }
+.vitre .vt-pad .vt-tool-icon > .vt-svg { width: 18px; height: 18px; }
+.vitre .vt-pad button:disabled { opacity: 0.35; cursor: default; }
+.vitre .vt-pad .vt-tool-icon:disabled { background: none; }
+.vt-pad-pages { display: flex; align-items: center; }
+.vt-pad-head:not([data-pages]) > .vt-pad-pages { display: none; }
+.vt-pad-pages > [data-back] > .vt-svg { rotate: 180deg; }
+.vt-pad-place { min-width: 44px; text-align: center; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--vt-text-dim); }
+.vt-pad-rule { flex: none; width: 1px; height: 18px; margin: 0 6px; background: var(--vt-separator); }
+
+.vt-pad-body { flex: 1; min-height: 0; margin: 0 10px; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain; border-radius: var(--vt-radius); background: var(--vt-paper); box-shadow: 0 0 0 0.5px var(--vt-separator), 0 1px 4px rgb(0 0 0 / 0.12); }
+.vt-pad-sheet { position: relative; isolation: isolate; aspect-ratio: 800 / 1040; overflow: clip; outline: none; touch-action: none; user-select: none; forced-color-adjust: none; background: var(--vt-paper); }
+.vt-pad-sheet[data-pen] { touch-action: pan-x pan-y; }
+.vt-pad-sheet > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* A see-through pen while it is down, as it will be on the page: over white it darkens. */
+.vt-pad-wet[data-see-through] { opacity: 0.4; mix-blend-mode: multiply; }
+.vitre[data-vt-theme="dark"] .vt-pad-wet[data-see-through] { mix-blend-mode: normal; }
+@media (prefers-color-scheme: dark) {
+  .vitre:not([data-vt-theme="light"]) .vt-pad-wet[data-see-through] { mix-blend-mode: normal; }
+}
+.vt-pad-sheet[data-paper="lines"] { background: linear-gradient(var(--vt-paper-line) 1px, transparent 1px) 0 calc(56px * var(--vt-pad-scale, 1)) / 100% calc(32px * var(--vt-pad-scale, 1)) var(--vt-paper); }
+.vt-pad-sheet[data-paper="squares"] { background: linear-gradient(var(--vt-paper-line) 1px, transparent 1px) 0 0 / 100% calc(25px * var(--vt-pad-scale, 1)), linear-gradient(90deg, var(--vt-paper-line) 1px, transparent 1px) 0 0 / calc(25px * var(--vt-pad-scale, 1)) 100% var(--vt-paper); }
+.vt-pad-sheet[data-paper="dots"] { background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--vt-ink) 34%, transparent) 1px, transparent 1.6px) 0 0 / calc(25px * var(--vt-pad-scale, 1)) calc(25px * var(--vt-pad-scale, 1)) var(--vt-paper); }
+
+/* What is chosen: a frame with a corner to pull and what can be done with it. */
+.vt-pad-frame { position: absolute; box-sizing: border-box; border: 1.5px dashed var(--vt-accent); border-radius: 8px; pointer-events: none; }
+.vt-pad-frame[hidden] { display: none; }
+.vt-pad-frame[data-grows]::after { content: ""; position: absolute; right: -7px; bottom: -7px; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid var(--vt-paper); border-radius: 50%; background: var(--vt-accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+.vt-pad-frame-bar { position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50%; display: flex; padding: 2px; border-radius: 99px; background: var(--vt-window); box-shadow: var(--vt-tile-rim), 0 3px 12px rgb(0 0 0 / 0.25); pointer-events: auto; cursor: default; }
+.vt-pad-frame[data-under] > .vt-pad-frame-bar { bottom: auto; top: calc(100% + 6px); }
+
+.vitre .vt-pad-write { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: none; caret-color: var(--vt-accent); transform: scale(var(--vt-pad-scale, 1)); transform-origin: 0 0; user-select: text; }
+.vitre .vt-pad :is(.vt-pad-write, .vt-pad-sheet):focus-visible { box-shadow: none; }
+
+/* The tray. The pens stand in it and go on below the edge of the window. */
+.vt-pad-tray { display: flex; align-items: center; justify-content: center; gap: 14px; flex: none; height: 68px; padding: 0 14px; }
+.vt-pad-tools { display: flex; align-items: center; align-self: stretch; gap: 2px; }
+.vitre .vt-pad-tool { align-self: stretch; width: 36px; padding: 0 1px; border: 0; background: none; overflow: clip; overflow-clip-margin: 14px; cursor: pointer; }
+.vitre .vt-pad-tool > svg { display: block; width: 34px; height: 72px; translate: 0 14px; transition: translate var(--vt-pop); }
+.vitre .vt-pad-tool:hover > svg { translate: 0 9px; }
+.vitre .vt-pad-tool[aria-checked="true"] > svg { translate: 0 -4px; }
+.vt-pad-b { fill: light-dark(rgb(250 250 252), rgb(214 214 222)); stroke: rgb(0 0 0 / 0.22); stroke-width: 0.6; }
+.vt-pad-d { fill: rgb(0 0 0 / 0.22); }
+.vt-pad-e { fill: light-dark(rgb(226 226 232), rgb(168 168 178)); stroke: rgb(0 0 0 / 0.22); stroke-width: 0.6; }
+.vt-pad-t { fill: var(--vt-pad-colour); }
+.vitre .vt-pad-tools > .vt-tool-icon[aria-checked="true"] { background: var(--vt-tile-lit); box-shadow: var(--vt-tile-rim); color: var(--vt-text); }
+.vt-pad-tools > .vt-tool-icon { margin-inline-start: 4px; }
+.vt-pad-colours { display: flex; gap: 8px; }
+.vitre .vt-pad-swatch { box-sizing: border-box; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--vt-pad-colour); box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.35); cursor: pointer; forced-color-adjust: none; transition: scale var(--vt-pop); }
+.vitre .vt-pad-swatch:hover:not(:disabled) { scale: 1.12; }
+.vitre .vt-pad-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--vt-window), 0 0 0 4px var(--vt-pad-colour); }
+/* Without an accent of the user's it is the colour of the text, which the ink is already. */
+.vitre:not([data-vt-accent]) .vt-pad-swatch[data-colour="accent"] { display: none; }
+.vt-pad [data-colour="ink"] { --vt-pad-colour: var(--vt-ink); }
+.vt-pad [data-colour="accent"] { --vt-pad-colour: var(--vt-user-accent, var(--vt-ink)); }
+.vt-pad [data-colour="red"] { --vt-pad-colour: light-dark(rgb(226 54 60), rgb(255 110 108)); }
+.vt-pad [data-colour="yellow"] { --vt-pad-colour: light-dark(rgb(250 190 0), rgb(255 212 66)); }
+.vt-pad [data-colour="green"] { --vt-pad-colour: light-dark(rgb(36 148 78), rgb(104 214 138)); }
+.vt-pad [data-colour="blue"] { --vt-pad-colour: light-dark(rgb(24 112 226), rgb(112 176 255)); }
+.vt-pad-step > svg { width: 24px; height: 24px; }
+.vt-pad-line { fill: none; stroke: currentcolor; stroke-width: 1.5; stroke-linecap: round; transition: stroke-width 160ms var(--vt-ease); }
+.vt-pad-step[data-step="1"] .vt-pad-line { stroke-width: 3; }
+.vt-pad-step[data-step="2"] .vt-pad-line { stroke-width: 5; }

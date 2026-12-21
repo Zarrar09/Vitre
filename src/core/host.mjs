@@ -20,9 +20,18 @@
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
 //   history: HistoryHost                         optional: the pages that were visited
 //   copy(text)                                  optional: puts text on the clipboard
+//   documents(folder): DocumentHost             optional: small files of Vitre's own, kept
+//                                               between sessions
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//
+// DocumentHost
+//   read(name): Promise<value | null>       null when there is none
+//   write(name, value): Promise             value: anything JSON can hold. Asked for by the time
+//                                           it returns, so a window that goes can still write
+//   remove(name): Promise, names(): Promise<string[]>
+//   shared: boolean                         whether the other windows have the same ones
 //
 // WindowHost
 //   backdrops, setBackdrop(kind)            what shows around the page when the sidebar is open:
@@ -561,4 +570,14 @@ export class MockNav {
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
   return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), prefs: new MemoryPrefs(storage), now, platform };
+}
+
+// In memory documents, for a window that keeps nothing.
+export class MemoryDocuments {
+  shared = false;
+  #kept = new Map();
+  async read(name) { const text = this.#kept.get(name); return text === undefined ? null : JSON.parse(text); }
+  async write(name, value) { this.#kept.set(name, JSON.stringify(value)); }
+  async remove(name) { this.#kept.delete(name); }
+  async names() { return [...this.#kept.keys()]; }
 }

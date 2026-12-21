@@ -7,6 +7,7 @@ import { wireBlocker } from './blocker.mjs';
 import { WindowControls } from './window-controls.mjs';
 import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
+import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 
@@ -112,6 +113,8 @@ function boot() {
     doc.documentElement.toggleAttribute('data-vt-overlay', open);
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  const barCover = new BarCover({ win, bar: urlbar });
+  win.vitre.pad.onPlace(box => barCover.cover(box));
   const tileBar = new TileBar({ win, tiles: host.tabs.tiles });
   const tileFocus = new TileFocus({ win, tiles: host.tabs.tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') });
   win.addEventListener('unload', () => {
@@ -119,6 +122,7 @@ function boot() {
     tileFocus.dispose();
     tileBar.dispose();
     controls?.dispose();
+    barCover.dispose();
     win.vitre?.dispose();
     host.dispose();
     win.vitre = null;

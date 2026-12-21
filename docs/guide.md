@@ -71,9 +71,9 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
   - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
   - **Clock:** the time itself, in the notch. Click it for the date, and a second time zone if you choose one.
-  - **Note:** a short note that stays between sessions.
+  - **Notes:** a pad to write and draw on, in a window of its own. See below.
 
-  Choose which ones show on the **Notch** page in settings. Downloads, Extensions, Timer and Clock are on at first. A right click on one takes it off the notch. A timer keeps running across windows and restarts.
+  Choose which ones show on the **Notch** page in settings. Downloads, Extensions, Timer, Notes and Clock are on at first. A right click on one takes it off the notch. A timer keeps running across windows and restarts.
 
 Bring the sidebar back by:
 
@@ -82,6 +82,18 @@ Bring the sidebar back by:
 - pressing its shortcut.
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
+
+**Notes.** The pad opens from the notch, with **Alt+P**, or from the menu at the foot of the sidebar. It is a window that floats over the page: move it by its top, size it from its edges and corners, and close it with the button. It opens again where and how you left it.
+
+![The pad over a page, with a graph and a few lines of text on it](images/notes.jpg)
+
+- **Pens:** a pen that swells with pressure or thins with speed, a marker, a highlighter and an eraser. Each remembers its own colour and thickness; the wavy line at the end of the tray changes the thickness. The other end of a pen that has one erases.
+- **Text:** press the T, then press where the words go. Press them again to change them.
+- **Select:** press a thing, or draw a loop around several. Drag to move them, pull the corner to change their size, or copy or delete them.
+- **Copy and paste:** Mod+C, Mod+X and Mod+V work with ink, text and pictures, and with other apps. Mod+Z and Mod+Y undo and redo.
+- **Pages:** + adds one, and arrows show up to go through them. The menu has lined, squared and dotted paper, and copies, clears or deletes the page.
+
+There is nothing to save: what is on the pad stays until you clear it. It is kept in your profile on this computer only. What you write in a private window goes when that window closes.
 
 **The pet.** A small pixel cat lives on top of the notch. It walks about, bobs to music, hops when a download or a timer is done, and falls asleep when nothing goes on. When it is hungry it shows what it would like as you come near: **click** it to feed it. It never comes to harm if you forget. **Right click** it for a dog, a fox, a unicorn, a frog or a ghost, or for no pet at all; the Notch page in settings has the same choice. Asleep, it costs nothing.
 

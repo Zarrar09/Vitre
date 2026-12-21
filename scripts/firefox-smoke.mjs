@@ -461,7 +461,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
       await sleep(100);
       return { widgets, open, reachable, big, rest, time, after: notch.dataset.island };`,
-    v => [v.widgets.join() === 'downloads,extensions,timer' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
+    v => [v.widgets.join() === 'downloads,extensions,timer,note' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
       `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
     // A finished timer (issue #130): hovering used to swap it for the tab column, which took the
@@ -1087,6 +1087,42 @@ user_pref("browser.dom.window.dump.enabled", true);
       return result;`,
       v => [v.rest === 2 && v.card === 2 && v.fed && v.heart && v.other === 'fox' && v.gone,
         `feet ${v.rest} px into the notch, ${v.card} into a card, fed ${v.fed}, heart ${v.heart}, then a ${v.other}, gone when turned off ${v.gone}`]);
+
+    // The pad (issue #112): a window from the notch that keeps what is drawn and written.
+    await check('Notes opens from the notch, takes ink and words, and keeps them', `
+      const { pad, island, dock } = win.vitre, result = {};
+      const press = (type, [x, y]) => { const r = pad.sheet.el.getBoundingClientRect(), k = pad.sheet.scale; win.synthesizeMouseEvent(type, r.x + x * k, r.y + y * k, { button: 0, buttons: type === 'mouseup' ? 0 : 1, clickCount: type === 'mousemove' ? 0 : 1 }); };
+      const draw = points => { press('mousedown', points[0]); for (const p of points.slice(1)) press('mousemove', p); press('mouseup', points.at(-1)); };
+      const inked = (x, y) => { const c = pad.sheet.canvases[0], k = c.width / 800; return c.getContext('2d').getImageData(Math.round(x * k) - 2, Math.round(y * k) - 2, 5, 5).data.some((v, i) => i % 4 === 3 && v > 100); };
+      try {
+        dock.hide(); await until(() => dock.state === 'hidden', 3000);
+        const at = dock.notch.getBoundingClientRect();
+        win.synthesizeMouseEvent('mousemove', at.x + at.width / 2, at.y + at.height / 2, {});
+        await until(() => dock.notch.querySelector('[data-widget="note"]'), 3000);
+        dock.notch.querySelector('[data-widget="note"]')?.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
+        await until(() => pad.isOpen && pad.sheet.canvases[0].width > 0, 3000); await sleep(500);
+        result.card = dock.notch.dataset.island === 'card';
+        pad.kit.pick('marker');
+        draw(Array.from({ length: 21 }, (_, i) => [100 + i * 20, 200]));
+        result.ink = inked(300, 200);
+        pad.kit.pick('eraser');
+        draw([[300, 150], [300, 200], [300, 250]]);
+        result.cut = !inked(300, 200) && inked(200, 200) && inked(400, 200);
+        pad.kit.pick('text');
+        draw([[100, 400], [100, 400]]);
+        const area = pad.sheet.el.querySelector('textarea');
+        if (area) area.value = 'Solve for x';
+        pad.kit.pick('pen');
+        await pad.close(); await pad.open(); await until(() => inked(200, 200), 3000);
+        result.again = pad.sheet.pad.items.map(i => i.text ?? i.kind).join();
+        result.sharp = inked(200, 200);
+        const box = pad.el.getBoundingClientRect();
+        result.inside = box.x >= 0 && box.y >= 0 && box.right <= win.innerWidth && box.bottom <= win.innerHeight;
+      } finally { if (pad.isOpen) { pad.sheet.pad.change([]); await pad.close(); } }
+      result.gone = pad.el.hidden && pad.sheet.canvases[0].width === 0;
+      return result;`,
+      v => [!v.card && v.ink && v.cut && v.again === 'stroke,stroke,Solve for x' && v.sharp && v.inside && v.gone,
+        `ink ${v.ink}, cut by the eraser ${v.cut}, open again with ${v.again} drawn ${v.sharp}, inside the window ${v.inside}, lets go of its canvases ${v.gone}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },

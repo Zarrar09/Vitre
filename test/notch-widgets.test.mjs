@@ -19,8 +19,7 @@ function setup(now = { t: 1_000_000 }) {
 
 test('the widgets are the ones switched on, in a fixed order', () => {
   const { settings, tools } = setup();
-  assert.deepEqual(tools.widgets, ['timer', 'clock']);
-  settings.set('notch.note', true);
+  assert.deepEqual(tools.widgets, ['timer', 'clock', 'note']);
   settings.set('notch.timer', false);
   assert.deepEqual(tools.widgets, ['clock', 'note']);
   tools.dispose();

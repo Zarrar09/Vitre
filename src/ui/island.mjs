@@ -218,7 +218,11 @@ export class NotchIsland {
     else if (act === 'pin') this.#pin(item.dataset.tab, true);
     else if (act === 'new') this.#actions.newTab();
     else if (act === 'bookmarks') this.#actions.openBookmarks(item);
-    else if (act === 'widget') this.openCard(item.dataset.widget, item.getBoundingClientRect());
+    else if (act === 'widget') {
+      // A widget has a card in the notch, or a window of its own.
+      const { widget } = item.dataset, open = this.#actions.windows?.[widget];
+      if (open) open(item); else this.openCard(widget, item.getBoundingClientRect());
+    }
     else return false;
     return true;
   }
