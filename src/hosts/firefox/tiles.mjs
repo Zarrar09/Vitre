@@ -34,10 +34,14 @@ export class FirefoxTiles {
     this.#show();
   }
 
+  // How many fit. Without Vitre's engine patch, as when it is loaded into a stock Firefox, a
+  // split view cannot lose one of three tabs, so there it stays at two.
+  get most() { return this.#win.customElements.get('tab-split-view-wrapper')?.prototype.placeTabs ? MAX_TILES : 2; }
+
   // The tabs on screen together, in the order of their places, or none.
   get shown() { return this.#gBrowser.activeSplitView?.tabs ?? []; }
 
-  // Puts a tab beside another. With all four places taken it takes the other one's place.
+  // Puts a tab beside another. With every place taken it takes the other one's place.
   add(tab, other) {
     if (tab === other) return;
     if (other.splitview && other.splitview === tab.splitview) { this.use(other); return; }
@@ -46,14 +50,10 @@ export class FirefoxTiles {
     if (!split) {
       this.#gBrowser.addTabSplitView([tab, other], { insertBefore: tab });
       this.#layouts.set(tab.splitview, tileLayout());
-    } else if (split.tabs.length < MAX_TILES) {
+    } else if (split.tabs.length < this.most) {
       split.addTabs([other]);
     } else {
-      const order = split.tabs.map(t => (t === tab ? other : t));
-      if (tab.selected) this.#gBrowser.selectedTab = nextOf(split.tabs, tab);
-      this.#moveOut(tab);
-      split.addTabs([other]);
-      split.placeTabs(order);
+      this.#exchange(split, tab, other);
     }
     this.#keep(other.splitview, this.layoutOf(other.splitview));
     // The page just put there is the one to use next.
@@ -89,7 +89,7 @@ export class FirefoxTiles {
     const moved = moveTile({ count: tabs.length, index: tabs.indexOf(tab), direction, stacked: layout.stacked });
     if (!moved) return;
     if (moved.stacked !== layout.stacked) this.#keep(split, { ...layout, stacked: moved.stacked });
-    split.placeTabs(moved.order.map(i => tabs[i]));
+    this.#order(split, moved.order.map(i => tabs[i]));
     this.#show();
   }
 
@@ -101,6 +101,27 @@ export class FirefoxTiles {
       this.#layouts.set(split, tileLayout(saved));
     }
     return this.#layouts.get(split);
+  }
+
+  // Puts other in tab's place, and tab outside the split.
+  #exchange(split, tab, other) {
+    const order = split.tabs.map(t => (t === tab ? other : t));
+    const layout = this.layoutOf(split);
+    if (split.placeTabs) {
+      if (tab.selected) this.#gBrowser.selectedTab = nextOf(split.tabs, tab);
+      this.#moveOut(tab);
+      split.addTabs([other]);
+      split.placeTabs(order);
+    } else {
+      split.unsplitTabs();
+      this.#gBrowser.addTabSplitView(order, { insertBefore: tab });
+      this.#layouts.set(other.splitview, layout);
+    }
+  }
+
+  #order(split, tabs) {
+    if (split.placeTabs) split.placeTabs(tabs);
+    else if (split.tabs[0] !== tabs[0]) split.reverseTabs();
   }
 
   #moveOut(tab) {

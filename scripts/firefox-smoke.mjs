@@ -958,19 +958,21 @@ user_pref("browser.dom.window.dump.enabled", true);
         v => [!v.open && !v.focused, `open ${v.open}, focused ${v.focused}`]);
     }
 
-    // Four pages at once, moved and closed again (issue #49).
-    await check('A split window holds four tiles, moves them and closes down to one page', `
+    // Several pages at once, moved and closed again (issue #49): four, or the two a Firefox
+    // without Vitre's engine patches can hold.
+    await check('A split window holds its tiles, moves them and closes down to one page', `
       const b = win.gBrowser, tabs = vitre.host.tabs;
       const before = b.selectedTab;
-      const page = n => 'data:text/html,<title>Tile ' + n + '</title>';
-      const added = [1, 2, 3, 4].map(n => b.addTrustedTab(page(n)));
+      const added = [1, 2, 3, 4].map(n => b.addTrustedTab('data:text/html,<title>Tile ' + n + '</title>'));
       const idOf = tab => vitre.model.list()[[...b.tabs].filter(t => !t.hidden).indexOf(tab)].id;
-      b.selectedTab = added[0];
       const order = () => (b.activeSplitView?.tabs ?? []).map(t => added.indexOf(t) + 1).join('');
-      for (const tab of added.slice(1)) { tabs.split(idOf(added[0]), idOf(tab)); await sleep(60); }
+      b.selectedTab = added[0];
+      const { most } = tabs.splitOf(idOf(added[0]));
+      const used = added.slice(0, most);
+      for (const tab of used.slice(1)) { tabs.split(idOf(added[0]), idOf(tab)); await sleep(60); }
       const full = order();
-      const places = new Set(added.map(t => { const r = doc.getElementById(t.linkedPanel).getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })).size;
-      tabs.moveTile(idOf(added[3]), 'up');
+      const places = new Set(used.map(t => { const r = doc.getElementById(t.linkedPanel).getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); })).size;
+      tabs.moveTile(idOf(used.at(-1)), most === 4 ? 'up' : 'left');
       const moved = order();
       b.selectedTab = before;
       await sleep(60);
@@ -978,12 +980,15 @@ user_pref("browser.dom.window.dump.enabled", true);
       b.selectedTab = added[1];
       b.removeTab(added[1]);
       await sleep(60);
-      const closed = order(), inSplit = !!b.selectedTab.splitview;
+      const closed = order();
       b.selectedTab = before;
       for (const tab of [added[0], added[2], added[3]]) b.removeTab(tab);
       await sleep(60);
-      return { full, places, moved, left, closed, inSplit, splits: b.splitViews.length };`,
-      v => [v.full === '1234' && v.places === 4 && v.moved === '4231' && v.left === '' && v.closed === '431' && v.inSplit && v.splits === 0, JSON.stringify(v)]);
+      return { most, full, places, moved, left, closed, splits: b.splitViews.length };`,
+      v => {
+        const want = v.most === 4 ? { full: '1234', moved: '4231', closed: '431' } : { full: '12', moved: '21', closed: '' };
+        return [v.places === v.most && v.left === '' && v.splits === 0 && Object.entries(want).every(([k, x]) => v[k] === x), JSON.stringify(v)];
+      });
 
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();

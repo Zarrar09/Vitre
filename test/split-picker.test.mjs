@@ -19,10 +19,11 @@ test('typing narrows them, and never offers a page that is already on screen', (
   assert.deepEqual(splitChoices(tabs, ['a'], 'zzz'), []);
 });
 
-test('it asks in the place the new tile takes, and in the active one when all four are taken', () => {
-  assert.equal(askingPlace({ count: 1, index: 0, stacked: false }).asking, 1);
-  assert.equal(askingPlace({ count: 3, index: 0, stacked: false }).cells.length, 4);
-  assert.deepEqual(askingPlace({ count: 4, index: 2, stacked: false }).asking, 2);
+test('it asks in the place the new tile takes, and in the active one when every place is taken', () => {
+  assert.equal(askingPlace({ count: 1, index: 0, stacked: false, most: 4 }).asking, 1);
+  assert.equal(askingPlace({ count: 3, index: 0, stacked: false, most: 4 }).cells.length, 4);
+  assert.equal(askingPlace({ count: 4, index: 2, stacked: false, most: 4 }).asking, 2);
+  assert.equal(askingPlace({ count: 2, index: 0, stacked: false, most: 2 }).asking, 0);
 });
 
 test('a tab on screen beside the active one is not unloaded', () => {

@@ -6,7 +6,7 @@ import { h, icon, letterIcon } from './dom.mjs';
 import { iconTile } from './site-icon.mjs';
 import { siteOf } from '../core/address.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
-import { MAX_TILES, tileCells, gridArea, gridTracks } from '../core/tiles.mjs';
+import { tileCells, gridArea, gridTracks } from '../core/tiles.mjs';
 
 // The tabs that can go in, the ones used last first, or those that match what is typed.
 // taken: the ids that are on screen already.
@@ -16,8 +16,8 @@ export function splitChoices(tabs, taken, query = '') {
 }
 
 // The places while it asks: the cells, and which one is asking.
-export function askingPlace({ count, index, stacked }) {
-  const full = count >= MAX_TILES;
+export function askingPlace({ count, index, stacked, most }) {
+  const full = count >= most;
   return { cells: tileCells(full ? count : count + 1, stacked), asking: full ? index : count };
 }
 
@@ -45,11 +45,11 @@ export class SplitPicker {
   // id: the tab to put another one beside.
   open(id) {
     if (this.isOpen) return;
-    const { ids, layout } = this.#tabs.splitOf(id);
+    const { ids, layout, most } = this.#tabs.splitOf(id);
     this.#id = id;
     this.#taken = ids;
     this.#back = this.el.ownerDocument.activeElement;
-    this.#place(ids, layout);
+    this.#place(ids, layout, most);
     this.input.value = '';
     this.el.hidden = false;
     this.#fill();
@@ -66,8 +66,8 @@ export class SplitPicker {
     this.#back = null;
   }
 
-  #place(ids, { x, y, stacked }) {
-    const { cells, asking } = askingPlace({ count: ids.length, index: ids.indexOf(this.#id), stacked });
+  #place(ids, { x, y, stacked }, most) {
+    const { cells, asking } = askingPlace({ count: ids.length, index: ids.indexOf(this.#id), stacked, most });
     this.el.style.gridTemplate = `${gridTracks(y)} / ${gridTracks(x)}`;
     this.el.replaceChildren(...cells.map((cell, i) => {
       const el = i === asking ? this.panel : h('div', { class: 'vt-split-keep' });

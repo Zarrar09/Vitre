@@ -160,7 +160,7 @@ export class FirefoxTabs {
 
   splitOf(id) {
     const split = this.#tab(id)?.splitview;
-    return { ids: split ? split.tabs.map(t => this.#id(t)) : [id], layout: this.#tiles.layoutOf(split) };
+    return { ids: split ? split.tabs.map(t => this.#id(t)) : [id], layout: this.#tiles.layoutOf(split), most: this.#tiles.most };
   }
 
   // Firefox takes no pinned tab into a split, so its page opens again in a tab of its own.

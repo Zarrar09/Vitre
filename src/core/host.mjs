@@ -58,8 +58,8 @@
 //                                           beside id; up to four (issue #49)
 //   leaveSplit(id), endSplit(id)            takes one tab out of its split, or all of them
 //   moveTile(id, 'left' | 'right' | 'up' | 'down')
-//   splitOf(id): { ids, layout }            the tabs on screen with it, itself included, and
-//                                           their layout (src/core/tiles.mjs)
+//   splitOf(id): { ids, layout, most }      the tabs on screen with it, itself included, their
+//                                           layout (src/core/tiles.mjs), and how many fit
 //   setNotch(id, on)                        optional: pins the tab to the notch or takes it
 //                                           off; kept through a restart (issue #115)
 //
