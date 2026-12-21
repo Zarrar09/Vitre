@@ -9,6 +9,7 @@ import { RELEASES_API } from '../../core/updates.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
 import { FirefoxDocuments } from './documents.mjs';
+import { FirefoxCursors } from './cursors.mjs';
 import { MemoryDocuments } from '../../core/host.mjs';
 import { matchesDownload } from '../../core/library.mjs';
 
@@ -975,6 +976,7 @@ export function createFirefoxHost(win) {
     downloads,
     extensions: new FirefoxExtensions(win),
     files: new FirefoxFiles(win),
+    cursors: FirefoxCursors.supportedBy(win) ? new FirefoxCursors(win) : undefined,
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),

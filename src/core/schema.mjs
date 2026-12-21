@@ -3,6 +3,7 @@
 
 import { PICTURE } from './profile-picture.mjs';
 import { PET_NAMES } from './pet.mjs';
+import { CURSOR_NAMES, CURSOR_SIZES } from './cursors.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -16,6 +17,7 @@ export const PAGES = [
     { title: 'Background', background: true },
     { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.lens', 'appearance.tint', 'appearance.transparency'] },
     { keys: ['motion.mode'] },
+    { title: 'Cursor', cursors: true },
   ] },
   { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
     { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width', 'profile.picture'] },
@@ -65,6 +67,10 @@ export const SCHEMA = {
   'appearance.opacity': { type: 'number', min: 0.05, max: 1, step: 0.01, default: 0.52, label: 'Glass opacity' },
   'appearance.radius': { type: 'number', min: 0, max: 24, step: 1, default: 16, unit: 'px', label: 'Corners', stops: [[4, 'Sharp'], [10, 'Soft'], [16, 'Round']] },
   'appearance.transparency': { type: 'enum', values: ['system', 'full', 'reduced'], default: 'full', label: 'Transparency', help: 'Reduced makes every surface solid. System follows Windows.' },
+
+  // Drawn by the system from src/ui/cursor-looks.mjs, where the host can (issue #168).
+  'appearance.cursor': { type: 'enum', values: Object.keys(CURSOR_NAMES), names: CURSOR_NAMES, default: 'system', label: 'Cursor' },
+  'appearance.cursorSize': { type: 'enum', values: Object.keys(CURSOR_SIZES), default: 'normal', label: 'Cursor size' },
 
   // Yours, not part of the look, so a shared theme leaves it out.
   'profile.picture': { type: 'string', control: 'picture', default: '', pattern: PICTURE, maxLength: 40, label: 'Your picture', help: 'On the round button at the foot of the sidebar: an emoji, your initials or a photo.' },
