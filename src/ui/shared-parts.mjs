@@ -1,0 +1,42 @@
+// Parts that are in what leaves and in what takes its place, such as the notch's clock (issue
+// #148). They go from one place to the other in one move, instead of fading out here and in
+// there, so the two read as one thing changing shape.
+//
+// Mark a part with data-shared, the same name on both sides. Both bodies lie centred on the same
+// point, which may itself be moving, so places are taken from their middle.
+
+const parts = body => new Map([...body?.querySelectorAll('[data-shared]') ?? []].map(el => [el.dataset.shared, el]));
+
+function placeOf(el, body) {
+  const a = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+  return { x: a.left + a.width / 2 - b.left - b.width / 2, y: a.top + a.height / 2 - b.top - b.height / 2, size: a.height };
+}
+
+// Where the shared parts of a body are now, also halfway through a move of their own.
+export function sharedPlaces(body) {
+  return new Map([...parts(body)].map(([name, el]) => [name, { el, ...placeOf(el, body) }]));
+}
+
+// Moves the parts of the new body in from the places the old one had them, and takes them out of
+// the old one. Returns the parts that move.
+export function travel(places, body, motion, spring) {
+  const moving = [];
+  for (const [name, el] of parts(body)) {
+    const from = places.get(name), to = from && placeOf(el, body);
+    if (!to?.size || !from.size) continue;
+    from.el.style.visibility = 'hidden';
+    motion?.animate(el, [
+      { translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: String(from.size / to.size) },
+      { translate: '0px 0px', scale: '1' },
+    ], { spring });
+    moving.push(el);
+  }
+  return moving;
+}
+
+// What of a body is left to arrive by itself: its children, or what is beside a part that moves.
+export function others(body, moving) {
+  const holds = el => moving.some(part => el.contains(part));
+  return [...body.children].filter(el => !moving.includes(el))
+    .flatMap(el => (holds(el) ? [...el.children].filter(child => !holds(child)) : [el]));
+}

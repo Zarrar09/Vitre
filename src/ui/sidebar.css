@@ -275,7 +275,8 @@
 .vt-notch > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(32px * var(--vt-notch-thick, 1)); height: 104px; justify-content: flex-end; padding-bottom: 13px; }
 .vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(34px * var(--vt-notch-thick, 1)); height: 124px; }
 .vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(36px * var(--vt-notch-thick, 1)); height: 148px; }
-.vt-notch:is([data-island="rest"], [data-island="loading"]) { color: #fff; }
+/* The colour is the body's and not the pill's, so that what leaves keeps its own (issue #148). */
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { color: #fff; }
 .vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 64px); }
 .vt-island-body[data-kind="rest"] > .vt-island-lens { top: 9px; }
 .vt-island-clockbtn { display: grid; place-items: center; width: 40px; padding: 5px 0 4px; border-radius: 11px; flex: none; transition: scale var(--vt-pop), background-color 120ms; }

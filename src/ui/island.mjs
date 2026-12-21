@@ -21,6 +21,7 @@ import { notchSections } from '../core/notch-tabs.mjs';
 import { formatCombo } from '../core/hotkeys.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
+import { others, sharedPlaces, travel } from './shared-parts.mjs';
 import { iconTile } from './site-icon.mjs';
 
 const MAX_PEEK = 12;      // tabs in the hover column
@@ -472,16 +473,18 @@ export class NotchIsland {
     this.#fit({ from });
   }
 
-  // A new body in place of the old one. arrive: its parts pop in.
+  // A new body in place of the old one. arrive: what both have goes to its new place, and the
+  // rest of its parts pop in.
   #show(s, arrive) {
     const old = this.#body;
+    const places = sharedPlaces(old);
     const body = h('div', { class: 'vt-island-body', 'data-kind': s.kind }, this.#content(s));
     this.#body = body;
     this.#notch.append(body);
     // Finishing a load: the fill runs to the end and fades, then the old body goes.
     const fill = s.kind === 'rest' && old?.querySelector('.vt-island-fill');
     if (fill) fill.classList.add('vt-island-fill-end'); else this.#fadeOut(old, this.#notch);
-    if (arrive) this.#popIn([...body.children]);
+    if (arrive) this.#popIn(others(body, travel(places, body, this.#motion, this.#springTo(body.offsetHeight))));
   }
 
   // The open column after a change in the tabs: what is the same stays the same element, what
@@ -533,15 +536,17 @@ export class NotchIsland {
     this.#fit();
   }
 
+  // Growing has a little bounce, folding has none.
+  #springTo(height, from = this.#shape.now('height')?.value ?? 0) { return height >= from ? 'island' : 'islandFold'; }
+
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;
     if (!body) return;
     const width = body.offsetWidth, height = body.offsetHeight;
     if (!width) return;
-    const now = from.height ?? this.#shape.now('height')?.value ?? 0;
     this.#notch.style.setProperty('--vt-shift', `${this.#shift}px`);
-    this.#shape.to({ width, height, y: this.#shift }, { from, spring: height >= now ? 'island' : 'islandFold' });
+    this.#shape.to({ width, height, y: this.#shift }, { from, spring: this.#springTo(height, from.height) });
   }
 
   // Tabs stay in the playing section from their first sound until their page changes or they
@@ -698,7 +703,9 @@ export function islandClock(ms) {
 
 // A playing tab's icon and what sits under it.
 function playingTile(tab, under = meter()) {
-  return [iconTile(tab.icon || letterIcon(tab)), under];
+  const tile = iconTile(tab.icon || letterIcon(tab));
+  tile.dataset.shared = `playing:${tab.id}`;
+  return [tile, under];
 }
 
 function meter() {
@@ -729,7 +736,7 @@ function ring(progress, glyph, text) {
 
 // The time, hours over minutes.
 function clockEl(face) {
-  return face && h('span', { class: 'vt-island-clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
+  return face && h('span', { class: 'vt-island-clock', 'data-shared': 'clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
 }
 
 // A download as a phone shows one: a blue ring around how much is done, then a green one

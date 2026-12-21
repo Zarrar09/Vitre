@@ -1332,6 +1332,42 @@ user_pref("browser.dom.window.dump.enabled", true);
       return result;`,
       v => [v.shown && v.away && v.left === '21' && v.picked === true, `the place shows ${v.shown}, goes away over the sidebar ${v.away}, on the left: ${v.left}, with Shift: ${v.picked}`]);
 
+    // What the notch has at rest and open is one thing on the move (issue #148).
+    await check('The clock rides the foot of the notch as it opens, turns round and closes', `
+      const { dock, settings } = vitre, notch = dock.notch, was = settings.get('notch.clock'), docked = dock.state === 'docked';
+      const point = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
+      let frames = 0, worst = 0, faint = 1, missing = 0, tall = 0;
+      const watch = async ms => {
+        for (const end = win.performance.now() + ms; win.performance.now() < end;) {
+          await new Promise(done => win.requestAnimationFrame(done));
+          const clocks = [...notch.querySelectorAll('.vt-island-clock')].filter(el => win.getComputedStyle(el).visibility === 'visible');
+          frames++;
+          if (clocks.length !== 1) { missing++; continue; }
+          const pill = notch.getBoundingClientRect(), r = clocks[0].getBoundingClientRect();
+          tall = Math.max(tall, pill.height);
+          worst = Math.max(worst, r.bottom - pill.bottom, pill.top - r.top);
+          for (let el = clocks[0]; el !== notch; el = el.parentElement) faint = Math.min(faint, Number(win.getComputedStyle(el).opacity));
+        }
+      };
+      try {
+        if (docked) dock.toggle();
+        settings.set('notch.clock', true);
+        point(700, 600);
+        await until(() => notch.dataset.island === 'rest', 4000);
+        await sleep(900);
+        const r = notch.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        point(x, y); await watch(300);            // opening
+        point(700, 600); await watch(460);        // changes its mind once it is open
+        point(x, y); await watch(700);
+        point(700, 600); await watch(1300);
+        return { frames, missing, worst: Math.round(worst * 10) / 10, faint, grew: tall > r.height * 2, rest: notch.dataset.island };
+      } finally {
+        settings.set('notch.clock', was);
+        if (docked) dock.toggle();
+        await sleep(400);
+      }`,
+      v => [v.frames > 20 && !v.missing && v.worst <= 1 && v.faint === 1 && v.grew && v.rest === 'rest', `${v.frames} frames, ${v.missing} without it, ${v.worst} px outside at most, faintest ${v.faint}, opened ${v.grew}, then ${v.rest}`]);
+
     // Firefox's settings and error pages follow the theme and the accent (issue #186).
     await check('Firefox\'s own pages follow the theme and the accent, and websites cannot read it', `
       const b = win.gBrowser, before = b.selectedTab, { settings } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
