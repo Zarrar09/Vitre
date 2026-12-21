@@ -9,20 +9,29 @@ import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
 import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
+import { FindBarOptions } from './find-bar.mjs';
+import { PageMenu } from './page-menu.mjs';
+import { Dialogs } from './dialogs.mjs';
+import { QuestionPlace } from './questions.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 
 const win = globalThis;
 const doc = win.document;
+// Firefox's own parts: its window, then its menus and panels, then its find bar.
+const STYLES = ['firefox.css', 'popups.css', 'find-bar.css'];
 
 function boot() {
   registerPointerActor(win.ChromeUtils);
   const host = createFirefoxHost(win);
 
-  const css = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
-  css.rel = 'stylesheet';
-  css.href = new URL('./firefox.css', import.meta.url).href;
-  const hostStyles = linkLoaded(css);
-  doc.documentElement.append(css);
+  const hostStyles = Promise.all(STYLES.map(file => {
+    const css = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
+    css.rel = 'stylesheet';
+    css.href = new URL(file, import.meta.url).href;
+    const loaded = linkLoaded(css);
+    doc.documentElement.append(css);
+    return loaded;
+  }));
 
   // Vitre's layer covers the web content area. It ignores the pointer except on its own surfaces.
   const content = doc.getElementById('tabbrowser-tabbox');
@@ -115,12 +124,14 @@ function boot() {
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   const barCover = new BarCover({ win, bar: urlbar });
   win.vitre.pad.onPlace(box => barCover.cover(box));
+  const parts = [new FindBarOptions({ win }), new PageMenu({ win, vitre: win.vitre }), new QuestionPlace({ win, root }), new Dialogs({ win })];
   const tileBar = new TileBar({ win, tiles: host.tabs.tiles });
   const tileFocus = new TileFocus({ win, tiles: host.tabs.tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') });
   win.addEventListener('unload', () => {
     blocker?.dispose();
     tileFocus.dispose();
     tileBar.dispose();
+    for (const part of parts) part.dispose();
     controls?.dispose();
     barCover.dispose();
     win.vitre?.dispose();

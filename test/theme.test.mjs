@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { applyTheme, clearTheme, contrastText, radii } from '../src/ui/theme.mjs';
 
 function fakeEl() {
@@ -11,6 +12,8 @@ function fakeEl() {
     removeAttribute: k => attrs.delete(k),
   };
 }
+
+const stylesIn = dir => readdirSync(new URL(`../src/${dir}/`, import.meta.url)).filter(f => f.endsWith('.css')).map(f => `${dir}/${f}`);
 
 test('applyTheme writes clamped variables', () => {
   const el = fakeEl();
@@ -110,13 +113,13 @@ test('no glass mode overrides the picked accent, only its neutral contrast', asy
 
 test('nothing that can sit over a page relies on a backdrop filter, which cannot reach one', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const file of ['ui/glass.css', 'ui/launcher.css', 'ui/search.css', 'ui/switcher.css', 'hosts/firefox/firefox.css']) {
+  for (const file of ['ui/glass.css', 'ui/launcher.css', 'ui/search.css', 'ui/switcher.css', ...stylesIn('hosts/firefox')]) {
     assert.doesNotMatch(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), /backdrop-filter\s*:/, file);
   }
 });
 
 test('high contrast gives every colour token a system colour', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const read = file => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   const contrast = read('ui/contrast.css');
   const base = read('ui/glass.css').replace(/\/\*[^]*?\*\//g, '');
@@ -129,7 +132,7 @@ test('high contrast gives every colour token a system colour', async () => {
   assert.deepEqual(missing, []);
   assert.doesNotMatch(contrast.replace(/\/\*[^]*?\*\//g, ''), /rgb\(|#[0-9a-f]{3,8}\b/i, 'no colour of our own');
   // Firefox's own windows never match the value `active`, so a rule asking for it never runs.
-  for (const file of [...readdirSync(new URL('../src/ui/', import.meta.url)).filter(f => f.endsWith('.css')).map(f => `ui/${f}`), 'hosts/firefox/firefox.css']) {
+  for (const file of [...stylesIn('ui'), ...stylesIn('hosts/firefox')]) {
     assert.doesNotMatch(read(file).replace(/\/\*[^]*?\*\//g, ''), /forced-colors:\s*active/, file);
   }
 });

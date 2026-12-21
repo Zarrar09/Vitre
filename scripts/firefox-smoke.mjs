@@ -1006,6 +1006,99 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.crossed && v.undone && v.closed,
         `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, its x removes it ${v.crossed}, undo brings it back ${v.undone}, closed ${v.closed}`]);
 
+    // Firefox's own windows, in Vitre's glass (issue #180): still Firefox's, only dressed.
+    await check('Find in the page floats over it, with its options in a menu', `
+      const { gBrowser } = win, before = gBrowser.selectedTab, result = {};
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Find</title><p>one One one');
+      try {
+        await until(() => tab.linkedBrowser.contentTitle === 'Find', 5000);
+        const height = tab.linkedBrowser.clientHeight;
+        const bar = await gBrowser.getFindBar(tab);
+        bar.onFindCommand();
+        await until(() => !bar.hidden, 3000);
+        result.floats = tab.linkedBrowser.clientHeight === height && win.getComputedStyle(bar).position === 'absolute';
+        const button = bar.querySelector('.vt-find-options'), menu = button.querySelector('menupopup');
+        menu.openPopup(button, 'before_end', 0, 0);
+        await until(() => menu.state === 'open', 3000);
+        const items = [...menu.children], box = bar.getElement('find-case-sensitive'), was = box.checked;
+        result.options = items.length;
+        menu.activateItem(items[1]);
+        result.pressed = !!await until(() => box.checked !== was, 3000);
+        box.click();
+        bar.close();
+        result.closed = !!await until(() => bar.hidden, 2000);
+      } finally { gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
+      return result;`,
+      v => [v.floats && v.options === 4 && v.pressed && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, closed ${v.closed}`]);
+
+    await check('The page menu puts a link beside the page and words into Notes', `
+      const { gBrowser } = win, before = gBrowser.selectedTab, menu = doc.getElementById('contentAreaContextMenu'), result = {};
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Menu</title><body style="margin:0"><a href="about:blank" style="display:block;height:100vh">link</a>');
+      const row = label => [...menu.children].find(el => el.label === label);
+      let beside = null;
+      try {
+        await until(() => tab.linkedBrowser.contentTitle === 'Menu', 5000);
+        await sleep(300);
+        const r = tab.linkedBrowser.getBoundingClientRect();
+        win.synthesizeMouseEvent('contextmenu', r.x + r.width / 2, r.y + r.height / 2, { button: 2 });
+        await until(() => menu.state === 'open', 4000);
+        const link = row('Open Link Beside This Page');
+        result.rows = !link.hidden && row('Find in Page…').hidden && row('Put in Notes').hidden;
+        const icon = win.getComputedStyle(link.querySelector('.menu-icon'));
+        result.icon = icon.maskImage.startsWith('url(') && icon.visibility === 'visible';
+        menu.activateItem(link);
+        result.beside = !!await until(() => tab.splitview?.tabs.length === 2, 4000);
+        beside = tab.splitview?.tabs.find(t => t !== tab);
+        await win.vitre.pad.write('Smoke words');
+        result.words = !!await until(() => win.vitre.pad.sheet.pad?.items.some(i => i.text === 'Smoke words'), 3000);
+        win.vitre.pad.sheet.pad.undo();
+      } finally {
+        if (menu.state === 'open') menu.hidePopup();
+        await win.vitre.pad.close();
+        gBrowser.selectedTab = before;
+        for (const t of [beside, tab]) if (t) gBrowser.removeTab(t, { animate: false });
+      }
+      return result;`,
+      v => [v.rows && v.icon && v.beside && v.words, `rows for a link ${v.rows}, with icons ${v.icon}, opened beside ${v.beside}, words in Notes ${v.words}`]);
+
+    await check('A question of a site hangs beside the notch', `
+      const { gBrowser, PopupNotifications: questions } = win, panel = questions.panel, result = {};
+      const before = gBrowser.selectedTab, tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Ask</title>');
+      let question = null;
+      try {
+        await until(() => tab.linkedBrowser.contentTitle === 'Ask', 5000);
+        tab.linkedBrowser.focus();
+        question = questions.show(tab.linkedBrowser, 'vitre-smoke', 'May it?', null, { label: 'Allow', accessKey: 'A', callback() {} }, null, { persistent: true });
+        result.open = !!await until(() => panel.state === 'open', 5000);
+        const card = panel.getOuterScreenRect(), left = card.x - win.mozInnerScreenX;
+        const side = [...doc.querySelectorAll('.vt-sidebar, .vt-notch')].map(el => el.getBoundingClientRect()).find(r => r.width && r.right > 0);
+        result.gap = Math.round(left + 18 - side.right);
+        result.named = panel.querySelector('popupnotification')?.getAttribute('label')?.length > 0;
+      } finally { question?.remove(); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
+      result.gone = !!await until(() => panel.state === 'closed', 3000);
+      return result;`,
+      v => [v.open && v.gap >= 0 && v.gap <= 24 && v.named && v.gone, `open ${v.open}, ${v.gap} px from the notch or sidebar, says its words ${v.named}, gone ${v.gone}`]);
+
+    await check('A question of a page is a glass card that follows the theme', `
+      const { gBrowser } = win, { settings } = win.vitre, before = gBrowser.selectedTab, theme = settings.get('appearance.theme'), result = {};
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Dialog</title>');
+      try {
+        await until(() => tab.linkedBrowser.contentTitle === 'Dialog', 5000);
+        settings.set('appearance.theme', 'dark');
+        const done = Services.prompt.asyncAlert(tab.linkedBrowser.browsingContext, Services.prompt.MODAL_TYPE_CONTENT, 'site.example', 'Is this glass?');
+        const box = await until(() => doc.querySelector('.dialogBox.vt-dialog-box'), 5000);
+        const inside = await until(() => { const d = box.querySelector('browser').contentDocument; return d?.querySelector('#infoBody')?.textContent && d; }, 5000);
+        const root = inside.documentElement, style = inside.defaultView.getComputedStyle(root);
+        await until(() => style.backgroundColor === 'rgba(0, 0, 0, 0)', 3000);
+        result.clear = style.backgroundColor === 'rgba(0, 0, 0, 0)';
+        result.dark = style.colorScheme === 'dark' && style.color === win.getComputedStyle(doc.getElementById('vitre-root')).color;
+        inside.querySelector('dialog').acceptDialog();
+        await done;
+        result.answered = true;
+      } finally { settings.set('appearance.theme', theme); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
+      return result;`,
+      v => [v.clear && v.dark && v.answered, `clear inside ${v.clear}, dark with Vitre ${v.dark}, answered ${v.answered}`]);
+
     // The menu at the foot of the sidebar has what a toolbar would (issue #151). History and
     // downloads open over the page (issue #158), from there and from Firefox's own commands.
     await check('History and downloads open over the page', `
