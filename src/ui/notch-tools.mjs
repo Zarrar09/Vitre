@@ -7,12 +7,14 @@ import { h, icon, letterIcon } from './dom.mjs';
 import { iconTile } from './site-icon.mjs';
 import { Emitter } from '../core/emitter.mjs';
 import { siteOf } from '../core/address.mjs';
+import { timerCard, stopwatchCard, clockCard } from './notch-time.mjs';
 import {
-  WIDGETS, TIMER_PRESETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart,
-  timerPause, timerResume, timerAdd, stopwatchView, stopwatchStart, stopwatchPause, clockText, clockFace, nextTick,
+  WIDGETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart, stopwatchView, clockText, clockFace,
+  nextTick, quickTimes, usedTime,
 } from '../core/notch-tools.mjs';
 
 export const TIMER_KEY = 'state.notchTimer';
+export const TIMES_KEY = 'state.notchTimes';
 export const WATCH_KEY = 'state.notchWatch';
 export const NOTE_KEY = 'state.notchNote';
 // A finished timer shows this long, then clears itself (issue #130).
@@ -96,6 +98,16 @@ export class NotchTools {
     return waits.length ? Math.max(40, Math.min(...waits)) : 0;
   }
 
+  // Starts a timer of a length the user chose, which is offered again next time.
+  startTimer(ms) {
+    this.#prefs.set(TIMES_KEY, usedTime(this.#times, ms));
+    this.timer = timerStart(ms, this.#now());
+  }
+
+  get #times() { return this.#prefs.get(TIMES_KEY, null) ?? []; }
+  get quickTimes() { return quickTimes(this.#times); }
+  get lastTime() { return this.#times[0] ?? 5 * 60000; }
+
   // One more minute for a timer that is done.
   snooze() { this.timer = timerStart(60000, this.#now()); }
 
@@ -150,93 +162,13 @@ export class NotchTools {
   card(name, { tab = null, close = () => {} } = {}) {
     if (this.#lists[name]) return this.#lists[name]({ close, now: this.#now, changed: () => this.#events.emit('change') });
     switch (name) {
-      case 'timer': return this.#timerCard();
-      case 'stopwatch': return this.#stopwatchCard();
-      case 'clock': return this.#clockCard();
+      case 'timer': return timerCard(this);
+      case 'stopwatch': return stopwatchCard(this);
+      case 'clock': return clockCard(this, () => this.#settings.get('notch.clockZone'));
       case 'media': return this.#mediaCard(tab ?? this.#media, close);
       case 'note': return this.#noteCard();
       default: return { el: h('div'), update() {} };
     }
-  }
-
-  #timerCard() {
-    const big = h('div', { class: 'vt-tool-big', role: 'timer' });
-    const bar = h('span', { class: 'vt-tool-bar-fill' });
-    const controls = h('div', { class: 'vt-tool-row' });
-    const minutes = h('input', { class: 'vt-tool-minutes', type: 'number', min: '1', max: '600', value: '15', 'aria-label': 'Minutes', title: 'Minutes' });
-    const el = h('div', { class: 'vt-tool vt-tool-timer' }, h('div', { class: 'vt-tool-head' }, icon('hourglass'), h('span', { text: 'Timer' })), big, h('div', { class: 'vt-tool-bar' }, bar), controls);
-    let shown = '';
-    const typedMinutes = () => Math.min(600, Math.max(1, Math.round(Number(minutes.value) || 0)));
-    const button = (label, fn, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); fn(); } }, h('span', { text: label }));
-    const update = (now = this.#now()) => {
-      const t = this.timer;
-      const v = timerView(t, now);
-      // Off, the big time shows the length the Start button would set.
-      big.textContent = v.status === 'off' ? clockText(typedMinutes() * 60000) : v.status === 'done' ? '0:00' : clockText(v.remaining, { ceil: true });
-      bar.style.transform = `scaleX(${v.length ? Math.min(1, v.remaining / v.length) : 0})`;
-      if (shown === v.status) return;
-      shown = v.status;
-      const choosing = v.status === 'off';
-      controls.classList.toggle('vt-tool-presets', choosing);
-      if (choosing) {
-        controls.replaceChildren(
-          ...TIMER_PRESETS.map(m => button(`${m} min`, () => { this.timer = timerStart(m * 60000, this.#now()); }, 'vt-tool-chip')),
-          h('div', { class: 'vt-tool-custom' }, minutes, button('Start', () => {
-            this.timer = timerStart(typedMinutes() * 60000, this.#now());
-          }, 'vt-tool-primary')));
-      } else if (v.status === 'done') {
-        controls.replaceChildren(button('Done', () => this.dismissAlarm(), 'vt-tool-primary'), button('+1 min', () => this.snooze()), button('Repeat', () => { this.timer = timerStart(this.timer.length, this.#now()); }));
-      } else if (v.status === 'running') {
-        controls.replaceChildren(button('Pause', () => { this.timer = timerPause(this.timer, this.#now()); }, 'vt-tool-primary'), button('+1 min', () => { this.timer = timerAdd(this.timer, 60000, this.#now()); }), button('Reset', () => { this.timer = TIMER_OFF; }));
-      } else {
-        controls.replaceChildren(button('Resume', () => { this.timer = timerResume(this.timer, this.#now()); }, 'vt-tool-primary'), button('Reset', () => { this.timer = TIMER_OFF; }));
-      }
-    };
-    minutes.addEventListener('keydown', e => { if (e.key === 'Enter') controls.querySelector('.vt-tool-primary')?.click(); });
-    minutes.addEventListener('input', () => { if (timerView(this.timer, this.#now()).status === 'off') big.textContent = clockText(typedMinutes() * 60000); });
-    update();
-    return { el, update };
-  }
-
-  #stopwatchCard() {
-    const big = h('div', { class: 'vt-tool-big', role: 'timer' });
-    const controls = h('div', { class: 'vt-tool-row' });
-    const el = h('div', { class: 'vt-tool vt-tool-stopwatch' }, h('div', { class: 'vt-tool-head' }, icon('timer'), h('span', { text: 'Stopwatch' })), big, controls);
-    let shown = '';
-    const button = (label, fn, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); fn(); } }, h('span', { text: label }));
-    const update = (now = this.#now()) => {
-      const v = stopwatchView(this.watch, now);
-      big.textContent = clockText(v.elapsed);
-      if (shown === v.status) return;
-      shown = v.status;
-      const reset = button('Reset', () => { this.watch = STOPWATCH_OFF; });
-      if (v.status === 'running') controls.replaceChildren(button('Pause', () => { this.watch = stopwatchPause(this.watch, this.#now()); }, 'vt-tool-primary'), reset);
-      else controls.replaceChildren(button(v.status === 'paused' ? 'Resume' : 'Start', () => { this.watch = stopwatchStart(this.watch, this.#now()); }, 'vt-tool-primary'), ...(v.status === 'paused' ? [reset] : []));
-    };
-    update();
-    return { el, update };
-  }
-
-  #clockCard() {
-    const big = h('div', { class: 'vt-tool-big' });
-    const date = h('div', { class: 'vt-tool-sub' });
-    const other = h('div', { class: 'vt-tool-sub vt-tool-zone' });
-    const el = h('div', { class: 'vt-tool vt-tool-clock' }, h('div', { class: 'vt-tool-head' }, icon('clock'), h('span', { text: 'Clock' })), big, date, other);
-    const update = (now = this.#now()) => {
-      const d = new Date(now);
-      big.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(d);
-      date.textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
-      const zone = this.#settings.get('notch.clockZone');
-      other.hidden = !zone;
-      if (zone) {
-        try {
-          const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(d);
-          other.textContent = `${zone.split('/').pop().replaceAll('_', ' ')} ${time}`;
-        } catch { other.hidden = true; }
-      }
-    };
-    update();
-    return { el, update };
   }
 
   // Controls for what a tab plays: go to it, previous, play or pause, next, and pin it to

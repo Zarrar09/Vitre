@@ -53,7 +53,7 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Widgets:** under those, the hover column ends with small tools. Click one, or rest on Downloads or Extensions, and the notch grows into a card for it:
   - **Downloads:** your latest files, to open, find in their folder, stop or try again.
   - **Extensions:** the extensions you have. One click uses one on the page you are on.
-  - **Timer:** pick 1, 5, 10 or 25 minutes, or type your own. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
+  - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
   - **Clock:** the time itself, in the notch. Click it for the date, and a second time zone if you choose one.
   - **Note:** a short note that stays between sessions.
@@ -68,7 +68,7 @@ Bring the sidebar back by:
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.
 
-On the Notch page in settings, **Notch** chooses what it shows: All (the default), Activity (sound, loading and downloads, and hovering opens the sidebar as before), or Line (just the line). None of it costs anything while nothing is happening. Under Sidebar on the Layout page, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
+On the Notch page in settings, **Notch** chooses what it shows: All (the default), Activity (sound, loading and downloads, and hovering opens the sidebar as before), or Line (just the line). Under **Shape** you set how thick, long and round it is. None of it costs anything while nothing is happening. Under Sidebar on the Layout page, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
 
 Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card is Vitre's background, and the sidebar is glass over it. The window is never see-through, so other apps and the desktop never show in it. Pick the **Background** in settings: one of Vitre's own (Vitre, Aurora, Dusk or Tide, each with a light and a dark version that follow the theme), a colour, or a photo of your own. A photo is copied into your profile, so it stays if you move the original; only the latest one is kept. With **Glass** set to Clear (the default) the background shows sharp under a faint sheet; Frosted blurs it. **Liquid edges** (on by default) bends the background at the rounded edges of the glass, the way thick crystal bends light, under a bright rim and a soft light that follows the pointer. It is drawn once and kept while nothing changes, and a hidden sidebar holds none of it. **Tint** adds a light or dark veil for busy photos. With Transparency set to Reduced, every surface is solid.
 

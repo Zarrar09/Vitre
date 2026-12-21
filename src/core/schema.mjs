@@ -23,6 +23,7 @@ export const PAGES = [
   ] },
   { id: 'notch', label: 'Notch', icon: 'apps', groups: [
     { keys: ['sidebar.notch'] },
+    { title: 'Shape', keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
     { title: 'Widgets', chips: true, keys: ['notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
     { keys: ['notch.clockZone'] },
@@ -85,7 +86,9 @@ export const SCHEMA = {
     default: '', label: 'Second time zone', help: 'Shown under the time in the clock.' },
   'notch.note': { type: 'boolean', default: false, label: 'Note', help: 'A short note that stays between sessions.' },
   'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
-  'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
+  'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], names: { small: 'Short', medium: 'Medium', large: 'Long' }, default: 'small', label: 'Length' },
+  'notch.thickness': { type: 'number', min: 80, max: 150, step: 5, default: 100, unit: '%', label: 'Thickness' },
+  'notch.roundness': { type: 'number', min: 20, max: 100, step: 5, default: 100, unit: '%', label: 'Roundness' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder', help: 'Where the bookmarks panel starts.' },
 
   'search.layout': { type: 'enum', values: ['grid', 'list'], default: 'grid', label: 'Layout', help: 'Grid shows large tiles, like an app launcher.' },

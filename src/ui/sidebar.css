@@ -218,9 +218,9 @@
 .vt-island-leaving { pointer-events: none; }
 
 /* At rest: the pill, with a small lens at its head. */
-.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: 16px; height: 80px; }
-.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: 18px; height: 100px; }
-.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: 20px; height: 128px; }
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(16px * var(--vt-notch-thick, 1)); height: 80px; }
+.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(18px * var(--vt-notch-thick, 1)); height: 100px; }
+.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(20px * var(--vt-notch-thick, 1)); height: 128px; }
 .vt-island-lens {
   position: absolute; top: 6px; width: 7px; height: 7px; border-radius: 50%;
   background: radial-gradient(circle at 34% 30%, #86a0ff 0 10%, #27346b 34%, #0c1126 70%);
@@ -238,14 +238,14 @@
 @keyframes vt-island-fill-end { 60% { height: calc(var(--vt-fill-end, 100% - 14px)); opacity: 1; } to { height: calc(var(--vt-fill-end, 100% - 14px)); opacity: 0; } }
 
 /* Clear glass on glass: the tile every icon here sits on. */
-.vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss, .vt-tool-btn, .vt-tool-minutes) {
+.vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss, .vt-tool-btn) {
   background: var(--vt-tile); box-shadow: var(--vt-tile-rim); color: var(--vt-text);
 }
 .vt-tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 10px; }
 .vt-tile > img { width: 20px; height: 20px; border-radius: 4px; }
 
 /* Playing: the tab's icon over a level meter. */
-.vt-island-body[data-kind="playing"] { width: 46px; height: auto; gap: 11px; padding: 7px 0 13px; }
+.vt-island-body[data-kind="playing"] { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: auto; gap: 11px; padding: 7px 0 13px; }
 .vt-island-body[data-kind="playing"] .vt-island-now { gap: 9px; }
 .vt-island-body[data-kind="playing"] .vt-island-meter { height: 20px; }
 .vt-island-meter { display: flex; align-items: center; gap: 2.5px; height: 20px; color: var(--vt-accent-text); }
@@ -261,7 +261,7 @@
 .vt-island-count { font-size: 10.5px; color: var(--vt-text-dim); font-variant-numeric: tabular-nums; }
 
 /* A ring around a glyph with a number under it: a download, a timer. */
-.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]) { width: 46px; height: 76px; gap: 6px; padding-top: 2px; }
+.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]) { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: 76px; gap: 6px; padding-top: 2px; }
 .vt-island-dial { position: relative; display: grid; place-items: center; width: 34px; height: 34px; }
 .vt-island-dial > * { grid-area: 1 / 1; }
 .vt-island-dial > .vt-svg { width: 16px; height: 16px; }
@@ -272,9 +272,9 @@
 
 /* The time, hours over minutes. At rest the pill is as wide as its digits. */
 .vt-island-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-.vt-notch > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: 32px; height: 104px; justify-content: flex-end; padding-bottom: 13px; }
-.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: 36px; height: 124px; }
-.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: 40px; height: 148px; }
+.vt-notch > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(32px * var(--vt-notch-thick, 1)); height: 104px; justify-content: flex-end; padding-bottom: 13px; }
+.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(34px * var(--vt-notch-thick, 1)); height: 124px; }
+.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(36px * var(--vt-notch-thick, 1)); height: 148px; }
 .vt-notch:is([data-island="rest"], [data-island="loading"]) { color: #fff; }
 .vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 64px); }
 .vt-island-body[data-kind="rest"] > .vt-island-lens { top: 9px; }
@@ -284,7 +284,7 @@
 .vt-island-clockbtn:active { scale: 0.92; }
 
 /* A download: a blue ring around its percent, then green around a tick until it is looked at. */
-.vt-island-body:is([data-kind="download"], [data-kind="done"]) { width: 46px; height: auto; gap: 11px; padding: 6px 0; }
+.vt-island-body:is([data-kind="download"], [data-kind="done"]) { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: auto; gap: 11px; padding: 6px 0; }
 .vt-island-body:is([data-kind="download"], [data-kind="done"]):has(.vt-island-clock) { padding-bottom: 13px; }
 .vitre .vt-island-load .vt-island-arc { stroke: #0a84ff; transition: stroke-dasharray 400ms var(--vt-ease); }
 .vitre .vt-island-loaded .vt-island-arc { stroke: #30d158; }
@@ -317,7 +317,7 @@
 .vitre .vt-notch:hover .vt-island-dismiss { background: var(--vt-tile-lit); scale: 1.06; }
 
 /* Peek: the pinned tabs, what is playing, and the widgets. */
-.vt-island-body[data-kind="peek"] { width: 50px; height: auto; gap: 8px; padding: 9px 0; }
+.vt-island-body[data-kind="peek"] { width: max(46px, calc(50px * var(--vt-notch-thick, 1))); height: auto; gap: 8px; padding: 9px 0; }
 .vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now { position: relative; flex: none; transition: scale var(--vt-pop); }
 .vt-island-tab, .vt-island-new, .vt-island-widget { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; }
 .vt-island-tab > .vt-tile { width: 34px; height: 34px; border-radius: 11px; }
@@ -410,17 +410,6 @@
 .vitre .vt-tool-btn:active { scale: 0.93; }
 .vitre .vt-tool-btn.vt-tool-primary { background: var(--vt-accent); color: var(--vt-accent-contrast); }
 .vitre .vt-tool-btn.vt-tool-primary:hover { background: color-mix(in oklab, var(--vt-accent) 86%, white); }
-.vt-tool-row.vt-tool-presets { display: grid; grid-template-columns: repeat(4, 1fr); }
-.vt-tool-presets > .vt-tool-btn { padding: 0; }
-.vt-tool-custom { display: flex; gap: 6px; grid-column: 1 / -1; width: 100%; }
-/* Minutes are typed, so the field drops the number spinner, which looked out of place. */
-.vitre .vt-tool-minutes { appearance: textfield; text-align: center; }
-.vitre .vt-tool-minutes::-webkit-inner-spin-button, .vitre .vt-tool-minutes::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.vitre .vt-tool-minutes {
-  width: 64px; height: 32px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 16px;
-  font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
-}
-.vt-tool-custom > .vt-tool-primary { flex: 1; }
 .vitre .vt-tool-track {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; margin: -6px; box-sizing: content-box;
   border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
@@ -474,7 +463,7 @@
   width: 100%; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 12px; resize: none;
   background: var(--vt-hover); color: inherit; font: inherit; font-size: 13px; line-height: 1.4;
 }
-.vitre :is(.vt-tool-btn, .vt-tool-round, .vt-tool-track, .vt-tool-minutes, .vt-tool-note):focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }
+.vitre :is(.vt-tool-btn, .vt-tool-round, .vt-tool-track, .vt-tool-note):focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .vt-island-meter > span, .vt-island-spin, .vt-island-bell, .vt-island-sound { animation: none; }

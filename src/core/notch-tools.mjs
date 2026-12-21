@@ -5,8 +5,28 @@
 
 export const WIDGETS = ['downloads', 'extensions', 'timer', 'stopwatch', 'clock', 'note'];
 export const WIDGET_LABELS = { downloads: 'Downloads', extensions: 'Extensions', timer: 'Timer', stopwatch: 'Stopwatch', clock: 'Clock', note: 'Note' };
-export const TIMER_PRESETS = [1, 5, 10, 25];
+const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE;
+const USUAL_TIMES = [1, 5, 10, 25].map(m => m * MINUTE);
+const QUICK = 4;
 
+// The times offered one click away: the ones used last, then the usual ones, shortest first.
+export function quickTimes(recent = []) {
+  return [...new Set([...recent, ...USUAL_TIMES])].slice(0, QUICK).sort((a, b) => a - b);
+}
+
+// The times used last, with this one first.
+export const usedTime = (recent, ms) => [ms, ...recent.filter(t => t !== ms)].slice(0, 2);
+
+// A length as hours, minutes and seconds, and back.
+export const timeParts = ms => [Math.floor(ms / HOUR), Math.floor((ms % HOUR) / MINUTE), Math.floor((ms % MINUTE) / SECOND)];
+export const partsTime = ([h, m, s]) => h * HOUR + m * MINUTE + s * SECOND;
+
+// A length in words: '5 min', '1 h', '45 s', and '1:30' or '1:05:00' where it takes two units.
+export function lengthText(ms) {
+  const [h, m, s] = timeParts(ms);
+  if ([h, m, s].filter(Boolean).length > 1) return clockText(ms);
+  return h ? `${h} h` : m ? `${m} min` : `${s} s`;
+}
 
 // Timer state: { end, left, length } in ms. Running: end > 0. Paused: left > 0. Off: both 0.
 export function timerView({ end = 0, left = 0, length = 0 } = {}, now) {

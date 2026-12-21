@@ -100,7 +100,7 @@ export class NotchIsland {
     this.#cardShape = new SpringBox(this.cardEl, motion);
     this.#unsubs.push(model.on('change', () => this.#redraw()));
     this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
-    this.#unsubs.push(settings.on('sidebar.notchSize', () => this.#fit()));
+    for (const key of ['sidebar.notchSize', 'notch.thickness']) this.#unsubs.push(settings.on(key, () => this.#fit()));
     if (downloads) this.#unsubs.push(downloads.on('change', d => {
       this.#download = d;
       if (d.done && this.#card?.name !== 'downloads') this.#fresh = true;
