@@ -33,6 +33,16 @@ test('a lighter part inside a shape is cut out of it, and close tones are not', 
   assert.ok(at(letter, 10, 10) > 200 && at(letter, 10, 22) > 200, 'a logo in several colours stays whole');
 });
 
+test('an icon that is all white or all black says so, and one with a colour or a mark does not', () => {
+  const shape = color => iconGlyph(draw((x, y) => (inBox(x, y, 6, 26) ? color : CLEAR)), N).tone;
+  assert.equal(shape([255, 255, 255, 255]), 'light');
+  assert.equal(shape([24, 23, 23, 255]), 'dark');
+  assert.equal(shape([255, 102, 0, 255]), null);
+  const marked = (plate, mark) => iconGlyph(draw((x, y) => (inBox(x, y, 9, 23) ? mark : plate)), N).tone;
+  assert.equal(marked([255, 255, 255, 255], [20, 20, 20, 255]), null, 'a black mark on white can be seen on either');
+  assert.equal(marked([255, 255, 255, 255], [250, 250, 250, 255]), 'light');
+});
+
 test('a plain square stays a square, and an empty icon has no symbol', () => {
   const g = iconGlyph(draw(() => [200, 30, 40, 255]), N);
   assert.equal(at(g, 16, 16), 255);

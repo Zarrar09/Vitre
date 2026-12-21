@@ -9,6 +9,7 @@
 // the sidebar's tab list to open it there.
 
 import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
@@ -637,10 +638,10 @@ function draw(mark) {
   tile.classList.toggle('vt-pile', mark.node.type === 'folder' && mark.icons.length > 0);
   if (!mark.icons.length) { tile.replaceChildren(icon('folder')); return; }
   const old = tile.querySelectorAll('img');
-  const imgs = mark.icons.map((src, i) => old[i] ?? h('img', { alt: '', draggable: 'false' }));
+  const imgs = mark.icons.map((src, i) => old[i] ?? h('img', { class: 'vt-own-colours', alt: '', draggable: 'false' }));
   tile.replaceChildren(...imgs);
   // In the sites' own colours, as people know them: in one tone many are just a letter (issue #163).
-  imgs.forEach((img, i) => setAttr(img, 'src', mark.icons[i]));
+  imgs.forEach((img, i) => showSiteIcon(img, mark.icons[i]));
 }
 
 function setAttr(el, name, value) {

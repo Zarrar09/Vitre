@@ -10,6 +10,8 @@ const PLATE = 0.86;        // covering this much of the square makes an icon a p
 const EDGE = 0.12;         // how far in from the edge the plate's colour is looked for
 const PLAIN = 0.1;         // less contrast than this and there is no mark to find
 const SEEN = 64;           // of 255: where the symbol is taken to start, for its box
+const ONE_TONE = 0.92;     // this much of an icon in white, or in black, and it is lost on its like
+const WHITE = 0.84, BLACK = 0.16;
 
 const bright = (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
@@ -29,8 +31,20 @@ function commonest(data, size, pass) {
   return top && [top[1] / top[0], top[2] / top[0], top[3] / top[0]];
 }
 
-// data: size by size pixels, as a canvas gives them. Returns { alpha, box }, where alpha says how
-// strongly each pixel is drawn and box is the square the symbol fills, or null for an empty icon.
+// Whether an icon in its own colours is nearly all white ('light') or all black ('dark'), and so
+// cannot be seen on a tile of the same tone; null for any other.
+function toneOf(data, covered) {
+  let light = 0, dark = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const tone = bright(data[i], data[i + 1], data[i + 2]);
+    if (tone > WHITE) light += data[i + 3] / 255; else if (tone < BLACK) dark += data[i + 3] / 255;
+  }
+  return light > covered * ONE_TONE ? 'light' : dark > covered * ONE_TONE ? 'dark' : null;
+}
+
+// data: size by size pixels, as a canvas gives them. Returns { alpha, box, tone }, where alpha says
+// how strongly each pixel is drawn, box is the square the symbol fills and tone is as above, or
+// null for an empty icon.
 export function iconGlyph(data, size) {
   let covered = 0;
   for (let i = 3; i < data.length; i += 4) covered += data[i] / 255;
@@ -53,7 +67,7 @@ export function iconGlyph(data, size) {
       alpha[i] = data[i * 4 + 3] * Math.max(0.12, 1 - 1.3 * Math.max(0, off - 0.12));
     }
   }
-  return { alpha, box: boxOf(alpha, size) };
+  return { alpha, box: boxOf(alpha, size), tone: toneOf(data, covered) };
 }
 
 function boxOf(alpha, size) {
