@@ -100,11 +100,7 @@ export const SCHEMA = {
 
   'launcher.layout': { type: 'enum', values: ['circle', 'ring', 'list', 'cards'], default: 'circle', label: 'Tab launcher' },
   'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Launcher shortcut', help: 'Hold switches tab when you let go.' },
-  'launcher.radius': { type: 'number', min: 90, max: 320, step: 5, default: 150, unit: 'px', label: 'Circle radius' },
-  'launcher.perRing': { type: 'number', min: 4, max: 16, step: 1, default: 10, label: 'Tabs per ring' },
-  'launcher.maxItems': { type: 'number', min: 4, max: 40, step: 1, default: 24, label: 'Most tabs shown' },
   'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
-  'launcher.dropletSpeed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Droplet speed' },
 
   'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent steps through tabs by last use.' },
   'tabs.ctrlTabSpaces': { type: 'enum', values: ['one', 'all'], names: { one: 'This space', all: 'All spaces' }, default: 'one', label: 'Ctrl+Tab goes through' },

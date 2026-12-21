@@ -1,7 +1,7 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, FirefoxDownloads, firefoxRelease } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, FirefoxDownloads, firefoxRelease, sharpIcon } from '../src/hosts/firefox/host.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -220,13 +220,13 @@ test('prefs store JSON under vitre.* and notify', () => {
   } };
   const p = new FirefoxPrefs(Services);
   const seen = [];
-  p.on('launcher.radius', v => seen.push(v));
-  p.set('launcher.radius', 180);
-  assert.equal(store.get('vitre.launcher.radius'), '180');
-  assert.equal(p.get('launcher.radius'), 180);
-  p.set('launcher.radius', undefined);
-  assert.equal(p.get('launcher.radius', 'dflt'), 'dflt');
-  assert.deepEqual(seen, [180, undefined]);
+  p.on('appearance.radius', v => seen.push(v));
+  p.set('appearance.radius', 18);
+  assert.equal(store.get('vitre.appearance.radius'), '18');
+  assert.equal(p.get('appearance.radius'), 18);
+  p.set('appearance.radius', undefined);
+  assert.equal(p.get('appearance.radius', 'dflt'), 'dflt');
+  assert.deepEqual(seen, [18, undefined]);
   p.dispose();
 });
 
@@ -425,4 +425,11 @@ test('downloads: running, how far along, and done once when the last finishes we
   Object.assign(failed, { stopped: true, succeeded: false }); view.onDownloadChanged(failed);
   assert.deepEqual(seen.slice(3), [{ active: 1, progress: null, done: false }, { active: 0, progress: null, done: false }]);
   downloads.dispose();
+});
+
+test('an icon that Firefox draws small is asked for in the size Vitre shows', () => {
+  const svg = 'moz-remote-image://?url=data%3Aimage%2Fsvg%2Bxml%2C%3Csvg+width%3D%2216%22%2F%3E&height=16&width=16&colorScheme=dark';
+  assert.equal(sharpIcon(svg), svg.replace('height=16&width=16', 'height=64&width=64'));
+  assert.equal(sharpIcon('data:image/png;base64,width=16'), 'data:image/png;base64,width=16');
+  assert.equal(sharpIcon(''), '');
 });

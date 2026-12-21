@@ -10,15 +10,16 @@ import { iconGlyph } from '../core/icon-glyph.mjs';
 const SIZE = 64;
 const KEEP = 200;
 const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at most
+const XHTML = 'http://www.w3.org/1999/xhtml';
 const glyphs = new Map();    // icon address -> the symbol's address, or null when it has none
+const reading = new Map();   // icon address -> a promise of the same, while it is worked out
 
 // Puts the icon at src into an <img>, and does nothing when it already shows it.
 export function showSiteIcon(img, src) {
   if (img.getAttribute('src') === src) return;
-  const known = glyphs.has(src);
-  mark(img, known ? glyphs.get(src) : undefined);
-  img.onload = known ? null : () => { img.onload = null; mark(img, glyphs.has(src) ? glyphs.get(src) : read(src, img)); };
   img.setAttribute('src', src);
+  mark(img, glyphs.get(src));
+  if (!glyphs.has(src)) read(src, img.ownerDocument).then(glyph => { if (img.getAttribute('src') === src) mark(img, glyph); });
 }
 
 // The icon on a clear glass tile.
@@ -36,17 +37,27 @@ function mark(img, glyph) {
   if (glyph) img.style.setProperty('--vt-glyph', `url("${glyph}")`); else img.style.removeProperty('--vt-glyph');
 }
 
-// Outside the browser's own window an icon from elsewhere cannot be read.
-function read(src, img) {
+// The icon is read from an <img> of its own. The one on screen may still hold the icon before it
+// when it says that it has loaded, as when a new tab gets its page.
+function read(src, doc) {
+  if (!reading.has(src)) reading.set(src, load(src, doc).finally(() => reading.delete(src)));
+  return reading.get(src);
+}
+
+async function load(src, doc) {
+  const img = doc.createElementNS(XHTML, 'img');
+  img.src = src;
+  try { await img.decode(); } catch { return undefined; }   // not there, now
   let glyph = null;
-  try { glyph = draw(img); } catch { /* drawn as it is */ }
+  // Outside the browser's own window an icon from elsewhere cannot be read, and is drawn as it is.
+  try { glyph = draw(img); } catch { /* it stays null */ }
   if (glyphs.size >= KEEP) glyphs.delete(glyphs.keys().next().value);
   glyphs.set(src, glyph);
   return glyph;
 }
 
 function draw(img) {
-  const canvas = () => Object.assign(img.ownerDocument.createElementNS('http://www.w3.org/1999/xhtml', 'canvas'), { width: SIZE, height: SIZE });
+  const canvas = () => Object.assign(img.ownerDocument.createElementNS(XHTML, 'canvas'), { width: SIZE, height: SIZE });
   const from = canvas(), to = canvas();
   const ctx = from.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, SIZE, SIZE);

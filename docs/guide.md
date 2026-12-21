@@ -121,17 +121,22 @@ Pinned tabs, and the notch, are the same in every space. Search finds the tabs o
 Press **Alt+Space** (Ctrl+Alt+Space on Linux, where the desktop uses Alt+Space for the window menu) and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Space then Enter flips between two tabs.
 
 - **Pick** a tab by clicking it, moving the pointer towards it, using the arrow keys or Tab, or pressing its number (1 to 9).
-- **Type** to filter. Matching tabs gather around the cursor and the best match is highlighted.
+- **Type** to search all your tabs. The best match is highlighted.
 - **Press Alt+Space again** to move to the next tab.
-- **Delete** or middle click closes the highlighted tab without leaving the launcher. While you are typing a filter, Delete edits the text unless the cursor is at the end of it.
-- **Click the centre** for a new tab. Hold Shift to open it in the background and keep the launcher open.
+- **Delete** or middle click closes the highlighted tab without leaving the launcher. While you are typing, Delete edits the text unless the cursor is at the end of it.
+- **Click the plus** in the middle for a new tab. Hold Shift to open it in the background and keep the launcher open.
 - **Escape** or a click outside closes the launcher.
 
-In **hold** mode (Settings, Tab launcher, Trigger), keep Alt held while you aim and release it to switch.
+With **Launcher shortcut** set to Hold (Settings, Tabs), keep Alt held while you aim and release it to switch.
 
-The launcher can also be a **list** next to the pointer instead of a circle. When there are more tabs than fit, the list scrolls with the mouse wheel and follows the highlight, and small arrows show there is more above or below.
+It has four looks, under Settings, Tabs, **Tab launcher**:
 
-Two more layouts are under Settings, Tab launcher, Layout. **Ring** packs the tabs close around the pointer as icons only, with the highlighted tab's title below. **Cards** shows a stack of page previews next to the pointer, the highlighted card at the front; Left and Right move along the stack and the mouse wheel moves it when there are more cards than fit. A tab that has been unloaded to save memory shows its icon instead of a preview, because drawing it would mean loading it again. Previews are drawn only while the launcher is open and are thrown away when it closes. The droplet animation, where tabs flow out of the cursor and merge back like water, can be slowed down or turned off.
+- **Circle** is a glass dial around the pointer, with the name and site of the chosen tab in its middle. You aim by direction, so there is no need to hit a tab exactly. More tabs than fit on one ring go on a second one.
+- **Ring** is a smaller dial with the name under it.
+- **List** is a panel beside the pointer with every tab's title and site. It scrolls with the wheel and follows the highlight.
+- **Cards** shows a picture of each page. The pictures are drawn only while the launcher is open and thrown away when it closes. A tab that has been unloaded to save memory shows its icon instead, because drawing it would mean loading it again.
+
+The circle and the ring open like a drop of water. `vitre.launcher.droplet` in `about:config` turns that off, and so does reduced motion.
 
 ## Search
 

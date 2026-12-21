@@ -134,10 +134,10 @@ test('a platform can have its own default', () => {
 test('one pref change emits one key event and one wildcard event', () => {
   const { s } = make();
   const seen = [];
-  s.on('launcher.radius', v => seen.push(['key', v]));
+  s.on('appearance.radius', v => seen.push(['key', v]));
   s.on('*', e => seen.push(['*', e.key, e.value]));
-  s.set('launcher.radius', 200);
-  assert.deepEqual(seen, [['key', 200], ['*', 'launcher.radius', 200]]);
+  s.set('appearance.radius', 20);
+  assert.deepEqual(seen, [['key', 20], ['*', 'appearance.radius', 20]]);
 });
 
 test('a background photo is only ever a file name Vitre made, never a path or an address', () => {
