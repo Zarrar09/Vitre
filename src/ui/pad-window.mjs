@@ -12,11 +12,13 @@ import { PadClipboard } from './pad-clipboard.mjs';
 import { PAPERS, Pad } from '../core/pad.mjs';
 import { PadKit } from '../core/pad-kit.mjs';
 import { Emitter } from '../core/emitter.mjs';
+import { SHEET, boundsOfAll } from '../core/ink.mjs';
 
 const PLACE_KEY = 'state.padPlace';
 const HOLDER_KEY = 'state.padIn';     // the window that has the pad open: they share its pages
 const NOTE_KEY = 'state.notchNote';   // the short note the notch had before there was a pad
 const FIRST = { w: 580, h: 860 }, MIN = { w: 460, h: 380 };
+const MARGIN = 48, SPACE = 28;        // on the sheet: around text put on it, and above it
 const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squared paper', dots: 'Dotted paper' };
 
 export class PadWindow {
@@ -57,7 +59,7 @@ export class PadWindow {
     this.#returnTo = this.el.ownerDocument.activeElement;
     const pad = this.#pad = new Pad({ store: this.#store, first: () => {
       const text = this.#prefs.get(NOTE_KEY, '');
-      return text ? [this.sheet.textItem({ text, x: 48, y: 48 })] : [];
+      return text ? [this.sheet.textItem({ text, x: MARGIN, y: MARGIN })] : [];
     } });
     pad.on('change', () => this.#update());
     this.#window.open(from);
@@ -65,6 +67,21 @@ export class PadWindow {
     this.sheet.readColours(this.tray.colours);
     this.sheet.el.focus({ preventScroll: true });
     await pad.open();
+  }
+
+  // Puts words on the page under what is there, or on a new page when they do not fit, and
+  // opens the pad for it.
+  async write(text) {
+    await this.open();
+    const pad = this.#pad;
+    this.sheet.endWriting();
+    let item = this.sheet.textItem({ text: text.trim(), x: MARGIN, y: pad.items.length ? boundsOfAll(pad.items).b + SPACE : MARGIN });
+    if (pad.items.length && item.y + item.h > SHEET.h) {
+      await pad.newPage();
+      item = { ...item, y: MARGIN };
+    }
+    pad.add(item);
+    this.bodyEl.scrollTop = (item.y - MARGIN) * this.sheet.scale;
   }
 
   async close() {

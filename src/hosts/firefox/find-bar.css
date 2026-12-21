@@ -1,0 +1,87 @@
+/* Find in the page as one glass pill at the foot of the page (issue #180). It floats, so opening
+   it does not push the page up. Firefox keeps a bar for each page, so each tile has its own. */
+
+:root[vitre] .browserContainer { position: relative; }
+:root[vitre] findbar {
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), 0.78));
+  position: absolute;
+  z-index: 2;
+  bottom: 16px;
+  inset-inline: 0;
+  width: 440px;
+  max-width: calc(100% - 24px);
+  height: 44px;
+  margin: 0 auto;
+  padding: 0 7px 0 16px;
+  box-sizing: border-box;
+  align-items: center;
+  border: 0;
+  border-radius: calc(var(--vt-radius-pill) * 1.25);
+  color: var(--vt-text);
+  font: 13px/1.3 var(--vt-font);
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg);
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow);
+  transition: opacity 160ms ease-out, translate 260ms var(--vt-ease, ease-out), visibility 0s;
+
+  &[hidden] {
+    margin-bottom: 0;
+    opacity: 0;
+    translate: 0 14px;
+    transition-delay: 0s, 0s, 160ms;
+  }
+  &[noanim] { transition-duration: 0s; transition-delay: 0s; }
+}
+:root[vitre][data-vt-theme="light"] findbar { color-scheme: light; }
+:root[vitre][data-vt-theme="dark"] findbar { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) {
+  :root[vitre] findbar { translate: none !important; }
+}
+
+:root[vitre] findbar {
+  .findbar-container { height: 100%; margin: 0; }
+  /* A glass before the field, the words, and then what can be done with them. */
+  .findbar-container::before {
+    content: url("chrome://global/skin/icons/search-glass.svg");
+    display: block; flex: none; width: 16px; height: 16px;
+    -moz-context-properties: fill; fill: var(--vt-text-dim);
+  }
+  [anonid="findbar-textbox-wrapper"] { display: contents; }
+  .findbar-textbox {
+    flex: 1; width: auto; min-width: 60px; height: 100%; margin: 0 6px 0 10px; padding: 0;
+    border: 0; outline: none; box-shadow: none; background: none; color: inherit;
+    font: 14px var(--vt-font);
+    caret-color: var(--vt-user-accent, var(--vt-text));
+
+    &::selection { background-color: color-mix(in srgb, var(--vt-user-accent, var(--vt-text)) 34%, transparent); color: inherit; }
+    &[status="notfound"] { background: none; }
+  }
+  .findbar-find-previous, .findbar-find-next, .vt-find-options, .close-icon.findbar-closebutton {
+    flex: none; box-sizing: border-box; width: 30px; height: 30px; margin: 0; padding: 0;
+    order: 2; justify-content: center; align-items: center;
+    border-radius: 50%; color: inherit; fill: currentColor; opacity: 1;
+
+    &:not([disabled]):is(:hover, [open]) { background-color: var(--vt-hover); }
+    &:not([disabled]):hover:active { background-color: var(--vt-selected); }
+    &[disabled] { opacity: 0.35; }
+    &:focus-visible { outline: none; box-shadow: var(--vt-focus); }
+    > .toolbarbutton-icon { width: 16px; height: 16px; margin: 0; }
+  }
+  .vt-find-options { appearance: none; list-style-image: url("chrome://global/skin/icons/more.svg"); -moz-context-properties: fill; }
+  .vt-find-options > :is(.toolbarbutton-text, .toolbarbutton-menu-dropmarker) { display: none; }
+  /* The four choices are in the options menu (find-bar.mjs), which presses these. */
+  .findbar-container > checkbox, .findbar-container > .findbar-label:not(.found-matches, .findbar-find-status) { display: none; }
+  .found-matches, .findbar-find-status {
+    order: 1; flex: none; margin: 0 6px 0 0; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--vt-text-dim);
+  }
+  /* That the search went round is heard, not shown: the count says where it is. */
+  .findbar-find-status:not([status="notfound"]) { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+  .findbar-find-status[status="notfound"] { font-weight: 500; color: light-dark(rgb(190 30 45), rgb(255 130 135)); }
+  .find-status-icon { display: none; }
+}
+
+@media (forced-colors) {
+  :root[vitre] findbar {
+    --vt-glass-tint: Canvas; box-shadow: 0 0 0 1px CanvasText;
+    .findbar-find-status[status="notfound"] { color: CanvasText; }
+  }
+}

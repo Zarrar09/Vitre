@@ -9,6 +9,7 @@
 // the sidebar's tab list to open it there.
 
 import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
@@ -574,11 +575,11 @@ export class BookmarkPanel {
   // on the button for a moment, it opens the panel, to choose a place in it.
   target(x, y) {
     const spot = this.#spotAt(x, y);
-    if (spot?.folder) return { bookmark: true, parentId: spot.folder, spot };
-    if (spot) return { bookmark: true, parentId: this.#model.folder, index: this.#model.indexBefore(spot.before?.node.id ?? null), spot };
+    if (spot?.folder) return { parentId: spot.folder, spot };
+    if (spot) return { parentId: this.#model.folder, index: this.#model.indexBefore(spot.before?.node.id ?? null), spot };
     if (!this.#inside(this.button, x, y, 6)) return null;
     const { roots } = this.#host;
-    return { bookmark: true, parentId: roots[this.#settings.get('sidebar.bookmarksFolder')] ?? roots.toolbar, spot: { into: this.button } };
+    return { parentId: roots[this.#settings.get('sidebar.bookmarksFolder')] ?? roots.toolbar, spot: { into: this.button } };
   }
 
   showTarget({ spot }) {
@@ -594,7 +595,8 @@ export class BookmarkPanel {
 
   #unspring() { clearTimeout(this.#spring); this.#spring = 0; }
 
-  async bookmarkTab(tab, { parentId, index }) {
+  // Bookmarks a tab that was dropped there.
+  async take(tab, { parentId, index }) {
     if (!tab?.url) return null;
     const id = await this.#host.insert({ parentId, url: tab.url, title: tab.title || tab.url, index }).catch(() => null);
     if (id && !this.isOpen) this.nudge();
@@ -637,10 +639,10 @@ function draw(mark) {
   tile.classList.toggle('vt-pile', mark.node.type === 'folder' && mark.icons.length > 0);
   if (!mark.icons.length) { tile.replaceChildren(icon('folder')); return; }
   const old = tile.querySelectorAll('img');
-  const imgs = mark.icons.map((src, i) => old[i] ?? h('img', { alt: '', draggable: 'false' }));
+  const imgs = mark.icons.map((src, i) => old[i] ?? h('img', { class: 'vt-own-colours', alt: '', draggable: 'false' }));
   tile.replaceChildren(...imgs);
   // In the sites' own colours, as people know them: in one tone many are just a letter (issue #163).
-  imgs.forEach((img, i) => setAttr(img, 'src', mark.icons[i]));
+  imgs.forEach((img, i) => showSiteIcon(img, mark.icons[i]));
 }
 
 function setAttr(el, name, value) {

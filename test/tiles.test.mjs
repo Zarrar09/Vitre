@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIRECTIONS, MAX_TILES, tileCells, tileBeside, tileLayout, moveTile, gridTracks } from '../src/core/tiles.mjs';
+import { DIRECTIONS, MAX_TILES, tileCells, tileArea, tileBeside, tileDrop, tileLayout, moveTile, gridTracks } from '../src/core/tiles.mjs';
 
 const covered = cells => cells.reduce((sum, c) => sum + c.rows * c.cols, 0);
 
@@ -56,4 +56,30 @@ test('a saved layout is brought into range, and a broken one is even', () => {
   assert.deepEqual(tileLayout({ x: 0.99, y: 'no' }), { x: 0.85, y: 0.5, stacked: false });
   assert.deepEqual(tileLayout(), { x: 0.5, y: 0.5, stacked: false });
   assert.equal(gridTracks(0.625), 'minmax(0, 625fr) minmax(0, 375fr)');
+});
+
+const drop = (over, at) => tileDrop({ count: 1, most: 4, layout: tileLayout(), ...over, x: at[0], y: at[1] });
+const LEFT = { left: 0, top: 0, width: 0.5, height: 1 }, RIGHT = { ...LEFT, left: 0.5 };
+
+test('a tab dropped on a page takes the half next to the nearest edge (issue #50)', () => {
+  assert.deepEqual(drop({}, [0.9, 0.5]), { area: RIGHT, direction: null, onto: -1 }, 'a new tile starts on the right');
+  assert.deepEqual(drop({}, [0.2, 0.5]), { area: LEFT, direction: 'left', onto: -1 });
+  assert.deepEqual(drop({}, [0.5, 0.1]), { area: { left: 0, top: 0, width: 1, height: 0.5 }, direction: 'up', onto: -1 });
+  assert.deepEqual(drop({}, [0.5, 0.9]), { area: { left: 0, top: 0.5, width: 1, height: 0.5 }, direction: 'down', onto: -1 });
+});
+
+test('beside other tiles it takes the free place, and without one that of the tile it is over', () => {
+  const layout = tileLayout({ x: 0.6, y: 0.5 });
+  const third = drop({ count: 2, layout }, [0.1, 0.1]);
+  assert.deepEqual([third.onto, third.direction, third.area.left, third.area.top], [-1, null, 0.6, 0.5]);
+  assert.equal(drop({ count: 4, layout }, [0.7, 0.2]).onto, 1);
+  assert.equal(drop({ count: 4, layout }, [0.1, 0.9]).onto, 3);
+  assert.equal(drop({ count: 2, most: 2, layout }, [0.1, 0.9]).onto, 0);
+});
+
+test('the areas of the tiles fill the window without a gap', () => {
+  for (const stacked of [false, true]) for (let count = 1; count <= MAX_TILES; count++) {
+    const whole = tileCells(count, stacked).map(c => tileArea(c, { x: 0.3, y: 0.7 })).reduce((sum, a) => sum + a.width * a.height, 0);
+    assert.ok(Math.abs(whole - 1) < 1e-9, `${count} tiles`);
+  }
 });

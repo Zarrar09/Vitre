@@ -22,9 +22,17 @@
 //   copy(text)                                  optional: puts text on the clipboard
 //   documents(folder): DocumentHost             optional: small files of Vitre's own, kept
 //                                               between sessions
+//   cursors: CursorHost                         optional: the system's cursors, for Vitre only
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//
+// CursorHost
+//   current                                 the name of the set in use, or null
+//   use(name, files): Promise               keeps a set and puts it in use; files is a Map of a
+//                                           CSS cursor's name to the bytes of its .cur file
+//   resize(px)                              the side of a cursor, in CSS pixels
+//   clear(): Promise                        back to the system's own
 //
 // DocumentHost
 //   read(name): Promise<value | null>       null when there is none

@@ -9,6 +9,7 @@ import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
 import { CREDITS } from '../core/credits.mjs';
+import { cursorTiles } from './cursor-tiles.mjs';
 
 // Vitre's own backgrounds, in glass.css as --vt-bg-<name>.
 const BACKGROUNDS = [['vitre', 'Vitre'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['tide', 'Tide']];
@@ -20,7 +21,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidd
 const capital = v => v[0].toUpperCase() + v.slice(1);
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #openUrl;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #openUrl; #cursors;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -30,7 +31,8 @@ export class SettingsPage {
   // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, openUrl = null }) {
+  // cursors: whether the host can change the cursor; without that it is not offered.
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, openUrl = null, cursors = false }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
@@ -39,6 +41,7 @@ export class SettingsPage {
     this.#files = files;
     this.#choosePicture = choosePicture;
     this.#openUrl = openUrl;
+    this.#cursors = cursors;
     this.isOpen = false;
   }
 
@@ -79,9 +82,11 @@ export class SettingsPage {
       const section = h('section', { class: 'vt-st-page', 'data-page': page.id, 'aria-label': page.label },
         h('h3', { class: 'vt-st-pagehead', text: page.label }));
       for (const group of page.groups) {
+        if (group.cursors && !this.#cursors) continue;
         let rows;
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
+        else if (group.cursors) rows = [this.#cursorRow(), this.#row('appearance.cursorSize', schema['appearance.cursorSize'])];
         else if (group.files) rows = this.#fileRows();
         else if (group.credits) rows = this.#creditRows();
         else if (group.chips) rows = [this.#chipsRow(group, schema)];
@@ -350,6 +355,20 @@ export class SettingsPage {
     return row;
   }
 
+  // How the cursor looks (issue #168), and no size to choose for the system's own.
+  #cursorRow() {
+    const { els, update } = cursorTiles(this.#settings);
+    const show = () => {
+      update();
+      const size = this.#controls.get('appearance.cursorSize')?.row;
+      if (size) size.toggleAttribute('data-off', this.#settings.get('appearance.cursor') === 'system');
+    };
+    this.#controls.set('appearance.cursor', { update: show });
+    queueMicrotask(show);
+    return h('div', { class: 'vt-st-bgrow vt-st-cursorrow', 'data-search': 'cursor pointer mouse arrow hand black white glass dot pixel' },
+      h('div', { class: 'vt-st-bgs vt-st-cursors', role: 'group', 'aria-label': 'Cursor' }, ...els));
+  }
+
   // The photo tile uses the photo already chosen; once in use, a click picks another.
   async #pickPhoto() {
     const s = this.#settings;
@@ -423,6 +442,7 @@ export class SettingsPage {
   #sync(key) {
     if (key.startsWith('appearance.')) this.#syncPresets();
     if (key.startsWith('appearance.background')) this.#syncBackground();
+    if (key === 'appearance.accent') this.#controls.get('appearance.cursor')?.update();
     const c = this.#controls.get(key);
     if (!c) return;
     c.update(this.#settings.get(key));

@@ -12,3 +12,16 @@
 .vt-split-tab { background: var(--vt-hover); }
 .vt-split-tab:has(+ .vt-split-tab) { border-end-start-radius: 8px; border-end-end-radius: 8px; }
 .vt-split-tab + .vt-split-tab { border-start-start-radius: 8px; border-start-end-radius: 8px; }
+
+/* A tab held over the page (tile-drop.mjs): the place it would take, gliding to the next one.
+   The page shows through a little, as nothing has happened to it yet. */
+.vitre > .vt-tile-drop { position: absolute; z-index: 18; pointer-events: none; }
+.vt-tile-drop-place { --vt-glide: 220ms cubic-bezier(0.2, 0.9, 0.3, 1); position: absolute; box-sizing: border-box; padding: var(--vt-gap); transition: left var(--vt-glide), top var(--vt-glide), width var(--vt-glide), height var(--vt-glide); }
+.vt-tile-drop-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; height: 100%; padding: 16px;
+  border-radius: var(--vt-radius); background: rgb(var(--vt-glass-rgb) / 0.93); color: var(--vt-text); font-size: 14px;
+  box-shadow: inset 0 0 0 2px var(--vt-accent), 0 12px 40px rgb(0 0 0 / 0.2);
+}
+.vt-tile-drop-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.vitre:not([data-vt-motion="full"]) .vt-tile-drop-place { transition: none; }
+@media (forced-colors) { .vt-tile-drop-card { background: Canvas; box-shadow: inset 0 0 0 2px Highlight; } }

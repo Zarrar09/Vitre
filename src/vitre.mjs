@@ -10,6 +10,7 @@ import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
 import { NotchPet } from './ui/pet.mjs';
 import { SplitPicker } from './ui/split-picker.mjs';
+import { TileDrop } from './ui/tile-drop.mjs';
 import { registerTileKeys } from './ui/tile-keys.mjs';
 import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
@@ -20,6 +21,7 @@ import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
+import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
@@ -180,6 +182,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   if (host.tabs.split) {
     vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
     registerTileKeys({ hotkeys, settings, model, tabs: host.tabs, picker: vitre.split, root });
+    if (content) sidebar.tileDrop = new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs });
   }
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.
@@ -213,8 +216,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, openUrl: url => host.tabs.open({ url }) });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors });
   vitre.openSettings = () => vitre.settingsPage.open();
+
+  vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
 
   vitre.updates = new UpdateChecker({
     settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
@@ -245,12 +250,14 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
+    vitre.cursors?.dispose();
     launcher.dispose();
     switcher.dispose();
     vitre.search.dispose();
     vitre.library.dispose();
     vitre.pad.dispose();
     vitre.split?.dispose();
+    sidebar.tileDrop?.dispose();
     vitre.pet.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();

@@ -151,6 +151,15 @@ export class Launcher {
     if (tab) this.#tabs.activate(tab.id);
   }
 
+  // Puts a tab beside the page in front instead of in its place (issue #50).
+  pickBeside(index = this.#index) {
+    const tab = this.#shown[index], front = this.#model.active();
+    if (!this.#ready || !tab) return;
+    if (!front || !this.#tabs.split || this.#tabs.splitOf(front.id).ids.includes(tab.id)) { this.pick(index); return; }
+    this.close();
+    this.#tabs.split(front.id, tab.id);
+  }
+
   // Closes a tab and keeps the launcher open; the others close the gap.
   closeTab(index) {
     const tab = this.#shown[index];
@@ -335,7 +344,7 @@ export class Launcher {
     const caretAtEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
     const act = {
       Escape: () => this.close(),
-      Enter: () => ((e.ctrlKey || e.metaKey) && !this.#query ? this.openNew({ background: e.shiftKey }) : this.pick()),
+      Enter: () => ((e.ctrlKey || e.metaKey) && !this.#query ? this.openNew({ background: e.shiftKey }) : e.shiftKey ? this.pickBeside() : this.pick()),
       Tab: () => this.advance(e.shiftKey ? -1 : 1),
       Delete: caretAtEnd && (() => this.closeTab(this.#index)),
       Home: !input.value && (() => this.#highlight(0)),
@@ -372,9 +381,9 @@ export class Launcher {
     if (target.closest('.vt-ln-new')) { this.openNew({ background: e.shiftKey }); return; }
     const item = target.closest('.vt-ln-item');
     if (item && target.closest('.vt-ln-close')) this.closeTab(Number(item.dataset.index));
-    else if (item) this.pick(Number(item.dataset.index));
+    else if (item) this[e.shiftKey ? 'pickBeside' : 'pick'](Number(item.dataset.index));
     // On the dial everything is aimed at a tab, and its middle names the one it is.
-    else if (this.#look.aim && this.#parts.panel.contains(target)) this.pick();
+    else if (this.#look.aim && this.#parts.panel.contains(target)) this[e.shiftKey ? 'pickBeside' : 'pick']();
     else if (!this.#parts.panel.contains(target)) this.close();
   }
 

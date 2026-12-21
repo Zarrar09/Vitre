@@ -1,8 +1,9 @@
 // A site's icon as a symbol in the text colour, like an app's clear icon on a phone (issues #135
 // and #139), so it can be seen on any glass, light or dark. The symbol masks the text colour
 // (glass.css), which follows the theme by itself. The icon stays in its own <img>, so the Site
-// icons setting can bring its colours back with a style alone. An icon's pixels are read once
-// and the symbol is remembered.
+// icons setting can bring its colours back with a style alone. In its own colours an icon that is
+// all white or all black is still drawn as a symbol where it would be lost (issue #163). An
+// icon's pixels are read once and the symbol is remembered.
 
 import { h } from './dom.mjs';
 import { iconGlyph } from '../core/icon-glyph.mjs';
@@ -11,10 +12,11 @@ const SIZE = 64;
 const KEEP = 200;
 const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at most
 const XHTML = 'http://www.w3.org/1999/xhtml';
-const glyphs = new Map();    // icon address -> the symbol's address, or null when it has none
+const glyphs = new Map();    // icon address -> { src, tone } of the symbol, or null when it has none
 const reading = new Map();   // icon address -> a promise of the same, while it is worked out
 
-// Puts the icon at src into an <img>, and does nothing when it already shows it.
+// Puts the icon at src into an <img>, and does nothing when it already shows it. An <img> with the
+// class vt-own-colours keeps the site's colours whatever the setting.
 export function showSiteIcon(img, src) {
   if (img.getAttribute('src') === src) return;
   img.setAttribute('src', src);
@@ -34,7 +36,8 @@ export function iconTile(src) {
 function mark(img, glyph) {
   img.classList.toggle('vt-glyph', !!glyph);
   img.classList.toggle('vt-glyph-plain', glyph === null);
-  if (glyph) img.style.setProperty('--vt-glyph', `url("${glyph}")`); else img.style.removeProperty('--vt-glyph');
+  if (glyph?.tone) img.dataset.vtTone = glyph.tone; else delete img.dataset.vtTone;
+  if (glyph) img.style.setProperty('--vt-glyph', `url("${glyph.src}")`); else img.style.removeProperty('--vt-glyph');
 }
 
 // The icon is read from an <img> of its own. The one on screen may still hold the icon before it
@@ -70,5 +73,5 @@ function draw(img) {
   const side = Math.max(found.box.size, SIZE / LARGEST);
   const pad = (side - found.box.size) / 2;
   to.getContext('2d').drawImage(from, found.box.x - pad, found.box.y - pad, side, side, 0, 0, SIZE, SIZE);
-  return to.toDataURL();
+  return { src: to.toDataURL(), tone: found.tone };
 }

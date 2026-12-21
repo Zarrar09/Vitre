@@ -9,6 +9,7 @@ import { RELEASES_API } from '../../core/updates.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
 import { FirefoxDocuments } from './documents.mjs';
+import { FirefoxCursors } from './cursors.mjs';
 import { MemoryDocuments } from '../../core/host.mjs';
 import { matchesDownload } from '../../core/library.mjs';
 
@@ -163,11 +164,14 @@ export class FirefoxTabs {
 
   moveToSpace(id, space) { const tab = this.#tab(id); if (tab) this.#spaces?.take(tab, space); }
 
-  // Several pages at once (issue #49, tiles.mjs). Puts a tab, or a new one, beside another.
+  // Several pages at once (issue #49, tiles.mjs). Puts a tab, or a new one, beside another, and
+  // gives the id of the one that went there, which for a pinned tab is a copy of it.
   split(id, otherId = null) {
     const tab = this.#unpinned(this.#tab(id));
     const other = otherId ? this.#unpinned(this.#tab(otherId)) : this.#gBrowser.addTrustedTab('about:newtab', { inBackground: true });
-    if (tab && other) this.#tiles.add(tab, other);
+    if (!tab || !other) return null;
+    this.#tiles.add(tab, other);
+    return this.#id(other);
   }
 
   leaveSplit(id) { const tab = this.#tab(id); if (tab) this.#tiles.leave(tab); }
@@ -975,6 +979,7 @@ export function createFirefoxHost(win) {
     downloads,
     extensions: new FirefoxExtensions(win),
     files: new FirefoxFiles(win),
+    cursors: FirefoxCursors.supportedBy(win) ? new FirefoxCursors(win) : undefined,
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),

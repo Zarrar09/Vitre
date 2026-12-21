@@ -118,7 +118,9 @@ A new tab, a blank tab and the home button all bring you home. There is no new t
 
 ## Several pages at once
 
-Press **Alt+S** and the window splits, as in a tiling desktop. The new tile asks what goes there: your open tabs are listed with the last one used first, and typing narrows them. **New tab** at the top starts an empty one. Up to four pages fit, and with all four in place Alt+S changes the page in the active tile. A right click on a tab in the sidebar offers **Open beside this page**.
+Press **Alt+S** and the window splits, as in a tiling desktop. The new tile asks what goes there: your open tabs are listed with the last one used first, and typing narrows them. **New tab** at the top starts an empty one. Up to four pages fit, and with all four in place Alt+S changes the page in the active tile. A right click on a tab in the sidebar offers **Open beside this page**, and so does one on a link in a page.
+
+Or drag a tab from the sidebar onto the page. The page shows which half it will take: the one next to the nearest edge, or with several tiles the next free place.
 
 The tile under the pointer is the active one, with your accent colour around it. Typing, shortcuts and the address bar go to it without a click. Vitre leaves it where it is while you are typing in the address bar or have a menu open.
 
@@ -152,6 +154,7 @@ Press **Alt+Space** (Ctrl+Alt+Space on Linux, where the desktop uses Alt+Space f
 - **Pick** a tab by clicking it, moving the pointer towards it, using the arrow keys or Tab, or pressing its number (1 to 9).
 - **Type** to search all your tabs. The best match is highlighted.
 - **Press Alt+Space again** to move to the next tab.
+- **Shift** with Enter or a click puts the tab beside the page you are on, as a tile.
 - **Delete** or middle click closes the highlighted tab without leaving the launcher. While you are typing, Delete edits the text unless the cursor is at the end of it.
 - **Click the plus** in the middle for a new tab. Hold Shift to open it in the background and keep the launcher open.
 - **Escape** or a click outside closes the launcher.
@@ -183,7 +186,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The pages are listed on the left; the search field above them finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and animations. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, animations, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Split:** whether the active tile follows the pointer, and the keys of a split window.
@@ -191,6 +194,10 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The 
 - **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
 
 Fine tuning, such as the glass blur and opacity, the sidebar's hide delay and the launcher's geometry, is set by the presets rather than shown as controls. It still travels in a settings file.
+
+### Your cursor
+
+On Windows, Appearance has five cursors besides the system's own: black, white, glass, a dot that opens up over a link, and pixels. Each has its own arrow, hand, text bar and resize arrows, in three sizes. Windows draws them like any other cursor, so they are as fast, and they show on pages too; a page that sets its own cursor keeps it. Your cursor outside Vitre stays as it is.
 
 ## Shortcuts
 

@@ -208,6 +208,12 @@
 .vitre .vt-st-bg:focus-visible { box-shadow: none; }
 .vitre .vt-st-bg-swatch:has(.vt-st-bg-input:focus-visible),
 .vitre .vt-st-bg:focus-visible .vt-st-bg-swatch { box-shadow: var(--vt-focus); }
+.vt-st-cursorrow { padding: 14px 14px 12px; }
+.vt-st-cursorrow + .vt-st-row { border-top: 0.5px solid var(--vt-separator); }
+.vt-st-row[data-off] { display: none; }
+.vt-st-cursors { grid-template-columns: repeat(3, 1fr); padding: 0; }
+.vt-st-cursor { grid-template-columns: repeat(3, 1fr); height: 64px; background: linear-gradient(90deg, #fbfbfc 33.3%, #cfd3f6 33.3% 66.6%, #1a1a20 66.6%); }
+.vt-st-cursor > canvas { width: 32px; height: 32px; }
 .vt-st-bg-note { min-height: 0; padding: 0 2px; font-size: 12px; color: var(--vt-text-dim); }
 .vt-st-bg-note:empty { display: none; }
 .vt-st-bg-note:not(:empty) { padding-top: 8px; }
