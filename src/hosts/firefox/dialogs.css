@@ -1,0 +1,41 @@
+/* Inside a dialog of Firefox's (dialogs.mjs, issue #180): its glass is around this document, so
+   the document itself is clear. Firefox lays it out; this is only how its parts look. */
+
+:root[subdialog] {
+  --background-color-canvas: transparent;
+  --text-color: var(--vt-text);
+  --text-color-deemphasized: var(--vt-text-dim);
+  --color-accent-primary: var(--vt-user-accent, var(--vt-text));
+  --color-accent-primary-hover: color-mix(in oklab, var(--color-accent-primary) 88%, black);
+  --color-accent-primary-active: color-mix(in oklab, var(--color-accent-primary) 76%, black);
+  --focus-outline-color: var(--color-accent-primary);
+  --button-text-color-primary: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
+  --button-text-color: var(--vt-text);
+  --button-background-color: var(--vt-hover);
+  --button-background-color-hover: color-mix(in srgb, var(--vt-text) 12%, transparent);
+  --button-background-color-active: color-mix(in srgb, var(--vt-text) 18%, transparent);
+  --button-border-radius: var(--vt-radius-pill);
+  --button-min-height: 34px;
+  --input-text-background-color: var(--vt-selected);
+  --input-text-min-height: 38px;
+  --input-border-color: var(--vt-separator);
+  --border-radius-small: var(--vt-radius-sm);
+  background-color: transparent !important;
+  color: var(--vt-text);
+  font-family: var(--vt-font);
+}
+:root[subdialog][data-vt-theme="light"] { color-scheme: light; }
+:root[subdialog][data-vt-theme="dark"] { color-scheme: dark; }
+
+/* A page's question: who asks, small and dim, then what it asks. */
+#commonDialogWindow {
+  min-width: 0;
+  #commonDialog { --grid-padding: 20px; width: 380px; box-sizing: border-box; font-size: 13px; }
+  #titleContainer { align-items: center; margin-bottom: 8px; }
+  .titleIcon { background-color: transparent; }
+  #titleContainer:not([noicon]) > #titleCropper { translate: none; }
+  #titleText { font-size: 12.5px; font-weight: 400; color: var(--vt-text-dim); }
+  #infoBody { font-size: 15px; line-height: 1.4; }
+  #infoTitle { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  input { font: 14px var(--vt-font); }
+}

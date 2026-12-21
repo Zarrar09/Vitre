@@ -76,6 +76,16 @@ pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // notice compares this build's version, with this revision, to the latest release.
 pref("vitre.revision", "0");
 
+// Menus and panels ------------------------------------------------------------------
+// Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.
+pref("widget.windows.mica.popups", 0);
+// No chatbot in the right click menu, on chosen words or in the sidebar. Nothing is lost:
+// Firefox only passes the words on to a website the user signs in to.
+pref("browser.ml.chat.enabled", false);
+pref("browser.ml.chat.menu", false);
+// Nor link previews, which download a language model to sum a page up.
+pref("browser.ml.linkPreview.enabled", false);
+
 // Bookmarks ------------------------------------------------------------------------
 // One press of the star saves the page at once (issue #117). Pressing it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
 // was saved hangs on toolbar buttons Vitre hides; a count of 3 is how it knows to stop.

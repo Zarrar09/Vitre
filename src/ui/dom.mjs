@@ -50,6 +50,12 @@ export function icon(name) {
   return svg;
 }
 
+// The same icon as a CSS url(), to mask a colour with where Vitre does not make the element.
+export function iconUrl(name) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEWBOX}">${(ICONS[name] ?? ICONS.dot).map(d => `<path d="${d}"/>`).join('')}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 // A stand in for a missing favicon: the site's first letter on a colour taken from its
 // name, so the same site always gets the same colour. Cached, as tabs update often.
 const letters = new Map();
