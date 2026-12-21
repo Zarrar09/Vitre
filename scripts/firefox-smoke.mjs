@@ -1099,6 +1099,30 @@ user_pref("browser.dom.window.dump.enabled", true);
       return result;`,
       v => [v.clear && v.dark && v.answered, `clear inside ${v.clear}, dark with Vitre ${v.dark}, answered ${v.answered}`]);
 
+    // Windows draws the picked cursors from files (issue #168), which takes Vitre's own engine;
+    // elsewhere they are not offered.
+    await check('A picked cursor is handed to Windows, and the system one comes back', `
+      const { settings, settingsPage, cursors, host } = win.vitre, result = { offered: !!host.cursors };
+      const folder = () => Services.prefs.getStringPref('vitre.cursor.folder', '');
+      settingsPage.open();
+      const tiles = [...doc.querySelectorAll('[data-cursor]')];
+      result.tiles = tiles.length;
+      try {
+        if (result.offered) {
+          tiles.find(el => el.dataset.cursor === 'pixel').click();
+          await cursors.apply();
+          result.files = (await win.IOUtils.getChildren(folder())).length;
+          const bytes = await win.IOUtils.read(win.PathUtils.join(folder(), 'default.cur'));
+          result.cursor = bytes[2] === 2 && bytes[4] > 1;
+          settings.set('appearance.cursor', 'system');
+          await cursors.apply();
+        }
+        result.back = !folder();
+      } finally { settings.reset('appearance.cursor'); await settingsPage.close(); }
+      return result;`,
+      v => [v.back && (v.offered ? v.tiles === 6 && v.files === 12 && v.cursor : !v.tiles),
+        v.offered ? `${v.tiles} looks, ${v.files} files, a Windows cursor ${v.cursor}, back to the system's ${v.back}` : `not offered here, ${v.tiles} tiles shown`]);
+
     // The menu at the foot of the sidebar has what a toolbar would (issue #151). History and
     // downloads open over the page (issue #158), from there and from Firefox's own commands.
     await check('History and downloads open over the page', `

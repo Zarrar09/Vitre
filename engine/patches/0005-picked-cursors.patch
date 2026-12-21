@@ -1,0 +1,159 @@
+Let the user pick how the cursor looks (issue #168). The pref vitre.cursor.folder names a folder
+of .cur files, each called after the CSS cursor it stands for, and vitre.cursor.size how large
+they are; without them nothing changes. Windows draws the cursor either way, so it costs what
+the system's own does, and a page that sets its own cursor keeps it. The files and the prefs
+come from src/hosts/firefox/cursors.mjs.
+
+--- a/widget/windows/nsWindow.cpp
++++ b/widget/windows/nsWindow.cpp
+@@ -2966,6 +2966,128 @@
+   }
+ }
+ 
++// Vitre: cursors the user picked in the settings (issue #168). They are .cur files
++// in one folder, each named after the CSS cursor it stands for. A shape without a
++// file keeps the system's own. Main thread only, like everything that sets a cursor.
++class PickedCursors final {
++ public:
++  // The picked cursor for this shape, or null. It belongs to this class.
++  static HCURSOR Get(nsCursor aCursor, CSSToLayoutDeviceScale aScale) {
++    if (sChanged) {
++      sSize = std::clamp(Preferences::GetInt(kSizePref, kNormalSize), 16, 128);
++    }
++    const int32_t pixels = NSToIntRound(sSize * aScale.scale);
++    if (sChanged || pixels != sPixels) {
++      Unload();
++      sPixels = pixels;
++      sChanged = false;
++    }
++    Entry& entry = sLoaded[aCursor];
++    if (!entry.mTried) {
++      entry.mTried = true;
++      entry.mCursor = Load(aCursor);
++    }
++    return entry.mCursor;
++  }
++
++  // Whether the user picked others since the last Get().
++  static bool Changed() {
++    static bool sWatching = false;
++    if (!sWatching) {
++      sWatching = true;
++      Preferences::RegisterCallback(OnPrefChange, kFolderPref);
++      Preferences::RegisterCallback(OnPrefChange, kSizePref);
++    }
++    return sChanged;
++  }
++
++ private:
++  struct Entry {
++    HCURSOR mCursor;
++    bool mTried;
++  };
++
++  static constexpr char kFolderPref[] = "vitre.cursor.folder";
++  static constexpr char kSizePref[] = "vitre.cursor.size";
++  static constexpr int32_t kNormalSize = 32;  // in CSS pixels
++
++  static void OnPrefChange(const char*, void*) { sChanged = true; }
++
++  static HCURSOR Load(nsCursor aCursor) {
++    const wchar_t* name = FileNameFor(aCursor);
++    nsAutoString path;
++    Preferences::GetString(kFolderPref, path);
++    if (!name || path.IsEmpty()) {
++      return nullptr;
++    }
++    path.Append(u'\\');
++    path.Append(name);
++    path.AppendLiteral(u".cur");
++    return static_cast<HCURSOR>(::LoadImageW(
++        nullptr, path.get(), IMAGE_CURSOR, sPixels, sPixels, LR_LOADFROMFILE));
++  }
++
++  static void Unload() {
++    for (Entry& entry : sLoaded) {
++      if (entry.mCursor) {
++        // One that is on screen must not be destroyed.
++        ::SetCursor(::LoadCursor(nullptr, IDC_ARROW));
++        ::DestroyCursor(entry.mCursor);
++      }
++      entry = {};
++    }
++  }
++
++  static const wchar_t* FileNameFor(nsCursor aCursor) {
++    switch (aCursor) {
++      case eCursor_standard:
++      case eCursor_context_menu:
++        return L"default";
++      case eCursor_hyperlink:
++        return L"pointer";
++      case eCursor_select:
++        return L"text";
++      case eCursor_grab:
++        return L"grab";
++      case eCursor_grabbing:
++        return L"grabbing";
++      case eCursor_move:
++      case eCursor_all_scroll:
++        return L"move";
++      case eCursor_crosshair:
++        return L"crosshair";
++      case eCursor_not_allowed:
++      case eCursor_no_drop:
++        return L"not-allowed";
++      case eCursor_n_resize:
++      case eCursor_s_resize:
++      case eCursor_ns_resize:
++      case eCursor_row_resize:
++        return L"ns-resize";
++      case eCursor_w_resize:
++      case eCursor_e_resize:
++      case eCursor_ew_resize:
++      case eCursor_col_resize:
++        return L"ew-resize";
++      case eCursor_nw_resize:
++      case eCursor_se_resize:
++      case eCursor_nwse_resize:
++        return L"nwse-resize";
++      case eCursor_ne_resize:
++      case eCursor_sw_resize:
++      case eCursor_nesw_resize:
++        return L"nesw-resize";
++      default:
++        return nullptr;
++    }
++  }
++
++  static inline int32_t sSize = kNormalSize;
++  static inline int32_t sPixels = 0;
++  static inline bool sChanged = true;
++  static inline Entry sLoaded[eCursorCount];
++};
++
+ static HCURSOR CursorForImage(const nsIWidget::Cursor& aCursor,
+                               CSSToLayoutDeviceScale aScale) {
+   if (!aCursor.IsCustom()) {
+@@ -3002,7 +3124,8 @@
+ 
+   mCursor = aCursor;
+ 
+-  if (sCurrentCursor == aCursor && sCurrentHCursor && !mUpdateCursor) {
++  if (sCurrentCursor == aCursor && sCurrentHCursor && !mUpdateCursor &&
++      !PickedCursors::Changed()) {
+     // Cursors in windows are global, so even if our mUpdateCursor flag is
+     // false we always need to make sure the Windows cursor is up-to-date,
+     // since stuff like native drag and drop / resizers code can mutate it
+@@ -3028,7 +3151,10 @@
+   if (cursor) {
+     custom = true;
+   } else {
+-    cursor = CursorFor(aCursor.mDefaultCursor);
++    cursor = PickedCursors::Get(aCursor.mDefaultCursor, GetDefaultScale());
++    if (!cursor) {
++      cursor = CursorFor(aCursor.mDefaultCursor);
++    }
+   }
+ 
+   if (!cursor) {
