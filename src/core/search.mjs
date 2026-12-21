@@ -41,7 +41,7 @@ export class Search {
     clearTimeout(this.#timer);
     this.#timer = null;
     const query = String(text ?? '').trim();
-    const ranked = rankTabs(query, this.#model.mru());
+    const ranked = rankTabs(query, this.#model.allMru());
     const tabs = ranked.slice(0, query ? this.#limit : this.#limit * 2).map(({ tab, titleIndices }) => ({
       kind: 'tab', id: tab.id, title: tab.title || tab.url, url: tab.url, icon: tab.icon, indices: titleIndices,
     }));
@@ -57,7 +57,7 @@ export class Search {
         ask(this.sources.history, () => this.#history.search(query, this.#limit * 2)),
       ]);
       if (gen !== this.#gen) return;
-      const seen = new Set(this.#model.list().map(t => pageKey(t.url)));
+      const seen = new Set(this.#model.all().map(t => pageKey(t.url)));
       const keep = (list, kind) => {
         const out = [];
         for (const item of list) {

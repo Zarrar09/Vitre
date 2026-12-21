@@ -9,7 +9,7 @@
 import { Emitter } from './emitter.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
-const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside'];
+const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away'];
 
 export class TabModel {
   #host;
@@ -38,7 +38,9 @@ export class TabModel {
     for (const t of fresh) {
       seen.add(t.id);
       const old = this.#byId.get(t.id);
-      if (!old) added.push(t.id);
+      // A tab that leaves for another space, or comes from one, leaves or joins the list.
+      if (!old || (old.away && !t.away)) { if (!t.away) added.push(t.id); }
+      else if (!old.away && t.away) removed.push(t.id);
       else if (FIELDS.some(f => old[f] !== t[f])) changed.push(t.id);
       this.#byId.set(t.id, Object.freeze({ ...t }));
     }
@@ -54,7 +56,7 @@ export class TabModel {
   // A single tab update that leaves the order alone. Returns null when a full sync is needed.
   #patch(detail) {
     const old = detail?.id != null ? this.#byId.get(detail.id) : null;
-    if (!old || old.pinned !== detail.pinned) return null;
+    if (!old || old.pinned !== detail.pinned || !old.away !== !detail.away) return null;
     const changed = FIELDS.some(f => old[f] !== detail[f]);
     if (changed) this.#byId.set(detail.id, Object.freeze({ ...old, ...pick(detail) }));
     return { added: [], removed: [], changed: changed ? [detail.id] : [], moved: false };
@@ -66,23 +68,29 @@ export class TabModel {
     if (type === 'activate' && detail?.id) {
       this.#mru = [detail.id, ...this.#mru.filter(id => id !== detail.id)];
     }
-    for (const id of diff.added) if (!this.#mru.includes(id)) this.#mru.push(id);
+    // Those of the other spaces too, which are not among the added ones.
+    const known = new Set(this.#mru);
+    for (const id of this.#order) if (!known.has(id)) this.#mru.push(id);
     if (diff.removed.length) this.#mru = this.#mru.filter(id => this.#byId.has(id));
     this.#events.emit('change', { type, ...diff });
   }
 
   get host() { return this.#host; }
-  get size() { return this.#order.length; }
+  get size() { return this.list().length; }
 
   get(id) { return this.#byId.get(id) ?? null; }
-  list() { return this.#order.map(id => this.#byId.get(id)); }
+  // The tabs of the space on screen, which is all of them where there are no spaces (issue #164).
+  list() { return this.all().filter(t => !t.away); }
+  // Those of every space.
+  all() { return this.#order.map(id => this.#byId.get(id)); }
   pinned() { return this.list().filter(t => t.pinned); }
   unpinned() { return this.list().filter(t => !t.pinned); }
   active() { return this.list().find(t => t.active) ?? null; }
-  indexOf(id) { return this.#order.indexOf(id); }
+  indexOf(id) { return this.list().findIndex(t => t.id === id); }
 
   // Most recently used first. The active tab is always first.
-  mru() { return this.#mru.map(id => this.#byId.get(id)).filter(Boolean); }
+  mru() { return this.allMru().filter(t => !t.away); }
+  allMru() { return this.#mru.map(id => this.#byId.get(id)).filter(Boolean); }
 
   // Tab used before the active one, for quick switching.
   previous() { return this.mru()[1] ?? null; }

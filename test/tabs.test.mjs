@@ -32,6 +32,21 @@ test('mru puts the active tab first and tracks previous', () => {
   assert.equal(m.active().id, c);
 });
 
+test('tabs of another space are kept apart from those on screen', () => {
+  let tabs = ['a', 'b', 'c'].map((id, i) => ({ id, url: id, title: id, active: id === 'a', pinned: false, lastAccessed: 9 - i, away: id === 'c' }));
+  let tell;
+  const m = new TabModel({ list: () => tabs, on: (type, fn) => { if (type === 'activate') tell = fn; return () => {}; } });
+  const ids = list => list.map(t => t.id).join('');
+  assert.deepEqual([ids(m.list()), ids(m.all()), ids(m.mru()), ids(m.allMru()), m.size, m.indexOf('c')], ['ab', 'abc', 'ab', 'abc', 2, -1]);
+  // Over to the other space, where a tab has just been opened behind.
+  const diffs = [];
+  m.on('change', d => diffs.push(d));
+  tabs = [...tabs.map(t => ({ ...t, active: t.id === 'c', away: t.id !== 'c' })), { id: 'd', url: 'd', title: 'd', active: false, pinned: false, away: true }];
+  tell({ id: 'c' });
+  assert.deepEqual([diffs[0].added, diffs[0].removed], [['c'], ['a', 'b']]);
+  assert.deepEqual([ids(m.list()), m.active().id, ids(m.allMru())], ['c', 'c', 'cabd']);
+});
+
 test('background tabs join the end of mru', () => {
   const { h, m } = setup();
   const a = h.tabs.open({ url: 'a' });

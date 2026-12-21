@@ -70,7 +70,7 @@ export function formatCombo(str, platform = 'linux') {
   const n = normalize(str, platform);
   if (!n) return '';
   if (platform === 'mac') return n.split('+').map(p => MAC_SYMBOLS[p] ?? p).join('');
-  return n.replace('Meta', 'Win');
+  return n.replace('Meta', 'Win').replace('Arrow', '');
 }
 
 export class Hotkeys {

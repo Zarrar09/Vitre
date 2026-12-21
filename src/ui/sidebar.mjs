@@ -10,9 +10,12 @@ import { siteLabel, isHomePage } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
+import { SpaceSwitcher } from './space-switcher.mjs';
+
+const SPACES_IN_MENU = 2;    // more than these get a menu of their own
 
 export class Sidebar {
-  #model; #tabs; #settings; #motion; #nav; #window;
+  #model; #tabs; #settings; #motion; #nav; #window; #spaces; #shownSpace;
   #rows = new Map();
   #unsubs = [];
   #actions;
@@ -22,7 +25,8 @@ export class Sidebar {
   // bookmarks: the host's BookmarkHost, or null for no bookmark button.
   // nav: the host's NavHost, or null for no back, forward, reload and home buttons.
   // windowControls: the host's window when it has window buttons, or null.
-  constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null }) {
+  // spaces: the host's SpaceHost, or null for one set of tabs.
+  constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null, spaces = null }) {
     this.#model = model;
     this.#tabs = model.host;
     this.#settings = settings;
@@ -30,6 +34,8 @@ export class Sidebar {
     this.#actions = actions;
     this.#nav = nav;
     this.#window = windowControls;
+    this.#spaces = spaces;
+    this.#shownSpace = spaces?.current;
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
@@ -91,6 +97,12 @@ export class Sidebar {
         h('span', { class: 'vt-sb-spacer' }),
         actions.openExtensions ? pill('extensions', 'Extensions', () => this.#actions.openExtensions()) : null,
         this.menuBtn));
+
+    if (spaces) {
+      this.spaces = new SpaceSwitcher({ spaces, motion, area: this.el, list: this.el.querySelector('.vt-sb-scroll'),
+        menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args) });
+      this.el.querySelector('.vt-sb-bottom').before(this.spaces.el);
+    }
 
     this.el.addEventListener('click', e => this.#onClick(e));
     this.el.addEventListener('auxclick', e => this.#onAuxClick(e));
@@ -341,6 +353,9 @@ export class Sidebar {
   }
 
   #update({ added, removed, changed, moved }) {
+    // Another space: its tabs come in together (space-switcher.mjs), not one by one.
+    const elsewhere = this.#spaces && this.#shownSpace !== this.#spaces.current;
+    if (elsewhere) this.#shownSpace = this.#spaces.current;
     // Most updates only change a title or an icon. Those patch the row and stop there:
     // no measuring, no reordering, no animation.
     const wrongSection = id => {
@@ -382,6 +397,7 @@ export class Sidebar {
       const next = ids[Math.min(refocus, ids.length - 1)];
       if (next) this.#focusRow(next);
     }
+    if (elsewhere) return;
     doFlip();
     doFlipPinned();
     for (const id of added) {
@@ -588,6 +604,7 @@ export class Sidebar {
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
       this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
       ...this.#splitItems(tab),
+      ...this.#spaceItems(tab, items => this.menu.open(items, x, y, { returnFocus, label: 'Move to a space' })),
       { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
       { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
       'separator',
@@ -607,6 +624,14 @@ export class Sidebar {
     const front = this.#model.active();
     if (!front || front.id === tab.id) return [{ label: 'Split with\u2026', run: () => this.#actions.split?.(tab.id) }];
     return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
+  }
+
+  // again(items): opens the menu once more in the same place, with these.
+  #spaceItems(tab, again) {
+    if (!this.#spaces || tab.pinned) return [];
+    const others = this.#spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => this.#tabs.moveToSpace(tab.id, s.id) }));
+    if (others.length <= SPACES_IN_MENU) return others.map(({ name, run }) => ({ label: `Move to ${name}`, run }));
+    return [{ label: 'Move to a space\u2026', run: () => again(others.map(({ name, run }) => ({ label: name, run }))) }];
   }
 
   // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.
@@ -637,6 +662,7 @@ export class Sidebar {
     for (const u of this.#unsubs) u();
     this.bookmarks?.dispose();
     this.menu?.dispose();
+    this.spaces?.dispose();
     this.el.remove();
   }
 }

@@ -17,6 +17,7 @@
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
+//   spaces: SpaceHost                            optional: separate sets of tabs in the window
 //   history: { search(query, limit) }            optional: visited pages matching a query, best
 //                                               first, as [{ url, title, icon }]
 //   window: WindowHost                          optional: the browser window
@@ -58,6 +59,7 @@
 //                                           beside id; up to four (issue #49)
 //   leaveSplit(id), endSplit(id)            takes one tab out of its split, or all of them
 //   moveTile(id, 'left' | 'right' | 'up' | 'down')
+//   moveToSpace(id, space)                  optional: moves a tab to another space
 //   splitOf(id): { ids, layout, most }      the tabs on screen with it, itself included, their
 //                                           layout (src/core/tiles.mjs), and how many fit
 //   setNotch(id, on)                        optional: pins the tab to the notch or takes it
@@ -86,8 +88,15 @@
 //                                           from anchor
 //   options(id)
 //
+// SpaceHost (optional, host.spaces; issue #164)
+//   list: [{ id, name }], current: id
+//   switchTo(id), add(name): id | null, rename(id, name), remove(id)
+//   on('change', fn): unsubscribe           after any of it changed
+//
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, away }
+//   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
+//   true while that space is not on screen.
 //   split is the number of the split the tab is in, or 0; beside is true while the tab is on
 //   screen next to the active one.
 //   loading is true while the tab's page is still loading.

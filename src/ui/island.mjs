@@ -428,7 +428,7 @@ export class NotchIsland {
     const tools = this.#tools;
     const now = tools?.now() ?? Date.now();
     const activity = tools?.activity(now) ?? null;
-    const tabs = this.#model.list();
+    const tabs = this.#model.all();
     const s = islandState({
       tabs, download: this.#download, saved: this.#saved, mode: this.#settings.get('sidebar.notch'),
       hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets: tools?.widgets ?? [], maxTabs: this.#maxTabs(tools?.widgets.length ?? 0),

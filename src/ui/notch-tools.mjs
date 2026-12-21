@@ -135,7 +135,7 @@ export class NotchTools {
   }
 
   #trackMedia() {
-    const tabs = this.#model.list();
+    const tabs = this.#model.all();
     const playing = tabs.find(t => t.active && t.audible) ?? tabs.find(t => t.audible);
     const before = this.#media;
     if (playing) this.#media = playing.id;
@@ -155,7 +155,7 @@ export class NotchTools {
     return v;
   }
 
-  mediaTab() { return this.#media ? this.#model.list().find(t => t.id === this.#media) ?? null : null; }
+  mediaTab() { return this.#media ? this.#model.all().find(t => t.id === this.#media) ?? null : null; }
 
   // The card for a tool: { el, update(now) }. update redraws only what moves.
   // tab: for media, the tab to control (issue #115); close(): closes the card.
