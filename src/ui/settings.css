@@ -301,3 +301,35 @@
 /* While searching, results come from every page, so no page is marked as the current one. */
 .vt-st-panel:has(.vt-st-body[data-searching]) .vitre .vt-st-navitem[aria-current="page"],
 .vitre .vt-st-panel:has(.vt-st-body[data-searching]) .vt-st-navitem[aria-current="page"] { background: transparent; font-weight: 400; }
+
+/* The window's edge with the notch on it, which is dragged to its place (notch-picture.mjs). The
+   notch is half its size, on a window a good deal smaller than that. */
+.vt-st-edgerow { padding: 12px 14px 10px; }
+.vt-st-edge {
+  position: relative; height: 190px; overflow: hidden; border-radius: var(--vt-radius-sm);
+  background: var(--vt-bg); box-shadow: inset 0 0 0 0.5px var(--vt-separator); touch-action: none;
+}
+.vt-st-edge-page {
+  position: absolute; inset: 0 0 0 64px; display: flex; flex-direction: column; gap: 9px; padding: 26px 30px;
+  color: var(--vt-text); opacity: 0.35;
+}
+.vt-st-edge[data-right] .vt-st-edge-page { inset: 0 64px 0 0; }
+.vt-st-edge-page .vt-st-pv-text { flex: none; height: 5px; border-radius: 3px; }
+.vt-st-edge-page .vt-st-edge-head { width: 42%; height: 10px; margin-bottom: 6px; border-radius: 5px; }
+.vt-st-edge-page .vt-st-pv-short { width: 60%; }
+.vt-st-notch {
+  position: absolute; left: var(--vt-notch-gap); translate: 0 -50%; box-sizing: border-box; cursor: grab;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6.5px;
+  width: calc(var(--vt-rest-wide) * var(--vt-notch-thick, 1) / 2); height: calc(var(--vt-rest-tall) / 2);
+  border-radius: calc(10px * var(--vt-notch-thick, 1) * var(--vt-notch-round, 1));
+  background: #000; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 4px 12px rgb(0 0 0 / 0.35);
+  transition: height 200ms var(--vt-ease), scale var(--vt-pop);
+}
+.vt-st-edge[data-right] .vt-st-notch { left: auto; right: var(--vt-notch-gap); }
+.vt-st-notch::before { content: ""; position: absolute; inset: -12px; }   /* easier to take hold of */
+.vt-st-notch:active { cursor: grabbing; scale: 1.06; }
+.vt-st-notch:focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 3px; }
+.vt-st-notch-lens { position: absolute; top: 4.5px; width: 3.5px; height: 3.5px; border-radius: 50%; background: #3d4f9c; }
+.vt-st-notch-clock { display: flex; flex-direction: column; gap: 1.5px; font: 600 7.5px/1 var(--vt-font); font-variant-numeric: tabular-nums; }
+.vt-st-notch-clock[hidden] { display: none; }
+.vt-st-edgerow > .vt-st-help { margin: 8px 0 0; }

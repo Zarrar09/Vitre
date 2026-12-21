@@ -10,6 +10,7 @@ import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
 import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '../core/themes.mjs';
 import { CREDITS } from '../core/credits.mjs';
 import { cursorTiles } from './cursor-tiles.mjs';
+import { notchPicture } from './notch-picture.mjs';
 
 // Vitre's own backgrounds, in glass.css as --vt-bg-<name>.
 const BACKGROUNDS = [['vitre', 'Vitre'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['tide', 'Tide']];
@@ -91,6 +92,7 @@ export class SettingsPage {
         else if (group.credits) rows = this.#creditRows();
         else if (group.chips) rows = [this.#chipsRow(group, schema)];
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
+        if (group.notchPicture) rows.unshift(this.#notchPicture());
         if (group.title) section.append(h('h4', { class: 'vt-st-grouphead', text: group.title }));
         section.append(h('div', { class: group.presets || group.background ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
       }
@@ -367,6 +369,13 @@ export class SettingsPage {
     queueMicrotask(show);
     return h('div', { class: 'vt-st-bgrow vt-st-cursorrow', 'data-search': 'cursor pointer mouse arrow hand black white glass dot pixel' },
       h('div', { class: 'vt-st-bgs vt-st-cursors', role: 'group', 'aria-label': 'Cursor' }, ...els));
+  }
+
+  // The window's edge with the notch on it, to drag it to its place (issue #148).
+  #notchPicture() {
+    const { el, update, keys } = notchPicture(this.#settings);
+    for (const key of keys) this.#unsubs.push(this.#settings.on(key, update));
+    return el;
   }
 
   // The photo tile uses the photo already chosen; once in use, a click picks another.

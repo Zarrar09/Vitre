@@ -1368,6 +1368,42 @@ user_pref("browser.dom.window.dump.enabled", true);
       }`,
       v => [v.frames > 20 && !v.missing && v.worst <= 1 && v.faint === 1 && v.grew && v.rest === 'rest', `${v.frames} frames, ${v.missing} without it, ${v.worst} px outside at most, faintest ${v.faint}, opened ${v.grew}, then ${v.rest}`]);
 
+    await check('The notch goes where it is dragged in the settings, and opens inside the window', `
+      const { dock, settings, settingsPage } = vitre, notch = dock.notch, docked = dock.state === 'docked';
+      const mouse = (type, x, y) => win.synthesizeMouseEvent(type, x, y, { button: 0, buttons: type === 'mouseup' ? 0 : 1, clickCount: 1 });
+      const openAt = async () => {
+        await until(() => notch.dataset.island === 'rest', 4000);
+        const r = notch.getBoundingClientRect(), middle = r.top + r.height / 2;
+        win.synthesizeMouseEvent('mousemove', r.left + r.width / 2, middle, {});
+        await until(() => notch.dataset.island === 'peek', 3000);
+        await sleep(900);
+        const o = notch.getBoundingClientRect();
+        win.synthesizeMouseEvent('mousemove', 700, 400, {});
+        await sleep(700);
+        return { at: Math.round(middle / win.innerHeight * 100), inside: o.height > r.height * 2 && o.top >= 0 && o.bottom <= win.innerHeight };
+      };
+      try {
+        if (docked) dock.toggle();
+        settingsPage.open(); settingsPage.show('notch');
+        await sleep(500);
+        const knob = doc.querySelector('.vt-st-notch'), edge = doc.querySelector('.vt-st-edge').getBoundingClientRect(), k = knob.getBoundingClientRect();
+        const x = k.left + k.width / 2, y = k.top + k.height / 2;
+        mouse('mousemove', x, y); mouse('mousedown', x, y); mouse('mousemove', x, y - 10); mouse('mousemove', x + 5, edge.top + edge.height * 0.8); mouse('mouseup', x + 5, edge.top + edge.height * 0.8);
+        const dragged = [settings.get('notch.place'), settings.get('notch.gap')].join(' ');
+        settingsPage.close();
+        await sleep(500);
+        const low = await openAt();
+        settings.set('notch.place', 12);
+        const high = await openAt();
+        return { dragged, low, high };
+      } finally {
+        settingsPage.close();
+        settings.reset('notch.place'); settings.reset('notch.gap');
+        if (docked) dock.toggle();
+        await sleep(400);
+      }`,
+      v => [v.dragged === '80 15' && v.low.at === 80 && v.low.inside && v.high.at === 12 && v.high.inside, `dragged to ${v.dragged}; low at ${v.low.at} inside ${v.low.inside}, high at ${v.high.at} inside ${v.high.inside}`]);
+
     // Firefox's settings and error pages follow the theme and the accent (issue #186).
     await check('Firefox\'s own pages follow the theme and the accent, and websites cannot read it', `
       const b = win.gBrowser, before = b.selectedTab, { settings } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
