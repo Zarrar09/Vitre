@@ -19,15 +19,17 @@ function setup(now = { t: 1_000_000 }) {
 
 test('the widgets are the ones switched on, in a fixed order', () => {
   const { settings, tools } = setup();
-  assert.deepEqual(tools.widgets, ['timer', 'clock', 'media']);
+  assert.deepEqual(tools.widgets, ['timer', 'clock']);
   settings.set('notch.note', true);
   settings.set('notch.timer', false);
-  assert.deepEqual(tools.widgets, ['clock', 'media', 'note']);
+  assert.deepEqual(tools.widgets, ['clock', 'note']);
   tools.dispose();
 });
 
 test('a running tool is what the resting island shows, and it says when to redraw', () => {
-  const { tools, now } = setup();
+  const { tools, now, settings } = setup();
+  assert.equal(tools.next(null, null), 60000 - (now.t % 60000), 'the clock on the notch moves once a minute');
+  settings.set('notch.clock', false);
   assert.equal(tools.activity(), null);
   tools.timer = timerStart(5 * 60000, now.t);
   now.t += 60000;

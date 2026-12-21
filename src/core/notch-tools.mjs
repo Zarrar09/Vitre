@@ -3,8 +3,8 @@
 // timer and it survives a restart. Times are wall clock milliseconds, so nothing has to tick
 // while no one is looking: what is left is worked out from the clock when it is drawn.
 
-export const WIDGETS = ['timer', 'stopwatch', 'clock', 'media', 'note'];
-export const WIDGET_LABELS = { timer: 'Timer', stopwatch: 'Stopwatch', clock: 'Clock', media: 'Media', note: 'Note' };
+export const WIDGETS = ['downloads', 'extensions', 'timer', 'stopwatch', 'clock', 'note'];
+export const WIDGET_LABELS = { downloads: 'Downloads', extensions: 'Extensions', timer: 'Timer', stopwatch: 'Stopwatch', clock: 'Clock', note: 'Note' };
 export const TIMER_PRESETS = [1, 5, 10, 25];
 
 
@@ -66,4 +66,12 @@ export function nextTick(ms, { ceil = false } = {}) {
   }
   const into = ceil ? ms - (Math.ceil(ms / 1000) - 1) * 1000 : 1000 - (ms % 1000);
   return Math.max(50, Math.min(1000, into || 1000));
+}
+
+// The hour over the minutes, in the hours people use here: 12 or 24.
+let faceFormat = null;
+export function clockFace(now) {
+  faceFormat ??= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  const part = type => faceFormat.formatToParts(now).find(p => p.type === type)?.value ?? '';
+  return { hour: part('hour').padStart(2, '0'), minute: part('minute').padStart(2, '0') };
 }

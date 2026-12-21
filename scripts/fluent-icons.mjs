@@ -61,6 +61,12 @@ export const ICONS = {
   apps: 'apps_add_in_20_regular',
   shield: 'shield_20_regular',
   shieldFilled: 'shield_20_filled',
+  document: 'document_20_regular',
+  photo: 'image_20_regular',
+  video: 'video_20_regular',
+  music: 'music_note_2_20_regular',
+  archive: 'folder_zip_20_regular',
+  app: 'app_generic_20_regular',
 };
 
 export const NOTICE = `// Interface icons from Microsoft's Fluent UI System Icons,

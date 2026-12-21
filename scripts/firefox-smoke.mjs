@@ -1,6 +1,6 @@
 // Boots Vitre inside a stock Firefox ESR and checks that it works, over Marionette.
 //
-//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829]
+//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4]
 //   node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
 //
 // <dir> is the same Firefox folder that npm run firefox:dev takes; scripts/fetch-firefox.mjs
@@ -91,8 +91,20 @@ async function shot(name) {
   }
 }
 
+// With --part 2/4 a run does every fourth check, so that four runs side by side, each with its
+// own port, do them all. ours() says whether the next check() is this run's.
+let turn = 0;
+const ours = () => turn % opts.parts === opts.part - 1;
+
+async function check(...args) {
+  const mine = ours();
+  turn++;
+  return mine ? always(...args) : null;
+}
+
 // Each check runs in the browser. A thrown error fails the named check instead of the run.
-async function check(name, body, judge, timeout = 30000) {
+// This is for the ones every run does, and for those that go on from a check that passed.
+async function always(name, body, judge, timeout = 30000) {
   try {
     const value = await client.run(PRELUDE + body, { timeout });
     const [ok, detail] = judge(value);
@@ -198,7 +210,7 @@ user_pref("browser.dom.window.dump.enabled", true);
   await client.setContext('chrome');
   await client.send('WebDriver:SetWindowRect', { width: 1280, height: 800 }).catch(() => {});
 
-  const mounted = await check('Vitre mounted', `
+  const mounted = await always('Vitre mounted', `
     await until(() => win.vitre && doc.documentElement.getAttribute('vitre') === 'true', 60000);
     const parts = ['model', 'sidebar', 'dock', 'launcher', 'settingsPage', 'settings', 'host'];
     return {
@@ -214,7 +226,7 @@ user_pref("browser.dom.window.dump.enabled", true);
   await shot('mounted');
 
   if (opts.built) {
-    await check('Built as Vitre', `
+    await always('Built as Vitre', `
       // brand.ftl only holds terms, which Fluent cannot format on their own; the string
       // bundle carries the same names.
       const brand = Services.strings.createBundle('chrome://branding/locale/brand.properties');
@@ -422,7 +434,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
       await sleep(100);
       return { widgets, open, reachable, big, rest, time, after: notch.dataset.island };`,
-    v => [v.widgets.join() === 'timer,clock,media' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
+    v => [v.widgets.join() === 'downloads,extensions,timer' && v.open && v.reachable && /^[45]:\d\d$/.test(v.big) && v.rest === 'timer' && /^[45]:\d\d$/.test(v.time) && v.after === 'rest',
       `widgets ${v.widgets.join(', ')}, card open ${v.open}, its buttons under the pointer ${v.reachable}, showing ${v.big}, island at rest ${v.rest} with ${v.time}, after reset ${v.after}`]);
 
     // A finished timer (issue #130): hovering used to swap it for the tab column, which took the
@@ -773,7 +785,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       `back in step ${v.back}, address "${v.address}", ${v.winbtns} window buttons, Firefox's ${v.firefoxButtons} px wide, ${v.bottom} buttons at the foot`]);
 
     if (opened) {
-      await check('Closed tab leaves the tab model', `
+      await always('Closed tab leaves the tab model', `
         const { tab, ids, size } = win.__vitreSmoke;
         delete win.__vitreSmoke;
         win.gBrowser.removeTab(tab, { animate: false });
@@ -846,13 +858,13 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { mode: root.dataset.vtAddressbar ?? null, shown: root.dataset.vtUrlbar === 'shown',
         focused: doc.activeElement?.id === 'urlbar-input', top: Math.round(win.gBrowser.selectedBrowser.getBoundingClientRect().top),
         opacity: win.getComputedStyle(doc.getElementById('urlbar')).opacity };`;
-    await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: 'l' }, { type: 'keyUp', value: 'l' }, { type: 'keyUp', value: '\uE009' }]);
+    if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: 'l' }, { type: 'keyUp', value: 'l' }, { type: 'keyUp', value: '\uE009' }]);
     const barIn = await check('Ctrl+L brings the address bar in', `await sleep(400);${urlbarState}`,
       v => [v.mode === 'auto' && v.shown && v.focused && v.opacity === '1', `mode ${v.mode}, shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}`]);
     await shot('address-bar');
     if (barIn) {
       for (let i = 0; i < 2; i++) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
-      await check('Escape sends it away and the page starts at the top', `await sleep(400);${urlbarState}`,
+      await always('Escape sends it away and the page starts at the top', `await sleep(400);${urlbarState}`,
         v => [!v.shown && !v.focused && v.opacity === '0' && v.top === 0, `shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}, page top ${v.top}px`]);
     }
     await client.run(PRELUDE + `
@@ -931,7 +943,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         `opened ${v.pages.join(', ')}; the menu has ${v.labels.join(', ')}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
-    await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
+    if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
       { type: 'keyUp', value: 'f' }, { type: 'keyUp', value: '\uE008' }, { type: 'keyUp', value: '\uE009' }]);
     const searchState = `
       const sr = win.vitre.search;
@@ -942,7 +954,7 @@ user_pref("browser.dom.window.dump.enabled", true);
     await shot('search');
     if (searchOpen) {
       await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
-      await check('Escape closes the search launcher', `await sleep(500);${searchState}`,
+      await always('Escape closes the search launcher', `await sleep(500);${searchState}`,
         v => [!v.open && !v.focused, `open ${v.open}, focused ${v.focused}`]);
     }
 
@@ -955,7 +967,7 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.open && v.ready && v.shown, `isOpen ${v.open}, ready ${v.ready}, visible ${v.shown}, ${v.items} items`]);
     await shot('launcher-open');
     if (launcherOpen) {
-      await check('Launcher closes', `
+      await always('Launcher closes', `
         await vitre.launcher.close();
         const el = vitre.launcher.element;
         return { open: vitre.launcher.isOpen, hidden: !el || el.hidden };`,
@@ -970,7 +982,7 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.open && v.shown, `isOpen ${v.open}, visible ${v.shown}`]);
     await shot('settings-open');
     if (settingsOpen) {
-      await check('Settings page closes', `
+      await always('Settings page closes', `
         await vitre.settingsPage.close();
         const el = vitre.settingsPage.element;
         return { open: vitre.settingsPage.isOpen, hidden: !el || el.hidden };`,
@@ -989,7 +1001,7 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.shown && v.hit && v.inside && v.text.includes('999.0.0'), `visible ${v.shown}, clickable ${v.hit}, in window ${v.inside}, "${v.text}"`]);
     await shot('release-notice');
     if (noticeShown) {
-      await check('Release notice Later hides it for that release', `
+      await always('Release notice Later hides it for that release', `
         vitre.notice.close.click();
         const dismissed = vitre.host.prefs.get('state.updateDismissed');
         vitre.host.prefs.set('state.updateDismissed', undefined);
@@ -1002,7 +1014,7 @@ user_pref("browser.dom.window.dump.enabled", true);
   // Errors only. console.error() calls from chrome code are kept by the console API
   // storage rather than the console service, so both are read.
   let errors = [];
-  await check('No errors from chrome://vitre/ in the browser console', `
+  await always('No errors from chrome://vitre/ in the browser console', `
     const out = [];
     for (const m of Services.console.getMessageArray() ?? []) {
       if (m instanceof Ci.nsIScriptError) {

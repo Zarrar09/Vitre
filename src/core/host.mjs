@@ -62,6 +62,23 @@
 //                                           how far along they are together (0 to 1, or null
 //                                           when unknown), and done once when the last one
 //                                           finishes well
+//   on('list', fn): unsubscribe             something in the list changed; only asked for while
+//                                           the list shows
+//   recent(limit, { check }): Promise<DownloadInfo[]>   the latest files, newest first, those of
+//                                           earlier sessions too; check looks whether each file
+//                                           is still there
+//   open(id)  show(id)  cancel(id)  retry(id)   show selects the file in its folder
+//
+// DownloadInfo
+//   { id, name, url, time, size, loaded, total, canRetry, state }
+//   state: 'running' 'paused' 'done' 'missing' 'failed' 'cancelled' 'blocked'
+//
+// ExtensionHost (optional, host.extensions)
+//   list(): [{ id, name, icon, badge, enabled, hasOptions }]   those allowed in this window, as
+//                                           they are for the tab in front
+//   run(id, anchor): 'popup' | 'ran' | ''   what the extension's own button does; a popup hangs
+//                                           from anchor
+//   options(id)
 //
 // TabInfo
 //   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch }

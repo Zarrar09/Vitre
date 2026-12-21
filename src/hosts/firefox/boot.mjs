@@ -58,6 +58,8 @@ function boot() {
 
   // A page of Firefox's own: the tab that has it, or a new one.
   const showPage = url => win.switchToTabHavingURI(url, true, { ignoreFragment: true });
+  // Looked at from anywhere, finished downloads clear the notch's tick (issue #156).
+  const showDownloads = () => { win.vitre?.island?.seen(); showPage('about:downloads'); };
   // How Firefox writes the shortcut of one of its keys here, or ''.
   const shortcutOf = id => { const key = doc.getElementById(id); return key ? win.ShortcutUtils.prettifyShortcut(key) : ''; };
 
@@ -71,10 +73,11 @@ function boot() {
     hostStyles,
     actions: {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
+      openDownloads: showDownloads,
       openBrowserSettings: () => win.openPreferences?.(),
       // What Firefox keeps behind its own menu button, as tabs and not as its library window.
       hostMenu: () => [
-        { label: 'Downloads', run: () => showPage('about:downloads') },
+        { label: 'Downloads', run: showDownloads },
         { label: 'History', run: () => showPage('about:firefoxview#history') },
         { label: 'Reopen closed tab', keys: shortcutOf('key_restoreLastClosedTabOrWindowOrSession'),
           disabled: !win.SessionStore?.getClosedTabCountForWindow(win), run: () => win.SessionWindowUI.undoCloseTab(win) },
@@ -95,7 +98,7 @@ function boot() {
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win, doc);
-  if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar, ChromeUtils: win.ChromeUtils });
+  if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar });
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
   urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
   const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');

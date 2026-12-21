@@ -28,7 +28,7 @@
 
     --vt-glass-rim: CanvasText !important;
     --vt-glass-rim-low: CanvasText !important;
-    --vt-glass-sheen: none !important;
+    --vt-glass-sheen: none !important; --vt-icon-halo: none;
     --vt-glass-shadow: 0 0 transparent !important;
     --vt-sheet: Canvas !important;
     --vt-sheet-veil: transparent !important;

@@ -85,3 +85,6 @@ pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
 // Address bar -----------------------------------------------------------------------
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);
+
+// The notch shows downloads (issue #156), so Firefox's own panel does not open over the page.
+pref("browser.download.alwaysOpenPanel", false);

@@ -43,12 +43,14 @@ test('checksum lookup refuses a file listed with two different checksums', () =>
 });
 
 test('smoke test options', () => {
-  assert.deepEqual(smokeOptions(['--firefox', 'ff']), { firefox: resolve('ff'), headless: false, built: false, shots: null, port: 2829, timeout: 300 });
+  assert.deepEqual(smokeOptions(['--firefox', 'ff']), { firefox: resolve('ff'), headless: false, built: false, shots: null, port: 2829, timeout: 300, part: 1, parts: 1 });
   assert.equal(smokeOptions(['--firefox', 'ff', '--built']).built, true);
   assert.deepEqual(smokeOptions(['--firefox', 'ff', '--headless', '--shots', 'out', '--port', '2900', '--timeout', '60']),
-    { firefox: resolve('ff'), headless: true, built: false, shots: resolve('out'), port: 2900, timeout: 60 });
+    { firefox: resolve('ff'), headless: true, built: false, shots: resolve('out'), port: 2900, timeout: 60, part: 1, parts: 1 });
   assert.equal(smokeOptions(['--firefox=ff', '--port=3000']).port, 3000);
   assert.equal(smokeOptions([], { VITRE_FIREFOX: 'env-ff' }).firefox, resolve('env-ff'));
+  assert.equal(smokeOptions(['--firefox', 'ff', '--part', '2/4']).parts, 4);
+  for (const part of ['0/4', '5/4', '2', 'x']) assert.throws(() => smokeOptions(['--firefox', 'ff', '--part', part]), /--part/);
   assert.throws(() => smokeOptions([]), /--firefox/);
   assert.throws(() => smokeOptions(['--firefox', 'ff', '--port', 'abc']), /--port/);
   assert.throws(() => smokeOptions(['--firefox', 'ff', '--port', '80']), /--port/);

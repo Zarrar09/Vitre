@@ -24,7 +24,8 @@ export const PAGES = [
   { id: 'notch', label: 'Notch', icon: 'apps', groups: [
     { keys: ['sidebar.notch'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
-    { title: 'Widgets', keys: ['notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.clockZone', 'notch.media', 'notch.note'] },
+    { title: 'Widgets', chips: true, keys: ['notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
+    { keys: ['notch.clockZone'] },
   ] },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', groups: [
     { title: 'Switching', keys: ['tabs.ctrlTabOrder', 'launcher.layout', 'launcher.trigger'] },
@@ -72,15 +73,16 @@ export const SCHEMA = {
   'sidebar.revealOnEdge': { type: 'boolean', default: true, label: 'Reveal at the screen edge' },
   'sidebar.side': { type: 'enum', values: ['left', 'right'], default: 'left', label: 'Side' },
   'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 252, unit: 'px', label: 'Width' },
-  // The notch's tools (issue #105), shown on hover after the tabs, in this order.
   'notch.jumpKeys': { type: 'boolean', default: true, label: 'Alt+1 to Alt+5 open notch tabs', help: 'In the order they were pinned. Notch tabs also come right after the last tab in Ctrl+Tab.' },
+  // The notch's widgets (issue #105), shown on hover after the tabs, in this order.
+  'notch.downloads': { type: 'boolean', default: true, label: 'Downloads', help: 'Your latest files, to open or find in their folder.' },
+  'notch.extensions': { type: 'boolean', default: true, label: 'Extensions', help: 'A list to open your extensions from.' },
   'notch.timer': { type: 'boolean', default: true, label: 'Timer' },
   'notch.stopwatch': { type: 'boolean', default: false, label: 'Stopwatch' },
-  'notch.clock': { type: 'boolean', default: true, label: 'Clock' },
+  'notch.clock': { type: 'boolean', default: true, label: 'Clock', help: 'The time on the notch itself, hours over minutes.' },
   'notch.clockZone': { type: 'enum', values: ['', 'UTC', 'America/Los_Angeles', 'America/New_York', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Karachi', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'],
     names: { '': 'None', UTC: 'UTC', 'America/Los_Angeles': 'Los Angeles', 'America/New_York': 'New York', 'Europe/London': 'London', 'Europe/Paris': 'Paris', 'Asia/Dubai': 'Dubai', 'Asia/Karachi': 'Karachi', 'Asia/Kolkata': 'Kolkata', 'Asia/Singapore': 'Singapore', 'Asia/Tokyo': 'Tokyo', 'Australia/Sydney': 'Sydney' },
     default: '', label: 'Second time zone', help: 'Shown under the time in the clock.' },
-  'notch.media': { type: 'boolean', default: true, label: 'Media', help: 'Play, pause and skip what a tab is playing.' },
   'notch.note': { type: 'boolean', default: false, label: 'Note', help: 'A short note that stays between sessions.' },
   'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], default: 'small', label: 'Notch size' },
