@@ -50,7 +50,7 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick stays until you look at your downloads.
 - **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What was playing or downloading stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
 - **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
-- **Widgets:** under those, the hover column ends with small tools. Click one, or rest on Downloads or Extensions, and the notch grows into a card for it:
+- **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
   - **Downloads:** your latest files, to open, find in their folder, stop or try again.
   - **Extensions:** the extensions you have. One click uses one on the page you are on.
   - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.

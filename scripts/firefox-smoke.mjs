@@ -362,6 +362,32 @@ user_pref("browser.dom.window.dump.enabled", true);
     v => [v.opened.join() === 'sidebar,sidebar,notch,sidebar,sidebar' && v.stays === 'peek' && v.folds === 'hidden',
       `from top to bottom ${v.opened.join(', ')}; at the edge it stays ${v.stays}, then ${v.folds}`]);
 
+    // The browser's own pages count positions from their own corner, which for a tile on the
+    // right is the middle of the window (issue #171).
+    await check('The left side of a tile is not the window edge', `
+      const b = win.gBrowser, before = b.selectedTab, dock = vitre.dock;
+      const left = b.addTrustedTab('data:text/html,<title>Left</title>'), right = b.addTrustedTab('about:preferences');
+      b.selectedTab = left;
+      b.addTabSplitView([left, right], { insertBefore: left });
+      const page = right.linkedBrowser;
+      await until(() => page.contentDocument?.readyState === 'complete' && page.getBoundingClientRect().left > 200, 8000);
+      const r = page.getBoundingClientRect(), y = r.top + r.height * 0.8;
+      dock.hide();
+      await until(() => dock.state === 'hidden', 2000);
+      let views = 0;
+      const seen = e => { if (e.view !== win) views++; };
+      win.addEventListener('pointermove', seen);
+      for (const x of [200, 60, 8, 3]) { win.synthesizeMouseEvent('mousemove', r.left + x, y, {}); await sleep(30); }
+      await sleep(300);
+      win.removeEventListener('pointermove', seen);
+      const state = dock.state;
+      win.synthesizeMouseEvent('mousemove', win.innerWidth - 80, y, {});
+      dock.hide();
+      b.selectedTab = before;
+      b.removeTab(right); b.removeTab(left);
+      return { state, views, at: Math.round(r.left) };`,
+    v => [v.state === 'hidden' && v.views > 0, `the tile starts at ${v.at}px, ${v.views} moves came from its page, the sidebar is ${v.state}`]);
+
     // Notch tabs (issue #115): pinned to the top of the hover column, kept by SessionStore,
     // and Alt+1 opens the first. Ctrl+Tab offers them right after the last used tab, so the
     // second press lands on the pinned one and not on the tab used more recently than it.

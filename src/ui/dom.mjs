@@ -23,6 +23,15 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Where a pointer event is in the window. Firefox runs its own pages, such as its settings, in
+// the browser's process, and their events come up to the window with positions counted from the
+// page's own corner: the middle of the window, for a tile on the right of a split (issue #171).
+export function pointerIn(win, e) {
+  if (!e.view || e.view === win) return { x: e.clientX, y: e.clientY };
+  const scale = e.view.devicePixelRatio / win.devicePixelRatio;   // the page may be zoomed
+  return { x: e.screenX * scale - win.mozInnerScreenX, y: e.screenY * scale - win.mozInnerScreenY };
+}
+
 // An inline SVG icon from Microsoft's Fluent System Icons (src/ui/icons.mjs), drawn in
 // the current text colour. Sized by CSS; 18px unless a surface says otherwise.
 export function icon(name) {

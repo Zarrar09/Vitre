@@ -1,7 +1,7 @@
 // Docking behaviour for the sidebar: docked open, hidden behind a small notch,
 // or peeking over the page after a hover, an edge push or a shortcut.
 
-import { h } from './dom.mjs';
+import { h, pointerIn } from './dom.mjs';
 import { EdgeReach } from '../core/edge-reach.mjs';
 
 // The window's edge beside the notch, and this far above and below it, belongs to the notch:
@@ -82,7 +82,8 @@ export class SidebarDock {
     // a pointer that then never crosses its edge.
     this.onPointerMove = e => {
       if (e.buttons !== 0) return;
-      if (this.#onPanel(e.clientX, e.clientY)) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
+      const { x, y } = pointerIn(win, e);
+      if (this.#onPanel(x, y)) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
     };
     // Focus also comes back here by itself when a panel opened from the sidebar closes. If the
     // pointer left meanwhile, that is no reason to stay.
@@ -120,13 +121,13 @@ export class SidebarDock {
   }
 
   #edgeMove(e) {
-    this.#pointer = { x: e.clientX, y: e.clientY };
+    const { x, y } = this.#pointer = pointerIn(this.#root.ownerDocument.defaultView, e);
     if (this.#state !== 'hidden' || !this.#settings.get('sidebar.revealOnEdge')) return;
     clearTimeout(this.#awayTimer);
-    const distance = this.#fromEdge(e.clientX);
+    const distance = this.#fromEdge(x);
     // Over something of Vitre's, such as the settings, the edge is not the sidebar's.
     const own = this.#root.contains(e.target);
-    if (!own && EdgeReach.near(distance) && e.buttons === 0 && this.#besideNotch(e.clientY)) {
+    if (!own && EdgeReach.near(distance) && e.buttons === 0 && this.#besideNotch(y)) {
       this.reach.reset();
       if (!this.#atNotch) { this.#atNotch = true; this.island?.reach(true); }
       return;
@@ -135,7 +136,7 @@ export class SidebarDock {
       this.#atNotch = false;
       if (!own) this.island?.reach(false);
     }
-    if (own) this.reach.reset(); else this.reach.move({ distance, y: e.clientY, held: e.buttons !== 0 });
+    if (own) this.reach.reset(); else this.reach.move({ distance, y, held: e.buttons !== 0 });
   }
 
   // Pushed past the edge of a window that does not fill the screen.
