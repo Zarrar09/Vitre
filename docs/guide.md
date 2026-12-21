@@ -195,6 +195,12 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The 
 
 Fine tuning, such as the glass blur and opacity, the sidebar's hide delay and the launcher's geometry, is set by the presets rather than shown as controls. It still travels in a settings file.
 
+### Firefox's own pages
+
+**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page and the pages for a site that cannot be reached follow your theme, accent, background and corners.
+
+Websites are told whether you picked light or dark, and the ones with a dark version follow. To have websites the other way round, choose it in Browser settings under **Appearance**.
+
 ### Your cursor
 
 On Windows, Appearance has five cursors besides the system's own: black, white, glass, a dot that opens up over a link, and pixels. Each has its own arrow, hand, text bar and resize arrows, in three sizes. Windows draws them like any other cursor, so they are as fast, and they show on pages too; a page that sets its own cursor keeps it. Your cursor outside Vitre stays as it is.
