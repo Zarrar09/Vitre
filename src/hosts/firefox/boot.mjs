@@ -12,6 +12,7 @@ import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
 import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
+import { OwnPages } from './own-pages.mjs';
 import { QuestionPlace } from './questions.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 
@@ -124,7 +125,7 @@ function boot() {
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   const barCover = new BarCover({ win, bar: urlbar });
   win.vitre.pad.onPlace(box => barCover.cover(box));
-  const parts = [new FindBarOptions({ win }), new PageMenu({ win, vitre: win.vitre }), new QuestionPlace({ win, root }), new Dialogs({ win })];
+  const parts = [new FindBarOptions({ win }), new PageMenu({ win, vitre: win.vitre }), new QuestionPlace({ win, root }), new Dialogs({ win }), new OwnPages({ win })];
   const tileBar = new TileBar({ win, tiles: host.tabs.tiles });
   const tileFocus = new TileFocus({ win, tiles: host.tabs.tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') });
   win.addEventListener('unload', () => {

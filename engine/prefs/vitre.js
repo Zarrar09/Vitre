@@ -86,6 +86,17 @@ pref("browser.ml.chat.menu", false);
 // Nor link previews, which download a language model to sum a page up.
 pref("browser.ml.linkPreview.enabled", false);
 
+// Firefox's own pages ----------------------------------------------------------------
+// Its settings, extensions and error pages stay, in Vitre's look (own-pages.css, issue #186).
+// No drawings of Firefox's mascot on error pages, and no note about how Firefox's settings changed.
+pref("browser.netError.illustration.enabled", false);
+pref("browser.settings-redesign.promo.dismissed", true);
+// Nor a page that offers Mozilla's other products as if they were Vitre's.
+pref("browser.preferences.moreFromMozilla", false);
+// The extensions page has the user's extensions, without suggestions fetched from Mozilla each time.
+pref("extensions.getAddons.showPane", false);
+pref("extensions.htmlaboutaddons.recommendations.enabled", false);
+
 // Bookmarks ------------------------------------------------------------------------
 // One press of the star saves the page at once (issue #117). Pressing it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
 // was saved hangs on toolbar buttons Vitre hides; a count of 3 is how it knows to stop.

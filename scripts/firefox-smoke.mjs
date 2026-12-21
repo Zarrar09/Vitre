@@ -1332,6 +1332,34 @@ user_pref("browser.dom.window.dump.enabled", true);
       return result;`,
       v => [v.shown && v.away && v.left === '21' && v.picked === true, `the place shows ${v.shown}, goes away over the sidebar ${v.away}, on the left: ${v.left}, with Shift: ${v.picked}`]);
 
+    // Firefox's settings and error pages follow the theme and the accent (issue #186).
+    await check('Firefox\'s own pages follow the theme and the accent, and websites cannot read it', `
+      const b = win.gBrowser, before = b.selectedTab, { settings } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
+      const page = b.addTrustedTab('about:preferences'), site = b.addTrustedTab('data:text/html,<iframe></iframe><title>Site</title>');
+      const inPage = () => { const w = page.linkedBrowser.contentWindow; return w?.document?.documentElement && w.location.href.startsWith('about:pref') ? w : null; };
+      const look = () => { const w = inPage(); if (!w) return ''; const s = w.getComputedStyle(w.document.documentElement); return [w.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', s.getPropertyValue('--color-accent-primary').trim()].join(' '); };
+      // What the site finds in an empty frame of its own.
+      const readFrame = () => new Promise(done => {
+        const mm = site.linkedBrowser.messageManager;
+        mm.addMessageListener('VitreSmoke:Frame', function got({ data }) { mm.removeMessageListener('VitreSmoke:Frame', got); done(data); });
+        mm.loadFrameScript('data:,' + encodeURIComponent("const f = content.document.querySelector('iframe').contentWindow; sendAsyncMessage('VitreSmoke:Frame', f.location.href + ' ' + f.getComputedStyle(f.document.documentElement).getPropertyValue('--vt-accent'));"), false);
+      });
+      try {
+        b.selectedTab = page;
+        settings.set('appearance.accent', '#ff2d55'); settings.set('appearance.theme', 'dark');
+        const dark = await until(() => look() === 'dark #ff2d55', 8000);
+        settings.set('appearance.theme', 'light'); settings.set('appearance.accent', '#30d158');
+        const light = await until(() => look() === 'light #30d158', 4000);
+        const told = Services.prefs.getIntPref('browser.theme.content-theme');
+        const frame = await readFrame();
+        return { dark: !!dark, light: !!light, now: look(), told, frame };
+      } finally {
+        for (const [k, value] of was) settings.set(k, value);
+        b.selectedTab = before;
+        for (const t of [page, site]) b.removeTab(t, { animate: false });
+      }`,
+      v => [v.dark && v.light && v.told === 1 && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, a website's empty frame reads "${v.frame}"`]);
+
     // Spaces (issue #164): a set of tabs each, the others hidden, and a swipe over the sidebar
     // or going to one of its tabs switches.
     await check('Spaces keep their tabs apart, and a swipe in the sidebar switches', `
