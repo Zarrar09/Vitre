@@ -5,9 +5,8 @@
 .vt-settings { position: absolute; inset: 0; z-index: 70; }
 .vt-st-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.24); }
 .vitre .vt-st-panel {
-  position: absolute; left: 50%; top: 50%;
+  position: absolute; inset: 0; margin: auto;   /* centred without a transform, for glass-align.mjs */
   width: min(820px, calc(100% - 48px)); height: min(600px, calc(100% - 48px));
-  transform: translate(-50%, -50%);
   display: grid; grid-template-columns: 200px minmax(0, 1fr);
   border-radius: var(--vt-radius-lg);
   overflow: hidden;
@@ -131,6 +130,19 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 .vt-st-seg input:focus-visible + span { box-shadow: var(--vt-focus); }
+
+/* Switches that belong together, as chips. */
+.vt-st-chips { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+.vt-st-chip { position: relative; }
+.vt-st-chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.vt-st-chip > span {
+  display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px 0 10px; border-radius: 99px; box-sizing: border-box;
+  background: var(--vt-hover); color: var(--vt-text-dim); font-size: 12.5px; transition: background-color 160ms, color 160ms;
+}
+.vt-st-chip > span > .vt-svg { width: 16px; height: 16px; }
+.vt-st-chip input:hover + span { color: var(--vt-text); }
+.vt-st-chip input:checked + span { background: color-mix(in srgb, var(--vt-accent) 20%, var(--vt-raise)); color: var(--vt-accent-text); font-weight: 500; }
+.vt-st-chip input:focus-visible + span { box-shadow: var(--vt-focus); }
 
 /* Accent: swatches, then a rainbow for any other colour. */
 .vt-st-colors { display: flex; align-items: center; gap: 6px; }

@@ -23,7 +23,7 @@ export class UndoPill {
     this.#undo = undo;
     this.textEl.textContent = text;
     this.el.hidden = false;
-    this.#motion.animate(this.el, [{ opacity: 0, translate: '-50% 16px' }, { opacity: 1, translate: '-50% 0' }], { spring: 'snappy' });
+    this.#motion.animate(this.el, [{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { spring: 'snappy' });
     this.#wait();
   }
 

@@ -6,9 +6,10 @@
 import { h, icon, letterIcon } from './dom.mjs';
 import { iconTile } from './site-icon.mjs';
 import { Emitter } from '../core/emitter.mjs';
+import { siteOf } from '../core/address.mjs';
 import {
   WIDGETS, TIMER_PRESETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart,
-  timerPause, timerResume, timerAdd, stopwatchView, stopwatchStart, stopwatchPause, clockText, nextTick,
+  timerPause, timerResume, timerAdd, stopwatchView, stopwatchStart, stopwatchPause, clockText, clockFace, nextTick,
 } from '../core/notch-tools.mjs';
 
 export const TIMER_KEY = 'state.notchTimer';
@@ -17,10 +18,11 @@ export const NOTE_KEY = 'state.notchNote';
 // A finished timer shows this long, then clears itself (issue #130).
 const ALARM_SHOWS_MS = 60000;
 const NOTE_MAX = 2000;
-const WIDGET_ICONS = { timer: 'hourglass', stopwatch: 'timer', clock: 'clock', media: 'play', note: 'note' };
+const HOSTED = ['downloads', 'extensions'];
+export const WIDGET_ICONS = { downloads: 'download', extensions: 'extensions', timer: 'hourglass', stopwatch: 'timer', clock: 'clock', note: 'note' };
 
 export class NotchTools {
-  #prefs; #settings; #model; #tabs; #now; #notify;
+  #prefs; #settings; #model; #tabs; #now; #notify; #lists;
   #events = new Emitter();
   #unsubs = [];
   #alarm = 0;
@@ -29,7 +31,10 @@ export class NotchTools {
   #noteTimer = 0;
 
   // notify({ title, body }): optional, a system notification.
-  constructor({ prefs, settings, model, tabs, now = () => Date.now(), notify = null }) {
+  // lists: the widgets that show something of the host's, by name, as functions that make their
+  // card (notch-lists.mjs). One the host cannot fill is left out, and so is its widget.
+  constructor({ prefs, settings, model, tabs, now = () => Date.now(), notify = null, lists = {} }) {
+    this.#lists = lists;
     this.#prefs = prefs;
     this.#settings = settings;
     this.#model = model;
@@ -47,14 +52,18 @@ export class NotchTools {
 
   on(fn) { return this.#events.on('change', fn); }
   now() { return this.#now(); }
-  get widgets() { return WIDGETS.filter(w => this.#settings.get(`notch.${w}`)); }
-  label(name) { return WIDGET_LABELS[name] ?? name; }
+  get widgets() { return WIDGETS.filter(w => this.#settings.get(`notch.${w}`) && (!HOSTED.includes(w) || this.#lists[w])); }
+  setWidget(name, on) { this.#settings.set(`notch.${name}`, on); }
+  label(name) { return WIDGET_LABELS[name] ?? (name === 'media' ? 'Media' : name); }
   iconFor(name) { return WIDGET_ICONS[name] ?? 'apps'; }
 
   get timer() { return { ...TIMER_OFF, ...(this.#prefs.get(TIMER_KEY, null) ?? {}) }; }
   set timer(t) { this.#prefs.set(TIMER_KEY, t.end || t.left ? { end: t.end, left: t.left, length: t.length } : undefined); }
   get watch() { return { ...STOPWATCH_OFF, ...(this.#prefs.get(WATCH_KEY, null) ?? {}) }; }
   set watch(w) { this.#prefs.set(WATCH_KEY, w.start || w.banked ? { start: w.start, banked: w.banked } : undefined); }
+
+  // The time as the notch writes it, or null with the clock off.
+  clock(now = this.#now()) { return this.#settings.get('notch.clock') ? clockFace(now) : null; }
 
   // What a running tool shows on the resting island, or null.
   activity(now = this.#now()) {
@@ -83,7 +92,7 @@ export class NotchTools {
       if (v.status === 'running') waits.push(v.remaining - (Math.ceil(v.remaining / 1000) - 1) * 1000);
     }
     if (card === 'stopwatch' && this.watch.start) waits.push(1000 - (stopwatchView(this.watch, now).elapsed % 1000));
-    if (card === 'clock') waits.push(60000 - (now % 60000));
+    if (card === 'clock' || this.#settings.get('notch.clock')) waits.push(60000 - (now % 60000));
     return waits.length ? Math.max(40, Math.min(...waits)) : 0;
   }
 
@@ -139,6 +148,7 @@ export class NotchTools {
   // The card for a tool: { el, update(now) }. update redraws only what moves.
   // tab: for media, the tab to control (issue #115); close(): closes the card.
   card(name, { tab = null, close = () => {} } = {}) {
+    if (this.#lists[name]) return this.#lists[name]({ close, now: this.#now, changed: () => this.#events.emit('change') });
     switch (name) {
       case 'timer': return this.#timerCard();
       case 'stopwatch': return this.#stopwatchCard();
@@ -311,8 +321,4 @@ export class NotchTools {
     clearTimeout(this.#alarm);
     clearTimeout(this.#noteTimer);
   }
-}
-
-function siteOf(url) {
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }

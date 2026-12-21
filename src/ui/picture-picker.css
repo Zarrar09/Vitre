@@ -1,7 +1,5 @@
-/* A small panel that belongs to a button (popover.mjs). Like a menu, it takes the plain colour
-   of the window's background and not its picture. Over settings, where it is used too. */
+/* A small panel that belongs to a button (popover.mjs). Over settings, where it is used too. */
 .vitre .vt-popover {
-  --vt-bg: var(--vt-bg-color, var(--vt-window));
   position: absolute; z-index: 74; box-sizing: border-box; border-radius: var(--vt-radius-lg); outline: none;
 }
 

@@ -103,7 +103,7 @@ test('the settings pages show each setting once, and only real ones', () => {
   }
   // The pages stay short: the point of the redesign.
   for (const page of PAGES) {
-    const rows = page.groups.reduce((n, g) => n + (g.keys?.length ?? 0), 0);
+    const rows = page.groups.reduce((n, g) => n + (g.chips ? 1 : g.keys?.length ?? 0), 0);
     assert.ok(rows <= 9, `${page.label} has ${rows} rows`);
   }
 });

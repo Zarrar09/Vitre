@@ -45,23 +45,25 @@ Bookmarks are read when the panel opens and let go when it closes: the folder yo
 By default the sidebar hides itself, leaving a notch at the left edge: a small black pill, like the island on a phone, that grows only while something is happening. Open, it is the same glass as the sidebar, clear or frosted over your background, and every icon in it is a symbol in one tone on a clear tile.
 
 - **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
+- **Time:** the hour over the minutes, at rest too.
 - **Loading:** the line fills as the current page loads.
-- **Downloads:** a ring shows how far along your downloads are, then a tick when they finish.
-- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, + for a new tab, or the button under it for the sidebar, where every other tab is.
+- **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick stays until you look at your downloads.
+- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What was playing or downloading stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
 - **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
-- **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
+- **Widgets:** under those, the hover column ends with small tools. Click one, or rest on Downloads or Extensions, and the notch grows into a card for it:
+  - **Downloads:** your latest files, to open, find in their folder, stop or try again.
+  - **Extensions:** the extensions you have. One click uses one on the page you are on.
   - **Timer:** pick 1, 5, 10 or 25 minutes, or type your own. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
-  - **Clock:** the time and date, and a second time zone if you choose one.
-  - **Media:** what a tab is playing, with play or pause, previous and next. Click the title to go to the tab.
+  - **Clock:** the time itself, in the notch. Click it for the date, and a second time zone if you choose one.
   - **Note:** a short note that stays between sessions.
 
-  Choose which ones show on the **Notch** page in settings. Timer, Clock and Media are on at first. A timer keeps running across windows and restarts.
+  Choose which ones show on the **Notch** page in settings. Downloads, Extensions, Timer and Clock are on at first. A right click on one takes it off the notch. A timer keeps running across windows and restarts.
 
 Bring the sidebar back by:
 
 - pushing the pointer against the left edge of the window, anywhere but beside the notch. It opens the moment the pointer touches the edge or goes past it, and when it rests close to it,
-- clicking the sidebar button in the notch, or pressing Enter on the notch, or
+- pressing Enter on the notch, or
 - pressing its shortcut.
 
 It hides again shortly after the pointer leaves, but not while a menu is open, a tab is being dragged, or a tab in it has keyboard focus. Press **Mod+B** to keep it docked open instead, and again to go back to the notch.

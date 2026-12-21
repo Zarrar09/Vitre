@@ -37,6 +37,8 @@
   /* The window itself where it is solid: the lowest step of the scale. */
   --vt-window: rgb(232 232 236);
   --vt-text: rgb(29 29 31);
+  /* Around a site's own icon, so that a dark one shows on dark glass. */
+  --vt-icon-halo: none;
   --vt-text-dim: rgb(29 29 31 / 0.6);
   --vt-hover: rgb(0 0 0 / 0.06);
   --vt-selected: rgb(255 255 255 / 0.72);
@@ -115,6 +117,7 @@
     --vt-glass-shadow: 0 12px 32px rgb(0 0 0 / 0.36), 0 1px 3px rgb(0 0 0 / 0.24);
     --vt-window: rgb(22 22 24);
     --vt-text: rgb(236 236 240);
+    --vt-icon-halo: drop-shadow(0 0 0.6px rgb(255 255 255 / 0.9)) drop-shadow(0 0 1.5px rgb(255 255 255 / 0.55));
     --vt-text-dim: rgb(236 236 240 / 0.58);
     --vt-hover: rgb(255 255 255 / 0.07);
     --vt-selected: rgb(255 255 255 / 0.12);
@@ -138,6 +141,7 @@
   --vt-glass-shadow: 0 12px 32px rgb(0 0 0 / 0.36), 0 1px 3px rgb(0 0 0 / 0.24);
   --vt-window: rgb(22 22 24);
   --vt-text: rgb(236 236 240);
+  --vt-icon-halo: drop-shadow(0 0 0.6px rgb(255 255 255 / 0.9)) drop-shadow(0 0 1.5px rgb(255 255 255 / 0.55));
   --vt-text-dim: rgb(236 236 240 / 0.58);
   --vt-hover: rgb(255 255 255 / 0.07);
   --vt-selected: rgb(255 255 255 / 0.12);
@@ -175,6 +179,18 @@
     var(--vt-glass-shadow);
   isolation: isolate;
 }
+/* A panel over the page: the background that lies under it, always a little frosted so that
+   what is on it can be read, and more with Frosted glass (issue #160, glass-align.mjs). */
+.vt-glass[data-vt-aligned] { overflow: clip; background: var(--vt-window); --vt-glass-cover: 0.56; }
+.vitre[data-vt-backdrop="frosted"] .vt-glass[data-vt-aligned] { --vt-glass-cover: 0.74; }
+.vitre:is([data-vt-bg="photo"], [data-vt-bg="colour"]) .vt-glass[data-vt-aligned] { --vt-glass-cover: 0.68; }
+.vitre[data-vt-bg][data-vt-tint="dark"] .vt-glass[data-vt-aligned], .vitre[data-vt-bg][data-vt-tint="light"] .vt-glass[data-vt-aligned] { --vt-glass-cover: 0.76; }
+.vt-glass[data-vt-aligned]::after {
+  content: ""; position: absolute; z-index: -2; left: var(--vt-x); top: var(--vt-y); width: 100vw; height: 100vh; pointer-events: none;
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg);
+}
+/* Only a photo has anything to blur. */
+.vitre[data-vt-bg="photo"] .vt-glass[data-vt-aligned]::after { filter: blur(18px); }
 .vt-glass::before {
   /* Specular sheen across the top of the surface. */
   content: "";

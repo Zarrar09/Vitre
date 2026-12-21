@@ -41,7 +41,8 @@ export class SpringBox {
       this.#runs.delete(prop);
       this.#at.set(prop, to);
       // The style is where the box ends up; the animation only plays over it.
-      if (prop !== 'y') this.#el.style[prop] = `${to}px`;
+      if (prop === 'y') this.#el.style.translate = to ? STYLE.y(to).translate : '';
+      else this.#el.style[prop] = `${to}px`;
       const way = to - start.value;
       if (Math.abs(way) < MIN_MOVE || !this.#motion) continue;
       const velocity = Math.max(-24, Math.min(24, Math.round((start.speed / way) * 2) / 2));

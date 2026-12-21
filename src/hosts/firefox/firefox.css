@@ -297,3 +297,14 @@
   :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container { --vt-glass-tint: Canvas; }
   #tabbrowser-tabbox.vt-page-card { box-shadow: 0 0 0 1px CanvasText; }
 }
+
+/* Over the user's own photo or colour these are smoked glass, like the notch (issue #162). */
+@media (forced-colors: none) {
+  :root[vitre]:is([data-vt-bg="photo"], [data-vt-bg="colour"]):not([data-vt-tint="light"], [data-vt-transparency="reduced"]) :is(#urlbar, #nav-bar .titlebar-buttonbox-container) {
+    --vt-glass-rgb: 20 20 24; --vt-glass-cover: 0.7; --vt-sheet: rgb(20 20 24 / 0.7); --vt-sheet-veil: transparent;
+    --vt-text: rgb(255 255 255); --vt-text-dim: rgb(255 255 255 / 0.74); --vt-hover: rgb(255 255 255 / 0.12); --vt-selected: rgb(255 255 255 / 0.2);
+    --vt-glass-rim: rgb(255 255 255 / 0.2); --vt-glass-rim-low: rgb(255 255 255 / 0.12); --vt-accent-contrast-neutral: rgb(29 29 31);
+    color-scheme: dark !important;
+    color: #fff !important;
+  }
+}

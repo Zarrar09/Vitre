@@ -192,7 +192,7 @@
    veil that keeps the symbols readable. */
 .vitre:is([data-vt-bg="photo"], [data-vt-bg="colour"], [data-vt-tint]) > :is(.vt-notch, .vt-island-card) { --vt-sheet-veil: rgb(var(--vt-glass-rgb) / 0.65); }
 .vitre > :is(.vt-notch, .vt-island-card)::after {
-  content: ""; position: absolute; z-index: -1; left: calc(-1 * var(--vt-notch-gap)); top: 50%; translate: 0 -50%;
+  content: ""; position: absolute; z-index: -1; left: calc(-1 * var(--vt-notch-gap)); top: calc(50% - var(--vt-shift, 0px)); translate: 0 -50%;
   width: 100vw; height: 100vh; pointer-events: none;
   background: linear-gradient(var(--vt-sheet), var(--vt-sheet)), linear-gradient(var(--vt-sheet-veil), var(--vt-sheet-veil)), var(--vt-bg);
   transition: opacity 240ms var(--vt-ease);
@@ -233,9 +233,9 @@
   background: color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white);
   animation: vt-island-fill 9s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
 }
-@keyframes vt-island-fill { to { height: calc(85% - 14px); } }
+@keyframes vt-island-fill { to { height: calc(var(--vt-fill-end, 100% - 26px) - 4px); } }
 .vt-island-fill.vt-island-fill-end { animation: vt-island-fill-end 360ms ease-out forwards; }
-@keyframes vt-island-fill-end { 60% { height: calc(100% - 14px); opacity: 1; } to { height: calc(100% - 14px); opacity: 0; } }
+@keyframes vt-island-fill-end { 60% { height: calc(var(--vt-fill-end, 100% - 14px)); opacity: 1; } to { height: calc(var(--vt-fill-end, 100% - 14px)); opacity: 0; } }
 
 /* Clear glass on glass: the tile every icon here sits on. */
 .vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss, .vt-tool-btn, .vt-tool-minutes) {
@@ -245,8 +245,9 @@
 .vt-tile > img { width: 20px; height: 20px; border-radius: 4px; }
 
 /* Playing: the tab's icon over a level meter. */
-.vt-island-body[data-kind="playing"] { width: 46px; height: 92px; justify-content: space-between; padding: 7px 0 13px; }
-.vt-island-body[data-kind="playing"]:has(.vt-island-count) { height: 110px; }
+.vt-island-body[data-kind="playing"] { width: 46px; height: auto; gap: 11px; padding: 7px 0 13px; }
+.vt-island-body[data-kind="playing"] .vt-island-now { gap: 9px; }
+.vt-island-body[data-kind="playing"] .vt-island-meter { height: 20px; }
 .vt-island-meter { display: flex; align-items: center; gap: 2.5px; height: 20px; color: var(--vt-accent-text); }
 .vt-island-meter > span {
   width: 3px; height: 100%; border-radius: 2px; background: currentcolor;
@@ -260,7 +261,7 @@
 .vt-island-count { font-size: 10.5px; color: var(--vt-text-dim); font-variant-numeric: tabular-nums; }
 
 /* A ring around a glyph with a number under it: a download, a timer. */
-.vt-island-body:is([data-kind="download"], [data-kind="timer"], [data-kind="stopwatch"]) { width: 46px; height: 76px; gap: 6px; padding-top: 2px; }
+.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]) { width: 46px; height: 76px; gap: 6px; padding-top: 2px; }
 .vt-island-dial { position: relative; display: grid; place-items: center; width: 34px; height: 34px; }
 .vt-island-dial > * { grid-area: 1 / 1; }
 .vt-island-dial > .vt-svg { width: 16px; height: 16px; }
@@ -268,14 +269,36 @@
 .vt-island-ring circle { fill: none; stroke: currentcolor; stroke-width: 3; }
 .vt-island-track { opacity: 0.2; }
 .vitre .vt-island-arc { stroke: var(--vt-accent-text); stroke-linecap: round; transition: stroke-dasharray 900ms linear; }
-[data-kind="download"] .vt-island-arc { transition: stroke-dasharray 300ms var(--vt-ease); }
+
+/* The time, hours over minutes. At rest the pill is as wide as its digits. */
+.vt-island-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.vt-notch > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: 32px; height: 104px; justify-content: flex-end; padding-bottom: 13px; }
+.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: 36px; height: 124px; }
+.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: 40px; height: 148px; }
+.vt-notch:is([data-island="rest"], [data-island="loading"]) { color: #fff; }
+.vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 64px); }
+.vt-island-body[data-kind="rest"] > .vt-island-lens { top: 9px; }
+.vt-island-clockbtn { display: grid; place-items: center; width: 40px; padding: 5px 0 4px; border-radius: 11px; flex: none; transition: scale var(--vt-pop), background-color 120ms; }
+.vt-island-clockbtn > .vt-island-clock { font-size: 16px; }
+.vt-island-clockbtn:hover { background: var(--vt-tile-lit); scale: 1.08; }
+.vt-island-clockbtn:active { scale: 0.92; }
+
+/* A download: a blue ring around its percent, then green around a tick until it is looked at. */
+.vt-island-body:is([data-kind="download"], [data-kind="done"]) { width: 46px; height: auto; gap: 11px; padding: 6px 0; }
+.vt-island-body:is([data-kind="download"], [data-kind="done"]):has(.vt-island-clock) { padding-bottom: 13px; }
+.vitre .vt-island-load .vt-island-arc { stroke: #0a84ff; transition: stroke-dasharray 400ms var(--vt-ease); }
+.vitre .vt-island-loaded .vt-island-arc { stroke: #30d158; }
+.vt-island-loaded > .vt-svg { width: 18px; height: 18px; color: #30d158; }
+.vt-island-part { font-size: 12px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vitre .vt-island-widget[data-download]:not([data-download="none"]) { border-radius: 50%; background: none; box-shadow: none; }
+.vt-island-widget .vt-island-dial > .vt-svg:not(.vt-island-ring) { width: 17px; height: 17px; }
 .vt-island-spin { animation: vt-island-spin 1.1s linear infinite; }
 @keyframes vt-island-spin { to { transform: rotate(270deg); } }
 .vt-island-time { font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .vt-island-watch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
 .vt-island-watch > .vt-svg { width: 20px; height: 20px; }
 
-/* Downloaded: a tick, which goes by itself. */
+/* Bookmarked: a star, which goes by itself. */
 .vt-island-tick { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; animation: vt-island-done 2.4s ease-in forwards; }
 .vt-island-tick > .vt-svg { width: 20px; height: 20px; }
 @keyframes vt-island-done { 0%, 85% { opacity: 1; } to { opacity: 0; } }
@@ -342,6 +365,35 @@
 .vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: var(--vt-notch-gap); }
 .vt-island-body[data-kind="card"] { width: 228px; height: auto; }
 .vt-tool { display: flex; flex-direction: column; gap: 12px; width: 228px; font: 13px/1.35 var(--vt-font, system-ui); }
+/* A list in a card (list-card.mjs): files, extensions. */
+.vt-tool-list { width: 288px; gap: 8px; }
+.vt-tool-list > .vt-tool-head { padding: 0 2px; }
+.vitre .vt-list-more { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; height: 22px; padding: 0 6px 0 9px; border: 0; border-radius: 99px; background: none; color: var(--vt-text-dim); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.vitre .vt-list-more:hover { background: var(--vt-hover); color: var(--vt-text); }
+.vt-list-more > .vt-svg { width: 12px; height: 12px; }
+.vt-list { display: flex; flex-direction: column; gap: 2px; max-height: 330px; margin: 0 -8px -8px; overflow: hidden auto; scrollbar-width: none; }
+.vt-list[hidden] { display: none; }
+.vt-list-empty { padding: 14px 2px 6px; text-align: center; }
+.vt-list-row { position: relative; display: flex; align-items: center; flex: none; border-radius: 14px; transition: background-color 120ms; }
+.vt-list-row:is(:hover, :focus-within) { background: var(--vt-hover); }
+.vitre .vt-list-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.vitre .vt-list-main[aria-disabled="true"] { cursor: default; }
+.vitre .vt-list-main:focus-visible { outline: 2px solid var(--vt-accent); outline-offset: -2px; }
+.vt-list-tile { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; background: var(--vt-tile); box-shadow: var(--vt-tile-rim); }
+.vt-list-tile > .vt-svg { width: 18px; height: 18px; }
+.vt-list-tile > .vt-tile { width: 34px; height: 34px; border-radius: 11px; background: none; box-shadow: none; }
+.vt-list-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.vt-list-name, .vt-list-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vt-list-name { font-size: 13px; font-weight: 500; }
+.vt-list-line { font-size: 11.5px; color: var(--vt-text-dim); font-variant-numeric: tabular-nums; }
+.vt-list-text > .vt-tool-bar { height: 4px; margin-top: 3px; }
+.vt-list-text > .vt-tool-bar[hidden], .vt-list-badge[hidden] { display: none; }
+.vt-list-text .vt-tool-bar-fill { background: #0a84ff; transition: transform 300ms var(--vt-ease); }
+.vt-list-badge { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--vt-tile-lit); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vt-list-ends { display: flex; flex: none; padding-inline-end: 8px; }
+.vt-list-row:not(:hover, :focus-within, [data-state="running"]) > .vt-list-ends { display: none; }
+.vt-list-row:is([data-state="missing"], [data-state="failed"], [data-state="cancelled"], [data-state="blocked"], [data-state="off"]) > .vt-list-main { opacity: 0.6; }
+
 .vt-tool-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--vt-text-dim); }
 .vt-tool-head > .vt-svg { width: 16px; height: 16px; }
 .vt-tool-big { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -465,7 +517,7 @@
 
 /* What was taken away, and the way to get it back (undo-pill.mjs). */
 .vt-undo {
-  position: absolute; left: 50%; bottom: 20px; z-index: 45; translate: -50% 0;
+  position: absolute; left: 0; right: 0; bottom: 20px; z-index: 45; width: fit-content; margin-inline: auto;
   display: flex; align-items: center; gap: 10px; max-width: min(420px, 80%); padding: 6px 6px 6px 16px;
   border-radius: 99px; font-size: 13px;
 }
@@ -590,4 +642,16 @@
 .vt-lens-light::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background: radial-gradient(260px circle at var(--vt-light, -600px -600px), rgb(255 255 255 / 0.11), transparent 70%);
+}
+
+/* Over a photo or a colour of the user's own, what lies on the page is smoked glass with white
+   symbols, in either theme: nothing else can be read on every picture (issue #162). The
+   address bar and the window buttons do the same (firefox.css). */
+@media (forced-colors: none) {
+  .vitre[data-vt-backdrop]:is([data-vt-bg="photo"], [data-vt-bg="colour"]):not([data-vt-tint="light"], [data-vt-transparency="reduced"]) > :is(.vt-notch, .vt-island-card) {
+    --vt-glass-rgb: 20 20 24; --vt-glass-cover: 0.7; --vt-sheet: rgb(20 20 24 / 0.7); --vt-sheet-veil: transparent;
+    --vt-text: rgb(255 255 255); --vt-text-dim: rgb(255 255 255 / 0.74); --vt-hover: rgb(255 255 255 / 0.12); --vt-selected: rgb(255 255 255 / 0.2);
+    --vt-glass-rim: rgb(255 255 255 / 0.2); --vt-glass-rim-low: rgb(255 255 255 / 0.12); --vt-accent-contrast-neutral: rgb(29 29 31);
+  }
+  .vitre[data-vt-bg="photo"] > :is(.vt-notch, .vt-island-card)::after { filter: blur(10px); }
 }

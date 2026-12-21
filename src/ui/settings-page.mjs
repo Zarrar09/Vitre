@@ -3,6 +3,7 @@
 // appear, and on which page, comes from PAGES in schema.mjs. Built on first open.
 
 import { h, icon } from './dom.mjs';
+import { WIDGET_ICONS } from './notch-tools.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
@@ -83,6 +84,7 @@ export class SettingsPage {
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.files) rows = this.#fileRows();
         else if (group.credits) rows = this.#creditRows();
+        else if (group.chips) rows = [this.#chipsRow(group, schema)];
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
         if (group.title) section.append(h('h4', { class: 'vt-st-grouphead', text: group.title }));
         section.append(h('div', { class: group.presets || group.background ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
@@ -153,6 +155,20 @@ export class SettingsPage {
     this.#controls.set(key, { ...control, row, reset });
     this.#sync(key);
     return row;
+  }
+
+  // Switches that belong together, as one row of chips to press on or off.
+  #chipsRow({ title, keys }, schema) {
+    const chips = keys.map(key => {
+      const def = schema[key];
+      const input = h('input', { type: 'checkbox', onchange: e => this.#settings.set(key, e.target.checked) });
+      this.#controls.set(key, { el: input, update: on => { input.checked = on; } });
+      const chip = h('label', { class: 'vt-st-chip', title: def.help ?? null }, input, h('span', {}, icon(WIDGET_ICONS[key.slice(6)] ?? 'apps'), def.label));
+      this.#sync(key);
+      return chip;
+    });
+    const words = keys.map(k => `${schema[k].label} ${schema[k].help ?? ''}`).join(' ');
+    return h('div', { class: 'vt-st-row vt-st-chips', role: 'group', 'aria-label': title, 'data-search': `${title} ${words} notch`.toLowerCase() }, ...chips);
   }
 
   #control(key, def, id) {
@@ -410,7 +426,7 @@ export class SettingsPage {
     const c = this.#controls.get(key);
     if (!c) return;
     c.update(this.#settings.get(key));
-    c.reset.hidden = this.#settings.isDefault(key);
+    if (c.reset) c.reset.hidden = this.#settings.isDefault(key);
     if (key.startsWith('hotkeys.')) for (const [k, o] of this.#controls) if (k !== key && k.startsWith('hotkeys.')) o.update(this.#settings.get(k));
   }
 
@@ -507,7 +523,7 @@ export class SettingsPage {
     this.#root.ownerDocument.addEventListener('keydown', this.#onEscape, true);
     this.#el.hidden = false;
     this.status.textContent = '';
-    this.#motion.animate(this.panel, [{ opacity: 0, transform: 'translate(-50%, -48%) scale(0.97)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], { spring: 'snappy' });
+    this.#motion.animate(this.panel, [{ opacity: 0, transform: 'translateY(2%) scale(0.97)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
     this.search.focus();
   }
 

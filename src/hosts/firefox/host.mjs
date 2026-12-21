@@ -4,7 +4,8 @@
 import { Emitter } from '../../core/emitter.mjs';
 import { requestPointer } from './pointer.mjs';
 import { RELEASES_API } from '../../core/updates.mjs';
-import { isHomePage } from '../../core/address.mjs';
+import { isHomePage, browserPage } from '../../core/address.mjs';
+import { FirefoxExtensions } from './extensions.mjs';
 
 const TAB_EVENTS = {
   TabOpen: 'open',
@@ -23,6 +24,8 @@ const TAB_EVENTS = {
 // Where a tab's notch pin is kept: a SessionStore value saves it with the session, so it
 // comes back after a restart (issue #115).
 const NOTCH_KEY = 'vitre.notch';
+
+const LOGO = 'chrome://branding/content/icon64.png';
 
 export class FirefoxTabs {
   #win; #gBrowser;
@@ -74,13 +77,15 @@ export class FirefoxTabs {
   #info(tab) {
     const browser = tab.linkedBrowser;
     const url = browser?.currentURI?.spec ?? '';
+    const own = browserPage(url);
     return {
       id: this.#id(tab),
       url,
-      title: tab.label,
+      title: own?.title ?? tab.label,
       // Firefox gives about:newtab its logo but the first tab's blank page none, so home
       // tabs go without, and every new tab looks the same (issue #109).
-      icon: isHomePage(url) ? '' : tab.image || '',
+      // The browser's own pages carry Vitre's logo (issue #157).
+      icon: isHomePage(url) ? '' : own ? LOGO : tab.image || '',
       pinned: tab.pinned,
       active: tab.selected,
       discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),
@@ -688,20 +693,39 @@ export class FirefoxNav {
 // Downloads for the notch (issue #85): how many are running, how far along they are together,
 // and a moment when the last one finishes well. Read from Firefox's own download list through
 // a view; progress is passed on only when its whole percent changes.
+const HISTORY_FILES = 60;   // of earlier sessions, as many as are ever asked for
+
+function downloadState(d) {
+  if (!d.stopped) return 'running';
+  if (d.succeeded) return d.target.exists === false || d.deleted ? 'missing' : 'done';
+  if (d.hasBlockedData || d.error?.becauseBlocked || d.error?.becauseBlockedByReputationCheck || d.error?.becauseBlockedByParentalControls) return 'blocked';
+  if (d.error) return 'failed';
+  if (d.canceled) return d.hasPartialData ? 'paused' : 'cancelled';
+  return 'running';   // about to start
+}
+
 export class FirefoxDownloads {
   #events = new Emitter();
   #running = new Set();
   #list = null;
   #last = '0:';
   #disposed = false;
+  #win; #private; #types;
+  #ids = new WeakMap();    // Firefox's download -> the id it has here
+  #shown = new Map();      // id -> download, for what recent() gave last
+  #nextId = 1;
   #view = {
     onDownloadAdded: d => this.#change(d),
     onDownloadChanged: d => this.#change(d),
-    onDownloadRemoved: d => { if (this.#running.delete(d)) this.#emit(false); },
+    onDownloadRemoved: d => { if (this.#running.delete(d)) this.#emit(false); this.#events.emit('list'); },
   };
 
-  constructor(Downloads) {
-    Downloads.getList(Downloads.ALL).then(list => {
+  // A private window has only its own downloads, and no other window has those.
+  constructor(Downloads, { win = null, isPrivate = false } = {}) {
+    this.#win = win;
+    this.#private = isPrivate;
+    this.#types = Downloads;
+    Downloads.getList(isPrivate ? Downloads.PRIVATE : Downloads.PUBLIC).then(list => {
       if (this.#disposed) return null;
       this.#list = list;
       return list.addView(this.#view);
@@ -713,7 +737,55 @@ export class FirefoxDownloads {
     if (d.stopped) this.#running.delete(d); else this.#running.add(d);
     // Downloads from before, which the list replays when the view is added, change nothing.
     this.#emit(was && d.stopped && !!d.succeeded && this.#running.size === 0);
+    this.#events.emit('list');
   }
+
+  // Firefox keeps the files of earlier sessions with its history, which it reads the first
+  // time it is asked; a private window has no history.
+  async recent(limit, { check = false } = {}) {
+    if (!this.#list) return [];
+    const list = this.#private ? this.#list : await this.#history();
+    const started = d => (d.stopped ? d.endTime || +d.startTime || 0 : Infinity);
+    const latest = (await list.getAll()).filter(d => d.target?.path).sort((a, b) => started(b) - started(a)).slice(0, limit);
+    if (check) await Promise.all(latest.map(d => d.succeeded && d.refresh?.()));
+    this.#shown.clear();
+    return latest.map(d => this.#info(d));
+  }
+
+  #history() {
+    const { DownloadHistory } = this.#win.ChromeUtils.importESModule('resource://gre/modules/DownloadHistory.sys.mjs');
+    return DownloadHistory.getList({ type: this.#types.PUBLIC, maxHistoryResults: HISTORY_FILES });
+  }
+
+  #info(d) {
+    let id = this.#ids.get(d);
+    if (!id) this.#ids.set(d, id = `file-${this.#nextId++}`);
+    this.#shown.set(id, d);
+    return {
+      id, name: d.target.path.split(/[\\/]/).pop(), url: d.source.url, time: d.endTime || +d.startTime || 0,
+      size: d.target.size, loaded: d.currentBytes ?? 0, total: d.hasProgress ? d.totalBytes : 0,
+      canRetry: typeof d.start === 'function' && !d.error?.becauseBlocked, state: downloadState(d),
+    };
+  }
+
+  // Firefox asks first when the file is a program, as from its own list.
+  open(id) { const d = this.#shown.get(id); if (d?.succeeded) this.#common().openDownload(d, { openWhere: 'tab' }); }
+
+  show(id) {
+    const d = this.#shown.get(id);
+    if (!d) return;
+    const { FileUtils } = this.#win.ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs');
+    this.#common().showDownloadedFile(new FileUtils.File(d.target.path));
+  }
+
+  cancel(id) {
+    const d = this.#shown.get(id);
+    d?.cancel?.().then(() => d.removePartialData()).catch(() => {});
+  }
+
+  retry(id) { this.#shown.get(id)?.start?.().catch(() => {}); }   // a failure shows in the list
+
+  #common() { return this.#win.ChromeUtils.importESModule('moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs').DownloadsCommon; }
 
   #emit(done) {
     let current = 0, total = 0, known = true;
@@ -756,7 +828,7 @@ export function createFirefoxHost(win) {
   const nav = new FirefoxNav(win);
   let downloads;
   try {
-    downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads);
+    downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate: win.PrivateBrowsingUtils.isWindowPrivate(win) });
   } catch { /* no download list here */ }
   return {
     tabs,
@@ -776,6 +848,7 @@ export function createFirefoxHost(win) {
       downloads?.dispose();
     },
     downloads,
+    extensions: new FirefoxExtensions(win),
     files: new FirefoxFiles(win),
     now: () => Date.now(),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',

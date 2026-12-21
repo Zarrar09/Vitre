@@ -9,7 +9,8 @@ test('the address pill shows the site, with a lock for https', () => {
 
 test('start pages invite a search, and other pages show their own name', () => {
   for (const url of ['', null, 'about:newtab', 'about:home', 'about:blank']) assert.equal(siteLabel(url).icon, 'search');
-  assert.equal(siteLabel('about:preferences#privacy').text, 'about:preferences');
+  assert.equal(siteLabel('about:preferences#privacy').text, 'Browser settings');
+  assert.equal(siteLabel('about:mozilla').text, 'about:mozilla');
   assert.deepEqual(siteLabel('file:///C:/Users/z/notes%20one.html'), { text: 'notes one.html', icon: 'folder', secure: false });
   assert.equal(siteLabel('not a url').text, 'not a url');
 });
@@ -25,6 +26,6 @@ test('the short address is the site and path, and home has none of its own', () 
   assert.equal(shortAddress('https://en.wikipedia.org/wiki/Cat?x=1#top'), 'en.wikipedia.org/wiki/Cat');
   assert.equal(shortAddress('chrome://browser/content/blanktab.html'), 'Home');
   assert.equal(shortAddress(''), 'Home');
-  assert.equal(shortAddress('about:config'), 'about:config');
+  assert.equal(shortAddress('about:config'), 'Vitre');
   assert.equal(shortAddress('not an address'), 'not an address');
 });

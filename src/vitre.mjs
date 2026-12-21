@@ -8,7 +8,9 @@ import { applyTheme, clearTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
+import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
+import { downloadsCard, extensionsCard } from './ui/notch-lists.mjs';
 import { GlassLens } from './ui/lens.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
 import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
@@ -100,6 +102,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     settings.on('motion.speed', v => { motion.speed = v; }),
     // Also follows the OS reduced motion setting while running.
     motion.onChange(effective => { root.dataset.vtMotion = effective; }),
+    alignGlass(root),
   ];
 
   const vitre = { host, root, content, settings, motion, model };
@@ -119,10 +122,13 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Crystal glass: the background bends at the sidebar's edges (issue #48).
   vitre.lens = root.ownerDocument?.defaultView?.ResizeObserver ? new GlassLens({ panel: sidebar.el, settings, motion }) : null;
   // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and a note.
-  vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null });
+  vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null, lists: {
+    ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: actions.openDownloads, ...on }) } : {}),
+    ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, openAll: actions.openExtensions, ...on }) } : {}),
+  } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
-    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), openSidebar: () => vitre.dock.peek(),
+    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null } });
 
   // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.
