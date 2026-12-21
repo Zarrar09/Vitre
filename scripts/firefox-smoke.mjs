@@ -1062,6 +1062,32 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.first === 'Library one,Library two,Library one' && v.all === 90 && v.found === 11 && v.removed === 1 && !v.left && v.leftShown === 0,
         `by day ${v.first}, ${v.all} of 90 after scrolling, ${v.found} found, ${v.removed} removed, site left ${v.left}, still shown ${v.leftShown}`]);
 
+    // The pet (issue #120) stands on whatever the notch is, and sleeps at no cost.
+    await check('The pet stands on the notch, eats, and can be another one', `
+      const { pet, island, settings, dock } = win.vitre, had = settings.get('notch.pet'), result = {};
+      const feet = () => Math.round(pet.el.getBoundingClientRect().bottom - island.perch.getBoundingClientRect().top);
+      try {
+        dock.hide(); await until(() => dock.state === 'hidden', 3000);
+        settings.set('notch.pet', 'cat'); await sleep(300);
+        result.rest = feet();
+        island.openCard('downloads'); await sleep(900);
+        result.card = feet();
+        island.closeCard(); await sleep(900);
+        pet.el.click();
+        result.fed = !pet.hungry;
+        await until(() => pet.bodyEl.querySelector('.vt-pet-heart'), 4000);
+        result.heart = !!pet.bodyEl.querySelector('.vt-pet-heart');
+        const r = pet.el.getBoundingClientRect();
+        pet.el.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 10, clientY: r.y + 10 }));
+        [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(e => e.textContent === 'Fox')?.click();
+        result.other = settings.get('notch.pet');
+        settings.set('notch.pet', 'none'); await sleep(100);
+        result.gone = pet.el.hidden && !pet.awake;
+      } finally { island.closeCard(); settings.set('notch.pet', had); }
+      return result;`,
+      v => [v.rest === 2 && v.card === 2 && v.fed && v.heart && v.other === 'fox' && v.gone,
+        `feet ${v.rest} px into the notch, ${v.card} into a card, fed ${v.fed}, heart ${v.heart}, then a ${v.other}, gone when turned off ${v.gone}`]);
+
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
       { type: 'keyUp', value: 'f' }, { type: 'keyUp', value: '\uE008' }, { type: 'keyUp', value: '\uE009' }]);

@@ -1,0 +1,28 @@
+/* The pet on the notch (issue #120, pet.mjs). It stands on the box the notch is at the time. */
+.vt-notch { anchor-name: --vt-perch; }
+.vt-island-card { anchor-name: --vt-perch; }   /* open, it comes after the notch and so before it here */
+
+.vitre .vt-pet {
+  --vt-pet: 32px;
+  position: absolute; position-anchor: --vt-perch; z-index: 23;
+  /* The notch hangs from its middle, by half its height. */
+  bottom: calc(anchor(top) + anchor-size(height) / 2 - 2px);
+  left: calc(anchor(center) - var(--vt-pet) / 2);
+  width: var(--vt-pet); height: var(--vt-pet); padding: 0; border: 0; background: none; outline: none; cursor: pointer;
+  transition: opacity 160ms var(--vt-ease);
+}
+.vitre .vt-island-card:not([hidden]) ~ .vt-pet { bottom: calc(anchor(top) - 2px); }
+.vitre .vt-pet[hidden], .vt-pet-wish[hidden] { display: none; }
+.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-pet { opacity: 0; pointer-events: none; }
+
+.vt-pet-walker, .vt-pet-body { display: block; position: absolute; inset: 0; }
+.vt-pet-body.vt-left { transform: scaleX(-1); }
+.vt-pet-body { overflow: visible; clip-path: inset(-40px 0 0 0); }
+.vt-pet-sheet { display: block; width: calc(4 * var(--vt-pet)); height: var(--vt-pet); background: 0 0 / 100% 100% no-repeat; }
+.vt-pet-thing { display: block; width: 16px; height: 16px; background: 0 0 / 100% 100% no-repeat; }
+.vt-pet-food { position: absolute; right: 0; bottom: 0; }
+.vt-pet-heart { position: absolute; right: 4px; top: -12px; }
+.vt-pet-wish {
+  position: absolute; left: 20px; bottom: 27px; display: grid; place-items: center; width: 26px; height: 24px;
+  border-radius: 10px 10px 10px 3px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.3); transform-origin: 0 100%;
+}
