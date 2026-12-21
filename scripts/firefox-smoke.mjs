@@ -822,7 +822,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       const apart = (a, b) => Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
       const faults = [];
       try {
-        for (const look of ['circle', 'ring', 'cards']) {
+        // The dial after the others too, which leave nothing of theirs on it.
+        for (const look of ['circle', 'cards', 'ring', 'list', 'circle']) {
           vitre.settings.set('launcher.layout', look);
           await L.open();
           await sleep(700);
@@ -846,7 +847,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         vitre.settings.set('launcher.layout', layout);
         for (const tab of tabs) if (tab.isConnected && !tab.closing) gb.removeTab(tab, { animate: false });
       }`,
-    v => [v.faults.length === 0, v.faults.join(', ') || 'circle, ring and cards']);
+    v => [v.faults.length === 0, v.faults.join(', ') || 'circle, ring, list and cards']);
 
     // The Round 6 sidebar (issue #84): Back follows Firefox, the address pill names the
     // site, and the window buttons sit in the sidebar while Firefox's own step aside.

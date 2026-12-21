@@ -230,8 +230,9 @@ export class Launcher {
     this.#el.hidden = true;
     this.#el.classList.remove('vt-closing');
     this.#droplet?.stop();
-    for (const { style } of [this.#parts.panel, this.#parts.stage, this.#parts.below]) style.cssText = '';
-    for (const part of [this.#parts.panel, this.#parts.below]) for (const a of part.getAnimations?.() ?? []) a.cancel();
+    const { panel, stage, spot, below } = this.#parts;
+    for (const { style } of [panel, stage, spot, below]) style.cssText = '';   // the next look has its own
+    for (const part of [panel, below]) for (const a of part.getAnimations?.() ?? []) a.cancel();
     for (const el of this.#items) el.remove();
     this.#items = [];
   }
