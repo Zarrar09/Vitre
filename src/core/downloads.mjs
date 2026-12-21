@@ -42,13 +42,12 @@ export function agoText(time, now) {
 
 const OVER = { missing: 'Moved or deleted', failed: 'Failed', cancelled: 'Cancelled', blocked: 'Blocked, it may be harmful' };
 
-// The line under a file's name.
+// The line under a file's name. now: says how long ago it was too, where nothing else does.
 export function downloadLine(d, now) {
   const join = (...parts) => parts.filter(Boolean).join(' · ');
   if (d.state === 'running' || d.state === 'paused') {
     const far = d.total > 0 ? `${sizeText(d.loaded)} of ${sizeText(d.total)}` : d.loaded > 0 ? sizeText(d.loaded) : 'Starting';
     return join(d.state === 'paused' ? 'Paused' : '', far, siteOf(d.url));
   }
-  if (d.state === 'done') return join(sizeText(d.size), siteOf(d.url), agoText(d.time, now));
-  return join(OVER[d.state], siteOf(d.url), agoText(d.time, now));
+  return join(d.state === 'done' ? sizeText(d.size) : OVER[d.state], siteOf(d.url), now ? agoText(d.time, now) : '');
 }

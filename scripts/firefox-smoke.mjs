@@ -1006,28 +1006,61 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.away && v.opened && v.small && v.focused && v.menu && v.renamed && v.removed && v.found && v.crossed && v.undone && v.closed,
         `away at rest ${v.away}, folder opened ${v.opened}, small ${v.small}, search focused ${v.focused}, its menu on top ${v.menu}, renamed ${v.renamed}, gone after removal ${v.removed}, found elsewhere ${v.found}, its x removes it ${v.crossed}, undo brings it back ${v.undone}, closed ${v.closed}`]);
 
-    // The menu at the foot of the sidebar has what a toolbar would (issue #151).
-    await check('The sidebar menu opens history and downloads as tabs', `
-      const gb = win.gBrowser, before = gb.selectedTab, sidebar = win.vitre.sidebar;
-      const had = new Set(gb.tabs);
-      const result = { pages: [] };
+    // The menu at the foot of the sidebar has what a toolbar would (issue #151). History and
+    // downloads open over the page (issue #158), from there and from Firefox's own commands.
+    await check('History and downloads open over the page', `
+      const { sidebar, library } = win.vitre, tabs = win.gBrowser.tabs.length;
+      const result = { opened: [] };
+      const say = async () => { await until(() => library.isOpen && !library.el.hidden, 3000); result.opened.push(library.view); library.close(); };
       try {
-        for (const [label, page] of [['History', 'about:firefoxview'], ['Downloads', 'about:downloads']]) {
+        for (const label of ['History', 'Downloads']) {
           sidebar.menuBtn.click();
           const items = [...doc.querySelectorAll('#vitre-root .vt-menu-item')];
           result.labels = items.map(el => el.firstElementChild.textContent);
           items.find(el => el.firstElementChild.textContent === label)?.click();
-          await until(() => win.vitre.model.active().url.startsWith(page), 5000);
-          result.pages.push(win.vitre.model.active().url);
-          gb.selectedTab = before;
+          await say();
         }
-      } finally {
-        gb.selectedTab = before;
-        for (const tab of [...gb.tabs]) if (!had.has(tab)) gb.removeTab(tab, { animate: false });
-      }
+        win.PlacesCommandHook.showPlacesOrganizer('History'); await say();
+        win.BrowserCommands.downloadsUI(); await say();
+        result.tabs = win.gBrowser.tabs.length - tabs;
+        result.windows = [...Services.wm.getEnumerator('Places:Organizer')].length;
+      } finally { library.close(); }
       return result;`,
-      v => [v.pages[0]?.startsWith('about:firefoxview') && v.pages[1] === 'about:downloads' && v.labels.includes('Reopen closed tab') && !v.labels.includes('Tab launcher'),
-        `opened ${v.pages.join(', ')}; the menu has ${v.labels.join(', ')}`]);
+      v => [v.opened.join() === 'history,downloads,history,downloads' && !v.tabs && !v.windows && v.labels.includes('Reopen closed tab') && !v.labels.includes('Tab launcher'),
+        `opened ${v.opened.join(', ')}, ${v.tabs} new tabs, ${v.windows} library windows; the menu has ${v.labels.join(', ')}`]);
+
+    await check('History is read by day, searched and cleared', `
+      const { library } = win.vitre, { history } = win.PlacesUtils, HOUR = 3600e3, now = Date.now(), result = {};
+      const at = (path, hours) => ({ url: 'https://vitre-library.example/' + path, title: 'Library ' + path, visits: hours.map(h => ({ date: new Date(now - h * HOUR), transition: history.TRANSITIONS.LINK })) });
+      const names = () => [...library.bodyEl.querySelectorAll('.vt-list-name')].map(e => e.textContent).filter(t => t.startsWith('Library '));
+      const find = async text => { library.searchEl.value = text; library.searchEl.dispatchEvent(new win.Event('input')); await sleep(400); };
+      try {
+        await history.insertMany([at('one', [30, 54]), at('two', [31]), ...Array.from({ length: 90 }, (_, i) => at('many-' + i, [80 + i / 60]))]);
+        await library.open('history');
+        result.first = names().filter(n => !n.includes('many')).join();
+        library.bodyEl.scrollTop = 1e6;
+        await until(() => { library.bodyEl.scrollTop = 1e6; return names().includes('Library many-89'); }, 5000);
+        result.all = names().filter(n => n.includes('many')).length;
+        await find('library many-4');
+        result.found = names().length;
+        library.bodyEl.querySelector('.vt-list-row .vt-tool-icon').click();
+        await until(() => names().length === result.found - 1, 3000);
+        result.removed = result.found - names().length;
+        await find('library one');
+        library.bodyEl.querySelector('.vt-list-row').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, clientX: 500, clientY: 300 }));
+        [...doc.querySelectorAll('.vt-menu-item')].find(e => e.textContent.startsWith('Remove all of'))?.click();
+        result.left = true;
+        for (let i = 0; i < 40 && result.left; i++) { await sleep(100); result.left = !!(await history.fetch('https://vitre-library.example/two')); }
+        await find('library');
+        result.leftShown = names().length;
+      } finally {
+        library.close();
+        await history.removeByFilter({ host: 'vitre-library.example' });
+      }
+      result.empty = library.bodyEl.querySelectorAll('.vt-list-row').length;
+      return result;`,
+      v => [v.first === 'Library one,Library two,Library one' && v.all === 90 && v.found === 11 && v.removed === 1 && !v.left && v.leftShown === 0,
+        `by day ${v.first}, ${v.all} of 90 after scrolling, ${v.found} found, ${v.removed} removed, site left ${v.left}, still shown ${v.leftShown}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },

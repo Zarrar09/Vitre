@@ -1,0 +1,37 @@
+/* The library (issue #158, library-panel.mjs): history and downloads in a panel over the page.
+   Its rows are those of the notch's lists, and its search field the one of the bookmarks. */
+.vitre .vt-library {
+  position: absolute; inset: 0; z-index: 46; margin: auto;   /* centred without a transform, for glass-align.mjs */
+  display: flex; flex-direction: column; box-sizing: border-box;
+  width: min(720px, calc(100% - 48px)); height: min(620px, calc(100% - 64px));
+  border-radius: var(--vt-radius-lg); outline: none;
+}
+.vt-lib-head { display: flex; align-items: center; gap: 10px; flex: none; padding: 16px 14px 14px 16px; border-bottom: 0.5px solid var(--vt-separator); }
+.vt-lib-head > .vt-marks-bar { flex: 1; min-width: 0; margin: 0; }
+.vitre .vt-lib-head > .vt-tool-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; }
+.vt-lib-tabs { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 99px; background: var(--vt-hover); box-shadow: inset 0 0 0 1px var(--vt-glass-rim-low); }
+.vitre .vt-lib-tab {
+  display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 11px; border: 0; border-radius: 99px;
+  background: none; color: var(--vt-text-dim); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; transition: background-color 140ms, color 140ms;
+}
+.vt-lib-tab > .vt-svg { width: 16px; height: 16px; }
+.vitre .vt-lib-tab:hover { color: var(--vt-text); }
+.vitre .vt-lib-tab[aria-selected="true"] { background: var(--vt-tile-lit); box-shadow: var(--vt-tile-rim); color: var(--vt-text); }
+
+.vt-lib-body { flex: 1; min-height: 0; padding: 0 16px 16px; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain; }
+/* What is out of view is not laid out or painted: a day, and a row of a long one. */
+.vt-lib-day { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+.vt-lib-day .vt-list-row { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+.vt-lib-date { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 10px 8px 2px; }
+.vt-lib-date > h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--vt-accent-text); }
+.vitre .vt-lib-clear { height: 24px; padding: 0 10px; border: 0; border-radius: 99px; background: none; color: var(--vt-text-dim); font: inherit; font-size: 12px; opacity: 0; cursor: pointer; }
+.vitre .vt-lib-clear[hidden] { display: none; }
+.vt-lib-day:is(:hover, :focus-within) .vt-lib-clear { opacity: 1; }
+.vitre .vt-lib-clear:hover { background: var(--vt-hover); color: var(--vt-text); }
+.vt-lib-day > .vt-list { max-height: none; margin: 0; overflow: visible; }
+/* A row's buttons take the place of its time, so that nothing in it moves under the pointer. */
+.vt-lib-day .vt-list-row:not([data-state="running"], [data-state="paused"]) > .vt-list-ends { position: absolute; inset-inline-end: 0; }
+.vt-lib-day .vt-list-row:is(:hover, :focus-within) .vt-list-aside { opacity: 0; }
+.vt-lib-end { height: 1px; }
+.vt-library > .vt-marks-empty { margin: 0; padding: 28% 40px 0; text-align: center; }
+.vt-library > .vt-marks-empty:not([hidden]) + .vt-lib-body { display: none; }

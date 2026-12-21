@@ -40,6 +40,21 @@ Under Layout in settings the panel can start in the bookmarks menu or the other 
 
 Bookmarks are read when the panel opens and let go when it closes: the folder you are in, the ones around it, and the first few of each folder for the small icons.
 
+### History and downloads
+
+Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y** on Linux), or pick them in the menu at the foot of the sidebar. They share one panel over the page, and the two names at its top switch between them.
+
+![History, by day](images/library.jpg)
+
+- **Type** to search. History finds pages by title and address, downloads by file name and site.
+- **Click** a page to open it in a new tab, or in place of the home page. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open. Click a file to open it.
+- **The buttons on a row** show while the pointer is on it: remove a page, show a file in its folder, try a download again or stop it. Removing a file from the list leaves the file itself where it is.
+- **Right click** a page to copy its address, or to remove everything from that site.
+- **Clear**, beside a day, removes that day. The **three dots** have the last hour, today, all of it, and Firefox's own window for cookies and other data.
+- With the keyboard: the **arrow keys** move, **Enter** opens, **Delete** removes, and **Escape** ends the search, then closes the panel.
+
+A private window keeps no history and shows only its own downloads. Nothing is read before you open the panel, and long lists come in a part at a time.
+
 ### Hiding to the notch
 
 By default the sidebar hides itself, leaving a notch at the left edge: a small black pill, like the island on a phone, that grows only while something is happening. Open, it is the same glass as the sidebar, clear or frosted over your background, and every icon in it is a symbol in one tone on a clear tile.
@@ -175,6 +190,8 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 | Unload the current tab | Mod+Shift+U |
 | Switch to the last used tab | Ctrl+Tab |
 | Search tabs, bookmarks and history | Mod+Shift+F |
+| Open history | Mod+H |
+| Open downloads | Mod+J (Mod+Shift+Y on Linux) |
 | Open bookmarks | Mod+Shift+B |
 | Split the window | Alt+S |
 | Next space, previous space | Alt+Shift+Right, Alt+Shift+Left |

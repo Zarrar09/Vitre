@@ -38,7 +38,7 @@ export const PAGES = [
     { title: 'Shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
-    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.bookmarks', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
+    { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.bookmarks', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
   { id: 'about', label: 'About', icon: 'info', groups: [
     { keys: ['updates.check'] },
@@ -117,6 +117,8 @@ export const SCHEMA = {
   'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', defaults: { linux: 'Ctrl+Alt+Space' }, label: 'Open tab launcher' },
   'hotkeys.search': { type: 'hotkey', default: 'Mod+Shift+F', label: 'Search tabs, bookmarks and history' },
   'hotkeys.bookmarks': { type: 'hotkey', default: 'Mod+Shift+B', label: 'Open bookmarks' },
+  'hotkeys.history': { type: 'hotkey', default: 'Mod+H', defaults: { mac: 'Mod+Y' }, label: 'Open history' },
+  'hotkeys.downloads': { type: 'hotkey', default: 'Mod+J', defaults: { linux: 'Mod+Shift+Y' }, label: 'Open downloads' },
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.split': { type: 'hotkey', default: 'Alt+S', label: 'Split the window', help: 'Asks which tab goes beside this page. Up to four fit.' },
