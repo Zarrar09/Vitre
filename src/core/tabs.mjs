@@ -7,6 +7,7 @@
 // every tab, so the cost of an update does not grow with the number of tabs.
 
 import { Emitter } from './emitter.mjs';
+import { isHomePage } from './address.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
 const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away'];
@@ -86,6 +87,10 @@ export class TabModel {
   pinned() { return this.list().filter(t => t.pinned); }
   unpinned() { return this.list().filter(t => !t.pinned); }
   active() { return this.list().find(t => t.active) ?? null; }
+
+  // The tab in front when it is Vitre's home, which a page then opens in, or null.
+  home() { const tab = this.active(); return tab && isHomePage(tab.url) && !tab.loading ? tab : null; }
+
   indexOf(id) { return this.list().findIndex(t => t.id === id); }
 
   // Most recently used first. The active tab is always first.

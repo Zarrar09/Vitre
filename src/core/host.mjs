@@ -18,8 +18,8 @@
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
-//   history: { search(query, limit) }            optional: visited pages matching a query, best
-//                                               first, as [{ url, title, icon }]
+//   history: HistoryHost                         optional: the pages that were visited
+//   copy(text)                                  optional: puts text on the clipboard
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
@@ -72,14 +72,28 @@
 //                                           finishes well
 //   on('list', fn): unsubscribe             something in the list changed; only asked for while
 //                                           the list shows
-//   recent(limit, { check }): Promise<DownloadInfo[]>   the latest files, newest first, those of
-//                                           earlier sessions too; check looks whether each file
-//                                           is still there
+//   recent(limit, { check, query }): Promise<DownloadInfo[]>   the latest files, newest first,
+//                                           those of earlier sessions too; check looks whether
+//                                           each file is still there; query: words to look for
 //   open(id)  show(id)  cancel(id)  retry(id)   show selects the file in its folder
+//   remove(id), clear(): Promise            take one off the list, or all that are over; the
+//                                           files stay
+//   openFolder()                            where files are saved
 //
 // DownloadInfo
 //   { id, name, url, time, size, loaded, total, canRetry, state }
 //   state: 'running' 'paused' 'done' 'missing' 'failed' 'cancelled' 'blocked'
+//
+// HistoryHost (optional, host.history)
+//   kept: boolean                           false in a private window, which keeps none
+//   search(query, limit)                    pages matching a query, best first, as
+//                                           [{ url, title, icon }]
+//   visits({ query, before, limit }): Promise<{ items, next }>   optional, for the library
+//                                           (issue #158): visits as [{ url, title, icon, time }],
+//                                           newest first; with a query, the pages that match at
+//                                           their last visit. next goes into before for the part
+//                                           after it, and is null at the end
+//   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
 //
 // ExtensionHost (optional, host.extensions)
 //   list(): [{ id, name, icon, badge, enabled, hasOptions }]   those allowed in this window, as
@@ -425,24 +439,57 @@ export class MockBookmarks {
   }
 }
 
+const matches = ({ title, url }, words) => words.every(w => `${title} ${url}`.toLowerCase().includes(w));
+
 // In memory history. visit() records a page; search() finds pages like MockBookmarks does,
 // the most visited first.
 export class MockHistory {
   #pages = new Map();
+  #visits = [];            // { page, time }, newest first
+  #now;
+  kept = true;
 
-  visit({ url, title = '', icon = '' }) {
+  constructor({ now = () => Date.now() } = {}) { this.#now = now; }
+
+  visit({ url, title = '', icon = '', time = this.#now() }) {
     const page = this.#pages.get(url) ?? { url, title, icon, visits: 0 };
     page.title = title || page.title;
     page.icon = icon || page.icon;
     page.visits++;
     this.#pages.set(url, page);
+    this.#visits.push({ page, time });
+    this.#visits.sort((a, b) => b.time - a.time);
+  }
+
+  async visits({ query = '', before = null, limit }) {
+    const words = wordsOf(query), last = new Set();
+    const found = this.#visits.filter(({ page, time }) => {
+      if (words.length && (last.has(page) || !matches(page, words))) return false;
+      last.add(page);
+      return time < (before ?? Infinity);
+    });
+    const part = found.slice(0, limit);
+    return {
+      items: part.map(({ page: { url, title, icon }, time }) => ({ url, title, icon, time })),
+      next: found.length > limit ? part.at(-1).time : null,
+    };
+  }
+
+  async remove(url) { this.#forget(({ page }) => page.url === url); }
+  async removeSite(host) { this.#forget(({ page }) => new URL(page.url).hostname === host); }
+  async removeBetween(from, to) { this.#forget(({ time }) => time >= from && time < to); }
+
+  #forget(gone) {
+    this.#visits = this.#visits.filter(v => !gone(v));
+    const left = new Set(this.#visits.map(v => v.page));
+    for (const [url, page] of this.#pages) if (!left.has(page)) this.#pages.delete(url);
   }
 
   async search(query, limit = 20) {
     const words = wordsOf(query);
     if (!words.length) return [];
     return [...this.#pages.values()]
-      .filter(p => words.every(w => `${p.title} ${p.url}`.toLowerCase().includes(w)))
+      .filter(p => matches(p, words))
       .sort((a, b) => b.visits - a.visits)
       .slice(0, limit)
       .map(({ url, title, icon }) => ({ url, title, icon }));
@@ -513,5 +560,5 @@ export class MockNav {
 
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
-  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory(), prefs: new MemoryPrefs(storage), now, platform };
+  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), prefs: new MemoryPrefs(storage), now, platform };
 }

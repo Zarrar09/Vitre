@@ -7,6 +7,7 @@ import { wireBlocker } from './blocker.mjs';
 import { WindowControls } from './window-controls.mjs';
 import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
+import { wireLibrary } from './library-commands.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 
 const win = globalThis;
@@ -58,10 +59,6 @@ function boot() {
     leave: () => win.gBrowser.selectedBrowser.focus(),
   };
 
-  // A page of Firefox's own: the tab that has it, or a new one.
-  const showPage = url => win.switchToTabHavingURI(url, true, { ignoreFragment: true });
-  // Looked at from anywhere, finished downloads clear the notch's tick (issue #156).
-  const showDownloads = () => { win.vitre?.island?.seen(); showPage('about:downloads'); };
   // How Firefox writes the shortcut of one of its keys here, or ''.
   const shortcutOf = id => { const key = doc.getElementById(id); return key ? win.ShortcutUtils.prettifyShortcut(key) : ''; };
 
@@ -75,12 +72,10 @@ function boot() {
     hostStyles,
     actions: {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
-      openDownloads: showDownloads,
+      clearBrowsingData: () => win.Sanitizer.showUI(win),
       openBrowserSettings: () => win.openPreferences?.(),
-      // What Firefox keeps behind its own menu button, as tabs and not as its library window.
+      // What Firefox keeps behind its own menu button.
       hostMenu: () => [
-        { label: 'Downloads', run: showDownloads },
-        { label: 'History', run: () => showPage('about:firefoxview#history') },
         { label: 'Reopen closed tab', keys: shortcutOf('key_restoreLastClosedTabOrWindowOrSession'),
           disabled: !win.SessionStore?.getClosedTabCountForWindow(win), run: () => win.SessionWindowUI.undoCloseTab(win) },
       ],
@@ -100,6 +95,7 @@ function boot() {
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win, doc);
+  wireLibrary(win, { history: () => win.vitre.library.open('history'), downloads: () => win.vitre.library.open('downloads') });
   if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar });
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
   urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
@@ -109,10 +105,10 @@ function boot() {
   const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
   mirror();
   new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar'] });
-  // While settings, search, bookmarks or the launcher is open, Vitre's layer goes over
+  // While settings, search, bookmarks, the library or the launcher is open, Vitre's layer goes over
   // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it.
   const overlay = () => {
-    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-split, .vt-launcher):not([hidden])');
+    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher):not([hidden])');
     doc.documentElement.toggleAttribute('data-vt-overlay', open);
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });

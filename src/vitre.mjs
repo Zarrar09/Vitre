@@ -14,7 +14,7 @@ import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
 import { downloadsCard, extensionsCard } from './ui/notch-lists.mjs';
 import { GlassLens } from './ui/lens.mjs';
-import { Hotkeys } from './core/hotkeys.mjs';
+import { Hotkeys, formatCombo } from './core/hotkeys.mjs';
 import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
@@ -25,11 +25,13 @@ import { UpdateNotice } from './ui/update-notice.mjs';
 import { Switcher } from './ui/switcher.mjs';
 import { Search } from './core/search.mjs';
 import { SearchLauncher } from './ui/search.mjs';
+import { LibraryPanel } from './ui/library-panel.mjs';
+import { libraryViews } from './ui/library-views.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -111,12 +113,17 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
   vitre.picturePicker = new PicturePicker({ settings, files: host.files ?? null, motion, root });
   const choosePicture = anchor => vitre.picturePicker.toggle(anchor);
+  // History and downloads (issue #158), of what the host has.
+  const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
+  vitre.library = new LibraryPanel({ views: library, motion, root });
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       split: id => vitre.split?.open(id),
       choosePicture, choosingPicture: () => vitre.picturePicker.isOpen, files: host.files ?? null,
+      libraryMenu: () => Object.values(library).map(({ id, name }) => (
+        { label: name, keys: formatCombo(settings.get(`hotkeys.${id}`), host.platform), run: () => vitre.library.open(id, { from: sidebar.menuBtn }) })),
       ...actions,
     } });
   root.append(sidebar.el);
@@ -126,7 +133,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.lens = root.ownerDocument?.defaultView?.ResizeObserver ? new GlassLens({ panel: sidebar.el, settings, motion }) : null;
   // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and a note.
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null, lists: {
-    ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: actions.openDownloads, ...on }) } : {}),
+    ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
     ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, openAll: actions.openExtensions, ...on }) } : {}),
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
@@ -151,6 +158,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
   if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
+  for (const id of Object.keys(library)) hotkeys.register(id, `hotkeys.${id}`, { onDown: () => vitre.library.toggle(id) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
   if (host.spaces) {
     const several = () => host.spaces.list.length > 1;
@@ -230,6 +238,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     launcher.dispose();
     switcher.dispose();
     vitre.search.dispose();
+    vitre.library.dispose();
     vitre.split?.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();

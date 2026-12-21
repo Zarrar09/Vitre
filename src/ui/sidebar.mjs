@@ -6,7 +6,7 @@
 
 import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
 import { showSiteIcon } from './site-icon.mjs';
-import { siteLabel, isHomePage } from '../core/address.mjs';
+import { siteLabel } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
@@ -71,7 +71,7 @@ export class Sidebar {
       showIndicator: t => this.#showIndicator(t),
       open: (id, t) => this.#openBookmark(id, t),
       dragging: on => this.el.classList.toggle('vt-drag-active', on),
-      homeTab: () => { const tab = model.active(); return tab && isHomePage(tab.url) && !tab.loading ? tab.id : null; },
+      homeTab: () => model.home()?.id ?? null,
       menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args),
       menuOpen: () => !!this.menu?.isOpen,
     } }) : null;
@@ -202,13 +202,13 @@ export class Sidebar {
     this.starBtn.setAttribute('aria-label', label);
   }
 
-  // What has no button of its own, there being no toolbar: the host's pages, such as downloads
-  // and history, then Vitre's settings and the browser's.
+  // What has no button of its own, there being no toolbar: the library and the host's own, then
+  // Vitre's settings and the browser's.
   #openMainMenu() {
     const r = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
     this.menu.open([
-      ...(this.#actions.hostMenu ? [...this.#actions.hostMenu(), 'separator'] : []),
+      ...(this.#actions.libraryMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,

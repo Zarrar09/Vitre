@@ -26,8 +26,9 @@ export class Menu {
 
   // items: [{ label, run, disabled, keys }] or 'separator'. keys: its shortcut, as it is read.
   // x, y: where to open, in client coordinates. returnFocus: element to focus on close.
-  // above: open upwards from y, for a button at the foot of a surface.
-  open(items, x, y, { returnFocus = null, label = 'Tab actions', above = false } = {}) {
+  // above: open upwards from y, for a button at the foot of a surface. before: end at x, for
+  // one at the right of it.
+  open(items, x, y, { returnFocus = null, label = 'Tab actions', above = false, before = false } = {}) {
     const root = this.#el.parentElement;
     const box = root.getBoundingClientRect();
     this.#returnFocus = returnFocus;
@@ -38,7 +39,7 @@ export class Menu {
         h('span', { text: it.label }), it.keys ? h('span', { class: 'vt-menu-keys', 'aria-hidden': 'true', text: it.keys }) : null), { _run: it.run })));
     this.#el.hidden = false;
     const w = this.#el.offsetWidth, hgt = this.#el.offsetHeight;
-    const left = Math.min(x - box.left, box.width - w - 8);
+    const left = Math.min(x - box.left - (before ? w : 0), box.width - w - 8);
     const top = above ? y - box.top - hgt : Math.min(y - box.top, box.height - hgt - 8);
     this.#el.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, top)}px)`;
     this.#items()[0]?.focus();

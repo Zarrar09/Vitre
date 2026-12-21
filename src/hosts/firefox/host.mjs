@@ -8,6 +8,7 @@ import { requestPointer } from './pointer.mjs';
 import { RELEASES_API } from '../../core/updates.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
+import { matchesDownload } from '../../core/library.mjs';
 
 const TAB_EVENTS = {
   TabOpen: 'open',
@@ -635,27 +636,68 @@ export class FirefoxBookmarks {
 
 // Visited pages through Places' own matching, as the address bar finds them: each word of
 // the query must start a word of the title or URL. Read only, best first by frecency.
+const MICROSECONDS = 1000;   // Firefox keeps the times of visits in these
+// Left out: what was in a frame, and downloads, which have a list of their own.
+const NOT_PAGES = ['EMBED', 'DOWNLOAD', 'FRAMED_LINK'];
+
 export class FirefoxHistory {
   #places; #ac;
 
-  constructor(PlacesUtils, Ci) {
+  constructor(PlacesUtils, Ci, { isPrivate = false } = {}) {
     this.#places = PlacesUtils;
     this.#ac = Ci.mozIPlacesAutoComplete;
+    this.kept = !isPrivate;
+  }
+
+  get #matching() { return { match: this.#ac.MATCH_BOUNDARY, behavior: this.#ac.BEHAVIOR_HISTORY }; }
+
+  async #ask(sql, values) {
+    const db = await this.#places.promiseLargeCacheDBConnection();
+    return db.executeCached(sql, values);
+  }
+
+  #page(row) {
+    const url = row.getResultByName('url');
+    return { url, title: row.getResultByName('title') ?? '', icon: pageIcon(url) };
   }
 
   async search(query, limit = 20) {
     if (!String(query ?? '').trim()) return [];
-    const db = await this.#places.promiseLargeCacheDBConnection();
-    const rows = await db.executeCached(`
+    const rows = await this.#ask(`
       SELECT h.url, h.title FROM moz_places h
       WHERE h.hidden = 0 AND h.visit_count > 0 AND h.frecency <> 0
         AND AUTOCOMPLETE_MATCH(:query, h.url, h.title, NULL, h.visit_count, h.typed, 0, NULL, :match, :behavior, NULL)
       ORDER BY h.frecency DESC
-      LIMIT :limit`, { query, match: this.#ac.MATCH_BOUNDARY, behavior: this.#ac.BEHAVIOR_HISTORY, limit });
-    return rows.map(row => {
-      const url = row.getResultByName('url');
-      return { url, title: row.getResultByName('title') ?? '', icon: pageIcon(url) };
-    });
+      LIMIT :limit`, { query, ...this.#matching, limit });
+    return rows.map(row => this.#page(row));
+  }
+
+  // Both ways go down an index by date, so a part costs the same however long the history is.
+  async visits({ query = '', before = null, limit }) {
+    if (!this.kept) return { items: [], next: null };
+    const until = before ?? Number.MAX_SAFE_INTEGER;
+    const rows = query ? await this.#ask(`
+      SELECT h.url, h.title, h.last_visit_date AS date FROM moz_places h
+      WHERE h.last_visit_date < :until AND h.hidden = 0
+        AND AUTOCOMPLETE_MATCH(:query, h.url, h.title, NULL, h.visit_count, h.typed, 0, NULL, :match, :behavior, NULL)
+      ORDER BY h.last_visit_date DESC
+      LIMIT :limit`, { until, query, ...this.#matching, limit }) : await this.#ask(`
+      SELECT h.url, h.title, v.visit_date AS date FROM moz_historyvisits v
+      JOIN moz_places h ON h.id = v.place_id
+      WHERE v.visit_date < :until AND h.hidden = 0 AND v.visit_type NOT IN (${NOT_PAGES.map(t => Number(this.#places.history.TRANSITIONS[t])).join()})
+      ORDER BY v.visit_date DESC
+      LIMIT :limit`, { until, limit });
+    const date = row => row.getResultByName('date');
+    return {
+      items: rows.map(row => ({ ...this.#page(row), time: Math.floor(date(row) / MICROSECONDS) })),
+      next: rows.length < limit ? null : date(rows.at(-1)),
+    };
+  }
+
+  remove(url) { return this.#places.history.remove(url); }
+  removeSite(host) { return this.#places.history.removeByFilter({ host }); }
+  removeBetween(from, to) {
+    return this.#places.history.removeVisitsByFilter({ beginDate: new Date(from), endDate: new Date(Math.min(to, Date.now() + 1000)) });
   }
 }
 
@@ -745,7 +787,8 @@ export class FirefoxNav {
 // Downloads for the notch (issue #85): how many are running, how far along they are together,
 // and a moment when the last one finishes well. Read from Firefox's own download list through
 // a view; progress is passed on only when its whole percent changes.
-const HISTORY_FILES = 60;   // of earlier sessions, as many as are ever asked for
+const HISTORY_FILES = 60;   // of earlier sessions, for a short list; a long one or a search reads all
+const fileName = d => d.target.path.split(/[\\/]/).pop();
 
 function downloadState(d) {
   if (!d.stopped) return 'running';
@@ -764,7 +807,7 @@ export class FirefoxDownloads {
   #disposed = false;
   #win; #private; #types;
   #ids = new WeakMap();    // Firefox's download -> the id it has here
-  #shown = new Map();      // id -> download, for what recent() gave last
+  #known = new Map();      // id -> a WeakRef to the download, for all that recent() gave
   #nextId = 1;
   #view = {
     onDownloadAdded: d => this.#change(d),
@@ -794,48 +837,69 @@ export class FirefoxDownloads {
 
   // Firefox keeps the files of earlier sessions with its history, which it reads the first
   // time it is asked; a private window has no history.
-  async recent(limit, { check = false } = {}) {
+  async recent(limit, { check = false, query = '' } = {}) {
     if (!this.#list) return [];
-    const list = this.#private ? this.#list : await this.#history();
+    const list = this.#private ? this.#list : await this.#history(limit > HISTORY_FILES || !!query);
     const started = d => (d.stopped ? d.endTime || +d.startTime || 0 : Infinity);
-    const latest = (await list.getAll()).filter(d => d.target?.path).sort((a, b) => started(b) - started(a)).slice(0, limit);
+    const fits = d => d.target?.path && (!query || matchesDownload({ name: fileName(d), url: d.source.url }, query));
+    const latest = (await list.getAll()).filter(fits).sort((a, b) => started(b) - started(a)).slice(0, limit);
     if (check) await Promise.all(latest.map(d => d.succeeded && d.refresh?.()));
-    this.#shown.clear();
     return latest.map(d => this.#info(d));
   }
 
-  #history() {
+  #history(all) {
     const { DownloadHistory } = this.#win.ChromeUtils.importESModule('resource://gre/modules/DownloadHistory.sys.mjs');
-    return DownloadHistory.getList({ type: this.#types.PUBLIC, maxHistoryResults: HISTORY_FILES });
+    return DownloadHistory.getList({ type: this.#types.PUBLIC, ...(all ? {} : { maxHistoryResults: HISTORY_FILES }) });
   }
 
   #info(d) {
     let id = this.#ids.get(d);
-    if (!id) this.#ids.set(d, id = `file-${this.#nextId++}`);
-    this.#shown.set(id, d);
+    if (!id) {
+      this.#ids.set(d, id = `file-${this.#nextId++}`);
+      this.#known.set(id, new WeakRef(d));
+    }
     return {
-      id, name: d.target.path.split(/[\\/]/).pop(), url: d.source.url, time: d.endTime || +d.startTime || 0,
+      id, name: fileName(d), url: d.source.url, time: d.endTime || +d.startTime || 0,
       size: d.target.size, loaded: d.currentBytes ?? 0, total: d.hasProgress ? d.totalBytes : 0,
       canRetry: typeof d.start === 'function' && !d.error?.becauseBlocked, state: downloadState(d),
     };
   }
 
+  #find(id) { return this.#known.get(id)?.deref(); }
+
   // Firefox asks first when the file is a program, as from its own list.
-  open(id) { const d = this.#shown.get(id); if (d?.succeeded) this.#common().openDownload(d, { openWhere: 'tab' }); }
+  open(id) { const d = this.#find(id); if (d?.succeeded) this.#common().openDownload(d, { openWhere: 'tab' }); }
 
   show(id) {
-    const d = this.#shown.get(id);
+    const d = this.#find(id);
     if (!d) return;
     const { FileUtils } = this.#win.ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs');
     this.#common().showDownloadedFile(new FileUtils.File(d.target.path));
   }
 
   cancel(id) {
-    const d = this.#shown.get(id);
+    const d = this.#find(id);
     d?.cancel?.().then(() => d.removePartialData()).catch(() => {});
   }
 
-  retry(id) { this.#shown.get(id)?.start?.().catch(() => {}); }   // a failure shows in the list
+  retry(id) { this.#find(id)?.start?.().catch(() => {}); }   // a failure shows in the list
+
+  async remove(id) {
+    const d = this.#find(id);
+    if (d) await this.#common().deleteDownload(d);
+  }
+
+  // Firefox keeps a download in its list for the session, and in its history.
+  async clear() {
+    await this.#list?.removeFinished();
+    const { history } = this.#win.PlacesUtils;
+    if (!this.#private) await history.removeVisitsByFilter({ transition: history.TRANSITIONS.DOWNLOAD });
+  }
+
+  async openFolder() {
+    const { FileUtils } = this.#win.ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs');
+    new FileUtils.File(await this.#types.getPreferredDownloadsDirectory()).launch();
+  }
 
   #common() { return this.#win.ChromeUtils.importESModule('moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs').DownloadsCommon; }
 
@@ -879,9 +943,10 @@ export function createFirefoxHost(win) {
   const spaces = new FirefoxSpaces(win);
   const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces });
   const nav = new FirefoxNav(win);
+  const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
   let downloads;
   try {
-    downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate: win.PrivateBrowsingUtils.isWindowPrivate(win) });
+    downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate });
   } catch { /* no download list here */ }
   return {
     tabs,
@@ -889,7 +954,8 @@ export function createFirefoxHost(win) {
     nav,
     bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs,
       () => win.ChromeUtils.importESModule('resource://gre/modules/PlacesTransactions.sys.mjs').PlacesTransactions) : undefined,
-    history: win.PlacesUtils ? new FirefoxHistory(win.PlacesUtils, win.Ci) : undefined,
+    history: win.PlacesUtils ? new FirefoxHistory(win.PlacesUtils, win.Ci, { isPrivate }) : undefined,
+    copy: text => win.Cc['@mozilla.org/widget/clipboardhelper;1'].getService(win.Ci.nsIClipboardHelper).copyString(text),
     prefs,
     release: firefoxRelease(win, prefs),
     // The pref and bookmark observers live in services that outlive the window. Left in

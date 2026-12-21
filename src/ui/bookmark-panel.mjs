@@ -9,6 +9,7 @@
 // the sidebar's tab list to open it there.
 
 import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
+import { FloatingPanel } from './floating-panel.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
 
@@ -30,9 +31,8 @@ export class BookmarkPanel {
   #order = '';
   #found = null;             // the bookmarks a search found, or null while a folder is shown
   #asked = 0;                // the search last asked for, so a slow one cannot replace a newer
-  #returnTo = null;          // what had focus before
   #stop = null;              // the mark Tab goes to
-  #closing = null;           // the animation of the panel going away
+  #panel;                    // comes and goes
   #near = null;              // watches for marks that come into view
   #spotted = [];             // elements showing where a drop would go
   #spring = 0;
@@ -81,8 +81,12 @@ export class BookmarkPanel {
     this.searchEl.addEventListener('keydown', e => this.#onSearchKey(e));
     this.titleEl.addEventListener('keydown', e => this.#onTitleKey(e));
     this.titleEl.addEventListener('blur', () => this.#rename());
-    this.onOutside = e => { if (!this.#holds(e.target)) this.close(); };
-    this.onEscape = e => this.#onEscape(e);
+    this.#panel = new FloatingPanel(this.el, motion, {
+      close: () => this.close(),
+      escape: e => this.#onEscape(e),
+      holds: target => button.contains(target) || !!target.closest('.vt-menu, .vt-undo'),
+      gone: () => { this.#clear(); this.#shown = null; },
+    });
   }
 
   get isOpen() { return !!this.#model; }
@@ -98,22 +102,17 @@ export class BookmarkPanel {
   // being dragged onto it.
   async open({ from = null, focus = true } = {}) {
     if (this.#model) return;
-    this.#closing?.cancel();
-    this.#finishClose();
+    this.#panel.open();
     const model = this.#model = new BookmarkFolders(this.#host, { root: this.#settings.get('sidebar.bookmarksFolder') });
     this.button.setAttribute('aria-expanded', 'true');
-    this.#returnTo = this.#focused;
-    this.#listen('addEventListener');
     // Waits for the folders' icons too, so the panel comes up complete.
     await Promise.race([model.ready(), new Promise(done => setTimeout(done, READ_WAIT_MS))]);
     if (this.#model !== model) return;
     this.#offModel = model.on('change', () => this.#render());
     if (!this.el.parentElement) this.#layer.append(this.el);
     this.searchEl.value = '';
-    this.el.hidden = false;
     this.#render();
-    this.#growFrom(from);
-    this.#motion.animate(this.el, [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
+    this.#panel.show(from);
     if (focus) this.searchEl.focus();
   }
 
@@ -122,12 +121,6 @@ export class BookmarkPanel {
   close({ restore = true } = {}) {
     if (!this.#model) return;
     if (this.#focused === this.titleEl) this.#rename();   // a name still being typed is kept
-    this.#listen('removeEventListener');
-    if (this.el.contains(this.#focused)) {
-      if (restore) this.#returnTo?.focus?.();
-      if (this.el.contains(this.#focused)) this.#focused.blur();
-    }
-    this.#returnTo = null;
     this.#found = null;
     this.#asked++;
     this.clearTarget();
@@ -135,34 +128,7 @@ export class BookmarkPanel {
     this.#offModel?.();
     this.#model.dispose();
     this.#model = this.#offModel = null;
-    this.#closing = this.el.hidden ? null : this.#motion.play(this.el,
-      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { spring: 'snappy', speed: 1.8 });
-    if (this.#closing) this.#closing.finished.then(() => this.#finishClose(), () => {});
-    else this.#finishClose();
-  }
-
-  #finishClose() {
-    this.#closing = null;
-    this.el.hidden = true;
-    this.#clear();
-    this.#shown = null;
-  }
-
-  #growFrom(from) {
-    const r = from?.getBoundingClientRect(), panel = this.el.getBoundingClientRect();
-    this.el.style.transformOrigin = r ? `${Math.round(r.left + r.width / 2 - panel.left)}px ${Math.round(r.top + r.height / 2 - panel.top)}px` : '';
-  }
-
-  #listen(method) {
-    const doc = this.el.ownerDocument;
-    doc[method]('pointerdown', this.onOutside, true);
-    doc[method]('focusin', this.onOutside, true);
-    doc[method]('keydown', this.onEscape, true);
-  }
-
-  // Presses on these leave the panel open: the panel, its button, and what belongs to it.
-  #holds(target) {
-    return !target?.closest || this.el.contains(target) || this.button.contains(target) || !!target.closest('.vt-menu, .vt-undo');
+    this.#panel.close({ restore });
   }
 
   async #enter(node, { focus = false } = {}) {
@@ -643,7 +609,7 @@ export class BookmarkPanel {
 
   dispose() {
     this.close();
-    this.#closing?.cancel();
+    this.#panel.dispose();
     this.#undo?.dispose();
     this.el.remove();
   }
