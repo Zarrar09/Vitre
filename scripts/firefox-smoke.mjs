@@ -1289,6 +1289,49 @@ user_pref("browser.dom.window.dump.enabled", true);
         return [v.places === v.most && v.left === '' && v.splits === 0 && Object.entries(want).every(([k, x]) => v[k] === x), JSON.stringify(v)];
       });
 
+    // Two quick ways to a tile (issue #50): a tab dragged onto the page, and Shift in the launcher.
+    await check('A tab dragged onto the page, or picked with Shift, becomes a tile', `
+      const b = win.gBrowser, { dock, launcher, sidebar } = vitre, before = b.selectedTab, wasOpen = dock.state !== 'hidden', result = {};
+      const [front, dragged, picked] = [1, 2, 3].map(n => b.addTrustedTab('data:text/html,<title>Drop ' + n + '</title>'));
+      const names = () => (b.activeSplitView?.tabs ?? []).map(t => [front, dragged, picked].indexOf(t) + 1).join('');
+      const drop = () => doc.querySelector('.vt-tile-drop');
+      const mouse = (type, x, y) => win.synthesizeMouseEvent(type, x, y, { button: 0, buttons: type === 'mouseup' ? 0 : 1, clickCount: 1 });
+      try {
+        b.selectedTab = front;
+        if (!wasOpen) dock.toggle();
+        await sleep(700);
+        const row = await until(() => [...doc.querySelectorAll('.vt-sidebar .vt-tab')].find(el => el.textContent.includes('Drop 2')), 4000);
+        row.scrollIntoView({ block: 'nearest' });
+        const from = row.getBoundingClientRect(), page = doc.getElementById('tabbrowser-tabbox').getBoundingClientRect(), side = sidebar.el.getBoundingClientRect();
+        const x = from.left + 60, y = from.top + from.height / 2, midway = page.top + page.height / 2;
+        mouse('mousemove', x, y); mouse('mousedown', x, y); mouse('mousemove', x + 20, y);
+        mouse('mousemove', side.right + 30, midway);
+        result.shown = !!await until(drop, 2000);
+        mouse('mousemove', x, y);
+        result.away = !!await until(() => !drop(), 2000);
+        mouse('mousemove', side.right + 30, midway);
+        await until(drop, 2000);
+        mouse('mouseup', side.right + 30, midway);
+        result.left = await until(() => names() === '21' && !drop() && '21', 3000) || names();
+        b.selectedTab = front;
+        dock.hide();
+        const { most } = vitre.host.tabs.splitOf(vitre.model.active().id);
+        await launcher.open();
+        launcher.input.value = 'Drop 3';
+        launcher.input.dispatchEvent(new win.Event('input'));
+        launcher.input.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
+        const want = most > 2 ? '213' : '23';
+        result.picked = !!await until(() => names() === want, 3000) || names();
+      } finally {
+        await launcher.close({ animate: false });
+        b.selectedTab = before;
+        for (const t of [front, dragged, picked]) b.removeTab(t, { animate: false });
+        if (wasOpen) dock.toggle();
+        await sleep(400);
+      }
+      return result;`,
+      v => [v.shown && v.away && v.left === '21' && v.picked === true, `the place shows ${v.shown}, goes away over the sidebar ${v.away}, on the left: ${v.left}, with Shift: ${v.picked}`]);
+
     // Spaces (issue #164): a set of tabs each, the others hidden, and a swipe over the sidebar
     // or going to one of its tabs switches.
     await check('Spaces keep their tabs apart, and a swipe in the sidebar switches', `

@@ -424,6 +424,9 @@ export class Sidebar {
     if (row) { e.preventDefault(); this.#tabs.close(row.dataset.id); }
   }
 
+  // Where else a tab can be dragged to: the bookmarks, and the page, where it becomes a tile.
+  get #places() { return [this.bookmarks, this.tileDrop].filter(Boolean); }
+
   // Drag to reorder. Rows stay in place while dragging; a line shows where the tab will land.
   // Dropping over the pinned grid pins the tab, dropping over the list unpins it.
   // Near the top or bottom of a long list the list scrolls, and Escape cancels the drag.
@@ -449,7 +452,7 @@ export class Sidebar {
     // Scrolls while the pointer rests near an edge, faster the closer it gets.
     const autoScroll = () => {
       frame = 0;
-      if (!drag || drag.target?.bookmark) return;
+      if (!drag || drag.target?.place) return;
       const r = scroller.getBoundingClientRect();
       const edge = 40;
       const push = y < r.top + edge ? y - (r.top + edge) : y > r.bottom - edge ? y - (r.bottom - edge) : 0;
@@ -487,7 +490,7 @@ export class Sidebar {
       row.classList.remove('vt-dragging');
       this.el.classList.remove('vt-drag-active');
       this.indicator.hidden = true;
-      this.bookmarks?.clearTarget();
+      for (const place of this.#places) place.clearTarget();
       const settle = flip(row.parentElement, this.#motion, ':scope > .vt-dragging, :scope > [data-id]');
       row.style.transform = '';
       const target = drag.target;
@@ -512,8 +515,10 @@ export class Sidebar {
   }
 
   #dropTarget(x, y, dragged) {
-    const mark = dragged && this.bookmarks?.target(x, y);
-    if (mark) return mark;
+    if (dragged) for (const place of this.#places) {
+      const target = place.target(x, y, this.#model.get(dragged.dataset.id));
+      if (target) return { ...target, place };
+    }
     const pr = this.pinnedEl.getBoundingClientRect();
     const lr = this.listEl.getBoundingClientRect();
     const overPinned = !this.pinnedEl.hidden ? (y <= pr.bottom + 4) : (y < lr.top - 4);
@@ -531,8 +536,8 @@ export class Sidebar {
   }
 
   #showIndicator(t) {
-    if (t?.bookmark) { this.indicator.hidden = true; this.bookmarks.showTarget(t); return; }
-    this.bookmarks?.clearTarget();
+    for (const place of this.#places) if (place !== t?.place) place.clearTarget();
+    if (t?.place) { this.indicator.hidden = true; t.place.showTarget(t); return; }
     if (!t) { this.indicator.hidden = true; return; }
     const host = this.el.getBoundingClientRect();
     const ref = t.before ?? t.after;
@@ -558,7 +563,7 @@ export class Sidebar {
     const { pinned, index } = target;
     const tab = this.#model.get(id);
     if (!tab) return;
-    if (target.bookmark) { this.bookmarks.bookmarkTab(tab, target); return; }
+    if (target.place) { target.place.take(tab, target); return; }
     if (tab.pinned !== pinned) this.#tabs.pin(id, pinned);
     const pinnedCount = this.#model.pinned().filter(t => t.id !== id).length;
     this.#tabs.move(id, pinned ? index : pinnedCount + index);
