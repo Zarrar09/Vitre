@@ -52,15 +52,14 @@
   .vt-island-lens, .vt-island-fill { background: Canvas; box-shadow: none; }
 
   /* What paints with the glass colour itself, which has no system colour to take. */
-  .vt-island-ghost, .vt-goo-blob,
-  .vt-launcher[data-layout="cards"] .vt-ln-item { background: Canvas; outline: 1px solid CanvasText; }
+  .vt-island-ghost, .vt-goo-drop { background: Canvas; outline: 1px solid CanvasText; }
   .vt-island-sound { box-shadow: 0 0 0 2px Canvas; }
   .vitre .vt-mark-ghost > .vt-tile { background: var(--vt-selected); }
   .vitre .vt-tool-btn.vt-tool-danger { color: CanvasText; }
 
   /* What is chosen has a line around it as well as a fill. */
   .vitre :is(.vt-tab.vt-active, .vt-sr-item.vt-selected, .vt-sw-card.vt-highlight, .vt-st-seg input:checked + span),
-  .vt-launcher:is([data-layout="list"], [data-layout="cards"]) .vt-ln-item.vt-highlight { outline: 2px solid SelectedItem; outline-offset: -2px; }
+  .vt-launcher .vt-ln-spot { outline: 2px solid SelectedItem; outline-offset: -2px; }
 
   /* Nothing is faint. Grey is for what cannot be pressed and for tabs that are unloaded. */
   .vitre :is(.vt-sb-winbtn, .vt-sb-star, .vt-sb-shield, .vt-sb-address-icon, .vt-sb-newtab, .vt-tab-state) { opacity: 1; }

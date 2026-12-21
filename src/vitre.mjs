@@ -17,7 +17,6 @@ import { GlassLens } from './ui/lens.mjs';
 import { Hotkeys } from './core/hotkeys.mjs';
 import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
 import { Launcher } from './ui/launcher.mjs';
-import { installDroplet } from './ui/droplet.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
@@ -142,7 +141,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;
-  const removeDroplet = installDroplet(launcher, { settings, motion, root });
 
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
   hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
@@ -222,7 +220,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
-    removeDroplet();
     launcher.dispose();
     switcher.dispose();
     vitre.search.dispose();

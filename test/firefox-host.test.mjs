@@ -220,13 +220,13 @@ test('prefs store JSON under vitre.* and notify', () => {
   } };
   const p = new FirefoxPrefs(Services);
   const seen = [];
-  p.on('launcher.radius', v => seen.push(v));
-  p.set('launcher.radius', 180);
-  assert.equal(store.get('vitre.launcher.radius'), '180');
-  assert.equal(p.get('launcher.radius'), 180);
-  p.set('launcher.radius', undefined);
-  assert.equal(p.get('launcher.radius', 'dflt'), 'dflt');
-  assert.deepEqual(seen, [180, undefined]);
+  p.on('appearance.radius', v => seen.push(v));
+  p.set('appearance.radius', 18);
+  assert.equal(store.get('vitre.appearance.radius'), '18');
+  assert.equal(p.get('appearance.radius'), 18);
+  p.set('appearance.radius', undefined);
+  assert.equal(p.get('appearance.radius', 'dflt'), 'dflt');
+  assert.deepEqual(seen, [18, undefined]);
   p.dispose();
 });
 
