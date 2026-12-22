@@ -29,6 +29,7 @@ export class PageMenu {
     this.#tabs = vitre.host.tabs;
     this.#menu = win.document.getElementById('contentAreaContextMenu');
     this.#menu.addEventListener('popupshowing', this.#onShowing);
+    this.#menu.addEventListener('popuphidden', this.#onHidden);
     this.#unsubscribe = vitre.icons.on('change', () => { if (this.#rows) this.#drawIcons(); });
   }
 
@@ -88,6 +89,12 @@ export class PageMenu {
     }
   };
 
+  // The next time, Firefox picks the lines between the rows before #onShowing: a row still there
+  // from this time would leave a line with nothing above it.
+  #onHidden = e => {
+    if (e.target === this.#menu) this.#rows?.forEach(({ el }) => { el.hidden = true; });
+  };
+
   // As Firefox opens a link in its own split view, but into Vitre's tiles.
   #openBeside(menu) {
     const { gBrowser } = this.#win, here = gBrowser.selectedTab;
@@ -104,6 +111,7 @@ export class PageMenu {
 
   dispose() {
     this.#menu.removeEventListener('popupshowing', this.#onShowing);
+    this.#menu.removeEventListener('popuphidden', this.#onHidden);
     this.#unsubscribe();
   }
 }

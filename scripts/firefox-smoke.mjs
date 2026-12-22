@@ -1194,15 +1194,21 @@ async function main() {
 
     await check('The page menu puts a link beside the page and words into Notes', `
       const { gBrowser } = win, before = gBrowser.selectedTab, menu = doc.getElementById('contentAreaContextMenu'), result = {};
-      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Menu</title><body style="margin:0"><a href="about:blank" style="display:block;height:100vh">link</a>');
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Menu</title><body style="margin:0;padding-top:100px"><a href="about:blank" style="display:block;height:80vh">link</a>');
       const row = label => [...menu.children].find(el => el.label === label);
       let beside = null;
       try {
         await until(() => tab.linkedBrowser.contentTitle === 'Menu', 5000);
         await sleep(300);
         const r = tab.linkedBrowser.getBoundingClientRect();
-        win.synthesizeMouseEvent('contextmenu', r.x + r.width / 2, r.y + r.height / 2, { button: 2 });
-        await until(() => menu.state === 'open', 4000);
+        const openAt = y => { win.synthesizeMouseEvent('contextmenu', r.x + r.width / 2, r.y + y, { button: 2 }); return until(() => menu.state === 'open', 4000); };
+        // The page's own menu first: its rows leave no line behind in the menu of the link.
+        await openAt(50);
+        const ofPage = !row('Find in Page…').hidden;
+        menu.hidePopup();
+        await until(() => menu.state === 'closed', 4000);
+        await openAt(r.height / 2);
+        result.lines = ofPage && [...menu.children].find(el => el.getClientRects().length).localName === 'menuitem';
         const link = row('Open Link Beside This Page');
         result.rows = !link.hidden && row('Find in Page…').hidden && row('Put in Notes').hidden;
         const icon = win.getComputedStyle(link.querySelector('.menu-icon'));
@@ -1220,7 +1226,7 @@ async function main() {
         for (const t of [beside, tab]) if (t) gBrowser.removeTab(t, { animate: false });
       }
       return result;`,
-      v => [v.rows && v.icon && v.beside && v.words, `rows for a link ${v.rows}, with icons ${v.icon}, opened beside ${v.beside}, words in Notes ${v.words}`]);
+      v => [v.rows && v.lines && v.icon && v.beside && v.words, `rows for a link ${v.rows}, no line above them ${v.lines}, with icons ${v.icon}, opened beside ${v.beside}, words in Notes ${v.words}`]);
 
     await check('A question of a site hangs beside the notch', `
       const { gBrowser, PopupNotifications: questions } = win, panel = questions.panel, result = {};
