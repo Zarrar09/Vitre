@@ -56,6 +56,17 @@ test('a change of mind takes over from where the box is and how fast it goes', (
   assert.ok(Math.min(...eased) < 0, 'it keeps growing for a moment');
 });
 
+test('with reduced motion the box just changes too, and only what is in it may fade', () => {
+  const el = fakeElement();
+  const reduced = motion();
+  reduced.mode = 'reduced';
+  const box = new SpringBox(el, reduced);
+  box.to({ width: 32, height: 104 });
+  box.to({ width: 50, height: 376, y: 20 });
+  assert.equal(el.style.height, '376px');
+  assert.equal(el.plays.length, 0);
+});
+
 test('with motion off the box just changes', () => {
   const el = fakeElement();
   const box = new SpringBox(el, new Motion({ mode: 'off', matchMedia: null }));
