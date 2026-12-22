@@ -19,7 +19,7 @@ export function tabMenu(tab, { model, tabs, spaces = null, actions, more }) {
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => tabs.pin(id, !tab.pinned) },
       tabs.setNotch && { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => tabs.setNotch(id, !(tab.notch > 0)) },
       ...splitItems(tab, { model, tabs, actions }),
-      ...moveItems(tab, { model, tabs, spaces, more }),
+      ...moveItems([tab], { model, tabs, spaces, more }),
     ],
     [
       actions.giveIcon && { label: 'Icon for this site\u2026', run: actions.giveIcon },
@@ -46,14 +46,16 @@ function splitItems(tab, { model, tabs, actions }) {
   return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
 }
 
-// To another space, or to a window of its own. A split goes there as a whole, and a window is not
-// left with nothing in it.
-function moveItems(tab, { model, tabs, spaces, more }) {
-  const places = tab.pinned || !spaces ? [] : spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => tabs.moveToSpace(tab.id, s.id) }));
+// To another space, or to a window of its own, for one tab or all that are picked. A split goes
+// there as a whole, and a window is not left with nothing in it.
+export function moveItems(moving, { model, tabs, spaces, more }) {
+  const [tab] = moving;
+  const toSpace = space => { for (const t of moving) tabs.moveToSpace(t.id, space); };
+  const places = !spaces || moving.some(t => t.pinned) ? [] : spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => toSpace(s.id) }));
   if (tabs.moveToWindow && model.othersThan(tab.id).length) {
     places.push({ name: 'a new window', run: () => tabs.moveToWindow(tab.id) });
   }
-  const move = tab.split ? 'Move the split to' : 'Move to';
+  const move = moving.length > 1 ? `Move ${moving.length} tabs to` : tab.split ? 'Move the split to' : 'Move to';
   if (places.length <= INLINE) return places.map(({ name, run }) => ({ label: `${move} ${name}`, run }));
   const capital = name => name[0].toUpperCase() + name.slice(1);
   return [{ label: `${move}\u2026`, run: () => more(places.map(({ name, run }) => ({ label: capital(name), run })), move) }];

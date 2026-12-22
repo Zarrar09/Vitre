@@ -1245,6 +1245,50 @@ async function main() {
       return result;`,
       v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
 
+    // Several tabs at once (issue #220): Firefox keeps what is picked, the sidebar shows it.
+    await check('Tabs picked with Ctrl and Shift are closed, brought back and moved together', `
+      const b = win.gBrowser, before = b.selectedTab, { model, dock, sidebar } = vitre, was = dock.state, result = {};
+      const tabs = [...'abcde'].map(n => b.addTrustedTab('data:text/html,<title>Pick ' + n + '</title>'));
+      const names = list => list.filter(t => t.title.startsWith('Pick ')).map(t => t.title.slice(5)).join('');
+      const press = (n, keys = {}) => sidebar.rowFor(model.list().find(t => t.title === 'Pick ' + n).id).dispatchEvent(new win.MouseEvent('click', { bubbles: true, ...keys }));
+      const picked = want => until(() => names(model.picked()) === want, 2000).then(() => names(model.picked()));
+      let other = null;
+      try {
+        if (dock.state !== 'docked') dock.toggle();
+        await until(() => names(model.list()) === 'abcde', 5000);
+        press('b'); await until(() => names([model.active()]) === 'b');
+        press('d', { ctrlKey: true }); result.ctrl = await picked('bd');
+        press('c', { shiftKey: true }); result.shift = await picked('cd');
+        press('a'); result.plain = await picked('');
+        press('b', { ctrlKey: true }); press('d', { ctrlKey: true }); await picked('abd');
+        const row = sidebar.rowFor(model.picked()[1].id), at = row.getBoundingClientRect();
+        row.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.left + 40, clientY: at.top + 10 }));
+        result.menu = [...vitre.root.querySelectorAll('.vt-menu-item')].some(i => i.textContent === 'Close 3 tabs');
+        sidebar.menu.close();
+        win.BrowserCommands.closeTabOrWindow();
+        result.closed = await until(() => names(model.list()) === 'ce', 2000) && 'ce';
+        await sleep(400);
+        ChromeUtils.importESModule('resource:///modules/sessionstore/SessionWindowUI.sys.mjs').SessionWindowUI.undoCloseTab(win);
+        await until(() => names(model.list()).length === 5, 5000);
+        result.back = names(model.list());
+        press('c'); press('d', { ctrlKey: true }); await picked('cd');
+        dock.toggle(); result.hidden = await picked(''); dock.toggle();
+        press('c'); press('e', { ctrlKey: true }); await picked('ce');
+        const opened = new Promise(done => Services.obs.addObserver(function seen(w) { Services.obs.removeObserver(seen, 'browser-delayed-startup-finished'); done(w); }, 'browser-delayed-startup-finished'));
+        model.host.moveToWindow(model.picked()[0].id);
+        other = await opened;
+        const there = await until(() => { const m = other.vitre?.model; return m && names(m.list()) === 'ce' ? m : null; }, 8000);
+        result.moved = names(model.list()) + ' and ' + (there ? names(there.list()) : 'nothing') + ', picked there ' + (there?.picked().length ?? '?');
+        return result;
+      } finally {
+        sidebar.menu?.close();
+        other?.close();
+        if (dock.state !== was) dock.toggle();
+        b.selectedTab = before;
+        for (const t of [...b.tabs]) if (t.label.startsWith('Pick ')) b.removeTab(t, { animate: false });
+      }`,
+    v => [v.ctrl === 'bd' && v.shift === 'cd' && v.plain === '' && v.menu && v.closed === 'ce' && v.back === 'abcde' && v.hidden === '' && v.moved === 'abd and ce, picked there 0', JSON.stringify(v)]);
+
     await check('A tab dragged out of the window gets one of its own', `
       const { sidebar, model, host, dock } = vitre, windows = () => [...Services.wm.getEnumerator('navigator:browser')], open = windows();
       const id = host.tabs.open({ url: 'data:text/html,<title>Taken out</title>Out', background: true }), peeked = dock.state === 'hidden';
@@ -1803,6 +1847,27 @@ async function main() {
         for (const t of [page, site]) b.removeTab(t, { animate: false });
       }`,
       v => [v.dark && v.light && v.told === 1 && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, a website's empty frame reads "${v.frame}"`]);
+
+    // The two that are windows, not pages, and follow a change while they are open (issue #219).
+    await check('Page info and the bookmarks library follow the theme and the accent', `
+      const { settings } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
+      const open = { info: 'Browser:page-info', library: 'Places:Organizer' }, find = type => Services.wm.getMostRecentWindow(type);
+      const look = type => { const w = find(type); if (w?.document.readyState !== 'complete') return ''; const s = w.getComputedStyle(w.document.documentElement); return s.colorScheme + ' ' + s.accentColor; };
+      const both = (scheme, accent) => until(() => Object.values(open).every(type => look(type) === scheme + ' ' + accent), 8000);
+      try {
+        settings.set('appearance.accent', '#ff2d55'); settings.set('appearance.theme', 'dark');
+        win.BrowserCommands.pageInfo(null, 'securityTab');
+        win.PlacesCommandHook.showPlacesOrganizer('AllBookmarks');
+        const dark = await both('dark', 'rgb(255, 45, 85)');
+        settings.set('appearance.theme', 'light'); settings.set('appearance.accent', '#30d158');
+        const light = await both('light', 'rgb(48, 209, 88)');
+        const info = find(open.info), style = selector => info.getComputedStyle(info.document.querySelector(selector));
+        return { dark: !!dark, light: !!light, now: Object.values(open).map(look).join(', '), pictures: style('#viewGroup .radio-icon').display, chosen: style('#viewGroup > radio[selected]').backgroundColor !== style('#viewGroup > radio:not([selected])').backgroundColor };
+      } finally {
+        for (const type of Object.values(open)) find(type)?.close();
+        for (const [k, value] of was) settings.set(k, value);
+      }`,
+    v => [v.dark && v.light && v.pictures === 'none' && v.chosen, `dark ${v.dark}, light ${v.light} (${v.now}), pictures over the tabs ${v.pictures}, the chosen one stands out ${v.chosen}`]);
 
     // Spaces (issue #164): a set of tabs each, the others hidden, and a swipe over the sidebar
     // or going to one of its tabs switches.

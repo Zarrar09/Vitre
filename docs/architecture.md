@@ -44,6 +44,8 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 
 A split window is made of small parts: `src/core/tiles.mjs` has the rules (which tile goes where, what moving one does), `src/hosts/firefox/tiles.mjs` applies them on top of Firefox's split view, `tile-focus.mjs` makes the tile under the pointer the active one, `tile-bar.mjs` puts the address bar over it, and `src/ui/split-picker.mjs` asks which tab goes in.
 
+Picking several tabs is split the same way: `src/hosts/firefox/picks.mjs` puts Firefox's own picking behind the host's `pick`, `pickTo`, `pickNone` and `closePicked`, `src/ui/tab-picks.mjs` has the keys, `picked-menu.mjs` what can be done to all of them, and `tab-drag.mjs` moves one row or many. A place a tab can be dragged to gets all of them as the third argument of `take`.
+
 Spaces, the separate sets of tabs, are made the same way: `src/core/spaces.mjs` has the list and what can be done with it, `src/core/swipe.mjs` reads a touchpad swipe out of wheel events, `src/hosts/firefox/spaces.mjs` hides the tabs of the spaces that are not on screen and saves all of it with the session, and `src/ui/space-switcher.mjs` is the row in the sidebar. `TabModel.list()` has the tabs of the space on screen, and `all()` those of every space.
 
 The optional top bar is made only while it is on: `src/core/top-bar.mjs` has what can be on it and in which order, `src/ui/top-bar-items.mjs` makes each item (a new one is a name in the first and a function in the second), `src/ui/top-bar.mjs` puts them together, `src/ui/edge-reveal.mjs` brings the bar in from the top edge, and `src/ui/top-bar-chips.mjs` is its row in the settings. The host only makes room for it, by the attributes the bar sets.

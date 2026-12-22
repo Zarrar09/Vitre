@@ -1,0 +1,81 @@
+/* Firefox's page info and its library of bookmarks (own-pages.mjs, issue #219), which are windows
+   and older than its pages: what own-pages.css gives them as well does not reach their lists,
+   buttons and tabs. As there, every line needs !important. */
+
+@media not (forced-colors) {
+  :root {
+    color: var(--vt-text) !important;
+    accent-color: var(--vt-accent) !important;
+
+    /* The library's own names for its colours. */
+    --organizer-color: var(--vt-text) !important;
+    --organizer-deemphasized-color: var(--vt-text-dim) !important;
+    --organizer-toolbar-background: transparent !important;
+    --organizer-pane-background: transparent !important;
+    --organizer-content-background: transparent !important;
+    --organizer-hover-background: var(--vt-hover) !important;
+    --organizer-hover-color: var(--vt-text) !important;
+    --organizer-selected-background: var(--vt-hover) !important;
+    --organizer-selected-color: var(--vt-text) !important;
+    --organizer-focus-selected-background: var(--vt-accent-soft) !important;
+    --organizer-focus-selected-color: var(--vt-text) !important;
+    --organizer-outline-color: var(--vt-accent) !important;
+    --organizer-separator-color: var(--vt-separator) !important;
+    --organizer-border-color: var(--vt-separator) !important;
+    --organizer-pane-field-border-color: transparent !important;
+  }
+
+  button {
+    appearance: none !important;
+    min-height: 28px !important;
+    padding: 4px 14px !important;
+    border: 0 !important;
+    border-radius: var(--vt-radius-pill) !important;
+    background: var(--button-background-color) !important;
+    color: var(--vt-text) !important;
+  }
+  button:not([disabled]):hover { background: var(--button-background-color-hover) !important; }
+  button[disabled] { opacity: 0.45 !important; }
+
+  /* Lists: what is chosen is lit in the accent, as a row of the settings is. */
+  tree, #permList, #imagecontainerbox {
+    appearance: none !important;
+    border: 0 !important;
+    background: var(--vt-group) !important;
+    color: var(--vt-text) !important;
+  }
+  tree { border-radius: var(--vt-radius-sm) !important; }
+  #placesList, #placeContent { border-radius: 0 !important; background: none !important; }
+  treecol, .tree-columnpicker-button {
+    border-inline-start-color: transparent !important;
+    background: none !important;
+    box-shadow: inset 0 -1px var(--vt-separator) !important;
+    color: var(--vt-text-dim) !important;
+  }
+  treecol:hover { background: var(--vt-hover) !important; }
+  treechildren::-moz-tree-row { border-radius: var(--vt-radius-sm) !important; }
+  treechildren::-moz-tree-row(multicol, odd) { background-color: transparent !important; }
+  treechildren::-moz-tree-row(hover) { background-color: var(--vt-hover) !important; }
+  treechildren::-moz-tree-row(selected) { background-color: var(--vt-hover) !important; }
+  treechildren::-moz-tree-row(selected, focus) { background-color: var(--vt-accent-soft) !important; outline: none !important; }
+  treechildren::-moz-tree-image(selected),
+  treechildren::-moz-tree-twisty(selected),
+  treechildren::-moz-tree-cell-text(selected) { color: var(--vt-text) !important; }
+
+  /* Page info: its tabs in words, without the pictures over them. */
+  #topBar { padding: 8px 12px !important; border-color: var(--vt-separator) !important; background: none !important; }
+  #viewGroup { gap: 4px !important; padding: 0 !important; }
+  #viewGroup .radio-icon { display: none !important; }
+  #viewGroup > radio {
+    min-width: 0 !important;
+    padding: 6px 8px !important;
+    border-radius: var(--vt-radius-pill) !important;
+    background: none !important;
+    color: var(--vt-text-dim) !important;
+  }
+  #viewGroup > radio:hover { background: var(--vt-hover) !important; color: var(--vt-text) !important; }
+  #viewGroup > radio[selected] { background: var(--vt-accent-soft) !important; color: var(--vt-accent-text) !important; }
+  #permList { border-radius: var(--vt-radius-sm) !important; }
+  .permission { border-bottom: 1px solid var(--vt-separator) !important; }
+  .permission:hover { background: var(--vt-hover) !important; color: inherit !important; }
+}

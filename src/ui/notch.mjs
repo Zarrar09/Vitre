@@ -91,7 +91,7 @@ export class SidebarDock {
     el.addEventListener('focusin', () => { if (!this.#leftForPanel) this.#cancelHide(); });
     el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) this.#scheduleHide(); });
     el.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && this.#state === 'peek') { e.stopPropagation(); this.hide(); this.notch.focus(); }
+      if (e.key === 'Escape' && !e.defaultPrevented && this.#state === 'peek') { e.stopPropagation(); this.hide(); this.notch.focus(); }
     });
 
     this.#unsubs.push(settings.on('sidebar.autoHide', () => this.#fromSettings(true)));
@@ -294,6 +294,7 @@ export class SidebarDock {
     this.#track(state === 'peek');
     this.notch.setAttribute('aria-expanded', String(shown));
     this.notch.toggleAttribute('inert', shown);   // it is under the sidebar, also for the keys
+    if (!shown) this.#sidebar.putAway?.();
     el.toggleAttribute('inert', !shown);
     el.setAttribute('aria-hidden', String(!shown));
 

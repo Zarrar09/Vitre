@@ -17,6 +17,7 @@ import { firefoxNotify } from './notify.mjs';
 import { requestPointer } from './pointer.mjs';
 import { FirefoxPrefs } from './prefs.mjs';
 import { firefoxRelease } from './release.mjs';
+import { FirefoxPicks } from './picks.mjs';
 import { FirefoxSpaces } from './spaces.mjs';
 import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
@@ -28,7 +29,7 @@ export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
   const spaces = new FirefoxSpaces(win);
-  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces });
+  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces, picks: new FirefoxPicks(win) });
   const nav = new FirefoxNav(win);
   const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);

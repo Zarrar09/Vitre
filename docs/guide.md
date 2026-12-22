@@ -30,6 +30,7 @@ Every button works from the keyboard and has a name for screen readers.
 - **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag. Let it go well outside the window and it gets a window of its own.
 - **Drop a link** from a page, or a file from your desktop, between two tabs to open it there. While the sidebar is hidden, hold it at the edge or over the notch and the sidebar comes out. Shift switches to it at once.
 - **Right click** a tab, or focus it and press the Menu key or Shift+F10, to reload it, copy it, mute it while it plays, pin it, move it to a new window or another space, unload it, or close it or every other tab. Pinned tabs stay when you close the others.
+- **Several tabs at once:** hold **Ctrl** and click to pick tabs along with the one you are on, or **Shift** to pick all up to one. A right click on one of them then reloads, mutes, pins, unloads, moves or closes them all, or opens up to four **side by side**. Dragging one takes the others along, and **Ctrl+W** closes them together; **Ctrl+Shift+T** has them all back. A click on the page or on a tab ends it. With the keyboard: **Ctrl+Space** and **Shift** with the arrow keys pick, and **Escape** ends it.
 - Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
 
@@ -236,7 +237,7 @@ To give a site an icon of your own, right click its tab and choose **Icon for th
 
 ### Firefox's own pages
 
-**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window and the pages for a site that cannot be reached follow your theme, accent, background and corners.
+**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window, page info (`Ctrl+I`), the bookmarks library and the pages for a site that cannot be reached follow your theme, accent, background and corners.
 
 To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**. You choose the browser and what to take from it.
 
