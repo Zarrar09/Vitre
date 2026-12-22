@@ -33,7 +33,8 @@ import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
 import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
-import { UpdateNotice } from './ui/update-notice.mjs';
+import { Notice } from './ui/notice.mjs';
+import { askEntries, sayExtensionAsks } from './ui/extension-asks.mjs';
 import { Switcher } from './ui/switcher.mjs';
 import { Search } from './core/search.mjs';
 import { SearchLauncher } from './ui/search.mjs';
@@ -156,6 +157,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       resetZoom,
+      extensionAsks: () => (host.extensionAsks ? askEntries(host.extensionAsks) : []),
       split: id => vitre.split?.open(id),
       choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
       windowsMenu: () => [
@@ -172,7 +174,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and the way to the pad.
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null, lists: {
     ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
-    ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, openAll: actions.openExtensions, ...on }) } : {}),
+    ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, asks: host.extensionAsks ?? null, openAll: actions.openExtensions, ...on }) } : {}),
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion, isPrivate: host.isPrivate,
@@ -304,15 +306,13 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   vitre.updates = new UpdateChecker({
     settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
-    onFound: release => vitre.notice.show(release),
-    onClear: () => vitre.notice.hide(),
+    onFound: ({ version, url }) => vitre.notice.show('release', { text: `Vitre ${version} is out`, action: 'See release',
+      run: () => host.tabs.open({ url }), later: () => vitre.updates.dismiss(version) }),
+    onClear: () => vitre.notice.hide('release'),
   });
-  vitre.notice = new UpdateNotice({
-    root,
-    openRelease: url => host.tabs.open({ url }),
-    onDismiss: version => vitre.updates.dismiss(version),
-  });
+  vitre.notice = new Notice({ root });
   vitre.updates.start();
+  if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.
   vitre.addressBar = addressBar ? new AddressBar({ settings, root, always: !!host.window?.single, ...addressBar }) : null;

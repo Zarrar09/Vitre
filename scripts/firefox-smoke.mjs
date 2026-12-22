@@ -2978,6 +2978,58 @@ async function main() {
       }`,
     v => [Object.values(v).every(Boolean), Object.entries(v).map(([k, on]) => `${k} ${on}`).join(', ')]);
 
+    // Asked for the way Firefox does it, of an extension made on the spot (issue #279).
+    await check('A permission that an update of an extension asks for is said, and can be given', `
+      const { AddonManager, AMBrowserExtensionsImport: imports } = win.ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      const { host, sidebar, dock, notice, root } = vitre, UI = win.ExtensionsUI, id = 'asks@vitre.test', dir = await win.IOUtils.createUniqueDirectory(win.PathUtils.tempDir, 'vitre-asks');
+      const file = win.Cc['@mozilla.org/file/local;1'].createInstance(win.Ci.nsIFile); file.initWithPath(dir);
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('${site}asks'), waits = () => root.hasAttribute('data-vt-extension-asks');
+      const real = Object.getOwnPropertyDescriptor(imports, 'canCompleteOrCancelInstalls'), realIds = Object.getOwnPropertyDescriptor(imports, 'importedAddonIDs'), add = imports.completeInstalls;
+      let addon = null;
+      try {
+        await win.IOUtils.writeJSON(win.PathUtils.join(dir, 'manifest.json'), { manifest_version: 2, name: 'Asks', version: '1.0', browser_specific_settings: { gecko: { id } } });
+        win.gBrowser.selectedTab = tab;
+        addon = await AddonManager.installTemporaryAddon(file);
+        const result = { quiet: !waits() && !host.extensionAsks.list.length };
+        const answer = new Promise((resolve, reject) => {
+          const wrappedJSObject = { addon, permissions: { permissions: ['tabs'], origins: [], data_collection: [] }, install: { addon, existingAddon: addon }, resolve: () => resolve('given'), reject: () => resolve('refused') };
+          Services.obs.notifyObservers({ wrappedJSObject }, 'webextension-update-permission-prompt');
+        });
+        result.said = await until(() => waits() && notice.isOpen && notice.text.textContent === 'Asks wants a new permission', 4000);
+        dock.peek({ focus: true });
+        await until(() => dock.state === 'peek', 2000);
+        sidebar.el.querySelector('.vt-sb-extensions').click();
+        const entry = await until(() => sidebar.menu?.isOpen && [...sidebar.menu.element.querySelectorAll('.vt-menu-item')].find(el => el.textContent === 'Asks wants a new permission'), 2000);
+        result.listed = !!entry;
+        entry?.click();
+        const prompt = await until(() => doc.querySelector('#notification-popup [id="addon-webext-permissions-notification"]')?.button, 8000);
+        result.asked = !!prompt;
+        await sleep(600);   // the button waits a moment, so that no click meant for the page gives it
+        prompt?.click();
+        result.given = await Promise.race([answer, sleep(4000)]) === 'given';
+        result.over = await until(() => !waits() && !notice.isOpen && !host.extensionAsks.list.length, 4000);
+        // Those brought from another browser: said, and added with one press.
+        let added = false;
+        Object.defineProperty(imports, 'canCompleteOrCancelInstalls', { configurable: true, get: () => !added });
+        Object.defineProperty(imports, 'importedAddonIDs', { configurable: true, get: () => (added ? [] : ['one@vitre.test', 'two@vitre.test']) });
+        imports.completeInstalls = () => { added = true; Services.obs.notifyObservers(null, 'webextension-imported-addons-complete'); };
+        Services.obs.notifyObservers(null, 'webextension-imported-addons-pending');
+        result.brought = await until(() => notice.isOpen && notice.text.textContent === '2 extensions are ready to be added', 4000);
+        notice.action.click();
+        result.added = added && await until(() => !waits() && !notice.isOpen, 4000);
+        return result;
+      } finally {
+        if (real) Object.defineProperty(imports, 'canCompleteOrCancelInstalls', real);
+        if (realIds) Object.defineProperty(imports, 'importedAddonIDs', realIds);
+        imports.completeInstalls = add;
+        dock.hide();
+        await addon?.uninstall();
+        win.gBrowser.selectedTab = before;
+        for (const t of [...win.gBrowser.tabs]) if (t === tab || t.linkedBrowser.currentURI.spec === 'about:addons') win.gBrowser.removeTab(t, { animate: false });
+        await win.IOUtils.remove(dir, { recursive: true });
+      }`,
+    v => [Object.values(v).every(Boolean), Object.entries(v).map(([k, on]) => `${k} ${on}`).join(', ')]);
+
     // An extension that has only a panel beside the page, made on the spot (issue #217).
     await check('A panel of an extension opens from the notch, on the side the sidebar is not on', `
       const { AddonManager } = win.ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
@@ -3161,7 +3213,7 @@ async function main() {
 
     // The release check itself is off in test profiles, so the notice is shown directly.
     const noticeShown = await check('Release notice shows', `
-      vitre.notice.show({ version: '999.0.0', url: 'https://github.com/Zarrar09/Vitre/releases/tag/v999.0.0' });
+      vitre.notice.show('release', { text: 'Vitre 999.0.0 is out', action: 'See release', run() {}, later: () => vitre.updates.dismiss('999.0.0') });
       await sleep(100);
       const el = vitre.notice.el;
       const r = el.getBoundingClientRect();

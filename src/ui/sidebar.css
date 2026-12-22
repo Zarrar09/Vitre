@@ -392,6 +392,11 @@
 .vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: var(--vt-notch-gap); }
 .vt-island-body[data-kind="card"] { width: 228px; height: auto; }
 .vt-tool { display: flex; flex-direction: column; gap: 12px; width: 228px; font: 13px/1.35 var(--vt-font, system-ui); }
+/* An extension waits for something (extension-asks.mjs): a dot on their buttons. */
+.vitre[data-vt-extension-asks] :is(.vt-sb-extensions, .vt-island-widget[data-widget="extensions"]) { position: relative; }
+.vitre[data-vt-extension-asks] :is(.vt-sb-extensions, .vt-island-widget[data-widget="extensions"])::after {
+  content: ""; position: absolute; inset-block-start: 1px; inset-inline-end: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--vt-accent);
+}
 /* A list in a card (list-card.mjs): files, extensions. */
 .vt-tool-list { width: 288px; gap: 8px; }
 .vt-tool-list > .vt-tool-head { padding: 0 2px; }
@@ -419,6 +424,7 @@
 .vt-list-badge { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--vt-tile-lit); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .vt-list-aside { flex: none; font-size: 11.5px; color: var(--vt-text-dim); font-variant-numeric: tabular-nums; }
 .vt-list-aside[hidden] { display: none; }
+.vt-list-row[data-state="asks"] .vt-list-aside { color: var(--vt-accent-text); font-weight: 600; }
 .vt-list-ends { display: flex; flex: none; padding-inline-end: 8px; }
 .vt-list-row:not(:hover, :focus-within, [data-state="running"]) > .vt-list-ends { display: none; }
 .vt-list-row:is([data-state="missing"], [data-state="failed"], [data-state="cancelled"], [data-state="blocked"], [data-state="off"]) > .vt-list-main { opacity: 0.6; }
