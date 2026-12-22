@@ -49,10 +49,10 @@ import { join, resolve } from 'node:path';
 import { cpus, totalmem, version, release } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import { ROOT, ENGINE } from './engine-lib.mjs';
-import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
+import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs, startBrowser } from './dev-profile.mjs';
 import { Marionette, portInUse } from './marionette.mjs';
 
 export const LIVE_PAGES = [
@@ -546,7 +546,7 @@ async function fetchLists(exe) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     console.log(`lists: ${attempt === 1 ? 'downloading' : 'trying again to download'} the tracking protection and Safe Browsing lists`);
     const start = Date.now();
-    const child = spawn(exe, launchArgs(dir, ['about:blank']), { stdio: 'ignore' });
+    const child = startBrowser(exe, launchArgs(dir, ['about:blank']), { stdio: 'ignore' });
     const known = new Map();
     let ready = false;
     while (!ready && Date.now() - start < 150_000 && child.exitCode === null) {
@@ -612,7 +612,7 @@ async function run(exe, spec, opts) {
   }
   console.log(`${label}: opening ${opts.pages.length} pages, waiting ${opts.waitS}s`);
   const extra = opts.breakdown ? ['-marionette', '-remote-allow-system-access'] : [];
-  const child = spawn(exe, launchArgs(profile, [...extra, ...opts.pages]), { stdio: 'ignore' });
+  const child = startBrowser(exe, launchArgs(profile, [...extra, ...opts.pages]), { stdio: 'ignore' });
   const known = new Map();
   const taken = [];
   let detail = null;

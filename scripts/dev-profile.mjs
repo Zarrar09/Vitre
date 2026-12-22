@@ -1,7 +1,8 @@
 // Helpers shared by the dev loader and the memory benchmark: installing the autoconfig
 // loader into a Firefox folder, preparing a profile, and finding the Firefox binary.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { dirname, join } from 'node:path';
 import { ROOT, ENGINE } from './engine-lib.mjs';
 
 // On macOS the folder is Firefox.app/Contents/Resources and the binary lives in MacOS.
@@ -66,4 +67,20 @@ export const QUIET_PREFS = [
 // to wait; without this the process tree cannot be found or closed.
 export function launchArgs(profile, extra = []) {
   return ['-profile', profile, '-no-remote', ...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...extra];
+}
+
+// Starts the browser for a script. A build leaves the file .purgecaches next to the program: the
+// first start after it renews the stored copy of the interface in its own profile and removes the
+// file, and every other profile would keep an older interface (issue #292). So while a script's
+// browser runs the file is put back, for the profile people really use.
+export function startBrowser(exe, args, options) {
+  const marker = join(dirname(exe), '.purgecaches');
+  const rebuilt = existsSync(marker);
+  const child = spawn(exe, args, options);
+  if (rebuilt) {
+    const putBack = () => { if (!existsSync(marker)) writeFileSync(marker, ''); };
+    const watch = setInterval(putBack, 500).unref();
+    child.once('exit', () => { clearInterval(watch); putBack(); });
+  }
+  return child;
 }
