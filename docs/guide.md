@@ -294,6 +294,8 @@ Inside the launcher:
 
 **F6** goes round the window: from the page to the address bar, to the tabs, and back to the page. With the sidebar away it leads to the notch, where **Enter** opens the sidebar at the current tab.
 
+On the notch, **Up** and **Down** open it and go through what is in it: your pinned tabs, what is playing, the timer and the rest. **Enter** presses one, the **Menu** key or **Shift+F10** opens its menu, and **Escape** folds the notch again.
+
 In the settings, History and downloads, Bookmarks and the notch's cards, **Tab** and **Shift+Tab** go round inside, and **Escape** closes them.
 
 Inside the sidebar, with a tab focused:

@@ -176,7 +176,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion, isPrivate: host.isPrivate,
-    actions: { newTab, resetZoom, panelOpenFrom: actions.panelOpenFrom,
+    actions: { newTab, resetZoom, focusPage: () => host.window?.focusPage?.(), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
