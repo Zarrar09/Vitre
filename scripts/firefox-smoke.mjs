@@ -1,6 +1,6 @@
 // Boots Vitre inside a stock Firefox ESR and checks that it works, over Marionette.
 //
-//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4] [--only <words>]
+//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4] [--only <words>|<words>]
 //   node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
 //
 // <dir> is the same Firefox folder that npm run firefox:dev takes; scripts/fetch-firefox.mjs
@@ -96,10 +96,11 @@ async function shot(name) {
 }
 
 // With --part 2/4 a run does every fourth check, so that four runs side by side, each with its
-// own port, do them all. With --only it does those with these words in their name. ours() says
-// whether the next check(), the one of that name, is this run's.
+// own port, do them all. With --only it does those with these words in their name; with several,
+// apart by a |, it shows what one check leaves behind for a later one. ours() says whether the
+// next check(), the one of that name, is this run's.
 let turn = 0, done = 0;
-const ours = name => (opts.only ? name.toLowerCase().includes(opts.only) : turn % opts.parts === opts.part - 1);
+const ours = name => (opts.only.length ? opts.only.some(words => name.toLowerCase().includes(words)) : turn % opts.parts === opts.part - 1);
 
 async function check(name, ...rest) {
   const mine = ours(name);
@@ -1276,6 +1277,7 @@ async function main() {
         await until(() => model.active()?.id === id && !model.active().loading && model.active().url.endsWith('/marked'), 8000);
         win.gBrowser.selectedBrowser.focus();
         await until(() => !vitre.addressBar.shown && dock.state === 'hidden', 4000);
+        dock.peek({ focus: true }); await sleep(600); dock.hide();   // still on its way when the hint comes
         const placed = p => { const r = p.getBoundingClientRect(), n = dock.notch.getBoundingClientRect(); return { from: p.anchorNode?.className, gap: Math.round(r.left - n.right), below: Math.round(r.top - n.top) }; };   // a shadow's room of 18 px included
         const result = {}, hint = () => doc.getElementById('confirmation-hint');
         win.ConfirmationHint.show(doc.getElementById('PanelUI-menu-button'), 'confirmation-hint-password-saved');
@@ -1574,7 +1576,7 @@ async function main() {
         await launcher.close({ animate: false });
         b.selectedTab = before;
         for (const t of [front, dragged, picked]) b.removeTab(t, { animate: false });
-        if (wasOpen) dock.toggle();
+        if (!wasOpen) dock.toggle();
         await sleep(400);
       }
       return result;`,
@@ -2026,6 +2028,7 @@ async function main() {
         await until(() => win.innerWidth <= 910 && doc.documentElement.hasAttribute('data-vt-home'), 5000);
         vitre.dock.peek({ focus: true });   // and there the focus stays: the sidebar goes when it leaves
         const sidebar = await until(() => inFront(vitre.sidebar.el), 4000);
+        const at = [win.innerWidth, vitre.dock.state, doc.activeElement?.className || doc.activeElement?.id, doc.hasFocus()].join(' ') + ' ' + [vitre.sidebar.el, bar].map(el => { const b = box(el); return [b.left, b.right].map(Math.round).join('-'); }).join(' ');
         vitre.sidebar.menuBtn.click();
         const menu = await until(() => inFront(vitre.sidebar.menu.element), 4000);
         vitre.sidebar.menu.close();
@@ -2039,7 +2042,7 @@ async function main() {
         }
         vitre.settings.set('sidebar.autoHide', true);
         await until(() => !bar.style.getPropertyValue('--vt-bar-cut'), 4000);
-        return { sidebar, menu, clear, whole: !bar.style.getPropertyValue('--vt-bar-cut') };
+        return { sidebar, at, menu, clear, whole: !bar.style.getPropertyValue('--vt-bar-cut') };
       } finally {
         vitre.settings.set('sidebar.autoHide', true);
         vitre.settings.set('sidebar.side', side);
@@ -2049,7 +2052,7 @@ async function main() {
         await sleep(300);
       }`,
     v => [v.sidebar && v.menu && v.clear.every(Boolean) && v.whole,
-      `sidebar ${v.sidebar}, menu ${v.menu}, bar beside a sidebar that stays: left ${v.clear[0]}, right ${v.clear[1]}, whole again ${v.whole}`]);
+      `sidebar ${v.sidebar} (${v.at}), menu ${v.menu}, bar beside a sidebar that stays: left ${v.clear[0]}, right ${v.clear[1]}, whole again ${v.whole}`]);
 
     // Firefox writes these as defaults once it knows the country (issue #214).
     await check('No adverts and no trends in the address bar, and the About box is ours', `
@@ -2301,5 +2304,5 @@ if (opts.shots) {
 }
 if (crashed?.stack) console.error(crashed.stack);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
-if (!done) console.error(opts.only ? `No check has "${opts.only}" in its name` : 'No check was done');
+if (!done) console.error(opts.only.length ? `No check has "${opts.only.join('" or "')}" in its name` : 'No check was done');
 process.exit(failed.length || timedOut || !done ? 1 : 0);

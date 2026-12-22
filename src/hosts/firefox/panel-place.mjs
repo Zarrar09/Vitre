@@ -46,14 +46,14 @@ export class PanelPlace {
   };
 
   // Beside the notch, or beside the sidebar while that is open. Returns which side of the window
-  // that is on, or null when there is neither.
+  // that is on, or null when there is neither. The one that is away, or on its way, is inert, and
+  // the other may still be coming: what counts is where it comes to rest.
   #place() {
-    const parts = [...this.#root.querySelectorAll(':scope > .vt-sidebar, :scope > .vt-notch')];
-    const side = parts.map(el => el.getBoundingClientRect()).find(r => r.width && r.right > 0 && r.left < this.#root.clientWidth);
-    if (!side) return null;
-    const base = this.#root.getBoundingClientRect(), onLeft = side.left < base.width / 2;
-    const top = Math.max(GAP, Math.min(side.top - base.top, base.height - ROOM));
-    this.#el.style.left = `${onLeft ? side.right + GAP : side.left - GAP - WIDTH}px`;
+    const side = this.#root.querySelector(':scope > :is(.vt-sidebar, .vt-notch):not([inert])');
+    if (!side?.offsetWidth) return null;
+    const base = this.#root.getBoundingClientRect(), left = side.offsetLeft, onLeft = left < base.width / 2;
+    const top = Math.max(GAP, Math.min(side.getBoundingClientRect().top - base.top, base.height - ROOM));
+    this.#el.style.left = `${onLeft ? left + side.offsetWidth + GAP : left - GAP - WIDTH}px`;
     this.#el.style.top = `${top}px`;
     return onLeft ? 'left' : 'right';
   }
