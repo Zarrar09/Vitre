@@ -20,6 +20,7 @@ function fakeEngine(dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'))) {
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
   w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
+  w('browser/base/content/default-bookmarks.html', '<h1>B</h1>\n<dl><p>\n  <dl><p><a href="https://www.mozilla.org/">M</a></dl><p>\n</dl>\n</body>\n');
   for (const [path, text] of patchedFiles()) w(path, text);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/default16.png', 'png');
@@ -61,6 +62,7 @@ test('import copies UI, patches browser files and is idempotent', () => {
   const xhtml = readFileSync(join(dir, 'browser/base/content/browser.xhtml'), 'utf8');
   assert.equal(xhtml.match(/load\.js/g).length, 1);
   assert.ok(xhtml.indexOf('load.js') < xhtml.indexOf('</head>'));
+  assert.equal(readFileSync(join(dir, 'browser/base/content/default-bookmarks.html'), 'utf8'), '<h1>B</h1>\n<dl><p>\n</dl>\n</body>\n');
   const prefs = readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8');
   assert.ok(prefs.startsWith('pref("a", 1);'));
   assert.ok(prefs.includes(readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trim()));

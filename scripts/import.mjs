@@ -31,6 +31,12 @@ export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, af
   return `${text.slice(0, at)}${after ? '\n' : ''}${wrapped}${after ? '' : '\n'}${text.slice(at)}`;
 }
 
+// The bookmarks of a new profile. Firefox's are links to Mozilla's sites; Vitre's has none.
+export const FIRST_BOOKMARKS = 'browser/base/content/default-bookmarks.html';
+const BOOKMARK_LIST = /<dl><p>[\s\S]*<\/dl>/;
+export const hasBookmarkList = html => BOOKMARK_LIST.test(html);
+export const withoutBookmarks = html => html.replace(BOOKMARK_LIST, '<dl><p>\n</dl>');
+
 // Installer strings. The unofficial branding Vitre starts from calls the product "Mozilla
 // Developer Preview" by mozilla.org. Only these defines change; the rest of branding.nsi
 // (layout, colours) stays as Firefox has it, so new defines in a later ESR keep working.
@@ -101,6 +107,10 @@ export function importInto(engine, { log = console.log, addons } = {}) {
     `\n\n// Built-in add-ons that also run in private windows (engine/addons.json).\npref("${PRIVATE_ADDONS_PREF}", "${privateIds}");`;
   writeFileSync(prefsPath, replaceBlock(readFileSync(prefsPath, 'utf8'), prefs, { begin: '// vitre-begin', end: '// vitre-end' }));
   log('prefs: merged into browser/app/profile/firefox.js');
+
+  const bookmarks = join(engine, FIRST_BOOKMARKS);
+  writeFileSync(bookmarks, withoutBookmarks(readFileSync(bookmarks, 'utf8')));
+  log(`bookmarks: none for a new profile, in ${FIRST_BOOKMARKS}`);
 
   // 4. Branding: unofficial branding with the Vitre overlay on top.
   const brand = join(engine, 'browser', 'branding', 'vitre');

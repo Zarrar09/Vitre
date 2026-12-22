@@ -18,6 +18,7 @@ function fakeEngine() {
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
   w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
+  w('browser/base/content/default-bookmarks.html', '<h1>B</h1>\n<dl><p>\n  <dl><p><a href="https://www.mozilla.org/">M</a></dl><p>\n</dl>\n</body>\n');
   for (const [path, text] of patchedFiles()) w(path, text);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/branding.nsi', Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "x"`).join('\n') + '\n');
