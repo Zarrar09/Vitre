@@ -69,12 +69,12 @@ export function launchArgs(profile, extra = []) {
   return ['-profile', profile, '-no-remote', ...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...extra];
 }
 
-// Starts the browser for a script. A build leaves the file .purgecaches next to the program: the
-// first start after it renews the stored copy of the interface in its own profile and removes the
+// Starts the browser for a script. A build leaves the file browser/.purgecaches: the first
+// start after it renews the stored copy of the interface in its own profile and removes the
 // file, and every other profile would keep an older interface (issue #292). So while a script's
 // browser runs the file is put back, for the profile people really use.
 export function startBrowser(exe, args, options) {
-  const marker = join(dirname(exe), '.purgecaches');
+  const marker = join(dirname(exe), 'browser', '.purgecaches');
   const rebuilt = existsSync(marker);
   const child = spawn(exe, args, options);
   if (rebuilt) {
