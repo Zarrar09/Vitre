@@ -1,24 +1,22 @@
 # Vitre
 
-Vitre is a desktop browser built on Firefox ESR for Windows, macOS and Linux. It has no tab bar.
+Vitre is a desktop browser made of glass, built on Firefox ESR. It has no tab bar: the page gets the whole window, and everything else comes when you want it.
 
-- **Glass sidebar.** Tabs live in a clear, liquid glass sidebar on the left. It hides down to a tiny notch so pages get the whole window.
-- **Cursor tab launcher.** Press a hotkey and your tabs appear around the cursor, in a circle or a list. They flow out and merge back like water droplets. The animation can be turned off.
-- **Low memory first.** Lean defaults, safe tab unloading, and a measured budget against stock Firefox.
-- **Customizable.** Every visual and behavioural choice is a setting.
+- **A sidebar that tucks away.** Your tabs live in a glass sidebar at the edge of the window. Away, it is a small notch, which shows the time, your pinned tabs, what is playing, a running timer and how far a download is.
+- **Tabs at the cursor.** Press Alt+Space and your tabs come up where the pointer is, as a circle, a ring, a list or cards.
+- **Pages side by side.** Alt+S splits the window for up to four pages, as in a tiling desktop. The one under the pointer is the active one.
+- **Spaces.** A set of tabs for work, one for school, and a slide of two fingers over the sidebar between them.
+- **Notes.** A pad that floats over the page, to draw and write on.
+- **uBlock Origin built in**, in private windows too.
+- **Yours to change.** Colours, glass, background, icons, the shape of the notch, the keys, and a pet that lives on the notch if you want one.
+
+Speed and security come first, and memory right after them. Every site has a process of its own, tabs you have not used for a while are unloaded, and Firefox's usage and crash reports are switched off.
+
+The [user guide](docs/guide.md) has all of it.
 
 ## Status
 
-Early development. The plan lives in the [issues](https://github.com/Zarrar09/Vitre/issues), grouped into epics and milestones, with each issue linked to the issues it depends on.
-
-| Phase | Focus |
-| --- | --- |
-| 0 Foundation | Layout, architecture, tests, CI, dev harness |
-| 1 UI prototype | Glass design, motion, sidebar, notch, launcher |
-| 2 Firefox integration | Dev loader, Firefox adapter, no tab bar, build |
-| 3 Memory | Unload policy, lean prefs, benchmark |
-| 4 Customization | Settings page, theme editor |
-| 5 Release | Installers and user guide |
+Vitre is not released yet. It runs on Windows, and Linux is next. What is planned and what is broken is in the [issues](https://github.com/Zarrar09/Vitre/issues).
 
 ## Quick start
 
