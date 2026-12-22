@@ -130,13 +130,16 @@ export function bmpFile(width, height, rgba) {
 
 // Every file this script writes, relative to engine/branding/vitre. Names and sizes follow
 // browser/branding/unofficial. macOS art (icns, dmg background) is left for later.
-// smallMark is the drawing for sizes up to SMALL pixels.
+// smallMark is the drawing for sizes up to SMALL pixels, and for the program itself at every size:
+// an open window has its 32 pixel icon on the taskbar and a pin a bigger one, and pinning should
+// not change the picture (issue #289).
 export function plan(mark, privateMark, smallMark = mark) {
   const png = (file, svg, size) => ({ file, kind: 'png', svg, width: size, height: size });
   const at = size => (size <= SMALL ? smallMark : mark);
   return [
     ...[16, 22, 24, 32, 48, 64, 128, 256].map(s => png(`default${s}.png`, at(s), s)),
-    ...['firefox.ico', 'firefox64.ico', 'document.ico'].map(file => ({ file, kind: 'ico', svg: at, sizes: [16, 32, 48, 256] })),
+    ...['firefox.ico', 'firefox64.ico'].map(file => ({ file, kind: 'ico', svg: () => smallMark, sizes: [16, 32, 48, 256] })),
+    { file: 'document.ico', kind: 'ico', svg: at, sizes: [16, 32, 48, 256] },
     ...['newtab.ico', 'newwindow.ico'].map(file => ({ file, kind: 'ico', svg: at, sizes: [16, 32] })),
     { file: 'pbmode.ico', kind: 'ico', svg: () => privateMark, sizes: [256] },
     { file: 'setup.ico', kind: 'ico', svg: at, sizes: [16, 32, 48, 256] },

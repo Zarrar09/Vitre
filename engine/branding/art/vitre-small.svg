@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- The Vitre mark for sizes up to 32 pixels: the tile fills the square, the notch is wider and
+  <!-- The Vitre mark for sizes up to 32 pixels and for the program's icon: the tile fills the square, the notch is wider and
        sits on whole pixels at 16 and 32, and there is no edge and no shadow to blur. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">

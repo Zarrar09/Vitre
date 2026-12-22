@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <!-- Vitre mark, the notch: a window of dark glass, seen as the browser is, with the notch at
        its left edge throwing coloured light across it. vitre-small.svg is the same mark for
-       sizes up to 32 pixels. Every icon is rendered from these by scripts/render-branding.mjs. -->
+       sizes up to 32 pixels and the program's icon. Every icon is rendered from these by scripts/render-branding.mjs. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#252a45"/>
