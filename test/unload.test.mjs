@@ -8,7 +8,7 @@ import { SCHEMA } from '../src/core/schema.mjs';
 
 const MIN = 60_000;
 const tab = (id, lastAccessed, extra = {}) => ({
-  id, lastAccessed, active: false, pinned: false, discarded: false, audible: false, sharing: false, hasFormInput: false, ...extra,
+  id, lastAccessed, active: false, pinned: false, discarded: false, audible: false, sharing: '', hasFormInput: false, ...extra,
 });
 
 test('idle tabs past the limit are unloaded oldest first', () => {
@@ -21,7 +21,7 @@ test('every protection rule holds', () => {
   const tabs = [
     tab('active', old, { active: true }),
     tab('audio', old, { audible: true }),
-    tab('cam', old, { sharing: true }),
+    tab('cam', old, { sharing: 'camera' }),
     tab('form', old, { hasFormInput: true }),
     tab('loading', old, { loading: true }),
     tab('pinned', old, { pinned: true }),

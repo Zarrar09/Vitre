@@ -2,7 +2,8 @@
 // in from the window's edge, and it grows only while something is happening: a tab playing
 // sound shows its icon and a level meter, the pill fills while the current page loads, a
 // download shows a ring and then a tick, a page just bookmarked shows a star (issue #117), and
-// a running timer or stopwatch (issue #105) shows its time. A finished timer stays until it is dismissed, or clears itself (issue #130).
+// a running timer or stopwatch (issue #105) shows its time. While a page uses the camera, the
+// microphone or the screen a light is on in all of these (issue #240). A finished timer stays until it is dismissed, or clears itself (issue #130).
 //
 // Drawing: the pill is only a shape that springs from size to size (spring-box.mjs). What
 // it shows is a body laid out at its final size in the middle of the pill, which clips it. So
@@ -18,10 +19,12 @@
 import { h, measurable } from './dom.mjs';
 import { oncePerFrame } from '../core/frame.mjs';
 import { islandState, tabsThatFit } from '../core/island-state.mjs';
+import { inUse, usesOf } from '../core/in-use.mjs';
 import { keepInside, shrinkFor } from '../core/notch-place.mjs';
 import { ISLAND_STATES } from './island-states.mjs';
 import { IslandColumn } from './island-column.mjs';
 import { markDownloads, tellTime } from './island-parts.mjs';
+import { inUseText, lightsPart, stopText } from './notch-in-use.mjs';
 import { carryTab } from './island-drag.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
@@ -33,7 +36,7 @@ const CARD_LEAVE_MS = 700;
 const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 const CARD_WIDTH = 260;   // a widget's card that says no other, and the space around what is in it
 const CARD_PADDING = 16;
-const PLAYING = '[data-act="media"]';
+const HAS_CARD = '[data-act="media"], [data-act="use"]';   // tabs with a card of controls
 const EDGE = 8;           // the column stays this far inside the window
 const PET_ROOM = 32;      // and leaves this much more above it for the pet
 
@@ -47,7 +50,8 @@ export class NotchIsland {
   #enterTimer = 0;
   #leaveTimer = 0;
   #tick = 0;
-  #look = '';            // what is drawn depends on this alone
+  #look = '';            // what is drawn depends on this alone,
+  #lit = '';             // and on what the light is on for
   #unsubs = [];
   #card = null;          // { name, view, tab, hover } while a widget's or a tab's card is open
   #dwell = 0;            // the wait before a playing tab under the pointer opens its controls
@@ -120,12 +124,12 @@ export class NotchIsland {
     this.#leave = leave;
     notch.addEventListener('pointerenter', e => { this.#pointerY = e.clientY; enter(); });
     notch.addEventListener('pointerleave', leave);
-    // Resting on a playing tab opens its controls, as a click does (issue #115). Only a pointer
+    // Resting on a tab that plays or is in use opens its controls, as a click does (issue #115). Only a pointer
     // that moved there counts, or one that was on it before the column grew (#keepUnder). The
     // widgets wait for a click: the pointer often passes them on its way (issue #172).
     notch.addEventListener('pointermove', e => {
       this.#pointerY = e.clientY;
-      if (e.movementX || e.movementY) this.#dwellOn(e.target.closest?.(PLAYING));
+      if (e.movementX || e.movementY) this.#dwellOn(e.target.closest?.(HAS_CARD));
     });
     // Right-click a tab's icon to pin it to the notch or take it off, or to close it, and a
     // widget's to take that off.
@@ -204,11 +208,11 @@ export class NotchIsland {
     const act = item.dataset.act;
     if (act === 'tab') this.#tabs.activate(item.dataset.tab);
     else if (act === 'pause') this.#tabs.pauseMedia?.(item.dataset.tab);
-    else if (act === 'media') {
+    else if (item.matches(HAS_CARD)) {
       this.#stopDwell();
       // A click on the tab whose card the pointer opened keeps that card.
-      if (this.#card?.name === 'media' && this.#card.tab === item.dataset.tab) this.#card.hover = false;
-      else this.openCard('media', item.getBoundingClientRect(), { tab: item.dataset.tab });
+      if (this.#card?.name === act && this.#card.tab === item.dataset.tab) this.#card.hover = false;
+      else this.openCard(act, item.getBoundingClientRect(), { tab: item.dataset.tab });
     }
     else if (act === 'pin') this.#pin(item.dataset.tab, true);
     else if (act === 'new') this.#actions.newTab();
@@ -223,7 +227,7 @@ export class NotchIsland {
   }
 
   #wheel(e) {
-    const item = e.target.closest?.('[data-act="media"]');
+    const item = e.target.closest?.(HAS_CARD);
     if (!item || !this.#tools || !this.#tabs.canSetVolume) return;
     e.preventDefault();
     const id = item.dataset.tab;
@@ -249,18 +253,19 @@ export class NotchIsland {
     if (!tab) return;
     e.preventDefault();
     this.menu ??= new Menu(this.#notch.parentElement);
+    const uses = usesOf(tab);
     this.menu.open([
+      uses.length && this.#tabs.stopSharing ? { label: stopText(uses), run: () => this.#tabs.stopSharing(tab.id) } : null,
       this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
       { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
     ], e.clientX, e.clientY, { label: `Actions for ${tab.title || tab.url}` });
   }
 
   // Opens a widget's card beside the icon it was opened from, grown out of that icon.
-  // tab: for media, the tab whose controls to show; any playing tab has them, so the media
-  // widget need not be on for that.
+  // tab: for a card about a tab, its id. Those need no widget.
   // hover: opened by resting the pointer, so it folds when the pointer leaves.
   openCard(name, from = this.#notch.getBoundingClientRect(), { tab = null, hover = false } = {}) {
-    if (!this.#tools || !(this.#tools.widgets.includes(name) || (name === 'media' && tab))) return;
+    if (!this.#tools || !(this.#tools.widgets.includes(name) || (tab && this.#tools.isTabCard(name)))) return;
     // The card takes over from whatever is on screen: the pill, or the card before it.
     const was = (this.#card ? this.cardEl : this.#notch).getBoundingClientRect();
     const before = this.#card ? this.#card.view.el : this.#body;
@@ -370,8 +375,8 @@ export class NotchIsland {
     this.#dwell = setTimeout(() => {
       this.#dwellKey = null;
       // The column may have redrawn meanwhile: find the icon again.
-      const now = [...this.#body.querySelectorAll(PLAYING)].find(el => el.dataset.tab === key);
-      if (now?.matches(':hover')) this.openCard('media', now.getBoundingClientRect(), { tab: key, hover: true });
+      const now = [...this.#body.querySelectorAll(HAS_CARD)].find(el => el.dataset.tab === key);
+      if (now?.matches(':hover')) this.openCard(now.dataset.act, now.getBoundingClientRect(), { tab: key, hover: true });
     }, DWELL_MS);
   }
 
@@ -416,6 +421,9 @@ export class NotchIsland {
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
     state.isPrivate = this.#isPrivate;
+    // The open column has the tabs themselves, each with its signs.
+    const { uses } = inUse(tabs);
+    state.lights = state.kind === 'peek' ? [] : uses;
     state.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
     state.downloads = this.#downloads;
     if (state.kind !== this.#note?.kind) this.#note = null;   // it is for now or not at all
@@ -425,14 +433,17 @@ export class NotchIsland {
     // A minute that goes by is new text and nothing else: the clock may be on the move just then.
     if (state.clock) tellTime(this.#body, state.clock);
     const view = this.#states[state.kind];
-    this.#name(typeof view.title === 'function' ? view.title(state) : view.title);
+    const title = typeof view.title === 'function' ? view.title(state) : view.title;
+    this.#name(uses.length ? `${title.replace(/\.$/, '')}. ${inUseText(uses)}` : title);
     const look = this.#card ? `card|${this.#card.name}` : `${state.kind}|${view.look?.(state) ?? ''}|${state.clock ? 'clock' : ''}`;
-    if (look === this.#look) return;
+    const lit = state.lights.join(), relit = lit !== this.#lit;
+    if (look === this.#look && !relit) return;
     this.#look = look;
+    this.#lit = lit;
     const was = this.#notch.dataset.island;
     this.#notch.dataset.island = this.#card ? 'card' : state.kind;
     if (this.#card) return;
-    if (was !== state.kind || !this.#body) {
+    if (was !== state.kind || relit || !this.#body) {
       this.#show(state, was !== undefined);
       if (state.kind === 'peek') this.#keepUnder(was); else this.#shift = 0;
     }
@@ -458,7 +469,7 @@ export class NotchIsland {
   #show(state, arrive) {
     const old = this.#body;
     const places = arrive ? sharedPlaces(old) : null;
-    const body = h('div', { class: 'vt-island-body', 'data-kind': state.kind }, this.#states[state.kind].parts(state));
+    const body = h('div', { class: 'vt-island-body', 'data-kind': state.kind }, lightsPart(state.lights), this.#states[state.kind].parts(state));
     this.#body = body;
     this.#notch.append(body);
     // Finishing a load: the fill runs to the end and fades, then the old body goes.

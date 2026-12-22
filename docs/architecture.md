@@ -75,6 +75,7 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a state of the notch | an object in `src/ui/island-states.mjs` | the rules in `src/core/island-state.mjs` |
 | a launcher look | a class with the members of `PanelLook` in `src/ui/launcher-list.mjs` | the map in `src/ui/launcher.mjs`, the setting in `src/core/schema.mjs` |
 | a widget for the notch | its card in `src/ui/notch-tools.mjs` | `WIDGETS` in `src/core/notch-tools.mjs`, a setting `notch.<name>` |
+| a card of the notch about a tab | a function like `src/ui/notch-media.mjs`, from the parts of `notch-tab-parts.mjs` | `TAB_CARDS` in `src/ui/notch-tools.mjs`; what opens it has that name as its `data-act` |
 | a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
 | a kind of control for one | a function in `src/ui/setting-controls.mjs` | `CONTROLS` there, by the setting's type |
 | a step of the welcome | an object in `src/ui/welcome-steps.mjs` | the list at its top |

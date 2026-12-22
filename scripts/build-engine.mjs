@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SRC, objdir } from './engine-lib.mjs';
+import { ROOT, SRC, excessPath, objdir } from './engine-lib.mjs';
 import { setExeIcon } from './exe-icon.mjs';
 import { signingConfig, binariesToSign, sign } from './sign.mjs';
 
@@ -158,6 +158,11 @@ async function main() {
   }
   if (process.platform === 'win32' && opts.steps.some(s => MACH[s]) && !existsSync(join(opts.mozillabuild, 'start-shell.bat'))) {
     console.error(`MozillaBuild is not installed at ${opts.mozillabuild}. Install it from https://wiki.mozilla.org/MozillaBuild or pass --mozillabuild <folder>.`);
+    process.exit(2);
+  }
+  const excess = opts.steps.includes('build') ? excessPath(SRC, opts) : 0;
+  if (excess) {
+    console.error(`${SRC} is ${excess} characters too long for this build on Windows. Move the repository to a shorter folder, such as C:\\vitre.`);
     process.exit(2);
   }
   console.log(`Steps: ${opts.steps.join(', ')}`);

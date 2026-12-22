@@ -1,0 +1,32 @@
+/* The camera, microphone and screen in use (issue #240): the light on the notch, the signs under a
+   tab in its open column, and the sign in a tab's row. Which one is also said in words: in the
+   notch's name, the tab's title and the card. */
+[data-use="camera"] { --vt-use: #30d158; }
+[data-use="microphone"] { --vt-use: #ff9f0a; }
+[data-use="screen"] { --vt-use: #bf5af2; }
+
+/* On the resting pill, which is black, in place of the lens. */
+.vt-island-lights { position: absolute; top: 9px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; }
+.vt-island-lights > span { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vt-use); }
+.vt-island-lights ~ .vt-island-lens { display: none; }
+.vt-island-lights ~ .vt-island-mask { top: 21px; }
+.vt-island-lights ~ .vt-island-fill { top: 21px; --vt-fill-end: calc(100% - 38px); }
+.vt-island-lights ~ .vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 78px); }
+/* With the clock off the pill is as wide as one of them. */
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]):not(:has(.vt-island-clock)) > .vt-island-lights { flex-direction: column; align-items: center; }
+.vt-island-lights:has(> :nth-child(2)) ~ :is(.vt-island-fill, .vt-island-mask):last-child { top: 31px; --vt-fill-end: calc(100% - 48px); }
+
+/* In every other state above what it shows, and in front of the glass, which may be light. */
+.vt-island-body:not([data-kind="rest"], [data-kind="loading"]) > .vt-island-lights { top: 6px; }
+.vt-island-body:not([data-kind="rest"], [data-kind="loading"]):has(> .vt-island-lights) { box-sizing: content-box; padding-top: 17px; }
+/* These have room of their own above what they show. */
+.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"], [data-kind="zoom"]):has(> .vt-island-lights) { padding-top: 9px; }
+.vt-island-body:not([data-kind="rest"], [data-kind="loading"]) .vt-island-lights > span { background: color-mix(in oklab, var(--vt-use) 80%, var(--vt-text)); }
+
+/* A tab pinned to the notch has them at its corner, where a playing one has its dot. */
+.vt-island-tab > .vt-island-lights { inset: auto -2px -2px auto; gap: 2px; padding: 2px; border-radius: 99px; background: rgb(var(--vt-glass-rgb) / 0.8); }
+
+.vt-island-uses { display: flex; justify-content: center; gap: 1px; height: 14px; }
+.vt-island-uses .vt-svg { display: block; width: 13px; height: 13px; }
+:is(.vt-island-uses > span, .vt-tab-state[data-use] > .vt-svg, .vt-tool-head[data-use] > .vt-svg) { color: color-mix(in oklab, var(--vt-use) 80%, var(--vt-text)); }
+.vt-tab-state[data-use] { opacity: 1; }

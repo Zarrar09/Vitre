@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs, staleResources, MOZILLA_STUB } from '../scripts/build-engine.mjs';
-import { objdir } from '../scripts/engine-lib.mjs';
+import { excessPath, objdir } from '../scripts/engine-lib.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
   assert.deepEqual(stepsToRun({}, 'win32'), STEPS);
@@ -46,6 +46,14 @@ test('a build for people to install has its own options and folder', () => {
   const mozconfig = name => readFileSync(new URL(`../engine/mozconfigs/${name}`, import.meta.url), 'utf8');
   assert.match(mozconfig('common'), new RegExp(`MOZ_OBJDIR=@TOPSRCDIR@/${objdir()}\\n`));
   assert.match(mozconfig('release'), new RegExp(`MOZ_OBJDIR=@TOPSRCDIR@/${objdir({ release: true })}\\n`));
+});
+
+test('a folder too long for make on Windows is told before the build, not at its end (issue #228)', () => {
+  const src = length => 'C:/'.padEnd(length, 'x');
+  assert.equal(excessPath(src(47), { release: true }, 'win32'), 0);
+  assert.equal(excessPath(src(52), { release: true }, 'win32'), 4);
+  assert.equal(excessPath(src(52), {}, 'win32'), 0, 'the build for development has more room');
+  assert.equal(excessPath(src(200), { release: true }, 'linux'), 0);
 });
 
 test('mach arguments with spaces or quotes are quoted for bash', () => {

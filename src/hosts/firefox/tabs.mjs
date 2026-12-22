@@ -6,6 +6,7 @@ import { TAB_EVENTS } from '../../core/host.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
 import { cornerOnScreen } from './screen.mjs';
 import { pageSays } from './tab-page.mjs';
+import { sharingOf, stopSharing } from './sharing.mjs';
 
 // Firefox's tab events, and what each is in the contract.
 const FROM_FIREFOX = {
@@ -129,7 +130,7 @@ export class FirefoxTabs {
       loading: !tab.hasAttribute('pending') && (tab.hasAttribute('busy') || this.#opening.has(tab) || this.#awaitsPage(tab)),
       audible: !!tab.soundPlaying,
       muted: !!tab.muted,
-      sharing: tab.hasAttribute('sharing'),
+      sharing: sharingOf(tab),
       hasFormInput: pageSays(tab, page => page.hasBeforeUnload),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
       notch: this.#notch(tab),
@@ -270,6 +271,11 @@ export class FirefoxTabs {
   setMuted(id, on) {
     const tab = this.#tab(id);
     if (tab && !!tab.muted !== on) tab.toggleMuteAudio();
+  }
+
+  stopSharing(id) {
+    const tab = this.#tab(id);
+    if (tab) stopSharing(tab);
   }
 
   // Next to the tab itself, with its history, in the background as Firefox does it.

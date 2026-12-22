@@ -54,10 +54,18 @@ function note(text) {
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
 const PAGES = {
+  '/form': `<!doctype html><title>Form</title><style>#coloured { color: rgb(17, 17, 17); background: rgb(255, 255, 255); }</style>
+    <input id="day" type="date" value="2026-12-22"><select id="plain"><option>One<option selected>Two<option disabled>Three</select><select id="coloured"><option>One<option selected>Two</select>`,
   '/story': `<!doctype html><html lang="en"><title>Story</title><article><h1>Story</h1>${`<p>${'Long enough to be read, and so the reader offers itself for it. '.repeat(9)}</p>`.repeat(6)}</article>`,
   // Opens a blank tab and fills it, as shops do.
   '/receipt': '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>',
   // Records a second of its own drawing with a tone, and plays that over and over.
+  '/call': `<!doctype html><title>Call</title><button id="start">Start</button><script>
+    document.getElementById('start').onclick = async () => {
+      window.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
+      document.title = 'In a call';
+    };</script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
     let step = 0;
@@ -2103,6 +2111,77 @@ async function main() {
         for (const t of [page, site]) b.removeTab(t, { animate: false });
       }`,
       v => [v.dark && v.light && v.told === 1 && v.tools === 'light' && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, the developer tools are ${v.tools}, a website's empty frame reads "${v.frame}"`]);
+
+    // Words in a site's colours need the site's colours behind them (issue #239).
+    await check('What a form opens is in the accent, and a site\'s own list keeps its colours', `
+      const b = win.gBrowser, before = b.selectedTab, { settings } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
+      const tab = b.addTrustedTab('${site}form');
+      const open = async (id, popup) => {
+        tab.linkedBrowser.focus();                    // without it the page may not open a picker
+        tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.getElementById('" + id + "').showPicker();"), false);
+        const shown = await until(() => { const p = doc.getElementById(popup); return p?.state === 'open' && p; }, 8000);
+        if (!shown) throw new Error(popup + ' did not open');
+        return shown;
+      };
+      const close = async p => { p.hidePopup(); await until(() => p.state === 'closed', 4000); };
+      const rows = p => [...p.querySelectorAll('menuitem')].map(r => { const s = win.getComputedStyle(r); return s.color + ' on ' + s.backgroundColor; });
+      try {
+        settings.set('appearance.accent', '#ff2d55'); settings.set('appearance.theme', 'dark');
+        b.selectedTab = tab;
+        await until(() => tab.linkedBrowser.contentTitle === 'Form' && !tab.hasAttribute('busy') && !b._switcher, 8000);
+        const calendar = await open('day', 'DateTimePickerPanel'), inside = calendar.querySelector('iframe').contentWindow;
+        const chosen = () => inside.document.querySelector('td.selection');
+        const day = await until(() => chosen() && inside.getComputedStyle(chosen()).backgroundColor === 'rgb(255, 45, 85)', 6000), body = inside.getComputedStyle(inside.document.body).backgroundColor;
+        await close(calendar);
+        const plain = await open('plain', 'ContentSelectDropdownPopup'), off = rows(plain)[2], scheme = win.getComputedStyle(plain).colorScheme;
+        await close(plain);
+        const coloured = await open('coloured', 'ContentSelectDropdownPopup'), lit = rows(coloured);
+        await close(coloured);
+        return { day: !!day, body, off, scheme, lit };
+      } finally {
+        for (const [k, value] of was) settings.set(k, value);
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
+        `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}`]);
+
+    // With the picture and the sound that Firefox makes up for its own tests.
+    await check('A tab that uses the camera shows it, and the notch can stop it', `
+      const { island, model } = vitre, b = win.gBrowser, before = b.selectedTab, fake = ['media.navigator.streams.fake', 'media.navigator.permission.fake'];
+      for (const pref of fake) Services.prefs.setBoolPref(pref, true);
+      const tab = b.addTrustedTab('${site}call'), page = tab.linkedBrowser;
+      const lights = () => [...island.notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-island-lights > span')].map(el => el.dataset.use).join();
+      const inPage = script => page.messageManager.loadFrameScript('data:,' + encodeURIComponent(script), false);
+      try {
+        b.selectedTab = tab;
+        await until(() => page.contentTitle === 'Call' && !tab.hasAttribute('busy') && !b._switcher, 8000);
+        win.focus();                                  // Firefox asks in the window in front only, and a check before may have closed that
+        page.focus();
+        inPage("content.document.notifyUserGestureActivation(); content.document.getElementById('start').click();");
+        const ask = await until(() => doc.querySelector('#notification-popup popupnotification')?.button, 8000);
+        const quiet = lights();
+        await until(() => { if (!tab.hasAttribute('sharing')) ask.click(); return tab.hasAttribute('sharing'); }, 8000);
+        const on = await until(() => lights(), 4000), uses = model.active().sharing, title = island.notch.title;
+        const row = [...vitre.sidebar.el.querySelectorAll('.vt-tab')].find(el => el.classList.contains('vt-active'));
+        const sign = row.querySelector('.vt-tab-state').dataset.use, said = row.getAttribute('aria-label');
+        inPage("for (const t of content.wrappedJSObject.stream.getTracks()) t.enabled = false;");
+        const off = await until(() => model.active().sharing === 'paused' && !lights() && 'paused', 6000);
+        inPage("for (const t of content.wrappedJSObject.stream.getTracks()) t.enabled = true;");
+        await until(() => lights(), 6000);
+        island.openCard('use', undefined, { tab: model.active().id });
+        const card = island.cardEl.textContent;
+        island.cardEl.querySelector('[data-tool="stop"]').click();
+        const ended = await until(() => page.contentTitle === 'Ended' && !model.active().sharing && !lights() && 'ended', 6000);
+        return { asked: !!ask, quiet, on, uses, title, sign, said, off, card, ended };
+      } finally {
+        for (const pref of fake) Services.prefs.clearUserPref(pref);
+        island.closeCard();
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.asked && !v.quiet && v.on === 'camera' && v.uses === 'camera microphone' && /Camera and microphone in use/.test(v.title) && v.sign === 'camera' && /in use/.test(v.said) && v.off === 'paused' && /Camera and microphone in use/.test(v.card) && v.ended === 'ended',
+        `light "${v.on}" for ${v.uses}, "${v.title}", in the row ${v.sign}; all off: ${v.off}; after Stop: ${v.ended}`]);
 
     // The two that are windows, not pages, and follow a change while they are open (issue #219).
     await check('Page info and the bookmarks library follow the theme and the accent', `

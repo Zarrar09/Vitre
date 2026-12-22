@@ -24,6 +24,7 @@
   color: var(--vt-text);
   font-family: var(--vt-font);
 }
+:root[subdialog] ::selection { background-color: color-mix(in srgb, var(--color-accent-primary) 34%, transparent); color: inherit; }
 :root[subdialog][data-vt-theme="light"] { color-scheme: light; }
 :root[subdialog][data-vt-theme="dark"] { color-scheme: dark; }
 

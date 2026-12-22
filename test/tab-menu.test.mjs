@@ -93,3 +93,11 @@ test('a page can be opened again in another container, or in none', () => {
   tabs.patch(ids[0], { url: 'about:addons' });
   assert.ok(!labels(ids[0], { containers }).includes('Open in a container\u2026'), 'the browser\'s own pages have no cookies');
 });
+
+test('a tab that uses the camera can be stopped from its menu, by the names of what it uses (issue #240)', () => {
+  const { tabs, ids, labels, press } = setup();
+  assert.ok(!labels(ids[1]).some(l => l.startsWith('Stop')));
+  tabs.patch(ids[1], { sharing: 'camera microphone' });
+  press(ids[1], 'Stop the camera and microphone');
+  assert.equal(tabs.get(ids[1]).sharing, '');
+});

@@ -52,12 +52,14 @@
     --panel-text-color: var(--vt-text) !important;
     --toggle-dot-background-color-on-pressed: white !important;
     --table-background-color: var(--vt-page-card) !important;
+    --table-border-color: var(--vt-separator) !important;
     --table-header-background-color: var(--vt-page-card) !important;
     --table-header-text-color: var(--vt-text) !important;
     --table-row-background-color-alternate: var(--vt-page-card) !important;
 
     font-family: var(--vt-font) !important;
   }
+  ::selection { background-color: color-mix(in srgb, var(--vt-accent) 34%, transparent) !important; color: inherit !important; }
 
   /* The same glass as Vitre's panels. What stays in place while the page scrolls under it is
      the same glass again, laid out by the window as well, so the two are one surface. */

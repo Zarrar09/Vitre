@@ -9,9 +9,11 @@ import { icon } from './icon.mjs';
 import { showContainer, showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
 import { edgePush } from '../core/edge-scroll.mjs';
+import { lightsFor, usesOf } from '../core/in-use.mjs';
 import { grouped, Menu } from './menu.mjs';
 import { iconSiteOf } from '../core/given-icons.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
+import { inUseText, USE_ICONS } from './notch-in-use.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
@@ -271,7 +273,8 @@ export class Sidebar {
     const text = tab.title || tab.url;
     const title = el.querySelector('.vt-tab-title');
     if (title.textContent !== text) title.textContent = text;
-    setAttr(el, 'title', [tab.title, tab.url, tab.container && `In the container ${tab.container.name}`].filter(Boolean).join('\n'));
+    const uses = usesOf(tab), inUse = uses.length > 0 && inUseText(uses);
+    setAttr(el, 'title', [tab.title, tab.url, tab.container && `In the container ${tab.container.name}`, inUse].filter(Boolean).join('\n'));
     el.classList.toggle('vt-pinned', tab.pinned);
     el.classList.toggle('vt-active', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);
@@ -282,12 +285,13 @@ export class Sidebar {
     setAttr(close, 'aria-label', closes);
     el.classList.toggle('vt-split-tab', tab.split > 0);
     const state = el.querySelector('.vt-tab-state');
-    const want = tab.audible ? 'speaker' : tab.discarded ? 'sleep' : '';
+    const want = inUse ? USE_ICONS[uses[0]] : tab.audible ? 'speaker' : tab.discarded ? 'sleep' : '';
+    setAttr(state, 'data-use', lightsFor(uses)[0] ?? null);
     if (state.dataset.icon !== want) {
       state.dataset.icon = want;
       state.replaceChildren(...(want ? [icon(want)] : []));
     }
-    const label = [text, tab.pinned && 'pinned', tab.container?.name, tab.audible && 'playing audio', tab.discarded && 'unloaded'].filter(Boolean).join(', ');
+    const label = [text, tab.pinned && 'pinned', tab.container?.name, inUse, tab.audible && 'playing audio', tab.discarded && 'unloaded'].filter(Boolean).join(', ');
     setAttr(el, 'aria-label', label);
   }
 
