@@ -228,6 +228,38 @@ export class FirefoxTabs {
     if (tab) this.#gBrowser.removeTab(tab, { animate: false });
   }
 
+  // Every other tab of the space on screen but the pinned ones. Firefox asks first when they are many.
+  closeOthers(id) {
+    const tab = this.#tab(id);
+    if (tab) this.#gBrowser.removeAllTabsBut(tab);
+  }
+
+  // A tab that is not loaded gets loaded, in the background.
+  reload(id) {
+    const tab = this.#tab(id);
+    if (tab) this.#gBrowser.reloadTab(tab);
+  }
+
+  setMuted(id, on) {
+    const tab = this.#tab(id);
+    if (tab && !!tab.muted !== on) tab.toggleMuteAudio();
+  }
+
+  // Next to the tab itself, with its history, in the background as Firefox does it.
+  duplicate(id) {
+    const tab = this.#tab(id);
+    if (!tab) return null;
+    const copy = this.#gBrowser.duplicateTab(tab);
+    if (!tab.pinned) this.#gBrowser.moveTabAfter(copy, tab.splitview ?? tab);
+    return this.#id(copy);
+  }
+
+  // A tab in a split takes the whole of it along.
+  moveToWindow(id) {
+    const tab = this.#tab(id);
+    if (tab) this.#gBrowser.replaceTabWithWindow(tab);
+  }
+
   activate(id) {
     const tab = this.#tab(id);
     if (tab) this.#gBrowser.selectedTab = tab;

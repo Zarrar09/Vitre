@@ -493,8 +493,8 @@
 /* Context menu */
 .vt-menu {
   position: absolute; left: 0; top: 0; z-index: 60;
-  min-width: 190px; padding: 6px;
-  display: flex; flex-direction: column;
+  min-width: 190px; max-height: calc(100% - 16px); padding: 6px; box-sizing: border-box;
+  display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: thin;
 }
 .vt-menu-item {
   display: flex; align-items: center; justify-content: space-between; gap: 28px; text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);

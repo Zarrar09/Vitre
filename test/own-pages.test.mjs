@@ -20,6 +20,11 @@ test('every token the stylesheet reads is handed to it or made in it', () => {
   for (const [, name] of css.matchAll(/var\((--vt-[a-z-]+)/g)) assert.ok(known.has(name), name);
 });
 
+test('the theme that is picked goes along, and without one the computer\'s', () => {
+  const scheme = theme => /color-scheme: ([a-z ]+) !important/.exec(pageSheet(() => '', '', theme))[1];
+  assert.deepEqual(['light', 'dark', 'auto', undefined].map(scheme), ['light', 'dark', 'light dark', 'light dark']);
+});
+
 test('every line wins over the page\'s own styles', () => {
   const lines = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[a-z-]+:[^;{}]+;/g);
   assert.ok(lines.length > 40);

@@ -1,0 +1,60 @@
+// What a right click on a tab offers, as groups of items for the menu (menu.mjs). An entry shows
+// only where it does something for that tab, and where the host can do it.
+
+const INLINE = 2;    // more places to move to than these get a list of their own
+
+// tab: a TabInfo. model, tabs, spaces: the tab model, and the host's TabHost and SpaceHost.
+// actions: { splitWith(id), giveIcon() or null, unload(id), unloadOthers(id) }.
+// more(items, label): opens the menu again in the same place, with these.
+export function tabMenu(tab, { model, tabs, spaces = null, actions, more }) {
+  const { id } = tab;
+  const others = model.list().filter(t => t.id !== id);
+  return [
+    [
+      tabs.reload && { label: 'Reload', run: () => tabs.reload(id) },
+      tabs.setMuted && (tab.audible || tab.muted) && { label: tab.muted ? 'Unmute' : 'Mute', run: () => tabs.setMuted(id, !tab.muted) },
+      tabs.duplicate && { label: 'Duplicate', run: () => tabs.duplicate(id) },
+    ],
+    [
+      { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => tabs.pin(id, !tab.pinned) },
+      tabs.setNotch && { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => tabs.setNotch(id, !(tab.notch > 0)) },
+      ...splitItems(tab, { model, tabs, actions }),
+      ...moveItems(tab, { model, tabs, spaces, more }),
+    ],
+    [
+      actions.giveIcon && { label: 'Icon for this site\u2026', run: actions.giveIcon },
+      { label: 'Unload tab', disabled: tab.discarded, run: () => actions.unload(id) },
+      { label: 'Unload other tabs', disabled: !others.some(t => !t.discarded && !t.active), run: () => actions.unloadOthers(id) },
+    ],
+    [
+      { label: 'Close tab', run: () => tabs.close(id) },
+      tabs.closeOthers && { label: 'Close other tabs', disabled: !others.some(t => !t.pinned), run: () => tabs.closeOthers(id) },
+    ],
+  ];
+}
+
+function splitItems(tab, { model, tabs, actions }) {
+  if (!tabs.split) return [];
+  if (tab.split) {
+    return [
+      { label: 'Take out of the split', run: () => tabs.leaveSplit(tab.id) },
+      tabs.splitOf(tab.id).ids.length > 2 && { label: 'End the split', run: () => tabs.endSplit(tab.id) },
+    ];
+  }
+  const front = model.active();
+  if (!front || front.id === tab.id) return [{ label: 'Split with\u2026', run: () => actions.splitWith(tab.id) }];
+  return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
+}
+
+// To another space, or to a window of its own. A split goes there as a whole, and a window is not
+// left with nothing in it.
+function moveItems(tab, { model, tabs, spaces, more }) {
+  const places = tab.pinned || !spaces ? [] : spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => tabs.moveToSpace(tab.id, s.id) }));
+  if (tabs.moveToWindow && model.all().some(t => t.id !== tab.id && !(tab.split && t.split === tab.split))) {
+    places.push({ name: 'a new window', run: () => tabs.moveToWindow(tab.id) });
+  }
+  const move = tab.split ? 'Move the split to' : 'Move to';
+  if (places.length <= INLINE) return places.map(({ name, run }) => ({ label: `${move} ${name}`, run }));
+  const capital = name => name[0].toUpperCase() + name.slice(1);
+  return [{ label: `${move}\u2026`, run: () => more(places.map(({ name, run }) => ({ label: capital(name), run })), move) }];
+}

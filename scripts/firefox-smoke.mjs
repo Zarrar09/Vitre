@@ -1141,6 +1141,40 @@ async function main() {
       v => [v.back && (v.offered ? v.tiles === 6 && v.files === 12 && v.cursor : !v.tiles),
         v.offered ? `${v.tiles} looks, ${v.files} files, a Windows cursor ${v.cursor}, back to the system's ${v.back}` : `not offered here, ${v.tiles} tiles shown`]);
 
+    // Everyday things to do with a tab (issue #204), as they are pressed in its menu.
+    await check('The tab menu copies, mutes and closes tabs, and moves one to a new window', `
+      const { host, model, sidebar } = win.vitre, tabs = host.tabs, before = model.list().map(t => t.id);
+      const page = n => 'data:text/html,<title>Menu ' + n + '</title>' + n;
+      const press = async (id, label) => {
+        const row = await until(() => sidebar.rowFor(id), 3000), r = row.getBoundingClientRect();
+        row.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 5 }));
+        const item = [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(el => el.firstElementChild.textContent === label);
+        if (!item) throw new Error('no ' + label + ' in the menu');
+        item.click();
+      };
+      const windows = () => [...Services.wm.getEnumerator('navigator:browser')], open = windows();
+      const result = {};
+      const one = tabs.open({ url: page(1), background: true }), two = tabs.open({ url: page(2), background: true });
+      let other = null;
+      try {
+        await until(() => model.get(two)?.title === 'Menu 2' && model.get(one)?.title === 'Menu 1', 8000);
+        await press(one, 'Duplicate');
+        const list = () => model.list().filter(t => !before.includes(t.id));
+        result.copy = await until(() => { const names = list().map(t => t.title).join(); return names === 'Menu 1,Menu 1,Menu 2' && names; }, 8000);
+        tabs.setMuted(two, true); await until(() => model.get(two).muted, 2000);
+        await press(two, 'Unmute');
+        result.unmuted = await until(() => !model.get(two).muted, 2000);
+        await press(two, 'Move to a new window');
+        other = await until(() => windows().find(w => !open.includes(w) && w.gBrowser?.selectedBrowser?.contentTitle === 'Menu 2'), 15000);
+        result.moved = !!other && !model.get(two);
+      } finally {
+        other?.close();
+        await until(() => windows().length === open.length, 5000);
+        for (const t of model.list()) if (!before.includes(t.id)) tabs.close(t.id);
+      }
+      return result;`,
+      v => [!!v.copy && v.unmuted && v.moved, `copied ${v.copy}, unmuted ${v.unmuted}, moved ${v.moved}`]);
+
     // The menu at the foot of the sidebar has what a toolbar would (issue #151). History and
     // downloads open over the page (issue #158), from there and from Firefox's own commands.
     await check('History and downloads open over the page', `
@@ -1161,7 +1195,7 @@ async function main() {
         result.windows = [...Services.wm.getEnumerator('Places:Organizer')].length;
       } finally { library.close(); }
       return result;`,
-      v => [v.opened.join() === 'history,downloads,history,downloads' && !v.tabs && !v.windows && v.labels.includes('Reopen closed tab') && !v.labels.includes('Tab launcher'),
+      v => [v.opened.join() === 'history,downloads,history,downloads' && !v.tabs && !v.windows && ['New window', 'New private window', 'Reopen closed tab', 'Passwords', 'Print\u2026'].every(l => v.labels.includes(l)) && !v.labels.includes('Tab launcher'),
         `opened ${v.opened.join(', ')}, ${v.tabs} new tabs, ${v.windows} library windows; the menu has ${v.labels.join(', ')}`]);
 
     await check('History is read by day, searched and cleared', `

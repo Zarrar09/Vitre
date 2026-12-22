@@ -12,6 +12,7 @@ const PAGES = ['about', 'addons', 'certerror', 'certificate', 'config', 'downloa
   'neterror', 'performance', 'policies', 'preferences', 'processes', 'profiles', 'rights', 'sessionrestore', 'settings',
   'support', 'tabcrashed', 'unloads', 'welcomeback'];
 const DIALOGS = 'chrome://browser/content/preferences/dialogs/';
+const PRINT = 'chrome://global/content/print.html';
 
 const TOKENS = ['--vt-font', '--vt-window', '--vt-bg', '--vt-glass-rgb', '--vt-glass-floor', '--vt-text', '--vt-text-dim',
   '--vt-hover', '--vt-selected', '--vt-raise', '--vt-group', '--vt-separator', '--vt-accent', '--vt-accent-contrast',
@@ -22,10 +23,11 @@ const THEMES = { dark: 0, light: 1 };               // anything else follows the
 const SYSTEM = 2;
 const SETTLE_MS = 120;                              // a slider being dragged is one change
 
-// The sheet for these pages. value(name): what a token is now.
-export function pageSheet(value, css) {
+// The sheet for these pages. value(name): what a token is now. theme: 'light', 'dark' or the
+// computer's. Pages in tabs know it already (#tellTheme), the print window is told here.
+export function pageSheet(value, css, theme) {
   const tokens = TOKENS.map(name => `${name}: ${value(name)} !important;`).join(' ');
-  return `@-moz-document regexp("about:(${PAGES.join('|')})([?#].*)?"), url-prefix("${DIALOGS}") {\n:root { ${tokens} }\n${css}\n}`;
+  return `@-moz-document regexp("about:(${PAGES.join('|')})([?#].*)?"), url-prefix("${DIALOGS}"), url("${PRINT}") {\n:root { color-scheme: ${theme in THEMES ? theme : 'light dark'} !important; ${tokens} }\n${css}\n}`;
 }
 
 export class OwnPages {
@@ -65,7 +67,8 @@ export class OwnPages {
     const style = this.#win.getComputedStyle(this.#root);
     // A photo stays in Vitre's window; a page gets the background Vitre has without one.
     const photo = this.#root.getAttribute('data-vt-bg') === 'photo';
-    this.#shared.use(pageSheet(name => style.getPropertyValue(photo && name === '--vt-bg' ? '--vt-bg-vitre' : name).trim(), this.#css));
+    this.#shared.use(pageSheet(name => style.getPropertyValue(photo && name === '--vt-bg' ? '--vt-bg-vitre' : name).trim(), this.#css,
+      this.#root.getAttribute('data-vt-theme')));
   }
 
   dispose() {

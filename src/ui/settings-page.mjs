@@ -26,7 +26,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidd
 const capital = v => v[0].toUpperCase() + v.slice(1);
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #cursors; #build;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #importFromBrowser; #cursors; #build;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -40,11 +40,12 @@ export class SettingsPage {
   // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
+  // importFromBrowser(): the host's own way to bring things over from another browser.
   // cursors: whether the host can change the cursor; without that it is not offered.
   // panels: what a row can open for more of what it sets, by the name its setting has for it, as
   // { label, icon, toggle(button) }.
   // build: { logo, version } of this Vitre, as far as the host knows them.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, cursors = false, build = {} }) {
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, importFromBrowser = null, cursors = false, build = {} }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
@@ -54,6 +55,7 @@ export class SettingsPage {
     this.#choosePicture = choosePicture;
     this.#panels = panels;
     this.#openUrl = openUrl;
+    this.#importFromBrowser = importFromBrowser;
     this.#cursors = cursors;
     this.#build = build;
   }
@@ -180,13 +182,15 @@ export class SettingsPage {
       h('div', { class: 'vt-st-control' }, ...buttons));
     const btn = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
     return [
+      this.#importFromBrowser && row('From another browser', 'Bookmarks, passwords and history.',
+        btn('Import\u2026', () => { this.close(); this.#importFromBrowser(); })),
       row('Settings file', 'Every setting, to keep or to move to another computer.',
         btn('Export', () => this.#export()), btn('Import', () => this.#import(null))),
       row('Theme file', 'Just the look, to share.',
         btn('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), btn('Import', () => this.#import('theme'))),
       row('Reset all settings', 'Back to how Vitre came.', btn('Reset', () => this.#resetAll(), ' vt-st-danger')),
       this.status,
-    ];
+    ].filter(Boolean);
   }
 
   // What Vitre is built with, each with its licence and source.

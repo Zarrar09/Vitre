@@ -12,6 +12,7 @@ import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
 import { quietMenuBar } from './menu-bar.mjs';
+import { mainMenu } from './main-menu.mjs';
 import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
@@ -75,9 +76,6 @@ function boot() {
     leave: () => host.window.focusPage(),
   };
 
-  // How Firefox writes the shortcut of one of its keys here, or ''.
-  const shortcutOf = id => { const key = doc.getElementById(id); return key ? win.ShortcutUtils.prettifyShortcut(key) : ''; };
-
   let blocker = null;
   win.vitre = mount({
     host,
@@ -90,11 +88,8 @@ function boot() {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
       clearBrowsingData: () => win.Sanitizer.showUI(win),
       openBrowserSettings: () => win.openPreferences?.(),
-      // What Firefox keeps behind its own menu button.
-      hostMenu: () => [
-        { label: 'Reopen closed tab', keys: shortcutOf('key_restoreLastClosedTabOrWindowOrSession'),
-          disabled: !win.SessionStore?.getClosedTabCountForWindow(win), run: () => win.SessionWindowUI.undoCloseTab(win) },
-      ],
+      hostMenu: () => mainMenu(win),
+      importFromBrowser: () => win.document.getElementById('cmd_file_importFromAnotherBrowser').doCommand(),
       // Firefox's own command keeps its new tab rules (position, container). It returns
       // nothing, so it must not be chained with ?? or a second tab opens (issue #104).
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),
