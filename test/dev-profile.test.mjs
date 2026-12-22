@@ -47,7 +47,8 @@ test('user prefs and launch arguments', () => {
 test('a script leaves the mark of a new build for the profile people use', async () => {
   // Node stands in for the browser: like it, it removes the file when it starts.
   const dir = mkdtempSync(join(tmpdir(), 'vitre-built-'));
-  const exe = join(dir, process.platform === 'win32' ? 'vitre.exe' : 'vitre'), marker = join(dir, '.purgecaches');
+  const exe = join(dir, process.platform === 'win32' ? 'vitre.exe' : 'vitre'), marker = join(dir, 'browser', '.purgecaches');
+  mkdirSync(join(dir, 'browser'));
   copyFileSync(process.execPath, exe);
   const run = () => new Promise(done => startBrowser(exe, ['-e', `require('fs').rmSync(${JSON.stringify(marker)}, { force: true })`], { stdio: 'ignore' }).once('exit', () => setImmediate(done)));
   writeFileSync(marker, '');
