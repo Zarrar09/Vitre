@@ -42,6 +42,7 @@ export class SidebarDock {
   #pointer = null;         // where it is in the window, or null
   #unsubs = [];
   #tracking = false;
+  #aside = false;          // a page has the screen to itself
 
   constructor({ sidebar, root, content, settings, motion }) {
     this.#sidebar = sidebar;
@@ -94,7 +95,7 @@ export class SidebarDock {
     });
 
     this.#unsubs.push(settings.on('sidebar.autoHide', () => this.#fromSettings(true)));
-    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.roundness']) this.#unsubs.push(settings.on(key, () => this.#applyNotchShape()));
+    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.roundness', 'notch.place', 'notch.gap']) this.#unsubs.push(settings.on(key, () => this.#applyNotchShape()));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyOffset()));
     this.#unsubs.push(settings.on('sidebar.side', () => this.#applySide()));
     this.#applyNotchShape();
@@ -103,11 +104,23 @@ export class SidebarDock {
   }
 
   get state() { return this.#state; }
+  get aside() { return this.#aside; }
+
+  // While a page has the screen to itself nothing here shows or reacts (issue #189), and the page
+  // is not beside a docked sidebar. Afterwards all is as it was.
+  stepAside(on) {
+    if (on === this.#aside) return;
+    this.#aside = on;
+    this.reach.reset();
+    this.#cancelHide();
+    if (on && this.#state === 'peek') this.#set('hidden', false);
+    else this.#applyOffset();
+  }
 
   #onPanel(x, y) {
-    const r = this.#sidebar.el.getBoundingClientRect();
-    const across = this.#right ? x >= r.left - AROUND_PX : x <= r.right + AROUND_PX;
-    return across && y >= r.top - AROUND_PX && y <= r.bottom + AROUND_PX;
+    const box = this.#sidebar.el.getBoundingClientRect();
+    const across = this.#right ? x >= box.left - AROUND_PX : x <= box.right + AROUND_PX;
+    return across && y >= box.top - AROUND_PX && y <= box.bottom + AROUND_PX;
   }
 
   #fromEdge(x) { return this.#right ? this.#root.ownerDocument.defaultView.innerWidth - 1 - x : x; }
@@ -116,13 +129,15 @@ export class SidebarDock {
   #besideNotch(y) {
     if (this.#settings.get('sidebar.notch') !== 'all') return false;
     if (this.island?.card) return true;
-    const r = this.notch.getBoundingClientRect();
-    return r.height > 0 && y >= r.top - NOTCH_REACH_PX && y <= r.bottom + NOTCH_REACH_PX;
+    const box = this.notch.getBoundingClientRect();
+    return box.height > 0 && y >= box.top - NOTCH_REACH_PX && y <= box.bottom + NOTCH_REACH_PX;
   }
+
+  get #watchesEdge() { return this.#state === 'hidden' && !this.#aside && this.#settings.get('sidebar.revealOnEdge'); }
 
   #edgeMove(e) {
     const { x, y } = this.#pointer = pointerIn(this.#root.ownerDocument.defaultView, e);
-    if (this.#state !== 'hidden' || !this.#settings.get('sidebar.revealOnEdge')) return;
+    if (!this.#watchesEdge) return;
     clearTimeout(this.#awayTimer);
     const distance = this.#fromEdge(x);
     // Over something of Vitre's, such as the settings, the edge is not the sidebar's.
@@ -143,7 +158,7 @@ export class SidebarDock {
   #windowLeave(e) {
     this.#pointer = null;
     if (!this.#hideTimer) this.#scheduleHide();
-    if (this.#state !== 'hidden' || !this.#settings.get('sidebar.revealOnEdge')) return;
+    if (!this.#watchesEdge) return;
     const win = this.#root.ownerDocument.defaultView;
     const past = this.#fromEdge(e.clientX) <= 0 && e.clientY >= 0 && e.clientY <= win.innerHeight;
     if (!past || !this.#besideNotch(e.clientY)) { this.reach.leave({ past, y: e.clientY, held: e.buttons !== 0 }); return; }
@@ -159,6 +174,8 @@ export class SidebarDock {
   // notch-cards.css works the notch's sizes out from these (issue #148).
   #applyNotchShape() {
     this.notch.dataset.size = this.#settings.get('sidebar.notchSize');
+    this.#root.style.setProperty('--vt-notch-at', `${this.#settings.get('notch.place')}vh`);
+    this.#root.style.setProperty('--vt-notch-gap', `${this.#settings.get('notch.gap')}px`);
     for (const [name, key] of [['--vt-notch-thick', 'notch.thickness'], ['--vt-notch-round', 'notch.roundness']]) this.#root.style.setProperty(name, String(this.#settings.get(key) / 100));
   }
 
@@ -181,7 +198,9 @@ export class SidebarDock {
     // The panel's own width, padding included, so the page starts clear of it.
     const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
     const gap = parseFloat(getComputedStyle(page).getPropertyValue('--vt-gap')) || 8;
-    const place = pagePlacement(this.#state, { shift: width + gap * 2, right: this.#right });
+    const shift = width + gap * 2;
+    const place = pagePlacement(this.#aside ? 'hidden' : this.#state, { shift, right: this.#right });
+    this.#root.style.setProperty('--vt-sidebar-room', `${shift}px`);   // for what goes beside it
     const before = animate && this.#motion.effective !== 'off' ? page.getBoundingClientRect() : null;
     // Measured first, so an open that interrupts a close starts from where the page is.
     for (const a of page.getAnimations?.() ?? []) a.cancel();
@@ -259,6 +278,7 @@ export class SidebarDock {
     this.#root.dataset.vtSidebar = state;
     this.#track(state === 'peek');
     this.notch.setAttribute('aria-expanded', String(shown));
+    this.notch.toggleAttribute('inert', shown);   // it is under the sidebar, also for the keys
     el.toggleAttribute('inert', !shown);
     el.setAttribute('aria-hidden', String(!shown));
 

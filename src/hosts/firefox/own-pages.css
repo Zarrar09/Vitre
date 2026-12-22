@@ -1,0 +1,78 @@
+/* Firefox's settings, extensions and error pages in Vitre's look (own-pages.mjs, issue #186).
+   It is one of the user's sheets to Firefox, for those pages only, so every line needs
+   !important to win over the page's own. Firefox lays the pages out; nearly all of this is
+   Vitre's tokens put into Firefox's. High contrast keeps the system's colours. */
+
+@media not (forced-colors) {
+  :root {
+    --vt-page: color-mix(in srgb, rgb(var(--vt-glass-rgb)) 62%, var(--vt-window)) !important;
+    --vt-page-tint: rgb(var(--vt-glass-rgb) / max(0.66, var(--vt-glass-floor))) !important;
+    --vt-page-card: color-mix(in srgb, var(--vt-text) 5%, var(--vt-page)) !important;
+
+    --text-color: var(--vt-text) !important;
+    --text-color-deemphasized: var(--vt-text-dim) !important;
+    --icon-color: var(--vt-text) !important;
+    --background-color-canvas: var(--vt-page) !important;
+    --background-color-box: var(--vt-page-card) !important;
+    --background-color-box-info: var(--vt-page-card) !important;
+    --background-color-list-item-hover: var(--vt-hover) !important;
+    --border-color: var(--vt-separator) !important;
+    --border-color-deemphasized: var(--vt-separator) !important;
+
+    --color-accent-primary: var(--vt-accent) !important;
+    --color-accent-primary-hover: color-mix(in oklab, var(--vt-accent) 88%, black) !important;
+    --color-accent-primary-active: color-mix(in oklab, var(--vt-accent) 76%, black) !important;
+    --color-accent-primary-selected: var(--vt-accent-text) !important;
+    --text-color-accent-primary-selected: var(--vt-accent-contrast) !important;
+    --link-color: var(--vt-accent-text) !important;
+    --link-color-hover: var(--vt-accent-text) !important;
+    --link-color-active: var(--vt-accent-text) !important;
+
+    --border-radius-small: min(var(--vt-radius-sm), 6px) !important;
+    --border-radius-medium: var(--vt-radius-sm) !important;
+    --border-radius-large: var(--vt-radius) !important;
+
+    --button-border-radius: var(--vt-radius-pill) !important;
+    --button-text-color: var(--vt-text) !important;
+    --button-text-color-primary: var(--vt-accent-contrast) !important;
+    --button-background-color: var(--vt-hover) !important;
+    --button-background-color-hover: color-mix(in srgb, var(--vt-text) 12%, transparent) !important;
+    --button-background-color-active: color-mix(in srgb, var(--vt-text) 18%, transparent) !important;
+
+    --card-background-color: var(--vt-group) !important;
+    --card-border-color: transparent !important;
+    --card-box-shadow: none !important;
+    --card-box-shadow-hover: none !important;
+    --input-text-background-color: var(--vt-hover) !important;
+    --input-text-border-color: transparent !important;
+    --panel-background-color: var(--vt-page-card) !important;
+    --panel-border-color: var(--vt-separator) !important;
+    --panel-border-radius: var(--vt-radius) !important;
+    --panel-menuitem-border-radius: var(--vt-radius-sm) !important;
+    --panel-text-color: var(--vt-text) !important;
+    --toggle-dot-background-color-on-pressed: white !important;
+    --table-background-color: var(--vt-page-card) !important;
+    --table-header-background-color: var(--vt-page-card) !important;
+    --table-header-text-color: var(--vt-text) !important;
+    --table-row-background-color-alternate: var(--vt-page-card) !important;
+
+    font-family: var(--vt-font) !important;
+  }
+
+  /* The same glass as Vitre's panels. What stays in place while the page scrolls under it is
+     the same glass again, laid out by the window as well, so the two are one surface. */
+  :root, #search-container, .sticky-container, .main-search, .main-heading {
+    background: linear-gradient(var(--vt-page-tint), var(--vt-page-tint)), var(--vt-bg) !important;
+    background-attachment: fixed !important;
+  }
+
+  /* The part of the page that is open, as in Vitre's settings: filled, without a bar beside it. */
+  moz-page-nav-button {
+    --page-nav-button-background-color-selected: var(--vt-accent-soft) !important;
+    --page-nav-button-indicator-width: 0px !important;
+    --page-nav-button-border-radius: var(--vt-radius-sm) !important;
+  }
+}
+
+/* Firefox's mascot. Vitre is not Firefox. */
+img:is([src^="chrome://global/skin/illustrations/kit-"], [src$="/cpm-fox-illustration.svg"]) { display: none !important; }

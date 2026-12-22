@@ -54,3 +54,15 @@ any order. Where the pages go on screen is up to Vitre (src/hosts/firefox/tiles.
      get splitViewId() {
        return parseInt(this.getAttribute("splitViewId"));
      }
+@@ -230,7 +265,10 @@
+      */
+     #activate() {
+       updateUrlbarButton.arm();
+-      gBrowser.showSplitViewPanels(this.#tabs);
++      // Vitre: a tab that was closed just now is still listed, and has no page to show.
++      gBrowser.showSplitViewPanels(
++        this.#tabs.filter(tab => tab.linkedBrowser)
++      );
+       this.container.dispatchEvent(
+         new CustomEvent("TabSplitViewActivate", {
+           detail: { tabs: this.#tabs, splitview: this },

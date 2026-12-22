@@ -3,17 +3,26 @@
 // keeps focus the whole time. The arrow keys move the highlight, which screen readers
 // follow through aria-activedescendant, Enter opens it and Escape closes the launcher.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
+import { Sheet } from './sheet.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
+
+// The signs that keep to one group (src/core/search.mjs), said once nothing is typed.
+const HINT = 'Start with * for bookmarks, % for open tabs or ^ for history';
+const SCOPES = {
+  bookmarks: { icon: 'bookmark', ask: 'Type to find a bookmark' },
+  tabs: { icon: 'tabs', ask: 'No open tabs' },
+  history: { icon: 'history', ask: 'Type to find a page you have been to' },
+};
 
 let launchers = 0;
 
 export class SearchLauncher {
   #search; #settings; #motion; #root; #actions;
-  #el = null; #items = []; #index = 0; #restoreFocus = null; #unsubs = [];
-  isOpen = false;
+  #el = null; #items = []; #index = 0; #sheet = null; #unsubs = [];
 
   // search: a Search (src/core/search.mjs).
   // actions: { activate(tabId), open(url, { background }) }
@@ -40,12 +49,13 @@ export class SearchLauncher {
     });
     this.status = h('div', { class: 'vt-sr-status', role: 'status', 'aria-live': 'polite' });
     this.panel = h('div', { class: 'vt-sr-panel vt-glass', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' },
-      h('div', { class: 'vt-sr-bar' }, icon('search'), this.input),
+      this.bar = h('div', { class: 'vt-sr-bar' }, icon('search'), this.input),
       this.list,
       this.status);
     this.#el = h('div', { class: 'vt-search', hidden: true },
       h('div', { class: 'vt-sr-backdrop', onclick: () => this.close() }),
       this.panel);
+    this.#sheet = new Sheet({ el: this.#el, panel: this.panel, motion: this.#motion, from: 'translateY(-10px) scale(0.98)', gone: () => { this.list.replaceChildren(); this.#items = []; } });
     // Results never take focus, so typing can go on after a click.
     this.list.addEventListener('mousedown', e => e.preventDefault());
     this.list.addEventListener('click', e => {
@@ -67,30 +77,19 @@ export class SearchLauncher {
   open() {
     if (!this.#el) this.#build();
     if (this.isOpen) return;
-    this.isOpen = true;
-    this.#restoreFocus = this.#root.ownerDocument.activeElement;
-    this.#el.hidden = false;
     this.input.value = '';
+    this.#sheet.open(this.input);
     this.#run();
-    this.#motion.animate(this.panel, [{ opacity: 0, transform: 'translateY(-10px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
-    this.input.focus();
   }
+
+  get isOpen() { return !!this.#sheet?.isOpen; }
 
   // restore: give focus back to where it was. Not wanted after opening a result, which
   // moves focus to the page.
   async close({ restore = true } = {}) {
     if (!this.isOpen) return;
-    this.isOpen = false;
     this.#search.cancel();
-    if (!restore) this.input.blur();
-    await this.#motion.animate(this.panel, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
-    if (this.isOpen) return;
-    this.panel.getAnimations?.().forEach(a => a.cancel());
-    this.#el.hidden = true;
-    this.list.replaceChildren();
-    this.#items = [];
-    if (restore) this.#restoreFocus?.focus?.();
-    this.#restoreFocus = null;
+    await this.#sheet.close({ restore });
   }
 
   toggle() { return this.isOpen ? this.close() : this.open(); }
@@ -102,6 +101,13 @@ export class SearchLauncher {
     });
   }
 
+  // The sign in front of the field is that of the group being searched.
+  #showScope(scope) {
+    if ((this.bar.dataset.scope ?? null) === scope) return;
+    if (scope) this.bar.dataset.scope = scope; else delete this.bar.dataset.scope;
+    this.bar.querySelector('.vt-svg').replaceWith(icon(SCOPES[scope]?.icon ?? 'search'));
+  }
+
   // Rebuilds the results. There are a few dozen at most, so this stays within a frame.
   #render(results) {
     const groups = SEARCH_GROUPS.map(([key, label]) => [label, results[key]]).filter(([, list]) => list.length);
@@ -111,22 +117,27 @@ export class SearchLauncher {
     this.list.replaceChildren(...groups.map(([label, list]) => h('section', { class: 'vt-sr-group', role: 'group', 'aria-label': label },
       h('h3', { class: 'vt-sr-heading', text: label, 'aria-hidden': 'true' }),
       h('div', { class: 'vt-sr-items' }, list.map(item => this.#itemEl(item, i++))))));
-    const n = this.#items.length;
-    this.status.textContent = results.pending ? ''
-      : n ? `${n} ${n === 1 ? 'result' : 'results'}`
-      : results.query ? 'No matches' : 'No open tabs';
+    this.#showScope(results.scope);
+    this.status.textContent = results.pending ? '' : this.#say(results);
     this.#highlight();
+  }
+
+  #say({ query, scope }) {
+    const count = this.#items.length;
+    if (!query && !scope) return HINT;
+    if (count) return `${count} ${count === 1 ? 'result' : 'results'}`;
+    return query ? 'No matches' : SCOPES[scope].ask;
   }
 
   #itemEl(item, i) {
     const img = h('img', { class: 'vt-sr-icon', alt: '', draggable: 'false' });
-    showSiteIcon(img, item.icon || letterIcon(item));
+    showSiteIcon(img, item);
     return h('div', {
       class: 'vt-sr-item', role: 'option', id: `${this.list.id}-${i}`, 'data-index': String(i), 'data-kind': item.kind,
       'aria-selected': 'false', title: `${item.title}\n${item.url}`,
     },
     img,
-    h('span', { class: 'vt-sr-title' }, marked(item.title, item.indices)),
+    h('span', { class: 'vt-sr-title', dir: 'auto' }, marked(item.title, item.indices)),
     h('span', { class: 'vt-sr-url', text: shortAddress(item.url) }));
   }
 

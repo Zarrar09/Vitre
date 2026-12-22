@@ -1,0 +1,28 @@
+Let go of a window that was closed with a split in it (issue #201). The list of closed windows
+keeps a small object for each split, made by the split's own element. That object belongs to the
+window, so the window and all it holds stayed in memory. The session store now keeps a copy of its own.
+
+--- a/browser/components/sessionstore/SessionStore.sys.mjs
++++ b/browser/components/sessionstore/SessionStore.sys.mjs
+@@ -3458,7 +3458,10 @@
+     tabs.forEach(tab => {
+       if (tab.splitview) {
+         if (!splitViewData.get(tab.splitview.splitViewId)) {
+-          splitViewData.set(tab.splitview.splitViewId, tab.splitview.state);
++          // A copy made here: the window's own object would keep the window alive.
++          splitViewData.set(tab.splitview.splitViewId, {
++            ...tab.splitview.state,
++          });
+         }
+       }
+     });
+@@ -5829,7 +5832,8 @@
+     }
+     winData.splitViews = [];
+     for (let splitView of aWindow.gBrowser.splitViews) {
+-      let splitViewData = splitView.state;
++      // A copy made here: the window's own object would keep the window alive.
++      let splitViewData = { ...splitView.state };
+       winData.splitViews.push(splitViewData);
+     }
+     let selectedIndex = tabbrowser.tabbox.selectedIndex + 1;

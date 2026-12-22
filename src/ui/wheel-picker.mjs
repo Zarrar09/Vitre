@@ -78,7 +78,7 @@ export function wheelPicker({ label, unit, max, value = 0, onchange = () => {} }
     el.classList.remove('vt-turning');
     if (was.moved) turn(was.at - (was.speed * FLING_MS) / ROW);
     // A click on the number above or below brings it in.
-    else if (e.type === 'pointerup') { const r = el.getBoundingClientRect(); turn(now + Math.round((e.clientY - r.top - r.height / 2) / ROW)); }
+    else if (e.type === 'pointerup') { const box = el.getBoundingClientRect(); turn(now + Math.round((e.clientY - box.top - box.height / 2) / ROW)); }
   };
   el.addEventListener('pointerup', drop);
   el.addEventListener('pointercancel', drop);

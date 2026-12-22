@@ -14,18 +14,26 @@
 //     pickPicture(), pictureUrl(name)          optional: asks for a photo for the profile button,
 //                                               keeps a small square copy and resolves to its
 //                                               name, or null; the address of one it kept
+//     openIcons(), openSvg()                   optional: asks for SVG files or an icon pack, as
+//                                               [{ name, text }]; for one SVG, its text or null
+//     pickSiteIcon()                           optional: { svg: text }, { photo: a small WebP as a
+//                                               data: address } or null
+//   logo                                       optional: the address of Vitre's logo
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
 //   history: HistoryHost                         optional: the pages that were visited
 //   copy(text)                                  optional: puts text on the clipboard
-//   documents(folder): DocumentHost             optional: small files of Vitre's own, kept
-//                                               between sessions
+//   isPrivate: boolean                          optional: the window keeps nothing of what is done
+//   documents(folder, { ofSettings }): DocumentHost   optional: small files of Vitre's own, kept
+//                                               between sessions. Those of a private window go
+//                                               with it, but not those that are settings
 //   cursors: CursorHost                         optional: the system's cursors, for Vitre only
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//   startup: StartupHost                        optional: how the browser starts
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
@@ -47,8 +55,13 @@
 //                                           what is behind) or 'solid'. setBackdrop returns the
 //                                           kind in use.
 //   minimize(), toggleMaximize(), close()   optional: the window buttons
-//   maximized: boolean
-//   on('change', fn): unsubscribe           after the window is maximized or restored
+//   maximized: boolean                      full screen counts as maximized; restoring leaves it
+//   fillScreen(): Promise                   optional: takes the window full screen as soon as it is
+//                                           up, unless it is a site's popup
+//   pageFills: boolean                      whether a page has the screen to itself, such as a video
+//   focusPage()                             optional: hands the keys to the page
+//   single: boolean                         a window for one page, without tabs, such as a popup
+//   on('change', fn): unsubscribe           after any of these changes
 //
 // NavHost
 //   back(), forward(), reload(), home()
@@ -59,6 +72,10 @@
 //   list(): TabInfo[]                       in display order, pinned first
 //   open({ url, background, index, pinned }): id
 //   close(id)
+//   closeOthers(id)                         optional: every other tab on the list that is not pinned
+//   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
+//   setMuted(id, on)                        optional
+//   moveToWindow(id)                        optional: to a window of its own, with all of its split
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
@@ -124,13 +141,22 @@
 //   switchTo(id), add(name): id | null, rename(id, name), remove(id)
 //   on('change', fn): unsubscribe           after any of it changed
 //
+// StartupHost (optional, host.startup; issue #205)
+//   first: boolean                          this is the first start of a new profile
+//   reopens: boolean, setReopens(on)        whether it starts with the tabs of last time
+//   canBeDefault: boolean                   whether the system can make it the default browser
+//   isDefault(), makeDefault(): Promise<boolean>   the second asks the system for it, which may
+//                                           leave it to the user; both say whether it is
+//
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, away }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away }
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
 //   true while that space is not on screen.
 //   split is the number of the split the tab is in, or 0; beside is true while the tab is on
 //   screen next to the active one.
 //   loading is true while the tab's page is still loading.
+//   written is true for a blank page that belongs to the page that opened it, which puts its own
+//   content there: a receipt to print. It is no start page, though its address is one.
 //   notch is when the tab was pinned to the notch, 0 when it is not.
 //
 // BookmarkHost
@@ -182,9 +208,9 @@ export class MemoryPrefs {
     this.prefix = prefix;
     if (storage) {
       for (let i = 0; i < storage.length; i++) {
-        const k = storage.key(i);
-        if (k?.startsWith(prefix)) {
-          try { this.#values.set(k.slice(prefix.length), JSON.parse(storage.getItem(k))); } catch { /* ignore bad entry */ }
+        const key = storage.key(i);
+        if (key?.startsWith(prefix)) {
+          try { this.#values.set(key.slice(prefix.length), JSON.parse(storage.getItem(key))); } catch { /* ignore bad entry */ }
         }
       }
     }
@@ -216,7 +242,7 @@ let nextId = 1;
 // In memory TabHost used by the harness and the tests.
 export class MockTabs {
   #tabs = [];
-  #events = new Emitter();
+  #events = new Emitter(...TAB_EVENTS);
   #now;
 
   constructor({ now = () => Date.now() } = {}) {
@@ -226,8 +252,8 @@ export class MockTabs {
   list() { return this.#tabs.map(t => ({ ...t })); }
 
   get(id) {
-    const t = this.#tabs.find(x => x.id === id);
-    return t ? { ...t } : null;
+    const tab = this.#tabs.find(x => x.id === id);
+    return tab ? { ...tab } : null;
   }
 
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
@@ -254,14 +280,25 @@ export class MockTabs {
   }
 
   close(id) {
-    const i = this.#tabs.findIndex(t => t.id === id);
-    if (i === -1) return;
-    const [tab] = this.#tabs.splice(i, 1);
+    const index = this.#tabs.findIndex(t => t.id === id);
+    if (index === -1) return;
+    const [tab] = this.#tabs.splice(index, 1);
     this.#events.emit('close', { id });
     if (tab.active && this.#tabs.length) {
       const next = [...this.#tabs].sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
       this.activate(next.id);
     }
+  }
+
+  closeOthers(id) { for (const t of [...this.#tabs]) if (t.id !== id && !t.pinned) this.close(t.id); }
+  reload() { /* there is no page here to load */ }
+  setMuted(id, muted) { this.patch(id, { muted }); }
+
+  duplicate(id) {
+    const index = this.#tabs.findIndex(t => t.id === id);
+    if (index === -1) return null;
+    const { url, title, icon } = this.#tabs[index];
+    return this.open({ url, title, icon, background: true, index: index + 1 });
   }
 
   activate(id) {
@@ -337,7 +374,7 @@ let nextBookmark = 1;
 // In memory BookmarkHost. Holds a tree of plain objects; seed() fills it with sample data.
 export class MockBookmarks {
   #items = new Map();
-  #events = new Emitter();
+  #events = new Emitter('change');
   #tabs;
   roots = { toolbar: 'toolbar', menu: 'menu', other: 'other' };
 
@@ -519,7 +556,7 @@ function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).
 // go(url) loads an address in the active tab, as following a link would.
 export class MockNav {
   #tabs; #home;
-  #events = new Emitter();
+  #events = new Emitter('change');
   #stacks = new Map();
 
   constructor(tabs, { home = 'about:home' } = {}) {
@@ -532,21 +569,21 @@ export class MockNav {
   go(url) {
     const tab = this.#active();
     if (!tab) return;
-    const s = this.#stack(tab);
-    s.urls.splice(s.at + 1, Infinity, url);
-    s.at++;
-    this.#show(tab, s);
+    const stack = this.#stack(tab);
+    stack.urls.splice(stack.at + 1, Infinity, url);
+    stack.at++;
+    this.#show(tab, stack);
   }
 
   back() { this.#step(-1); }
   forward() { this.#step(1); }
-  reload() { this.#events.emit('reload'); }
+  reload() { /* there is no page here to load */ }
   home() { this.go(this.#home); }
 
   state() {
     const tab = this.#active();
-    const s = tab ? this.#stack(tab) : null;
-    return { canGoBack: !!s && s.at > 0, canGoForward: !!s && s.at < s.urls.length - 1 };
+    const stack = tab ? this.#stack(tab) : null;
+    return { canGoBack: !!stack && stack.at > 0, canGoForward: !!stack && stack.at < stack.urls.length - 1 };
   }
 
   on(type, fn) { return this.#events.on(type, fn); }
@@ -554,19 +591,19 @@ export class MockNav {
   #active() { return this.#tabs.list().find(t => t.active) ?? null; }
 
   #stack(tab) {
-    let s = this.#stacks.get(tab.id);
-    if (!s) this.#stacks.set(tab.id, (s = { urls: [tab.url], at: 0 }));
-    return s;
+    let stack = this.#stacks.get(tab.id);
+    if (!stack) this.#stacks.set(tab.id, (stack = { urls: [tab.url], at: 0 }));
+    return stack;
   }
 
   #step(by) {
     const tab = this.#active();
     if (!tab) return;
-    const s = this.#stack(tab);
-    const at = s.at + by;
-    if (at < 0 || at >= s.urls.length) return;
-    s.at = at;
-    this.#show(tab, s);
+    const stack = this.#stack(tab);
+    const at = stack.at + by;
+    if (at < 0 || at >= stack.urls.length) return;
+    stack.at = at;
+    this.#show(tab, stack);
   }
 
   #show(tab, s) {
@@ -575,9 +612,22 @@ export class MockNav {
   }
 }
 
+export class MockStartup {
+  reopens = false;
+  canBeDefault = true;
+  #default = false;
+
+  // first: whether it is the first start. asks: the system leaves the choice to the user.
+  constructor({ first = false, asks = false } = {}) { this.first = first; this.asks = asks; }
+
+  setReopens(on) { this.reopens = on; }
+  async isDefault() { return this.#default; }
+  async makeDefault() { this.#default = !this.asks; return this.#default; }
+}
+
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
-  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), prefs: new MemoryPrefs(storage), now, platform };
+  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), startup: new MockStartup(), prefs: new MemoryPrefs(storage), now, platform };
 }
 
 // In memory documents, for a window that keeps nothing.

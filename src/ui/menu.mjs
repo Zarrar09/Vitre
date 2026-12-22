@@ -1,6 +1,14 @@
 // A small glass context menu. One instance is reused per owner.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
+
+// Lists of items as one, with a line between those that have any. Where there is no item there
+// can be null, undefined or false.
+export function grouped(...lists) {
+  return lists.map(list => (list ?? []).filter(Boolean)).filter(list => list.length)
+    .flatMap((list, i) => (i ? ['separator', ...list] : list));
+}
 
 export class Menu {
   #el;
@@ -70,10 +78,10 @@ export class Menu {
 
   #onKey(e) {
     const items = this.#items();
-    const i = items.indexOf(e.target);
+    const index = items.indexOf(e.target);
     switch (e.key) {
-      case 'ArrowDown': items[(i + 1) % items.length]?.focus(); break;
-      case 'ArrowUp': items[(i - 1 + items.length) % items.length]?.focus(); break;
+      case 'ArrowDown': items[(index + 1) % items.length]?.focus(); break;
+      case 'ArrowUp': items[(index - 1 + items.length) % items.length]?.focus(); break;
       case 'Home': items[0]?.focus(); break;
       case 'End': items.at(-1)?.focus(); break;
       case 'Escape': this.close(); break;
@@ -82,7 +90,7 @@ export class Menu {
         // Type ahead: the first letter of an item moves to it.
         if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key.toLowerCase();
-        const order = [...items.slice(i + 1), ...items.slice(0, i + 1)];
+        const order = [...items.slice(index + 1), ...items.slice(0, index + 1)];
         const hit = order.find(b => b.textContent.trim().toLowerCase().startsWith(k));
         if (!hit) return;
         hit.focus();

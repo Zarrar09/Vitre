@@ -2,7 +2,7 @@
 // Each is read when its card opens, and the files are watched only while it is open.
 // Both take { close, changed, now }: close() folds the card, changed() says it needs new room.
 
-import { icon } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { iconTile } from './site-icon.mjs';
 import { listCard } from './list-card.mjs';
 import { fileIcon, downloadLine } from '../core/downloads.mjs';
@@ -43,7 +43,7 @@ export function extensionsCard({ extensions, openAll, close }) {
     more: { label: 'Manage', title: 'Manage extensions', run: () => { close(); openAll(); } } });
   card.set(extensions.list().map(x => ({
     id: x.id, name: x.name, look: x.icon, badge: x.badge, state: x.enabled ? '' : 'off',
-    tile: () => (x.icon ? iconTile(x.icon) : icon('extensions')),
+    tile: () => (x.icon ? iconTile({ icon: x.icon }) : icon('extensions')),
     title: x.enabled ? x.name : `${x.name} has nothing to do on this page`,
     // The card stays under a popup, which hangs from the row; anything else is done here.
     run: x.enabled ? row => { if (extensions.run(x.id, row) === 'popup') row.blur(); else close(); } : null,

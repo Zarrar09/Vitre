@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { siteLabel, shortAddress } from '../src/core/address.mjs';
+import { siteName, siteLabel, siteOf, shortAddress } from '../src/core/address.mjs';
 
 test('the address pill shows the site, with a lock for https', () => {
   assert.deepEqual(siteLabel('https://www.example.com/a/b?c=1'), { text: 'example.com', icon: 'lock', secure: true });
@@ -28,4 +28,18 @@ test('the short address is the site and path, and home has none of its own', () 
   assert.equal(shortAddress(''), 'Home');
   assert.equal(shortAddress('about:config'), 'Vitre');
   assert.equal(shortAddress('not an address'), 'not an address');
+});
+
+test('a site goes by its own word, whatever is in front of it or behind', () => {
+  const names = {
+    'en.wikipedia.org': 'wikipedia', 'bbc.co.uk': 'bbc', 'mail.google.com': 'google', 'example.com': 'example',
+    'news.yahoo.co.jp': 'yahoo', 't.co': 't', 'x.com': 'x', localhost: 'localhost', '127.0.0.1': '127.0.0.1', '[::1]': '[::1]', '': '',
+  };
+  for (const [host, name] of Object.entries(names)) assert.equal(siteName(host), name, host);
+});
+
+test('only web addresses have a site', () => {
+  assert.equal(siteOf('https://www.example.com/a'), 'example.com');
+  assert.equal(siteOf('HTTP://intranet:8080/'), 'intranet');
+  for (const url of ['chrome://browser/content/blanktab.html', 'moz-extension://3b2c/page.html', 'about:blank', 'data:text/html,x', '', null, undefined]) assert.equal(siteOf(url), '', String(url));
 });

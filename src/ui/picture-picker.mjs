@@ -1,11 +1,11 @@
-// Choosing the picture on the profile button (issue #119): one field that finds an emoji, takes
-// any emoji pasted in or your initials, a grid to pick from, and a photo from disk.
+// Choosing a picture, for the profile button (issue #119) or a site (issue #59): one field that
+// finds an emoji, takes any emoji pasted in or your initials, a grid to pick from, and a file.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { Popover } from './popover.mjs';
 import { findPictures, pictureKind } from '../core/profile-picture.mjs';
 
-const SETTING = 'profile.picture';
 const COLUMNS = 7;   // of the grid (picture-picker.css)
 
 // What stands for a picture, drawn the same on the profile button and in settings. A photo
@@ -19,19 +19,18 @@ export function pictureEl(value, files = null) {
 }
 
 export class PicturePicker {
-  #settings; #files; #popover;
+  #popover;
+  #subject = null;   // what the picture is for (picture-subjects.mjs)
 
-  // files: the host's file dialogs; a photo is offered when they have pickPicture().
-  constructor({ settings, files = null, motion, root }) {
-    this.#settings = settings;
-    this.#files = files;
+  constructor({ motion, root }) {
+    this.titleEl = h('p', { class: 'vt-pic-title', dir: 'auto' });
     this.searchEl = h('input', { class: 'vt-pic-search', type: 'text', placeholder: 'Find an emoji, or type initials', 'aria-label': 'Find an emoji, or type initials', spellcheck: 'false', autocomplete: 'off', oninput: () => this.#render() });
     this.gridEl = h('div', { class: 'vt-pic-grid', role: 'group', 'aria-label': 'Pictures' });
     this.noteEl = h('p', { class: 'vt-pic-note', role: 'status', hidden: true });
-    this.photoBtn = files?.pickPicture ? h('button', { class: 'vt-pic-action', type: 'button', onclick: () => this.#choosePhoto() }, icon('image'), 'Photo') : null;
-    this.clearBtn = h('button', { class: 'vt-pic-action', type: 'button', onclick: () => this.#choose('') }, icon('profile'), 'None');
-    this.el = h('div', { class: 'vt-pic', 'aria-label': 'Choose your picture' },
-      this.searchEl, this.gridEl, this.noteEl, h('div', { class: 'vt-pic-actions' }, this.photoBtn, this.clearBtn));
+    this.fileBtn = h('button', { class: 'vt-pic-action', type: 'button', onclick: () => this.#chooseFile() });
+    this.clearBtn = h('button', { class: 'vt-pic-action', type: 'button', onclick: () => this.#choose('') });
+    this.el = h('div', { class: 'vt-pic' },
+      this.titleEl, this.searchEl, this.gridEl, this.noteEl, h('div', { class: 'vt-pic-actions' }, this.fileBtn, this.clearBtn));
     root.append(this.el);
     this.#popover = new Popover({ el: this.el, motion, onClose: () => { this.searchEl.value = ''; } });
     this.gridEl.addEventListener('click', e => { const item = e.target.closest('.vt-pic-item'); if (item) this.#choose(item.dataset.value); });
@@ -40,18 +39,24 @@ export class PicturePicker {
 
   get isOpen() { return this.#popover.isOpen; }
 
-  // anchor: the button it was asked for from.
-  toggle(anchor) {
+  // anchor: what it was asked for from. subject: what the picture is for.
+  toggle(anchor, subject) {
     if (this.isOpen) { this.#popover.close(); return; }
+    const { title, none, file } = this.#subject = subject;
+    this.el.setAttribute('aria-label', title);
+    this.titleEl.textContent = title;
+    this.fileBtn.hidden = !file;
+    this.fileBtn.replaceChildren(icon('image'), file?.label ?? '');
+    this.clearBtn.hidden = !subject.value;
+    this.clearBtn.replaceChildren(icon(none.icon), none.label);
     this.#note('');
-    this.clearBtn.hidden = !this.#settings.get(SETTING);
     this.#render();
     this.#popover.open(anchor);
     this.searchEl.focus();
   }
 
   #render() {
-    const current = this.#settings.get(SETTING);
+    const current = this.#subject.value;
     const found = findPictures(this.searchEl.value);
     this.gridEl.replaceChildren(...found.map(({ value, name }, i) => h('button', {
       class: 'vt-pic-item', type: 'button', title: name, 'aria-label': name, 'aria-pressed': String(value === current), 'data-value': value, tabindex: i ? '-1' : '0',
@@ -62,16 +67,16 @@ export class PicturePicker {
   }
 
   #choose(value) {
-    this.#settings.set(SETTING, value);
+    this.#subject.set(value);
     this.#popover.close();
   }
 
-  async #choosePhoto() {
+  async #chooseFile() {
     try {
-      const name = await this.#files.pickPicture();
-      if (name) this.#choose(name);
+      const value = await this.#subject.file.pick();
+      if (value) this.#choose(value);
     } catch (e) {
-      this.#note(e?.reason ?? 'Could not use that photo');
+      this.#note(e?.reason ?? 'Could not use that file');
     }
   }
 
@@ -84,21 +89,21 @@ export class PicturePicker {
   // any letter goes back to the field.
   #onKey(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    const items = [...this.gridEl.children], i = items.indexOf(e.target);
+    const items = [...this.gridEl.children], index = items.indexOf(e.target);
     let to = null;
     if (e.target === this.searchEl) {
       if (e.key === 'ArrowDown') to = items[0];
       else if (e.key === 'Enter' && this.searchEl.value.trim()) { if (items[0]) this.#choose(items[0].dataset.value); }
       else return;
-    } else if (i === -1) return;
-    else if (e.key === 'ArrowUp' && i < COLUMNS) to = this.searchEl;
+    } else if (index === -1) return;
+    else if (e.key === 'ArrowUp' && index < COLUMNS) to = this.searchEl;
     else if (e.key === 'Home') to = items[0];
     else if (e.key === 'End') to = items.at(-1);
     else if (e.key.length === 1 && e.key !== ' ') { this.searchEl.focus(); return; }   // and the letter goes in it
     else {
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS }[e.key];
       if (!step) return;
-      to = items[i + step];
+      to = items[index + step];
     }
     e.preventDefault();
     to?.focus();

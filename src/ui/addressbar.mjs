@@ -2,7 +2,8 @@
 // urlbar, or the harness's fake one); this module only decides when it shows and marks
 // the target element, so CSS can float it in over the page:
 //
-//   data-vt-addressbar="auto" | "always"   follows the layout.addressBar setting
+//   data-vt-addressbar="auto" | "always"   follows the layout.addressBar setting, unless the window
+//                                          is one where the bar is always there
 //   data-vt-addressbar-at="top" | "centre" | "bottom" | "home"   where the bar comes in
 //   data-vt-urlbar="shown"                 set while the bar is in (auto mode only)
 //   data-vt-home                           set on a start page, where the bar stays in,
@@ -23,11 +24,11 @@ const HOVER_DELAY = 140;
 const LEAVE_DELAY = 420;
 
 export class AddressBar {
-  #s; #root; #target; #bar; #input; #popupOpen; #busy; #leave;
+  #s; #root; #target; #bar; #input; #popupOpen; #busy; #leave; #always;
   #strip; #shown = false; #hovering = false; #home = false;
   #timer = null; #offs = [];
 
-  constructor({ settings, root, target, bar, input, popupOpen = () => false, busy = () => false, leave = () => input.blur() }) {
+  constructor({ settings, root, target, bar, input, always = false, popupOpen = () => false, busy = () => false, leave = () => input.blur() }) {
     this.#s = settings;
     this.#root = root;
     this.#target = target;
@@ -36,6 +37,7 @@ export class AddressBar {
     this.#popupOpen = popupOpen;
     this.#busy = busy;
     this.#leave = leave;
+    this.#always = always;
 
     const doc = root.ownerDocument;
     const strip = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
@@ -64,7 +66,7 @@ export class AddressBar {
     this.#apply();
   }
 
-  get auto() { return this.#s.get('layout.addressBar') !== 'always'; }
+  get auto() { return !this.#always && this.#s.get('layout.addressBar') !== 'always'; }
   get shown() { return !this.auto || this.#shown; }
   get strip() { return this.#strip; }
   get home() { return this.#home; }

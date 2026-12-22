@@ -3,7 +3,8 @@
 // Nothing ticks on its own. The island asks next() how long until anything it shows changes
 // and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { iconTile } from './site-icon.mjs';
 import { Emitter } from '../core/emitter.mjs';
 import { siteOf } from '../core/address.mjs';
@@ -23,7 +24,7 @@ export const WIDGET_ICONS = { downloads: 'download', extensions: 'extensions', t
 
 export class NotchTools {
   #prefs; #settings; #model; #tabs; #now; #notify; #lists;
-  #events = new Emitter();
+  #events = new Emitter('change');
   #unsubs = [];
   #alarm = 0;
   #media = null;     // id of the tab that played sound last
@@ -66,9 +67,9 @@ export class NotchTools {
 
   // What a running tool shows on the resting island, or null.
   activity(now = this.#now()) {
-    const t = timerView(this.timer, now);
-    if (t.status === 'done' && now - this.timer.end < ALARM_SHOWS_MS) return { kind: 'alarm', length: t.length };
-    if (t.status === 'running') return { kind: 'timer', remaining: t.remaining, length: t.length };
+    const view = timerView(this.timer, now);
+    if (view.status === 'done' && now - this.timer.end < ALARM_SHOWS_MS) return { kind: 'alarm', length: view.length };
+    if (view.status === 'running') return { kind: 'timer', remaining: view.remaining, length: view.length };
     const w = stopwatchView(this.watch, now);
     if (w.status === 'running') return { kind: 'stopwatch', elapsed: w.elapsed };
     return null;
@@ -86,9 +87,9 @@ export class NotchTools {
     if (activity?.kind === 'stopwatch') waits.push(nextTick(activity.elapsed));
     if (activity?.kind === 'alarm') waits.push(Math.max(250, this.timer.end + ALARM_SHOWS_MS - now));
     if (card === 'timer') {
-      const v = timerView(this.timer, now);
+      const view = timerView(this.timer, now);
       // The card shows seconds: until the shown second changes, or the end.
-      if (v.status === 'running') waits.push(v.remaining - (Math.ceil(v.remaining / 1000) - 1) * 1000);
+      if (view.status === 'running') waits.push(view.remaining - (Math.ceil(view.remaining / 1000) - 1) * 1000);
     }
     if (card === 'stopwatch' && this.watch.start) waits.push(1000 - (stopwatchView(this.watch, now).elapsed % 1000));
     if (card === 'clock' || this.#settings.get('notch.clock')) waits.push(60000 - (now % 60000));
@@ -114,9 +115,9 @@ export class NotchTools {
   // whichever window gets there first.
   #armAlarm() {
     clearTimeout(this.#alarm);
-    const t = this.timer;
-    if (!(t.end > 0)) return;
-    const wait = t.end - this.#now();
+    const timer = this.timer;
+    if (!(timer.end > 0)) return;
+    const wait = timer.end - this.#now();
     if (wait <= 0) {
       // Finished, now or while the browser was closed: it goes by itself if no one clears it.
       this.#alarm = setTimeout(() => this.dismissAlarm(), Math.max(0, wait + ALARM_SHOWS_MS));
@@ -125,9 +126,9 @@ export class NotchTools {
     this.#alarm = setTimeout(() => {
       this.#events.emit('change');
       const now = this.timer;
-      if (now.end !== t.end || now.notified) return;
+      if (now.end !== timer.end || now.notified) return;
       this.#prefs.set(TIMER_KEY, { ...now, notified: true });
-      this.#notify?.({ title: 'Timer done', body: `${clockText(t.length, { ceil: true })} is up.` });
+      this.#notify?.({ title: 'Timer done', body: `${clockText(timer.length, { ceil: true })} is up.` });
     }, Math.min(wait + 20, 2 ** 31 - 1));
   }
 
@@ -178,7 +179,7 @@ export class NotchTools {
     const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: stop(fn) }, icon(name));
     const act = action => tabs.mediaAction?.(id, action);
     const art = h('span', { class: 'vt-tool-art' });
-    const title = h('span', { class: 'vt-tool-title' });
+    const title = h('span', { class: 'vt-tool-title', dir: 'auto' });
     const sub = h('span', { class: 'vt-tool-sub' });
     // Paused, or muted where the page's sound could not be paused. The page's media state
     // knows first; the tab's sound mark lags a few seconds behind it.
@@ -219,7 +220,7 @@ export class NotchTools {
       const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist].join('|');
       if (key === shown) return;
       shown = key;
-      art.replaceChildren(iconTile(tab.icon || letterIcon(tab)));
+      art.replaceChildren(iconTile(tab));
       title.textContent = info?.title || tab.title || 'A tab';
       sub.textContent = info?.artist || siteOf(tab.url);
       toggle.replaceChildren(icon(stopped ? 'play' : 'pause'));

@@ -4,14 +4,17 @@
 // to the tab used before the current one.
 
 import { switchOrder } from '../core/notch-tabs.mjs';
-import { h, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 
 // How long Ctrl must stay down before the overlay appears.
 export const SHOW_DELAY = 150;
-// The most cards in the overlay at once. More tabs scroll through this window.
+// The most cards in the overlay at once, fewer where the window is narrow. More tabs scroll
+// through this window.
 export const VISIBLE = 7;
+const CARD = 102, AROUND = 82;   // a card with its gap, and what is beside them, in switcher.css
+export const cardsThatFit = width => Math.min(VISIBLE, Math.max(3, Math.floor((width - AROUND) / CARD)));
 
 // The stepping logic, kept free of the DOM so it can be tested on its own.
 // ids is the cycle order with the current tab first.
@@ -26,8 +29,8 @@ export class TabCycle {
 
   // Moves one step forward (1) or back (-1), wrapping at both ends.
   step(dir = 1) {
-    const n = this.#ids.length;
-    if (n) this.#index = (((this.#index + dir) % n) + n) % n;
+    const count = this.#ids.length;
+    if (count) this.#index = (((this.#index + dir) % count) + count) % count;
     return this.current;
   }
 
@@ -35,15 +38,15 @@ export class TabCycle {
   update(ids) {
     const keep = this.current;
     this.#ids = [...ids];
-    const i = keep == null ? -1 : this.#ids.indexOf(keep);
-    this.#index = i >= 0 ? i : Math.min(this.#index, Math.max(0, this.#ids.length - 1));
+    const index = keep == null ? -1 : this.#ids.indexOf(keep);
+    this.#index = index >= 0 ? index : Math.min(this.#index, Math.max(0, this.#ids.length - 1));
   }
 
   // The slice of ids to show, at most size long, with the highlight inside it.
   window(size = VISIBLE) {
-    const n = this.#ids.length;
-    if (n <= size) return { start: 0, ids: this.#ids };
-    const start = Math.min(Math.max(0, this.#index - Math.floor(size / 2)), n - size);
+    const count = this.#ids.length;
+    if (count <= size) return { start: 0, ids: this.#ids };
+    const start = Math.min(Math.max(0, this.#index - Math.floor(size / 2)), count - size);
     return { start, ids: this.#ids.slice(start, start + size) };
   }
 }
@@ -79,8 +82,8 @@ export class Switcher {
 
   // The tabs of this space, or of all of them (issue #164). Notch tabs are always among them.
   #ids() {
-    const m = this.#model;
-    return switchOrder(this.#settings.get('tabs.ctrlTabSpaces') === 'all' ? m.allMru() : m.mru(), m.all());
+    const model = this.#model;
+    return switchOrder(this.#settings.get('tabs.ctrlTabSpaces') === 'all' ? model.allMru() : model.mru(), model.all());
   }
 
   // One press of the shortcut. The first press starts a cycle, later ones step it.
@@ -168,7 +171,7 @@ export class Switcher {
 
   // Keyed update of the visible cards.
   #render() {
-    const { start, ids } = this.#cycle.window();
+    const { start, ids } = this.#cycle.window(cardsThatFit(this.#win.innerWidth));
     const total = this.#cycle.ids.length;
     const seen = new Set();
     ids.forEach((id, i) => {
@@ -179,12 +182,10 @@ export class Switcher {
       if (!card) {
         card = h('div', { class: 'vt-sw-card', role: 'option', 'data-id': id },
           h('span', { class: 'vt-sw-tile' }, h('img', { class: 'vt-sw-icon', alt: '', draggable: 'false' })),
-          h('span', { class: 'vt-sw-title' }));
+          h('span', { class: 'vt-sw-title', dir: 'auto' }));
         this.#cards.set(id, card);
       }
-      const src = tab.icon || letterIcon(tab);
-      const img = card.querySelector('img');
-      showSiteIcon(img, src);
+      showSiteIcon(card.querySelector('img'), tab);
       const title = tab.title || tab.url || 'New tab';
       card.lastChild.textContent = title;
       card.title = title;

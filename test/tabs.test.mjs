@@ -117,3 +117,17 @@ test('the active tab leads the mru even when another tab has the same time', () 
   assert.equal(m.mru()[0].id, b);
   assert.equal(m.previous().id, a);
 });
+
+test('a blank page another page writes into stops being home', () => {
+  const page = { id: 'x', url: 'about:blank', title: '', active: true, loading: false, written: false };
+  let tell;
+  const host = { list: () => [{ ...page }], on: (type, fn) => { if (type === 'update') tell = fn; return () => {}; } };
+  const model = new TabModel(host);
+  assert.equal(model.home()?.id, 'x');
+  let changes = 0;
+  model.on('change', () => changes++);
+  page.written = true;
+  tell({ ...page });
+  assert.equal(changes, 1);
+  assert.equal(model.home(), null);
+});

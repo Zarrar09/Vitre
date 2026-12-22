@@ -21,8 +21,14 @@ import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
+import { startRows } from './ui/start-rows.mjs';
 import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
+import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
+import { ColourPanel } from './ui/colour-panel.mjs';
+import { IconPanel } from './ui/icon-panel.mjs';
+import { IconSet } from './ui/icon-set.mjs';
+import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
 import { Switcher } from './ui/switcher.mjs';
@@ -31,17 +37,20 @@ import { SearchLauncher } from './ui/search.mjs';
 import { LibraryPanel } from './ui/library-panel.mjs';
 import { libraryViews } from './ui/library-views.mjs';
 import { PadWindow } from './ui/pad-window.mjs';
+import { keysToPage } from './ui/page-focus.mjs';
 import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
-import { isHomePage } from './core/address.mjs';
+import { TopBar } from './ui/top-bar.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
+const WELCOME_STYLES = ['ui/welcome.css'];
+const WELCOMED_KEY = 'state.welcomed';
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
-export function loadStyles(doc = document, base = import.meta.url) {
+export function loadStyles(doc = document, base = import.meta.url, paths = STYLES) {
   const added = [];
-  for (const path of STYLES) {
+  for (const path of paths) {
     const href = new URL(path, base).href;
     if (doc.querySelector(`link[data-vitre="${path}"]`)) continue;
     const link = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
@@ -84,6 +93,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       transparency: settings.get('appearance.transparency'),
       tint: settings.get('appearance.tint'),
       icons: settings.get('appearance.siteIcons'),
+      parts: Object.fromEntries(Object.keys(PARTS).map(part => [part, partColours(settings, part)])),
       background: {
         kind: settings.get('appearance.background'),
         color: settings.get('appearance.backgroundColor'),
@@ -116,19 +126,32 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const vitre = { host, root, content, settings, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
-  vitre.picturePicker = new PicturePicker({ settings, files: host.files ?? null, motion, root });
-  const choosePicture = anchor => vitre.picturePicker.toggle(anchor);
+  const files = host.files ?? null;
+  // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
+  // set up, so a private window has them too, but it writes down no site.
+  vitre.icons = new IconSet({ settings, prefs: host.prefs, store: host.documents?.('vitre-icons', { ofSettings: true }) ?? new MemoryDocuments(), doc: root.ownerDocument });
+  // The small panels to choose things in are made when they are first asked for.
+  const choose = (anchor, subject) => (vitre.picturePicker ??= new PicturePicker({ motion, root })).toggle(anchor, subject);
+  const choosePicture = anchor => choose(anchor, profilePicture({ settings, files }));
+  const chooseSiteIcon = host.isPrivate ? null : (site, anchor) => choose(anchor, sitePicture({ icons: vitre.icons, files, site }));
+  const panels = {
+    colours: { label: 'Colours of each part', icon: 'appearance', toggle: anchor => (vitre.colourPanel ??= new ColourPanel({ settings, motion, root })).toggle(anchor) },
+    icons: { label: 'Vitre\u2019s icons and your own', icon: 'image', toggle: anchor => (vitre.iconPanel ??= new IconPanel({ icons: vitre.icons, settings, files, motion, root })).toggle(anchor) },
+  };
   // History and downloads (issue #158), of what the host has.
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
   // The pad to write and draw on (issue #112).
-  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
+  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform,
+    onPlace: box => actions.windowPlaced?.('pad', box) });
+  const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
+  const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
-    windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
+    windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       split: id => vitre.split?.open(id),
-      choosePicture, choosingPicture: () => vitre.picturePicker.isOpen, files: host.files ?? null,
+      choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
@@ -147,10 +170,24 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
-    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), panelOpenFrom: actions.panelOpenFrom,
+    actions: { newTab, panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
+
+  // A page that fills the screen, such as a video, has all of it (issue #189). So has the one page
+  // of a site's popup, where there are no tabs to look after (issue #201).
+  if (host.window) {
+    const fills = () => {
+      const on = !!host.window.pageFills || !!host.window.single;
+      root.toggleAttribute('data-vt-page-fills', on);
+      vitre.dock.stepAside(on);
+    };
+    unsubs.push(host.window.on('change', fills));
+    if (host.window.focusPage) unsubs.push(keysToPage(root, () => host.window.focusPage()));
+    fills();
+    if (settings.get('layout.openFullScreen')) host.window.fillScreen?.();
+  }
 
   // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.
   if (host.bookmarks) unsubs.push(host.bookmarks.on('change', ({ added = [] } = {}) => {
@@ -162,8 +199,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.launcher = launcher;
 
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
-  hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
-  hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const t = model.active(); if (t) sidebar.unload(t.id); } });
+  hotkeys.register('sidebar', 'hotkeys.sidebar', { when: () => !vitre.dock.aside, onDown: () => vitre.dock.toggle() });
+  hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const tab = model.active(); if (tab) sidebar.unload(tab.id); } });
   hotkeys.register('launcher', 'hotkeys.launcher', {
     onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
@@ -179,14 +216,14 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     hotkeys.register('previousSpace', 'hotkeys.previousSpace', { when: several, onDown: () => go(-1) });
   }
   // Several pages at once, as tiles (issue #49).
-  if (host.tabs.split) {
+  if (host.tabs.split && !host.window?.single) {
     vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
     registerTileKeys({ hotkeys, settings, model, tabs: host.tabs, picker: vitre.split, root });
     if (content) sidebar.tileDrop = new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs });
   }
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.
-  hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const t = model.active(); if (t) host.tabs.setNotch(t.id, !(t.notch > 0)); } });
+  hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const tab = model.active(); if (tab) host.tabs.setNotch(tab.id, !(tab.notch > 0)); } });
   for (let n = 1; n <= NOTCH_KEYS; n++) {
     hotkeys.register(`notchTab${n}`, null, {
       combo: `Alt+${n}`,
@@ -216,8 +253,28 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors });
+  // The welcome (issue #205) is loaded when it is wanted, and gone again once it is closed.
+  let disposed = false;
+  vitre.welcome = null;
+  const startParts = { startup: host.startup ?? null, importFromBrowser: actions.importFromBrowser ?? null };
+  const openWelcome = async () => {
+    const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, import.meta.url, WELCOME_STYLES)]);
+    if (disposed) return;
+    vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
+      parts: { ...startParts, settings, platform: host.platform, addressBar: addressBar?.bar, cheer: () => vitre.pet.cheer() },
+      onPlace: box => actions.windowPlaced?.('welcome', box),
+      onClose: () => {
+        vitre.welcome?.dispose();
+        vitre.welcome = null;
+        if (model.home()) vitre.addressBar?.show({ focus: true });      // ready to type, as at any start
+      } });
+    vitre.welcome.open();
+  };
+
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
+    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, panels, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
+
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
 
@@ -233,23 +290,52 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   vitre.updates.start();
 
-  vitre.addressBar = addressBar ? new AddressBar({ settings, root, ...addressBar }) : null;
+  // A popup always says whose page it is: it looks like whatever its site wants it to.
+  vitre.addressBar = addressBar ? new AddressBar({ settings, root, always: !!host.window?.single, ...addressBar }) : null;
   // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
   // still loading its first page passes through about:blank, which is not home.
-  const home = () => {
-    const t = model.active();
-    vitre.addressBar?.setHome(!!t && isHomePage(t.url) && !t.loading);
-  };
+  const home = () => vitre.addressBar?.setHome(!!model.home());
   if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 
+  // The top bar (issue #51), made while it is on and no page has the screen to itself.
+  vitre.topBar = null;
+  const topBar = () => {
+    const show = vitre.dock.aside ? 'off' : settings.get('layout.topBar');
+    if (show === 'off') { vitre.topBar?.dispose(); vitre.topBar = null; return; }
+    vitre.topBar ??= new TopBar({ root, targets: [root, ...themeTargets], settings, motion, parts: {
+      model, nav: host.nav ?? null, spaces: host.spaces ?? null, window: windowControls, now: host.now ?? Date.now, actions: {
+        newTab, search: () => vitre.search.toggle(), launcher: () => launcher.open(),
+        openAddressBar: vitre.addressBar ? () => vitre.addressBar.show({ focus: true }) : null,
+        bookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
+      },
+    } });
+    vitre.topBar.place({ hides: show === 'auto hide' });
+  };
+  unsubs.push(settings.on('layout.topBar', topBar));
+  if (host.window) unsubs.push(host.window.on('change', topBar));
+  topBar();
+
+  // Once, on the first start of a new profile.
+  if (host.startup?.first && !host.isPrivate && !host.window?.single && !host.prefs.get(WELCOMED_KEY, false)) {
+    host.prefs.set(WELCOMED_KEY, true);
+    styled.then(openWelcome);
+  }
+
   vitre.dispose = () => {
+    disposed = true;
     for (const u of unsubs) u();
+    vitre.welcome?.dispose();
+    vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
     vitre.notice.dispose();
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
+    vitre.colourPanel?.dispose();
+    vitre.iconPanel?.dispose();
+    vitre.picturePicker?.dispose();
+    vitre.icons.dispose();
     vitre.cursors?.dispose();
     launcher.dispose();
     switcher.dispose();
@@ -275,6 +361,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     reducedQuery?.removeEventListener?.('change', backdrop);
     root.classList.remove('vitre');
   };
-  styled.then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
+  Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
   return vitre;
 }

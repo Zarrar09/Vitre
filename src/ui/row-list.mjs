@@ -2,7 +2,8 @@
 // buttons at its end: the notch's cards (list-card.mjs) and the library. Rows are kept by id, so
 // a list that changes while it is open keeps the pointer and the keyboard where they are.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 
 export class RowList {
   #rows = new Map();
@@ -34,7 +35,7 @@ export class RowList {
 
 function createRow(id) {
   const tile = h('span', { class: 'vt-list-tile' });
-  const name = h('span', { class: 'vt-list-name' });
+  const name = h('span', { class: 'vt-list-name', dir: 'auto' });
   const line = h('span', { class: 'vt-list-line' });
   const fill = h('span', { class: 'vt-tool-bar-fill' });
   const bar = h('span', { class: 'vt-tool-bar', hidden: true }, fill);

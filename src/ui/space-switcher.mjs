@@ -3,7 +3,8 @@
 // near, or the space changes. A two finger swipe over the sidebar switches too, and the tabs
 // follow the fingers.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { MAX_SPACES, spaceBeside } from '../core/spaces.mjs';
 import { Swipe, QUIET_MS } from '../core/swipe.mjs';
 
@@ -27,7 +28,7 @@ export class SpaceSwitcher {
     this.#shown = spaces.current;
     this.el = h('div', { class: 'vt-spaces', role: 'tablist', 'aria-label': 'Spaces' });
     this.#on(this.el, 'click', e => this.#onClick(e));
-    this.#on(this.el, 'dblclick', e => { const s = this.#spaceAt(e); if (s) this.rename(s.id); });
+    this.#on(this.el, 'dblclick', e => { const space = this.#spaceAt(e); if (space) this.rename(space.id); });
     this.#on(this.el, 'contextmenu', e => this.#onContextMenu(e));
     this.#on(area, 'wheel', e => this.#onWheel(e), { passive: false });
     this.#offs.push(spaces.on('change', () => this.#onChange()));
@@ -46,7 +47,7 @@ export class SpaceSwitcher {
     const space = this.#spaces.list.find(s => s.id === id);
     const button = this.el.querySelector(`[data-space="${id}"]`);
     if (!space || !button) return;
-    const field = h('input', { class: 'vt-space-name', type: 'text', value: space.name, maxlength: '40', 'aria-label': 'Name of the space', spellcheck: 'false' });
+    const field = h('input', { class: 'vt-space-name', dir: 'auto', type: 'text', value: space.name, maxlength: '40', 'aria-label': 'Name of the space', spellcheck: 'false' });
     const done = keep => {
       if (!field.isConnected) return;
       const name = field.value;
@@ -67,7 +68,7 @@ export class SpaceSwitcher {
     const { list, current } = this.#spaces;
     this.el.replaceChildren(
       ...list.map(s => h('button', { type: 'button', class: 'vt-space', role: 'tab', 'data-space': s.id, title: s.name, 'aria-label': s.name, 'aria-selected': String(s.id === current) },
-        s.id === current ? h('span', { text: s.name }) : null)),
+        s.id === current ? h('span', { dir: 'auto', text: s.name }) : null)),
       ...(list.length < MAX_SPACES ? [h('button', { type: 'button', class: 'vt-space-add', title: 'New space', 'aria-label': 'New space' }, icon('plus'))] : []));
   }
 

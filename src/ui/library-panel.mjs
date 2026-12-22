@@ -3,9 +3,11 @@
 // (library-views.mjs). It reads and draws a part at a time as it is scrolled, reads nothing
 // before it is opened and lets go of all of it when it closes.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { RowList } from './row-list.mjs';
+import { EndWatch } from './end-watch.mjs';
 import { Menu } from './menu.mjs';
 
 const TYPING_MS = 90;       // after the last key, until it searches
@@ -18,7 +20,7 @@ export class LibraryPanel {
   #days = new Map();        // a day's start -> { el, rows }
   #off = null;
   #typing = 0;
-  #end = null;              // watches for the end coming near
+  #end = null;              // an EndWatch while it is open
   #menu = null;
 
   // views: { id: view }, in the order of their tabs.
@@ -70,13 +72,13 @@ export class LibraryPanel {
     if (wasOpen || !this.isOpen) return;
     this.#panel.show(from);
     this.searchEl.focus();
-    this.#watchEnd();
+    this.#end = new EndWatch({ end: this.endEl, root: this.bodyEl, ahead: AHEAD, onNear: () => this.#view?.list.more() });
   }
 
   close(options) {
     if (!this.isOpen) return;
     this.#leaveView();
-    this.#end?.disconnect();
+    this.#end?.stop();
     this.#end = null;
     this.#panel.close(options);
   }
@@ -136,8 +138,7 @@ export class LibraryPanel {
     this.emptyEl.hidden = !none || !list.ended;
     this.emptyEl.textContent = list.query ? `Nothing matches \u201c${list.query}\u201d.` : empty;
     this.#giveBack(held);
-    // Too little to scroll: the end is in view already, and the watch says nothing new.
-    if (!list.ended && this.#end) { this.#end.unobserve(this.endEl); this.#end.observe(this.endEl); }
+    if (!list.ended) this.#end?.again();
   }
 
   #makeDay(day, ofDay) {
@@ -148,12 +149,6 @@ export class LibraryPanel {
       h('div', { class: 'vt-lib-date' }, h('h3', { text: day.label }), clear),
       rows.el);
     return { el, rows, clear };
-  }
-
-  #watchEnd() {
-    const Observer = this.el.ownerDocument.defaultView.IntersectionObserver;
-    this.#end = new Observer(([seen]) => { if (seen.isIntersecting) this.#view?.list.more(); }, { root: this.bodyEl, rootMargin: `0px 0px ${AHEAD} 0px` });
-    this.#end.observe(this.endEl);
   }
 
   // ---- The keyboard
@@ -215,14 +210,14 @@ export class LibraryPanel {
     e.preventDefault();
     const item = this.#itemAt(e.target);
     if (!item) return;
-    const row = e.target.closest('.vt-list-row').firstElementChild, r = row.getBoundingClientRect();
+    const row = e.target.closest('.vt-list-row').firstElementChild, box = row.getBoundingClientRect();
     const byKey = !e.clientX && !e.clientY;
-    this.#openMenu(this.#view.menu(item), byKey ? r.left + 40 : e.clientX, byKey ? r.bottom : e.clientY, row);
+    this.#openMenu(this.#view.menu(item), byKey ? box.left + 40 : e.clientX, byKey ? box.bottom : e.clientY, row);
   }
 
   #openBelow(button, items) {
-    const r = button.getBoundingClientRect();
-    this.#openMenu(items.map(it => (it.ask ? { ...it, run: () => this.#openBelow(button, it.ask) } : it)), r.right, r.bottom + 6, button, { before: true });
+    const box = button.getBoundingClientRect();
+    this.#openMenu(items.map(it => (it.ask ? { ...it, run: () => this.#openBelow(button, it.ask) } : it)), box.right, box.bottom + 6, button, { before: true });
   }
 
   #openMenu(items, x, y, returnFocus, options) {

@@ -23,7 +23,7 @@ export class BookmarkFolders {
   #host; #tree;
   #piles = new Map();        // folder id -> the bookmarks on its pile
   #path = [];                // the open folders, from the one in the root inward
-  #events = new Emitter();
+  #events = new Emitter('change');
   #offs;
 
   constructor(host, { root = 'toolbar' } = {}) {
@@ -85,7 +85,8 @@ export class BookmarkFolders {
     this.#events.emit('change', {});
   }
 
-  #reading = new Map();
+  #reading = new Map();      // folder id -> its pile being read
+  #again = new Set();        // those that changed since
 
   // Reads the pile of each folder now on show, and lets go of the others.
   #piled() {
@@ -95,12 +96,14 @@ export class BookmarkFolders {
   }
 
   #pile(id) {
+    if (this.#reading.has(id)) { this.#again.add(id); return; }
     const read = this.#host.preview(id, PILE).catch(() => []).then(nodes => {
-      if (this.#reading.get(id) !== read) return;
       this.#reading.delete(id);
+      const again = this.#again.delete(id);
       if (!this.#piles.has(id)) return;
       this.#piles.set(id, nodes);
       this.#events.emit('change', {});
+      if (again) this.#pile(id);
     });
     this.#reading.set(id, read);
   }

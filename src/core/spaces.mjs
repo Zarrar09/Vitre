@@ -56,8 +56,8 @@ export function removeSpace(state, id) {
 
 // The space a step away (1 or -1), or null at an end. round: go on at the other end.
 export function spaceBeside(state, step, { round = false } = {}) {
-  const n = state.list.length;
+  const count = state.list.length;
   const at = state.list.findIndex(s => s.id === state.current) + step;
-  if (n < 2) return null;
-  return state.list[round ? (at + n) % n : at]?.id ?? null;
+  if (count < 2) return null;
+  return state.list[round ? (at + count) % count : at]?.id ?? null;
 }

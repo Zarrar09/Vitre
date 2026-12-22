@@ -1,7 +1,8 @@
 // A card of the notch that holds a list: the latest files (issue #156) and the extensions
 // (issue #159).
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { RowList } from './row-list.mjs';
 
 const WIDTH = 320;

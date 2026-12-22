@@ -1,17 +1,22 @@
 // Every Vitre setting. The settings page is generated from this table,
 // so a new entry here gets a control with no extra code.
 
+import { GAP, PLACE } from './notch-place.mjs';
 import { PICTURE } from './profile-picture.mjs';
 import { PET_NAMES } from './pet.mjs';
 import { CURSOR_NAMES, CURSOR_SIZES } from './cursors.mjs';
+import { COLOUR_SETTINGS } from './part-colours.mjs';
+import { PACKS } from './icon-packs.mjs';
+import { DEFAULT_ITEMS } from './top-bar.mjs';
 
 export const SCHEMA_VERSION = 1;
 
-// The settings page: five short pages, each a few groups of rows. A setting on no page is
+// The settings page: short pages, each a few groups of rows, with what its tile says about it
+// and a picture for that tile in src/ui/settings-pictures.mjs. A setting on no page is
 // still a setting (presets, settings files and the code use it), just not one to show:
 // fine tuning such as blur strength, hide delay or launcher geometry is designed, not asked.
 export const PAGES = [
-  { id: 'appearance', label: 'Appearance', icon: 'appearance', groups: [
+  { id: 'appearance', label: 'Appearance', icon: 'appearance', about: 'Theme, colours, glass, background, icons, cursor', groups: [
     { presets: true },
     { keys: ['appearance.theme', 'appearance.accent', 'appearance.siteIcons', 'appearance.radius'] },
     { title: 'Background', background: true },
@@ -19,41 +24,48 @@ export const PAGES = [
     { keys: ['motion.mode'] },
     { title: 'Cursor', cursors: true },
   ] },
-  { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
+  { id: 'layout', label: 'Layout', icon: 'sidebar', about: 'Sidebar, address bar', groups: [
     { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width', 'profile.picture'] },
     { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
     { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder', 'hotkeys.bookmarks'] },
   ] },
-  { id: 'notch', label: 'Notch', icon: 'apps', groups: [
+  { id: 'notch', label: 'Notch', icon: 'apps', about: 'Shape, widgets, pet', groups: [
     { keys: ['sidebar.notch'] },
-    { title: 'Shape', keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
+    { title: 'Shape', notchPicture: true, keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
     { title: 'Widgets', chips: true, keys: ['notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
     { keys: ['notch.clockZone', 'notch.pet'] },
   ] },
-  { id: 'tabs', label: 'Tabs', icon: 'tabs', groups: [
+  { id: 'tabs', label: 'Tabs', icon: 'tabs', about: 'Launcher, spaces, memory', groups: [
     { title: 'Switching', keys: ['tabs.ctrlTabOrder', 'launcher.layout', 'launcher.trigger'] },
     { title: 'Spaces', keys: ['tabs.ctrlTabSpaces', 'hotkeys.nextSpace', 'hotkeys.previousSpace'] },
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
-  { id: 'split', label: 'Split', icon: 'split', groups: [
-    { keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
-    { title: 'Shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
+  { id: 'split', label: 'Window', icon: 'split', about: 'Top bar, split window', groups: [
+    { keys: ['layout.openFullScreen'] },
+    { title: 'Top bar', topBar: true, keys: ['layout.topBar'] },
+    { title: 'Split window', keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
+    { title: 'Split window shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
   ] },
-  { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
+  { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', about: 'Every key, and your own', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
-  { id: 'about', label: 'About', icon: 'info', groups: [
+  { id: 'about', label: 'About', icon: 'info', about: 'Updates, import, reset', groups: [
     { keys: ['updates.check'] },
-    { files: true },
+    { title: 'First steps', start: true },
+    { title: 'Files and reset', files: true },
     { title: 'Built with', credits: true },
   ] },
 ];
 
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
-  'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, label: 'Accent colour', help: 'Colours what is chosen across Vitre: the current tab, settings, highlights. None keeps it in greys.' },
-  'appearance.siteIcons': { type: 'enum', values: ['clear', 'colour'], default: 'clear', label: 'Site icons', help: 'Clear draws every site in one tone, like clear icons on a phone. Colour keeps their own colours.' },
+  'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, panel: 'colours', label: 'Accent colour', help: 'For what is chosen. The brush colours each part of the window.' },
+  // Those of each part, chosen in a panel that the accent's row opens (colour-panel.mjs).
+  ...COLOUR_SETTINGS,
+  'appearance.siteIcons': { type: 'enum', values: ['clear', 'colour'], default: 'clear', panel: 'icons', label: 'Site icons', help: 'Clear draws every site in one tone. Colour keeps their own. The button has packs for Vitre\u2019s icons, and your own.' },
+  // Chosen in the panel that the row above opens (icon-panel.mjs).
+  'appearance.iconPack': { type: 'enum', values: Object.keys(PACKS), names: PACKS, default: 'outline', label: 'Icon pack' },
   'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
   // What Vitre paints behind its glass (issue #100). The window is never see-through.
   'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },
@@ -77,6 +89,11 @@ export const SCHEMA = {
 
   'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Show', help: 'Auto hide brings it in with Ctrl+L or the top edge of the window.' },
   'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Position' },
+
+  'layout.topBar': { type: 'enum', values: ['off', 'auto hide', 'always'], default: 'off', label: 'Show', help: 'A slim bar with the page title, a clock and buttons. Auto hide brings it in from the top edge.' },
+  'layout.topBarItems': { type: 'string', default: DEFAULT_ITEMS, pattern: /^[a-zA-Z -]*$/, maxLength: 200, hidden: true, label: 'What the top bar shows' },
+
+  'layout.openFullScreen': { type: 'boolean', default: false, label: 'Open full screen', help: 'New windows fill the whole screen, taskbar and all. F11 leaves it, and so do the window buttons at the top right corner.' },
 
   'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations' },
   'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },
@@ -102,6 +119,9 @@ export const SCHEMA = {
   'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], names: { small: 'Short', medium: 'Medium', large: 'Long' }, default: 'small', label: 'Length' },
   'notch.thickness': { type: 'number', min: 80, max: 150, step: 5, default: 100, unit: '%', label: 'Thickness' },
+  // Both by dragging the notch in the picture above them (src/ui/notch-picture.mjs).
+  'notch.place': { type: 'number', min: PLACE.min, max: PLACE.max, step: 1, default: PLACE.middle, unit: '%', label: 'Place along the edge' },
+  'notch.gap': { type: 'number', min: GAP.min, max: GAP.max, step: 1, default: 10, unit: 'px', label: 'Distance from the edge' },
   'notch.roundness': { type: 'number', min: 20, max: 100, step: 5, default: 100, unit: '%', label: 'Roundness' },
   'sidebar.bookmarksFolder': { type: 'enum', values: ['toolbar', 'menu', 'other'], default: 'toolbar', label: 'Folder', help: 'Where the bookmarks panel starts.' },
 

@@ -44,6 +44,8 @@
   --vt-selected: rgb(255 255 255 / 0.72);
   /* A control raised above its track, such as the chosen part of a segmented control. */
   --vt-raise: rgb(255 255 255);
+  /* What a control moves in: a switch that is off, a slider. */
+  --vt-track: rgb(0 0 0 / 0.16);
   /* A grouped list on a glass panel, and the hairline between its rows. */
   --vt-group: rgb(118 118 128 / 0.08);
   --vt-separator: rgb(0 0 0 / 0.08);
@@ -67,8 +69,9 @@
 /* The accent family (issue #110). The colour picked in settings arrives as --vt-user-accent
    (theme.mjs). With none, the accent is the text colour and Vitre stays in greys. A custom
    property is resolved where it is declared, so the family is worked out again wherever the
-   text colour changes: the root, the window, and the sidebar and notch in each glass mode. */
-.vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card) {
+   text colour changes: the root, the window, the sidebar and notch in each glass mode, and any
+   panel, as the windows can have colours of their own (part-colours.css). */
+.vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card), .vitre .vt-glass {
   --vt-accent: var(--vt-user-accent, var(--vt-text));
   --vt-accent-contrast: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
   /* As text on glass: the accent drawn toward the text colour, so it is lighter on dark glass
@@ -123,6 +126,7 @@
     --vt-selected: rgb(255 255 255 / 0.12);
     --vt-accent-contrast-neutral: rgb(38 38 42);
     --vt-raise: rgb(255 255 255 / 0.16);
+    --vt-track: rgb(255 255 255 / 0.18);
     --vt-group: rgb(255 255 255 / 0.045);
     --vt-separator: rgb(255 255 255 / 0.08);
     --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
@@ -147,6 +151,7 @@
   --vt-selected: rgb(255 255 255 / 0.12);
   --vt-accent-contrast-neutral: rgb(38 38 42);
   --vt-raise: rgb(255 255 255 / 0.16);
+  --vt-track: rgb(255 255 255 / 0.18);
   --vt-group: rgb(255 255 255 / 0.045);
   --vt-separator: rgb(255 255 255 / 0.08);
   --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
@@ -223,6 +228,10 @@
    button keeps its place in the row instead (settings.css). */
 .vitre [hidden]:not(.vt-st-reset) { display: none !important; }
 
+/* What is on its way out takes no presses: they are for what is under it (leaving.mjs, sheet.mjs,
+   launcher.mjs). */
+.vitre .vt-closing, .vitre .vt-closing * { pointer-events: none !important; }
+
 /* Shared controls */
 .vitre button { font: inherit; color: inherit; }
 .vt-icon-button {
@@ -232,11 +241,26 @@
   background: transparent; cursor: pointer;
 }
 .vt-icon-button:hover { background: var(--vt-hover); }
+/* Window buttons (window-buttons.mjs): bare glyphs that light up under the pointer, close in red. */
+.vt-winbtns { display: flex; align-items: center; gap: 2px; }
+.vitre .vt-winbtn {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--vt-radius-sm); background: transparent; opacity: 0.8; cursor: pointer;
+}
+.vitre .vt-winbtn:hover { opacity: 1; background: var(--vt-hover); }
+.vitre .vt-winclose:hover { background: rgb(196 43 28); color: #fff; text-shadow: none; }
+.vt-winbtn > .vt-svg { width: 14px; height: 14px; }
+/* Back, forward and reload stand in the row they are put in. */
+.vt-pagebtns { display: contents; }
 .vitre :focus-visible { outline: none; box-shadow: var(--vt-focus); }
 .vt-visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* Names from the web and from people: one that reads from right to left is cut short at its end
+   like any other, not at its beginning, and stays on the side its list is on. */
+[dir="auto"] { text-align: match-parent; }
 
 /* Release notice, bottom right, above the page and below menus. */
 .vt-notice {

@@ -3,7 +3,6 @@
 // the page, and chosen words into Notes. Which rows Firefox shows is still up to Firefox, and
 // each of these goes with one of them. The look is in popups.css.
 
-import { iconUrl } from '../../ui/dom.mjs';
 import { formatCombo } from '../../core/hotkeys.mjs';
 
 // Firefox's rows, by id, and the icon each one gets.
@@ -19,15 +18,18 @@ const ICONS = {
 };
 
 export class PageMenu {
-  #win; #tabs; #vitre; #menu; #rows;
+  #win; #tabs; #vitre; #menu; #rows; #iconUrl; #unsubscribe;
 
-  // vitre: the mounted interface, for its split picker, notes and shortcuts.
-  constructor({ win, vitre }) {
+  // vitre: the mounted interface, for its split picker, notes and shortcuts. iconUrl(name): one
+  // of its icons as a CSS image.
+  constructor({ win, vitre, iconUrl }) {
     this.#win = win;
+    this.#iconUrl = iconUrl;
     this.#vitre = vitre;
     this.#tabs = vitre.host.tabs;
     this.#menu = win.document.getElementById('contentAreaContextMenu');
     this.#menu.addEventListener('popupshowing', this.#onShowing);
+    this.#unsubscribe = vitre.icons.on('change', () => { if (this.#rows) this.#drawIcons(); });
   }
 
   // Each row: the Firefox row it comes after, when it shows and what it does. menu is Firefox's
@@ -47,24 +49,18 @@ export class PageMenu {
     ];
   }
 
-  // Firefox takes no pinned tab into a split.
+  // A popup is not split, and Firefox takes no pinned tab into a split.
   get #hasRoom() {
     const tab = this.#win.gBrowser.selectedTab;
-    return !tab.pinned && (tab.splitview?.tabs.length ?? 1) < this.#tabs.tiles.most;
+    return !!this.#win.vitre.split && !tab.pinned && (tab.splitview?.tabs.length ?? 1) < this.#tabs.tiles.most;
   }
 
-  // The rows and icons are made when the menu is first asked for.
+  // The rows are made when the menu is first asked for.
   #build() {
     const doc = this.#win.document;
-    for (const [id, icon] of Object.entries(ICONS)) {
-      const row = doc.getElementById(id);
-      if (row) row.style.setProperty('--vt-menu-icon', iconUrl(icon));
-    }
-    doc.getElementById('context-bookmarkpage')?.style.setProperty('--vt-menu-icon-on', iconUrl('starFilled'));
     return this.#ownRows.map(row => {
       const el = doc.createXULElement('menuitem');
       el.setAttribute('label', row.label);
-      el.style.setProperty('--vt-menu-icon', iconUrl(row.icon));
       if (row.command) el.setAttribute('command', row.command);
       else el.addEventListener('command', () => row.run(this.#win.gContextMenu));
       doc.getElementById(row.after).after(el);
@@ -72,9 +68,20 @@ export class PageMenu {
     });
   }
 
+  #drawIcons() {
+    const doc = this.#win.document;
+    const draw = (row, icon, property = '--vt-menu-icon') => row?.style.setProperty(property, this.#iconUrl(icon));
+    for (const [id, icon] of Object.entries(ICONS)) draw(doc.getElementById(id), icon);
+    draw(doc.getElementById('context-bookmarkpage'), 'starFilled', '--vt-menu-icon-on');
+    for (const { el, icon } of this.#rows) draw(el, icon);
+  }
+
   #onShowing = e => {
     if (e.target !== this.#menu || !this.#win.gContextMenu) return;
-    this.#rows ??= this.#build();
+    if (!this.#rows) {
+      this.#rows = this.#build();
+      this.#drawIcons();
+    }
     for (const { el, shows, key } of this.#rows) {
       el.hidden = !shows(this.#win.gContextMenu);
       if (key) el.setAttribute('acceltext', formatCombo(this.#vitre.settings.get(key), this.#vitre.host.platform));
@@ -97,5 +104,6 @@ export class PageMenu {
 
   dispose() {
     this.#menu.removeEventListener('popupshowing', this.#onShowing);
+    this.#unsubscribe();
   }
 }

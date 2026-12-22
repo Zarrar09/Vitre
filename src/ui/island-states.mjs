@@ -1,0 +1,86 @@
+// How the notch looks in each of its states (src/core/island-state.mjs). To add one, give it a
+// rule there and an object here. s is the state with what it is about, and s.clock the time, or
+// null with the clock off. Each has:
+//   parts(s)          its elements, at the size and place they end up in
+//   title             what a pointer and a screen reader are told: text, or a function of s
+//   look(s)           optional: what the drawing depends on; while it is the same nothing is done
+//   update(body, s)   optional: puts a new look into the elements that are there, so a ring
+//                     sweeps on instead of being drawn again; false when it could not
+//   under             optional: the selector of what to keep under the pointer when the column
+//                     opens from this state, so the music it came for is right there (issue #161)
+// The open column has the same shape and is a class of its own (island-column.mjs).
+
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
+import { compactTime } from '../core/notch-tools.mjs';
+import { arc, clockPart, downloaded, downloading, islandClock, percent, playingTile, ring, sweep } from './island-parts.mjs';
+
+const span = (name, ...children) => h('span', { class: name }, ...children);
+const timeText = text => h('span', { class: 'vt-island-time', text });
+const setTime = (body, text) => { body.querySelector('.vt-island-time').textContent = text; };
+
+const partLeft = s => (s.length ? s.remaining / s.length : 0);
+const elapsed = s => { const { value, unit } = compactTime(s.elapsed); return `${value}${unit}`; };
+
+const DOWNLOADS = '[data-widget="downloads"]';
+
+export const ISLAND_STATES = {
+  rest: {
+    title: 'Show tabs',
+    parts: s => [span('vt-island-lens'), clockPart(s.clock)],
+  },
+  loading: {
+    title: 'Show tabs',
+    parts: s => [span('vt-island-fill'), clockPart(s.clock)],
+  },
+  // The tile and the meter are the tab's controls here too: a click opens them and the wheel sets
+  // the volume.
+  playing: {
+    title: s => `${s.playing.title || 'A tab'} is playing`,
+    look: s => `${s.playing.id}|${s.playing.icon}|${s.count}|${s.fresh}`,
+    parts: s => [
+      s.fresh ? downloaded() : null,
+      h('span', { class: 'vt-island-now', 'data-act': 'media', 'data-tab': s.playing.id },
+        ...playingTile(s.playing), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null),
+      clockPart(s.clock),
+    ],
+    under: '.vt-island-now, [data-act="media"]',
+  },
+  download: {
+    title: 'Downloading',
+    look: s => (s.progress === null ? '' : percent(s.progress)),
+    parts: s => [downloading(s.progress), clockPart(s.clock)],
+    update: (body, s) => s.progress !== null && sweep(body, s.progress),
+    under: DOWNLOADS,
+  },
+  done: {
+    title: 'Downloaded',
+    parts: s => [downloaded(), clockPart(s.clock)],
+    under: DOWNLOADS,
+  },
+  saved: {
+    title: 'Bookmarked',
+    parts: () => [span('vt-island-tick', icon('starFilled'))],
+  },
+  alarm: {
+    title: 'Time is up. Click to dismiss.',
+    parts: () => [span('vt-island-bell', icon('hourglass')), timeText('0:00'), span('vt-island-dismiss', icon('close'))],
+  },
+  // The time left, as a clock reads it (4:32), like the island on a phone.
+  timer: {
+    title: 'Timer running',
+    look: s => islandClock(s.remaining),
+    parts: s => ring(partLeft(s), icon('hourglass'), islandClock(s.remaining)),
+    update(body, s) {
+      setTime(body, islandClock(s.remaining));
+      body.querySelector('.vt-island-arc').setAttribute('stroke-dasharray', arc(partLeft(s)));
+      return true;
+    },
+  },
+  stopwatch: {
+    title: 'Stopwatch running',
+    look: elapsed,
+    parts: s => [span('vt-island-watch', icon('timer')), timeText(elapsed(s))],
+    update(body, s) { setTime(body, elapsed(s)); return true; },
+  },
+};

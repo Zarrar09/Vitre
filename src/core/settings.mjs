@@ -83,33 +83,33 @@ export class Settings {
   get schema() { return this.#schema; }
 
   def(key) {
-    const d = this.#schema[key];
-    if (!d) throw new Error(`Unknown setting: ${key}`);
-    return d;
+    const def = this.#schema[key];
+    if (!def) throw new Error(`Unknown setting: ${key}`);
+    return def;
   }
 
   // The default on this platform.
   defaultOf(key) {
-    const d = this.def(key);
-    return d.defaults?.[this.#platform] ?? d.default;
+    const def = this.def(key);
+    return def.defaults?.[this.#platform] ?? def.default;
   }
 
   get(key) {
-    const d = this.def(key);
+    const def = this.def(key);
     const raw = this.#prefs.get(key);
     if (raw === undefined) return this.defaultOf(key);
-    const r = validate(d, raw);
-    return r.ok ? r.value : this.defaultOf(key);
+    const result = validate(def, raw);
+    return result.ok ? result.value : this.defaultOf(key);
   }
 
   // Returns the stored value, or throws if the value cannot be coerced.
   // Setting the default clears the pref, so a later change of default reaches the user.
   set(key, value) {
-    const d = this.def(key);
-    const r = validate(d, value);
-    if (!r.ok) throw new TypeError(`Invalid value for ${key}: ${JSON.stringify(value)}`);
-    this.#prefs.set(key, Object.is(r.value, this.defaultOf(key)) ? undefined : r.value);
-    return r.value;
+    const def = this.def(key);
+    const result = validate(def, value);
+    if (!result.ok) throw new TypeError(`Invalid value for ${key}: ${JSON.stringify(value)}`);
+    this.#prefs.set(key, Object.is(result.value, this.defaultOf(key)) ? undefined : result.value);
+    return result.value;
   }
 
   reset(key) { this.#prefs.set(key, undefined); }
@@ -139,7 +139,10 @@ export class Settings {
   }
 
   // fn(value) for one key, or fn({ key, value }) for '*'.
-  on(key, fn) { return this.#events.on(key, fn); }
+  on(key, fn) {
+    if (key !== '*') this.def(key);
+    return this.#events.on(key, fn);
+  }
 
   dispose() { for (const u of this.#unsubs) u(); }
 }

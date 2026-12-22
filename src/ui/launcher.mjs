@@ -14,7 +14,8 @@
 //   wheel(event)                                  optional
 //   hold()                                        optional: called before the tabs change
 
-import { h, icon, letterIcon, pointerIn } from './dom.mjs';
+import { h, pointerIn } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { DialLook, DIALS } from './launcher-dial.mjs';
 import { ListLook } from './launcher-list.mjs';
@@ -137,8 +138,8 @@ export class Launcher {
   // Hotkey pressed while open: move to the next tab, like a window switcher.
   advance(delta = 1) {
     if (!this.#ready) { if (this.isOpen) this.#pendingAdvance += delta; return; }
-    const n = this.#shown.length;
-    if (n) this.#highlight((this.#index + delta + n) % n);
+    const count = this.#shown.length;
+    if (count) this.#highlight((this.#index + delta + count) % count);
   }
 
   pick(index = this.#index) {
@@ -184,13 +185,13 @@ export class Launcher {
     const spot = h('div', { class: 'vt-ln-spot', 'aria-hidden': 'true' });
     const stage = h('div', { class: 'vt-ln-stage', id: 'vt-ln-items', role: 'listbox', 'aria-label': 'Tabs' }, spot);
     // The middle of the dial: what is typed, the chosen tab and a new one.
-    const typed = h('span', { class: 'vt-ln-typed' }), title = h('span', { class: 'vt-ln-title' }), host = h('span', { class: 'vt-ln-where' });
+    const typed = h('span', { class: 'vt-ln-typed', dir: 'auto' }), title = h('span', { class: 'vt-ln-title', dir: 'auto' }), host = h('span', { class: 'vt-ln-where' });
     const plus = h('button', { class: 'vt-ln-new', type: 'button', tabindex: '-1', title: 'New tab (Shift for background)', 'aria-label': 'New tab' }, icon('plus'));
     const count = h('span', { class: 'vt-ln-count' });
     const none = h('div', { class: 'vt-ln-none', role: 'status' });
     const panel = h('div', { class: 'vt-ln-panel vt-glass' },
       h('label', { class: 'vt-ln-head' }, icon('search'), input, count), h('div', { class: 'vt-ln-middle' }, typed, title, host, plus), stage, none);
-    const name = h('span', { class: 'vt-ln-name vt-glass' });
+    const name = h('span', { class: 'vt-ln-name vt-glass', dir: 'auto' });
     const below = h('div', { class: 'vt-ln-below', 'aria-hidden': 'true' }, name);
     this.#parts = { panel, stage, spot, input, count, typed, title, host, none, below, name };
     this.input = input;
@@ -265,12 +266,12 @@ export class Launcher {
       return el;
     });
     for (const el of old.values()) el.remove();
-    const n = this.#items.length;
-    this.#el.toggleAttribute('data-empty', !n);
+    const count = this.#items.length;
+    this.#el.toggleAttribute('data-empty', !count);
     this.#parts.count.textContent = String(found.length);
     this.#parts.none.textContent = this.#query ? `No tabs match \u201c${this.#query}\u201d` : 'No tabs';
     this.#look.place(this.#items, { origin: this.origin, viewport: this.viewport, opening });
-    this.#index = Math.max(0, Math.min(this.#index, n - 1));
+    this.#index = Math.max(0, Math.min(this.#index, count - 1));
     this.#highlight(this.#index, { force: true });
   }
 
@@ -289,16 +290,15 @@ export class Launcher {
     const el = h('div', { class: 'vt-ln-item', role: 'option', id: `vt-ln-${tab.id}`, 'data-id': tab.id },
       h('span', { class: 'vt-ln-page', 'aria-hidden': 'true' }, h('img', { class: 'vt-ln-page-icon', alt: '', draggable: 'false' })),
       h('span', { class: 'vt-tile' }, h('img', { class: 'vt-ln-icon', alt: '', draggable: 'false' })),
-      h('span', { class: 'vt-ln-text' }, h('span', { class: 'vt-ln-label' }), h('span', { class: 'vt-ln-host' })),
+      h('span', { class: 'vt-ln-text' }, h('span', { class: 'vt-ln-label', dir: 'auto' }), h('span', { class: 'vt-ln-host' })),
       h('button', { class: 'vt-ln-close', type: 'button', tabindex: '-1', 'aria-label': 'Close tab', title: 'Close tab' }, icon('close')));
     this.#parts.stage.append(el);
     return el;
   }
 
   #fillItem(el, tab, i) {
-    const src = tab.icon || letterIcon(tab);
-    showSiteIcon(el.querySelector('.vt-ln-icon'), src);
-    if (this.#el.dataset.layout === 'cards') showSiteIcon(el.querySelector('.vt-ln-page-icon'), src);
+    showSiteIcon(el.querySelector('.vt-ln-icon'), tab);
+    if (this.#el.dataset.layout === 'cards') showSiteIcon(el.querySelector('.vt-ln-page-icon'), tab);
     setMarked(el.querySelector('.vt-ln-label'), tab.title || tab.url, this.#marks.get(tab.id));
     el.querySelector('.vt-ln-host').textContent = siteOf(tab.url);
     el.dataset.index = String(i);
@@ -338,7 +338,7 @@ export class Launcher {
 
   #onKey(e) {
     const { input } = this.#parts;
-    const n = this.#items.length;
+    const count = this.#items.length;
     this.#look.wheeling = false;
     // Keys that also edit text only act on tabs when they would do nothing in the field.
     const caretAtEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
@@ -348,7 +348,7 @@ export class Launcher {
       Tab: () => this.advance(e.shiftKey ? -1 : 1),
       Delete: caretAtEnd && (() => this.closeTab(this.#index)),
       Home: !input.value && (() => this.#highlight(0)),
-      End: !input.value && (() => this.#highlight(n - 1)),
+      End: !input.value && (() => this.#highlight(count - 1)),
     }[e.key] || this.#numberKey(e.key) || this.#arrowKey(e.key);
     if (!act) return;
     e.preventDefault();
@@ -408,7 +408,7 @@ function setMarked(el, text, indices) {
   let buf = '', inMark = false;
   const flush = () => {
     if (!buf) return;
-    if (inMark) { const m = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark'); m.textContent = buf; parts.push(m); }
+    if (inMark) { const mark = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark'); mark.textContent = buf; parts.push(mark); }
     else parts.push(doc.createTextNode(buf));
     buf = '';
   };

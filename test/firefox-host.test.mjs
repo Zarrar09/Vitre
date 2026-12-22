@@ -1,7 +1,14 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, FirefoxDownloads, firefoxRelease, sharpIcon } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs } from '../src/hosts/firefox/tabs.mjs';
+import { FirefoxPrefs } from '../src/hosts/firefox/prefs.mjs';
+import { FirefoxWindow } from '../src/hosts/firefox/window.mjs';
+import { FirefoxNav } from '../src/hosts/firefox/nav.mjs';
+import { FirefoxFiles } from '../src/hosts/firefox/files.mjs';
+import { FirefoxDownloads } from '../src/hosts/firefox/downloads.mjs';
+import { firefoxRelease } from '../src/hosts/firefox/release.mjs';
+import { sharpIcon } from '../src/hosts/firefox/icons.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
@@ -325,6 +332,44 @@ test('the window buttons minimize, maximize or restore, and close through Firefo
   assert.equal(listeners.size, 0);
 });
 
+test('full screen counts as maximized, and a page that fills the screen is told apart from it (issue #189)', async () => {
+  const marks = new Set();
+  let observer = null;
+  const win = {
+    fullScreen: false, STATE_MAXIMIZED: 1, windowState: 3, toolbar: { visible: true },
+    document: { documentElement: { hasAttribute: name => marks.has(name) } },
+    MutationObserver: class { constructor(fn) { observer = this; this.fn = fn; } observe(el, options) { this.options = options; } disconnect() { this.gone = true; } },
+    addEventListener() {}, removeEventListener() {},
+  };
+  const w = new FirefoxWindow(win);
+  await w.fillScreen();
+  assert.equal(win.fullScreen, true);
+  assert.equal(w.maximized, true);
+  assert.equal(w.pageFills, false);
+  w.toggleMaximize();
+  assert.equal(win.fullScreen, false, 'the middle button leaves it');
+
+  let changes = 0;
+  const off = w.on('change', () => changes++);
+  marks.add('inDOMFullscreen');
+  assert.deepEqual(observer.options.attributeFilter, ['inDOMFullscreen']);
+  observer.fn();
+  assert.equal(changes, 1);
+  assert.equal(w.pageFills, true);
+  off();
+  assert.equal(observer.gone, true);
+
+  assert.equal(w.single, false);
+  marks.add('taskbartab');
+  assert.equal(w.single, true, 'a site on the taskbar is one page');
+  marks.delete('taskbartab');
+
+  win.toolbar.visible = false;
+  assert.equal(w.single, true, 'and so is a popup');
+  await w.fillScreen();
+  assert.equal(win.fullScreen, false, 'a popup keeps the size its site asked for');
+});
+
 test('navigation uses Firefox commands and reports when back or forward change', () => {
   const calls = [];
   let observed = null, disconnected = false;
@@ -350,12 +395,12 @@ test('navigation uses Firefox commands and reports when back or forward change',
 function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPEG', size = 1000, broken = false } = {}) {
   const files = new Map([['/profile/vitre-backgrounds/background-1.png', 1]]);
   const ops = [];
-  const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path } };
+  const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path }, files: [{ path }] };
   return {
     files, ops,
     Ci: { nsIFilePicker: { modeOpen: 0, returnOK: 0, returnCancel: 1 } },
     Cc: { '@mozilla.org/filepicker;1': { createInstance: () => fp } },
-    PathUtils: { profileDir: '/profile', join: (...p) => p.join('/'), toFileURI: p => `file://${p}` },
+    PathUtils: { profileDir: '/profile', filename: p => p.split(/[\\/]/).at(-1), join: (...p) => p.join('/'), toFileURI: p => `file://${p}` },
     IOUtils: {
       stat: async () => ({ size }),
       makeDirectory: async d => ops.push(['mkdir', d]),
@@ -363,9 +408,11 @@ function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPE
       getChildren: async () => [...files.keys()],
       remove: async p => { ops.push(['remove', p]); files.delete(p); },
       read: async () => new Uint8Array(4),
+      readUTF8: async p => `text of ${p}`,
       write: async (p, bytes) => files.set(p, bytes.length),
     },
     Blob, Uint8Array,
+    FileReader: class { async readAsDataURL(blob) { this.result = `data:image/webp;base64,${btoa(await blob.text())}`; this.onload(); } },
     createImageBitmap: async () => { if (broken) throw new Error('not an image'); return { width: 400, height: 300, close() {} }; },
     OffscreenCanvas: class {
       constructor(w, hgt) { ops.push(['canvas', w, hgt]); }
@@ -388,6 +435,21 @@ test('a profile photo is kept as a small square from its middle', async () => {
   await assert.rejects(new FirefoxFiles(photoWindow({ broken: true })).pickPicture(), { reason: 'That file could not be read as a photo' });
 });
 
+test('icons come from SVG files or a pack, and one for a site from a photo too', async () => {
+  const path = 'C:\\icons\\search.svg';
+  const files = new FirefoxFiles(photoWindow({ path }));
+  assert.deepEqual(await files.openIcons(), [{ name: 'search.svg', text: `text of ${path}` }]);
+  assert.equal(await files.openSvg(), `text of ${path}`);
+  assert.deepEqual(await files.pickSiteIcon(), { svg: `text of ${path}` });
+  const win = photoWindow();
+  assert.deepEqual(await new FirefoxFiles(win).pickSiteIcon(), { photo: `data:image/webp;base64,${btoa('small')}` });
+  assert.deepEqual(win.ops.filter(([op]) => op === 'draw'), [['draw', 50, 0, 300, 300, 0, 0, 64, 64]]);
+  const cancelled = new FirefoxFiles(photoWindow({ cancel: true }));
+  assert.deepEqual([await cancelled.openIcons(), await cancelled.openSvg(), await cancelled.pickSiteIcon()], [[], null, null]);
+  await assert.rejects(new FirefoxFiles(photoWindow({ path, size: 5 * 1024 * 1024 })).openSvg(), { reason: 'That file is too large' });
+  await assert.rejects(new FirefoxFiles(photoWindow({ path: 'C:\\a.gif' })).pickSiteIcon(), { reason: 'Use a JPEG, PNG, WebP or AVIF photo' });
+});
+
 test('a background photo is copied into the profile and only the newest is kept', async () => {
   const win = photoWindow();
   const files = new FirefoxFiles(win);
@@ -401,7 +463,7 @@ test('a background photo is copied into the profile and only the newest is kept'
   await assert.rejects(new FirefoxFiles(photoWindow({ size: 50 * 1024 * 1024 })).pickImage(), { reason: 'That photo is over 40 MB' });
 });
 
-test('downloads: running, how far along, and done once when the last finishes well', async () => {
+test('downloads: running, how far along, and done once when the last is over and any of them arrived', async () => {
   let view;
   const list = { addView: async v => { view = v; }, removeView: async () => {} };
   const downloads = new FirefoxDownloads({ ALL: 'all', getList: async () => list });
@@ -424,6 +486,12 @@ test('downloads: running, how far along, and done once when the last finishes we
   view.onDownloadAdded(failed);
   Object.assign(failed, { stopped: true, succeeded: false }); view.onDownloadChanged(failed);
   assert.deepEqual(seen.slice(3), [{ active: 1, progress: null, done: false }, { active: 0, progress: null, done: false }]);
+  const good = { stopped: false, hasProgress: false }, bad = { stopped: false, hasProgress: false };
+  view.onDownloadAdded(good); view.onDownloadAdded(bad);
+  Object.assign(good, { stopped: true, succeeded: true }); view.onDownloadChanged(good);
+  assert.equal(seen.at(-1).done, false, 'one is still on its way');
+  view.onDownloadRemoved(bad);
+  assert.deepEqual(seen.at(-1), { active: 0, progress: null, done: true });
   downloads.dispose();
 });
 
@@ -432,4 +500,30 @@ test('an icon that Firefox draws small is asked for in the size Vitre shows', ()
   assert.equal(sharpIcon(svg), svg.replace('height=16&width=16', 'height=64&width=64'));
   assert.equal(sharpIcon('data:image/png;base64,width=16'), 'data:image/png;base64,width=16');
   assert.equal(sharpIcon(''), '');
+});
+
+test('a tab that has no page yet does not take the others with it', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  tabs.open({ url: 'https://a.example/' });
+  const coming = tabs.open({ url: 'about:blank', background: true });
+  const { linkedBrowser } = gBrowser.tabs[1];
+  // Like Firefox while a session is being restored.
+  for (const name of ['contentPrincipal', 'hasBeforeUnload']) Object.defineProperty(linkedBrowser, name, { get() { throw new TypeError('this.contentDocument is null'); } });
+  assert.equal(tabs.list().length, 2);
+  assert.equal(tabs.get(coming).written, false);
+  assert.equal(tabs.get(coming).hasFormInput, false);
+});
+
+test('a tab that was not loaded since the start has the address of its page', () => {
+  const gBrowser = fakeGBrowser(), saved = new WeakMap();
+  const tabs = new FirefoxTabs({ gBrowser, SessionStore: { getCustomTabValue: () => '', getLazyTabValue: (tab, key) => (key === 'url' ? saved.get(tab) : undefined) } });
+  tabs.open({ url: 'https://a.example/' });
+  const waiting = tabs.open({ url: 'about:blank', background: true }), home = tabs.open({ url: 'about:blank', background: true });
+  for (const tab of gBrowser.tabs.slice(1)) tab.attrs.set('pending', '');
+  gBrowser.tabs[1].image = 'page-icon:https://b.example/';
+  saved.set(gBrowser.tabs[1], 'https://b.example/');
+  assert.equal(tabs.get(waiting).url, 'https://b.example/');
+  assert.notEqual(tabs.get(waiting).icon, '');
+  assert.equal(tabs.get(home).url, 'about:blank');
 });

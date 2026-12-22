@@ -15,16 +15,17 @@
 // CSS animations that exist only while they show, the tick goes when its animation ends, and
 // a running timer redraws only when the number it shows changes.
 
-import { h, icon, letterIcon, swallowClick } from './dom.mjs';
-import { clockText, compactTime } from '../core/notch-tools.mjs';
-import { notchSections } from '../core/notch-tabs.mjs';
-import { formatCombo } from '../core/hotkeys.mjs';
+import { h } from './dom.mjs';
+import { islandState, tabsThatFit } from '../core/island-state.mjs';
+import { keepInside, shrinkFor } from '../core/notch-place.mjs';
+import { ISLAND_STATES } from './island-states.mjs';
+import { IslandColumn } from './island-column.mjs';
+import { markDownloads, tellTime } from './island-parts.mjs';
+import { carryTab } from './island-drag.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
-import { iconTile } from './site-icon.mjs';
+import { others, popIn, sharedPlaces, travel } from './shared-parts.mjs';
 
-const MAX_PEEK = 12;      // tabs in the hover column
-const CELL = 42;          // one row of the hover column, gap included
 const ENTER_MS = 60;
 const LEAVE_MS = 320;
 const CARD_LEAVE_MS = 700;
@@ -33,34 +34,11 @@ const CARD_WIDTH = 260;   // a widget's card that says no other, and the space a
 const CARD_PADDING = 16;
 const PLAYING = '[data-act="media"]';
 const EDGE = 8;           // the column stays this far inside the window
-
-// What the island shows. Pure, so it is tested on its own.
-// fresh: a file finished downloading and was not looked at yet.
-// activity: a running tool from NotchTools.activity(), or null.
-// played: ids of tabs that played sound and still have the page that did, oldest first, so
-// a paused tab keeps its place in the playing section and can be played again (issue #115).
-export function islandState({ tabs, download = null, saved = false, mode = 'all', hovered = false, activity = null, fresh = false, widgets = [], maxTabs = MAX_PEEK, played = [] }) {
-  if (mode === 'line') return { kind: 'rest' };
-  const active = tabs.find(t => t.active) ?? null;
-  // A muted tab is as good as paused: the island shows only what can be heard.
-  const audible = tabs.filter(t => t.audible && !t.muted);
-  const playing = (audible.includes(active) ? active : audible[audible.length - 1]) ?? null;
-  // Before the column: a finished timer is dismissed with a click, and the column opening under
-  // the pointer used to take that click away (issue #130).
-  if (activity?.kind === 'alarm') return { kind: 'alarm', length: activity.length ?? 0 };
-  if (hovered && mode === 'all') return { kind: 'peek', ...notchSections(tabs, { active, max: maxTabs, played }), activeId: active?.id ?? null, widgets };
-  if (saved) return { kind: 'saved' };
-  if (download?.active > 0) return { kind: 'download', progress: download.progress };
-  if (activity?.kind === 'timer') return { kind: 'timer', remaining: activity.remaining, length: activity.length };
-  if (activity?.kind === 'stopwatch') return { kind: 'stopwatch', elapsed: activity.elapsed };
-  if (playing) return { kind: 'playing', playing, count: audible.length, fresh };
-  if (fresh) return { kind: 'done' };
-  if (active?.loading) return { kind: 'loading' };
-  return { kind: 'rest' };
-}
+const PET_ROOM = 32;      // and leaves this much more above it for the pet
 
 export class NotchIsland {
   #notch; #model; #tabs; #settings; #actions; #tools; #motion;
+  #states;               // the name of each state -> how it looks
   #download = null;
   #fresh = false;        // a file finished and the downloads were not looked at since
   #saved = false;        // a page was just bookmarked while the sidebar was away
@@ -68,7 +46,7 @@ export class NotchIsland {
   #enterTimer = 0;
   #leaveTimer = 0;
   #tick = 0;
-  #key = '';
+  #look = '';            // what is drawn depends on this alone
   #unsubs = [];
   #card = null;          // { name, view, tab, hover } while a widget's or a tab's card is open
   #dwell = 0;            // the wait before a playing tab under the pointer opens its controls
@@ -94,13 +72,20 @@ export class NotchIsland {
     this.#actions = actions;
     this.#tools = tools;
     this.#motion = motion;
+    this.#states = {
+      ...ISLAND_STATES,
+      peek: new IslandColumn({ settings, tools, motion, canPin: !!tabs.setNotch, hasBookmarks: !!actions.openBookmarks }),
+    };
     this.cardEl = h('div', { class: 'vt-island-card', role: 'dialog', hidden: true });
     notch.after(this.cardEl);
     this.#shape = new SpringBox(notch, motion);
     this.#cardShape = new SpringBox(this.cardEl, motion);
     this.#unsubs.push(model.on('change', () => this.#redraw()));
     this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
-    for (const key of ['sidebar.notchSize', 'notch.thickness']) this.#unsubs.push(settings.on(key, () => this.#fit()));
+    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.place', 'notch.pet']) this.#unsubs.push(settings.on(key, () => this.#fit()));
+    const win = notch.ownerDocument.defaultView, onResize = () => this.#fit();
+    win?.addEventListener?.('resize', onResize);
+    this.#unsubs.push(() => win?.removeEventListener?.('resize', onResize));
     if (downloads) this.#unsubs.push(downloads.on('change', d => {
       this.#download = d;
       if (d.done && this.#card?.name !== 'downloads') this.#fresh = true;
@@ -232,10 +217,10 @@ export class NotchIsland {
     if (!item || !this.#tools || !this.#tabs.canSetVolume) return;
     e.preventDefault();
     const id = item.dataset.tab;
-    const v = this.#tools.setVolume(id, this.#tools.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05));
-    if (v == null) return;
-    item.style.setProperty('--vt-vol', String(v));
-    item.title = `Volume ${Math.round(v * 100)}%`;
+    const volume = this.#tools.setVolume(id, this.#tools.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05));
+    if (volume == null) return;
+    item.style.setProperty('--vt-vol', String(volume));
+    item.title = `Volume ${Math.round(volume * 100)}%`;
     item.classList.add('vt-vol-show');
     clearTimeout(item._volTimer);
     item._volTimer = setTimeout(() => item.classList.remove('vt-vol-show'), 900);
@@ -281,13 +266,13 @@ export class NotchIsland {
     this.#hovered = false;
     if (before === this.#body) this.#body = null;
     this.render();
-    const win = this.cardEl.ownerDocument.defaultView;
     const width = view.width ?? CARD_WIDTH;
     const tall = this.#cardHeight();
     const base = this.cardEl.offsetParent?.getBoundingClientRect().top ?? 0;
-    const top = Math.min(Math.max(8, from.top + from.height / 2 - tall / 2), win.innerHeight - tall - 8);
+    const top = this.#cardTop(from.top + from.height / 2, tall);
     this.cardEl.style.top = `${Math.round(top - base)}px`;
     this.#cardFrom = { middle: from.top + from.height / 2, top };
+    this.#alignCard(top - base + tall / 2);
     this.#cardShape.reset();
     this.#cardShape.to({ width, height: tall, y: 0 }, was.width ? { from: { width: was.width, height: was.height, y: was.top - top } } : {});
     this.#fadeOut(before, this.cardEl);
@@ -324,9 +309,18 @@ export class NotchIsland {
   #settleCard() {
     const { middle, top } = this.#cardFrom;
     const tall = this.#cardHeight();
-    const to = Math.min(Math.max(8, middle - tall / 2), this.cardEl.ownerDocument.defaultView.innerHeight - tall - 8);
+    const to = this.#cardTop(middle, tall);
     this.#cardShape.to({ height: tall, y: to - top });
+    this.#alignCard(to - (this.cardEl.offsetParent?.getBoundingClientRect().top ?? 0) + tall / 2);
   }
+
+  // The background a card draws inside itself lies where the window's is (sidebar.css).
+  #alignCard(middle) {
+    this.cardEl.style.setProperty('--vt-shift', `calc(${Math.round(middle)}px - var(--vt-notch-at))`);
+  }
+
+  // Beside what it was opened from and inside the window; its head is, where not all of it can be.
+  #cardTop(middle, tall) { return Math.max(EDGE, Math.min(middle - tall / 2, this.cardEl.ownerDocument.defaultView.innerHeight - tall - EDGE)); }
 
   #cardHeight() { return Math.ceil(this.#card.view.el.offsetHeight) + CARD_PADDING * 2; }
 
@@ -344,53 +338,16 @@ export class NotchIsland {
     this.#tabs.setNotch(id, on);
   }
 
-  // Dragging in the column (issue #115). Letting a playing tab go above the middle of what comes
-  // after the pinned ones pins it; a pinned tab let go below that, or off the notch, comes off.
   #dragTab(e) {
     const item = e.target.closest?.('[data-tab]');
     if (e.button !== 0 || !item || this.state !== 'peek' || !this.#tabs.setNotch) return;
-    const notch = this.#notch;
     const id = item.dataset.tab;
-    const doc = notch.ownerDocument;
-    const startY = e.clientY;
-    let ghost = null;
-    const pinZone = (x, y) => {
-      const box = notch.getBoundingClientRect();
-      if (x > box.right + 24 || x < box.left - 24) return false;
-      const first = this.#body.querySelector('.vt-island-new')?.getBoundingClientRect();
-      return y < (first ? first.top + first.height / 2 : box.top);
-    };
-    const move = ev => {
-      if (!ghost) {
-        if (Math.abs(ev.clientY - startY) < 6) return;
-        this.#stopDwell();
-        // The tab's icon follows the pointer, above the notch.
-        ghost = h('span', { class: 'vt-island-ghost', 'aria-hidden': 'true' }, item.querySelector('.vt-tile')?.cloneNode(true));
-        notch.after(ghost);
-        item.classList.add('vt-island-lifted');
-        // The column stays open while the tab is carried, even past its edge.
-        try { notch.setPointerCapture(ev.pointerId); } catch { /* the pointer is gone */ }
-      }
-      ghost.style.translate = `${ev.clientX - 17}px ${ev.clientY - 17}px`;
-      notch.toggleAttribute('data-drop-pin', pinZone(ev.clientX, ev.clientY));
-    };
-    const finish = ev => {
-      doc.removeEventListener('pointermove', move, true);
-      doc.removeEventListener('pointerup', finish, true);
-      doc.removeEventListener('pointercancel', finish, true);
-      if (!ghost) return;
-      ghost.remove();
-      item.classList.remove('vt-island-lifted');
-      notch.removeAttribute('data-drop-pin');
-      swallowClick(notch);
-      if (ev.type !== 'pointerup') return;
-      const pin = pinZone(ev.clientX, ev.clientY);
-      if (pin === (this.#model.get(id)?.notch > 0)) return;
-      this.#pin(id, pin);
-    };
-    doc.addEventListener('pointermove', move, true);
-    doc.addEventListener('pointerup', finish, true);
-    doc.addEventListener('pointercancel', finish, true);
+    carryTab({
+      press: e, item, notch: this.#notch,
+      pinsEnd: () => this.#body.querySelector('.vt-island-new'),
+      onLift: () => this.#stopDwell(),
+      onDrop: pinned => { if (pinned !== this.#model.get(id)?.notch > 0) this.#pin(id, pinned); },
+    });
   }
 
   // item: what the pointer is on. Only a tab has something to open.
@@ -411,15 +368,14 @@ export class NotchIsland {
   // The column opens with what was on the resting notch still under the pointer, so the music
   // or the download it came for is right there (issue #161).
   #keepUnder(was) {
-    const find = { playing: '.vt-island-now, [data-act="media"]', download: '[data-widget="downloads"]', done: '[data-widget="downloads"]' }[was];
-    const item = find && this.#body.querySelector(find);
+    const under = this.#states[was]?.under;
+    const item = under && this.#body.querySelector(under);
     this.#shift = 0;
     if (!item) return;
-    const tall = this.#body.offsetHeight, half = this.#notch.offsetParent.offsetHeight / 2;
-    const middle = item.offsetTop + Math.min(item.offsetHeight, 34) / 2 - tall / 2;
+    const tall = this.#body.offsetHeight;
+    const middle = (item.offsetTop + Math.min(item.offsetHeight, 34) / 2 - tall / 2) * shrinkFor(tall, this.#room);
     const base = this.#notch.offsetParent.getBoundingClientRect().top;
-    const room = Math.max(0, half - tall / 2 - EDGE);
-    this.#shift = Math.round(Math.max(-room, Math.min(room, this.#pointerY - base - half - middle)));
+    this.#shift = this.#pointerY - base - this.#notch.offsetTop - middle;
     this.#dwellOn(item);
   }
 
@@ -443,75 +399,61 @@ export class NotchIsland {
     const tools = this.#tools;
     const now = tools?.now() ?? Date.now();
     const activity = tools?.activity(now) ?? null;
-    const tabs = this.#model.all();
-    const s = islandState({
+    const tabs = this.#model.all(), widgets = tools?.widgets ?? [];
+    const state = islandState({
       tabs, download: this.#download, saved: this.#saved, mode: this.#settings.get('sidebar.notch'),
-      hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets: tools?.widgets ?? [], maxTabs: this.#maxTabs(tools?.widgets.length ?? 0),
-      played: this.#trackPlayed(tabs),
+      hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
+      maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
-    if (s.kind !== 'saved') this.#saved = false;   // it is for now or not at all
+    state.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
+    state.downloads = this.#downloads;
+    if (state.kind !== 'saved') this.#saved = false;   // it is for now or not at all
     // A running tool redraws when what it shows changes, and only then.
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
     if (wait) this.#tick = setTimeout(() => this.#redraw(), wait);
-    s.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
-    const key = this.#card ? `card|${this.#card.name}` : `${this.#keyOf(s)}|${s.clock ? s.clock.hour + s.clock.minute : ''}`;
-    if (key === this.#key) return;
-    const n = this.#notch;
-    const was = n.dataset.island;
-    this.#key = key;
-    n.dataset.island = this.#card ? 'card' : s.kind;
-    n.title = this.#titleOf(s);
-    n.setAttribute('aria-label', n.title);
+    // A minute that goes by is new text and nothing else: the clock may be on the move just then.
+    if (state.clock) tellTime(this.#body, state.clock);
+    const view = this.#states[state.kind];
+    this.#name(typeof view.title === 'function' ? view.title(state) : view.title);
+    const look = this.#card ? `card|${this.#card.name}` : `${state.kind}|${view.look?.(state) ?? ''}|${state.clock ? 'clock' : ''}`;
+    if (look === this.#look) return;
+    this.#look = look;
+    const was = this.#notch.dataset.island;
+    this.#notch.dataset.island = this.#card ? 'card' : state.kind;
     if (this.#card) return;
-    if (was !== s.kind || !this.#body) {
-      this.#show(s, was !== undefined);
-      if (s.kind === 'peek') this.#keepUnder(was); else this.#shift = 0;
+    if (was !== state.kind || !this.#body) {
+      this.#show(state, was !== undefined);
+      if (state.kind === 'peek') this.#keepUnder(was); else this.#shift = 0;
     }
-    else if (s.kind === 'peek') this.#rebuild(s);
-    else if (!retime(this.#body, s)) this.#show(s, false);
+    else if (!view.update?.(this.#body, state)) this.#show(state, false);
     this.#fit({ from });
   }
 
-  // A new body in place of the old one. arrive: its parts pop in.
-  #show(s, arrive) {
+  // What the notch is just now, for a pointer resting on it and for a screen reader.
+  #name(text) {
+    if (this.#notch.title === text) return;
+    this.#notch.title = text;
+    this.#notch.setAttribute('aria-label', text);
+  }
+
+  get #downloads() { return { ...this.#download, fresh: this.#fresh }; }
+  #markDownloads() {
+    const button = this.#body?.querySelector('[data-widget="downloads"]');
+    if (button) markDownloads(button, this.#downloads);
+  }
+
+  // A new body in place of the old one. arrive: what both have goes to its new place, and the
+  // rest of its parts pop in.
+  #show(state, arrive) {
     const old = this.#body;
-    const body = h('div', { class: 'vt-island-body', 'data-kind': s.kind }, this.#content(s));
+    const places = sharedPlaces(old);
+    const body = h('div', { class: 'vt-island-body', 'data-kind': state.kind }, this.#states[state.kind].parts(state));
     this.#body = body;
     this.#notch.append(body);
     // Finishing a load: the fill runs to the end and fades, then the old body goes.
-    const fill = s.kind === 'rest' && old?.querySelector('.vt-island-fill');
+    const fill = state.kind === 'rest' && old?.querySelector('.vt-island-fill');
     if (fill) fill.classList.add('vt-island-fill-end'); else this.#fadeOut(old, this.#notch);
-    if (arrive) this.#popIn([...body.children]);
-  }
-
-  // The open column after a change in the tabs: what is the same stays the same element, what
-  // moved glides to its new place and only what is new pops in.
-  #rebuild(s) {
-    const body = this.#body;
-    const old = new Map([...body.children].map(el => [el._key, { el, top: el.offsetTop }]));
-    const fresh = [];
-    const next = this.#content(s).map(el => {
-      const was = old.get(el._key);
-      if (!was) { fresh.push(el); return el; }
-      return was.el._look === el._look ? was.el : el;
-    });
-    const tall = body.offsetHeight;
-    body.replaceChildren(...next);
-    const shift = (body.offsetHeight - tall) / 2;
-    for (const el of next) {
-      const was = old.get(el._key);
-      const by = was ? was.top + shift - el.offsetTop : 0;
-      if (Math.abs(by) > 1) this.#motion?.animate(el, [{ translate: `0px ${by}px` }, { translate: '0px 0px' }], { spring: 'island' });
-    }
-    this.#popIn(fresh);
-  }
-
-  // Small parts arrive from the middle outward, just behind the shape that uncovers them.
-  #popIn(parts) {
-    const mid = (parts.length - 1) / 2;
-    parts.forEach((el, i) => this.#motion?.animate(el,
-      [{ opacity: 0, scale: '0.5', filter: 'blur(5px)' }, { opacity: 1, scale: '1', filter: 'blur(0)' }],
-      { spring: 'pop', delay: 30 + Math.abs(i - mid) * 20, fill: 'backwards' }));
+    if (arrive) popIn(others(body, travel(places, body, this.#motion, this.#springTo(body.offsetHeight))), this.#motion);
   }
 
   // Something on its way out, kept in the middle of the shape that replaces it while it fades.
@@ -533,15 +475,25 @@ export class NotchIsland {
     this.#fit();
   }
 
+  // Growing has a little bounce, folding has none.
+  #springTo(height, from = this.#shape.now('height')?.value ?? 0) { return height >= from ? 'island' : 'islandFold'; }
+
+  // The window's height, and what stays free of the column at its ends.
+  get #room() {
+    return { room: this.#notch.offsetParent?.offsetHeight ?? 0, top: EDGE + (this.#settings.get('notch.pet') === 'none' ? 0 : PET_ROOM), bottom: EDGE };
+  }
+
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;
     if (!body) return;
-    const width = body.offsetWidth, height = body.offsetHeight;
+    const scale = shrinkFor(body.offsetHeight, this.#room);
+    body.style.scale = scale < 1 ? scale.toFixed(3) : '';
+    const width = body.offsetWidth * scale, height = body.offsetHeight * scale;
     if (!width) return;
-    const now = from.height ?? this.#shape.now('height')?.value ?? 0;
-    this.#notch.style.setProperty('--vt-shift', `${this.#shift}px`);
-    this.#shape.to({ width, height, y: this.#shift }, { from, spring: height >= now ? 'island' : 'islandFold' });
+    const shift = keepInside(this.#shift, { at: this.#notch.offsetTop, tall: height, ...this.#room });
+    this.#notch.style.setProperty('--vt-shift', `${shift}px`);
+    this.#shape.to({ width, height, y: shift }, { from, spring: this.#springTo(height, from.height) });
   }
 
   // Tabs stay in the playing section from their first sound until their page changes or they
@@ -551,125 +503,6 @@ export class NotchIsland {
     for (const [id, url] of this.#played) if (byId.get(id)?.url !== url) this.#played.delete(id);
     for (const t of tabs) if (t.audible && !this.#played.has(t.id)) this.#played.set(t.id, t.url);
     return [...this.#played.keys()];
-  }
-
-  // How many tabs fit in the hover column beside the other items, in this window.
-  #maxTabs(widgets) {
-    const tall = this.#notch.ownerDocument.defaultView?.innerHeight ?? 800;
-    const others = 3 + (widgets ? widgets + 0.5 : 0);
-    return Math.max(3, Math.min(MAX_PEEK, Math.floor((tall - 96) / CELL - others)));
-  }
-
-  #titleOf(s) {
-    switch (s.kind) {
-      case 'playing': return `${s.playing.title || 'A tab'} is playing`;
-      case 'download': return 'Downloading';
-      case 'done': return 'Downloaded';
-      case 'timer': return 'Timer running';
-      case 'stopwatch': return 'Stopwatch running';
-      case 'saved': return 'Bookmarked';
-      case 'alarm': return 'Time is up. Click to dismiss.';
-      case 'peek': return 'Pinned tabs';
-      default: return 'Show tabs';
-    }
-  }
-
-  #keyOf(s) {
-    switch (s.kind) {
-      case 'peek': {
-        const list = ts => ts.map(t => `${t.id}:${t.icon}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
-        return `peek|${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.playing)}|${s.widgets.join(',')}`;
-      }
-      case 'playing': return `playing|${s.playing.id}|${s.playing.icon}|${s.count}|${s.fresh ? 1 : 0}`;
-      case 'download': return `download|${s.progress === null ? '' : Math.floor(s.progress * 100)}`;
-      case 'timer': return `timer|${islandClock(s.remaining)}`;
-      case 'stopwatch': { const c = compactTime(s.elapsed); return `stopwatch|${c.value}${c.unit}`; }
-      default: return s.kind;
-    }
-  }
-
-  #content(s) {
-    switch (s.kind) {
-      case 'rest': return [h('span', { class: 'vt-island-lens' }), clockEl(s.clock)].filter(Boolean);
-      case 'loading': return [h('span', { class: 'vt-island-fill' }), clockEl(s.clock)].filter(Boolean);
-      // The tile and the meter are the tab's controls here too: a click opens them and the wheel
-      // sets the volume.
-      case 'playing': return [s.fresh ? downloaded() : null,
-        h('span', { class: 'vt-island-now', 'data-act': 'media', 'data-tab': s.playing.id }, ...playingTile(s.playing), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null),
-        clockEl(s.clock)].filter(Boolean);
-      case 'download': return [downloading(s.progress), clockEl(s.clock)].filter(Boolean);
-      case 'done': return [downloaded(), clockEl(s.clock)].filter(Boolean);
-      case 'saved': return [h('span', { class: 'vt-island-tick' }, icon('starFilled'))];
-      case 'alarm': return [
-        h('span', { class: 'vt-island-bell' }, icon('hourglass')),
-        h('span', { class: 'vt-island-time', text: '0:00' }),
-        h('span', { class: 'vt-island-dismiss' }, icon('close')),
-      ];
-      // The time left, as a clock reads it (4:32), like the island on a phone.
-      case 'timer': return ring(s.length ? s.remaining / s.length : 0, icon('hourglass'), islandClock(s.remaining));
-      case 'stopwatch': {
-        const c = compactTime(s.elapsed);
-        return [h('span', { class: 'vt-island-watch' }, icon('timer')), h('span', { class: 'vt-island-time', text: `${c.value}${c.unit}` })];
-      }
-      case 'peek': return this.#column(s);
-      default: return [];
-    }
-  }
-
-  // The downloads button: the ring while something downloads, and the green tick for a finished
-  // file that was not looked at yet. Set on the button that is there, so the ring runs on.
-  #markDownloads(el = this.#body?.querySelector('[data-widget="downloads"]')) {
-    if (!el) return;
-    const { active = 0, progress = null } = this.#download ?? {};
-    const kind = active > 0 ? (progress === null ? 'unknown' : 'busy') : this.#fresh ? 'fresh' : 'none';
-    if (kind === 'busy' && el.dataset.download === kind) { sweep(el, progress); return; }
-    if (el.dataset.download === kind) return;
-    el.dataset.download = kind;
-    el.replaceChildren(kind === 'none' ? icon('download') : kind === 'fresh' ? downloaded() : downloading(progress));
-  }
-
-  // Sections (issue #115): tabs pinned to the notch with a slot for the current one, + and
-  // bookmarks, then what plays, then the widgets. A playing tab opens its controls; any other
-  // goes to it. Every part has a key, which says what it is, and a look, which says whether it
-  // would be drawn the same again.
-  #column(s) {
-    const items = [];
-    const add = (key, look, el) => { el._key = key; el._look = look; items.push(el); };
-    const rule = name => add(`rule:${name}`, '', h('span', { class: 'vt-island-rule', 'aria-hidden': 'true' }));
-    for (const t of s.pinned) {
-      const title = t.audible ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
-      const on = t.id === s.activeId;
-      const src = t.icon || letterIcon(t);
-      add(`tab:${t.id}`, [on, t.audible, title, src].join('|'), h('span', {
-        class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
-      }, iconTile(src), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
-    }
-    if (s.pinnable && this.#tabs.setNotch) {
-      // An empty place for the tab in front; with nothing pinned yet it says what it is for.
-      const first = !s.pinned.length;
-      const combo = formatCombo(this.#settings.get('hotkeys.notchPin'));
-      add('slot', [s.pinnable.id, first].join('|'), h('span', { class: 'vt-island-slot', 'data-act': 'pin', 'data-tab': s.pinnable.id, title: `Pin this tab here${combo ? ` (${combo})` : ''}` },
-        h('span', { class: 'vt-island-place' }, icon('pin')), first ? h('span', { class: 'vt-island-hint', text: 'Pin tab' }) : null));
-    }
-    if (items.length) rule('pins');
-    add('new', '', h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
-    if (this.#actions.openBookmarks) add('bookmarks', '', h('span', { class: 'vt-island-new', 'data-act': 'bookmarks', title: 'Bookmarks' }, icon('bookmark')));
-    if (s.playing.length) rule('playing');
-    for (const t of s.playing) {
-      const on = t.audible && !t.muted;
-      const title = `${t.title || 'A tab'}: play, pause, skip`;
-      add(`now:${t.id}`, [on, t.icon || t.url, title].join('|'), h('span', { class: on ? 'vt-island-now' : 'vt-island-now vt-paused', 'data-act': 'media', 'data-tab': t.id, title },
-        ...playingTile(t, on ? meter() : h('span', { class: 'vt-island-paused' }, icon('pause')))));
-    }
-    if (s.widgets.length && this.#tools) {
-      rule('widgets');
-      // The clock is the time itself, at the foot, in place of an icon.
-      const face = s.widgets.includes('clock') ? s.clock : null;
-      for (const w of s.widgets) if (w !== 'clock') add(`widget:${w}`, '', h('span', { class: 'vt-island-widget', 'data-act': 'widget', 'data-widget': w, title: this.#tools.label(w) }, icon(this.#tools.iconFor(w))));
-      if (face) add('widget:clock', face.hour + face.minute, h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockEl(face)));
-      this.#markDownloads(items.find(el => el.dataset.widget === 'downloads'));
-    }
-    return items;
   }
 
   dispose() {
@@ -687,84 +520,4 @@ export class NotchIsland {
     delete this.#notch.dataset.island;
     this.#notch.replaceChildren();
   }
-}
-
-// The time left on the resting island: m:ss, or h:mm past an hour.
-export function islandClock(ms) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  if (total >= 3600) { const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60); return `${h}:${String(m).padStart(2, '0')}h`; }
-  return clockText(ms, { ceil: true });
-}
-
-// A playing tab's icon and what sits under it.
-function playingTile(tab, under = meter()) {
-  return [iconTile(tab.icon || letterIcon(tab)), under];
-}
-
-function meter() {
-  return h('span', { class: 'vt-island-meter' }, h('span'), h('span'), h('span'), h('span'));
-}
-
-const RING = 2 * Math.PI * 15;
-const arc = part => `${(Math.max(0, Math.min(1, part)) * RING).toFixed(1)} ${RING.toFixed(1)}`;
-
-// A ring for the progress around a glyph, with a short text under it; with no size known, the
-// ring turns.
-function ring(progress, glyph, text) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 34 34');
-  svg.setAttribute('class', progress === null ? 'vt-island-ring vt-island-spin' : 'vt-island-ring');
-  const circle = (cls, dash) => {
-    const c = document.createElementNS(NS, 'circle');
-    for (const [k, v] of Object.entries({ cx: 17, cy: 17, r: 15, class: cls })) c.setAttribute(k, v);
-    if (dash) c.setAttribute('stroke-dasharray', dash);
-    return c;
-  };
-  svg.append(circle('vt-island-track'), circle('vt-island-arc', arc(progress ?? 0.25)));
-  const out = [h('span', { class: 'vt-island-dial' }, svg, glyph)];
-  if (text) out.push(h('span', { class: 'vt-island-time', text }));
-  return out;
-}
-
-// The time, hours over minutes.
-function clockEl(face) {
-  return face && h('span', { class: 'vt-island-clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
-}
-
-// A download as a phone shows one: a blue ring around how much is done, then a green one
-// around a tick (issue #161).
-function downloading(progress) {
-  const [dial] = ring(progress, progress === null ? icon('download') : h('span', { class: 'vt-island-part', text: percent(progress) }), '');
-  dial.classList.add('vt-island-load');
-  return dial;
-}
-
-function downloaded() {
-  const [dial] = ring(1, icon('check'), '');
-  dial.classList.add('vt-island-load', 'vt-island-loaded');
-  return dial;
-}
-
-const percent = part => String(Math.min(99, Math.floor(part * 100)));
-
-function sweep(el, part) {
-  const text = el.querySelector('.vt-island-part');
-  if (!text) return false;
-  text.textContent = percent(part);
-  el.querySelector('.vt-island-arc').setAttribute('stroke-dasharray', arc(part));
-  return true;
-}
-
-// The same kind of body with new numbers: only the text and the ring change, so the ring
-// sweeps on instead of being drawn again. False when this kind has no such parts.
-function retime(body, s) {
-  if (s.kind === 'download') return s.progress !== null && sweep(body, s.progress);
-  const time = body.querySelector('.vt-island-time');
-  const part = s.kind === 'timer' ? (s.length ? s.remaining / s.length : 0) : undefined;
-  if (!time || !['timer', 'stopwatch'].includes(s.kind)) return false;
-  if (s.kind === 'stopwatch') { const c = compactTime(s.elapsed); time.textContent = `${c.value}${c.unit}`; }
-  else time.textContent = islandClock(s.remaining);
-  if (part !== undefined) body.querySelector('.vt-island-arc')?.setAttribute('stroke-dasharray', arc(part));
-  return true;
 }

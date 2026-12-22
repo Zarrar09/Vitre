@@ -59,19 +59,22 @@ export function matches(e, combo) {
 
 // Normalised form so "Ctrl+Shift+U" and "Shift+Mod+U" compare equal on the same platform.
 export function normalize(str, platform = 'linux') {
-  const c = parseCombo(str, platform);
-  if (!c) return '';
-  return [c.ctrl && 'Ctrl', c.meta && 'Meta', c.alt && 'Alt', c.shift && 'Shift', c.key].filter(Boolean).join('+');
+  const parts = parseCombo(str, platform);
+  if (!parts) return '';
+  return [parts.ctrl && 'Ctrl', parts.meta && 'Meta', parts.alt && 'Alt', parts.shift && 'Shift', parts.key].filter(Boolean).join('+');
 }
 
 const MAC_SYMBOLS = { Ctrl: '\u2303', Meta: '\u2318', Alt: '\u2325', Shift: '\u21e7', Space: 'Space', Enter: '\u21a9', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192' };
 
-export function formatCombo(str, platform = 'linux') {
-  const n = normalize(str, platform);
-  if (!n) return '';
-  if (platform === 'mac') return n.split('+').map(p => MAC_SYMBOLS[p] ?? p).join('');
-  return n.replace('Meta', 'Win').replace('Arrow', '');
+// The keys of a shortcut as they are written on the keyboard, one by one.
+export function comboKeys(str, platform = 'linux') {
+  const normal = normalize(str, platform);
+  if (!normal) return [];
+  const names = platform === 'mac' ? MAC_SYMBOLS : { Meta: 'Win' };
+  return normal.split('+').map(key => names[key] ?? key.replace('Arrow', ''));
 }
+
+export const formatCombo = (str, platform = 'linux') => comboKeys(str, platform).join(platform === 'mac' ? '' : '+');
 
 export class Hotkeys {
   #settings; #platform;
@@ -101,26 +104,26 @@ export class Hotkeys {
   #text(b) { return b.settingKey ? this.#settings.get(b.settingKey) : typeof b.combo === 'function' ? b.combo() : b.combo; }
 
   comboFor(action) {
-    const b = this.#bindings.get(action);
-    return b ? this.#text(b) : '';
+    const binding = this.#bindings.get(action);
+    return binding ? this.#text(binding) : '';
   }
 
   // Actions that share a combo. Returns [[combo, [actions...]], ...].
   conflicts() {
     const by = new Map();
     for (const [action, b] of this.#bindings) {
-      const n = normalize(this.#text(b), this.#platform);
-      if (!n) continue;
-      by.set(n, [...(by.get(n) ?? []), action]);
+      const normal = normalize(this.#text(b), this.#platform);
+      if (!normal) continue;
+      by.set(normal, [...(by.get(normal) ?? []), action]);
     }
     return [...by].filter(([, list]) => list.length > 1);
   }
 
   // Which other action already uses a combo, for warnings while rebinding.
   conflictFor(combo, except) {
-    const n = normalize(combo, this.#platform);
+    const normal = normalize(combo, this.#platform);
     for (const [action, b] of this.#bindings) {
-      if (action !== except && n && normalize(this.#text(b), this.#platform) === n) return action;
+      if (action !== except && normal && normalize(this.#text(b), this.#platform) === normal) return action;
     }
     return null;
   }
@@ -150,10 +153,10 @@ export class Hotkeys {
   handleKeyUp(e) {
     if (!this.#held) return false;
     const { action, combo } = this.#held;
-    const k = keyFromEvent(e);
+    const key = keyFromEvent(e);
     const holdKeys = this.#bindings.get(action)?.hold
       ? [combo.ctrl && 'Control', combo.alt && 'Alt', combo.meta && 'Meta'].filter(Boolean) : [];
-    const released = holdKeys.length ? holdKeys.includes(e.key) : k === combo.key ||
+    const released = holdKeys.length ? holdKeys.includes(e.key) : key === combo.key ||
       (combo.alt && e.key === 'Alt') || (combo.ctrl && e.key === 'Control') ||
       (combo.meta && e.key === 'Meta') || (combo.shift && e.key === 'Shift');
     if (!released) return false;

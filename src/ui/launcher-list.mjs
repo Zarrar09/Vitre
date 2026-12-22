@@ -76,7 +76,7 @@ export class PanelLook {
   enter() {
     const { panel } = this.parts;
     panel.style.transformOrigin = `${this.origin.x - this.box.x}px ${this.origin.y - this.box.y}px`;
-    this.motion.animate(panel, [{ opacity: 0, transform: 'scale(0.86)' }, { opacity: 1, transform: 'none' }], { spring: 'pop' });
+    return this.motion.animate(panel, [{ opacity: 0, transform: 'scale(0.86)' }, { opacity: 1, transform: 'none' }], { spring: 'pop' });
   }
 
   leave() {

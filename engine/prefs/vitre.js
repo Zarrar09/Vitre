@@ -55,6 +55,25 @@ pref("browser.newtabpage.activity-stream.telemetry", false);
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 
+// Firefox's own prompts ----------------------------------------------------------------
+// Nothing asks for attention by itself (issue #207). On its second start Firefox asked to be the
+// default browser, and said that the last tabs can be restored from a menu Vitre does not have.
+// Vitre offers both where they are looked for: in its welcome, its settings and its menu.
+pref("browser.shell.checkDefaultBrowser", false);
+pref("browser.startup.couldRestoreSession.count", -1);
+// Mozilla's terms of use for Firefox, which an official build puts in front of the first page.
+pref("browser.preonboarding.enabled", false);
+// None of Firefox's tips, promotions and callouts, which it asks Mozilla for every hour. A source
+// that is null is no source.
+pref("browser.newtabpage.activity-stream.asrouter.providers.onboarding", "null");
+pref("browser.newtabpage.activity-stream.asrouter.providers.cfr", "null");
+pref("browser.newtabpage.activity-stream.asrouter.providers.message-groups", "null");
+pref("browser.newtabpage.activity-stream.asrouter.providers.messaging-experiments", "null");
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
+// Nor changes to how the browser works that Mozilla rolls out to Firefox from afar.
+pref("nimbus.rollouts.enabled", false);
+
 // Vitre owns the tab UI -----------------------------------------------------------------
 // Home is the window itself with the address bar in the middle (issue #55), so Firefox's
 // new tab page is never loaded or kept preloaded: no network requests, no content process
@@ -86,6 +105,17 @@ pref("browser.ml.chat.menu", false);
 // Nor link previews, which download a language model to sum a page up.
 pref("browser.ml.linkPreview.enabled", false);
 
+// Firefox's own pages ----------------------------------------------------------------
+// Its settings, extensions and error pages stay, in Vitre's look (own-pages.css, issue #186).
+// No drawings of Firefox's mascot on error pages, and no note about how Firefox's settings changed.
+pref("browser.netError.illustration.enabled", false);
+pref("browser.settings-redesign.promo.dismissed", true);
+// Nor a page that offers Mozilla's other products as if they were Vitre's.
+pref("browser.preferences.moreFromMozilla", false);
+// The extensions page has the user's extensions, without suggestions fetched from Mozilla each time.
+pref("extensions.getAddons.showPane", false);
+pref("extensions.htmlaboutaddons.recommendations.enabled", false);
+
 // Bookmarks ------------------------------------------------------------------------
 // One press of the star saves the page at once (issue #117). Pressing it again opens the editor, which Firefox shows first instead. Firefox's own note that a page
 // was saved hangs on toolbar buttons Vitre hides; a count of 3 is how it knows to stop.
@@ -95,6 +125,14 @@ pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
 // Address bar -----------------------------------------------------------------------
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);
+
+// Alt begins most of Vitre's shortcuts, so pressing it alone does not bring Firefox's menu bar in
+// over the page (issue #201). F10 does.
+pref("ui.key.menuAccessKeyFocuses", false);
+
+// After F11 the address bar and the window buttons come in at the top edge as they do in a window
+// (issue #87). Firefox would slide its whole toolbar away, and the buttons with it.
+pref("browser.fullscreen.autohide", false);
 
 // The notch shows downloads (issue #156), so Firefox's own panel does not open over the page.
 pref("browser.download.alwaysOpenPanel", false);

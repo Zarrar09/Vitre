@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { applyTheme, clearTheme, contrastText, radii } from '../src/ui/theme.mjs';
+import { applyTheme, clearTheme, radii } from '../src/ui/theme.mjs';
 
 function fakeEl() {
   const props = new Map(), attrs = new Map();
@@ -62,12 +62,6 @@ test('the glass tint is an attribute, none removes it', () => {
   assert.equal(el.attrs.has('data-vt-tint'), false);
 });
 
-test('contrastText', () => {
-  assert.equal(contrastText('#0a84ff'), '#fff');
-  assert.equal(contrastText('#ffffff'), '#000');
-  assert.equal(contrastText('nope'), '#fff');
-});
-
 test('one corner scale: rows in a panel stay concentric and pills square off with the rest', () => {
   assert.deepEqual(radii(16), { '--vt-radius': 16, '--vt-radius-lg': 22, '--vt-radius-sm': 10, '--vt-radius-pill': 18 });
   for (const r of [0, 4, 10, 16, 24]) {
@@ -108,7 +102,7 @@ test('no glass mode overrides the picked accent, only its neutral contrast', asy
   }
   const glass = readFileSync(new URL('../src/ui/glass.css', import.meta.url), 'utf8');
   assert.match(glass, /--vt-accent:\s*var\(--vt-user-accent, var\(--vt-text\)\)/);
-  assert.match(glass, /\.vitre, \.vitre-tokens, \.vitre > :is\(\.vt-sidebar, \.vt-notch, \.vt-island-card\) \{/, 'worked out again on the sidebar, the notch and its cards, whose glass modes change the text colour');
+  assert.match(glass, /\.vitre, \.vitre-tokens, \.vitre > :is\(\.vt-sidebar, \.vt-notch, \.vt-island-card\), \.vitre \.vt-glass \{/, 'worked out again wherever the text colour can change: the sidebar, the notch, its cards and every panel');
 });
 
 test('nothing that can sit over a page relies on a backdrop filter, which cannot reach one', async () => {

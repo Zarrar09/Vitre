@@ -9,7 +9,7 @@
   pointer-events: auto;
   max-width: calc(100% - 48px);
   padding: 6px 4px 10px;
-  display: grid; gap: 6px; justify-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: center;
 }
 
 .vt-sw-list { display: flex; gap: 6px; align-items: center; padding: 8px 10px; }
@@ -49,8 +49,9 @@
 .vt-sw-card.vt-highlight .vt-sw-title { color: var(--vt-text); font-weight: 600; }
 .vt-sw-card.vt-discarded .vt-sw-icon { opacity: 0.5; }
 
+/* As wide as the cards above it: a long address does not stretch the panel. */
 .vt-sw-caption {
-  max-width: 560px;
+  contain: inline-size; width: 100%; max-width: 560px; padding: 0 12px; text-align: center;
   font-size: 11px; color: var(--vt-text-dim);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

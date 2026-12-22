@@ -4,19 +4,24 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
+import { h, flip, swallowClick } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
-import { Menu } from './menu.mjs';
+import { grouped, Menu } from './menu.mjs';
+import { iconSiteOf } from '../core/given-icons.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
+import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
+import { tabMenu } from './tab-menu.mjs';
+import { pageButtons, windowButtons } from './window-buttons.mjs';
 
-const SPACES_IN_MENU = 2;    // more than these get a menu of their own
 
 export class Sidebar {
-  #model; #tabs; #settings; #motion; #nav; #window; #spaces; #shownSpace;
+  #model; #tabs; #settings; #motion; #spaces; #shownSpace;
   #rows = new Map();
+  #glide;                // how the rows move when tabs come and go
   #unsubs = [];
   #actions;
   #web = false;          // the current page is a web page, where the shield shows
@@ -32,19 +37,13 @@ export class Sidebar {
     this.#settings = settings;
     this.#motion = motion;
     this.#actions = actions;
-    this.#nav = nav;
-    this.#window = windowControls;
     this.#spaces = spaces;
     this.#shownSpace = spaces?.current;
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
     const pill = (name, label, run, cls = 'vt-sb-pill') => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name));
-    if (nav) {
-      this.backBtn = pill('back', 'Back', () => nav.back());
-      this.forwardBtn = pill('forward', 'Forward', () => nav.forward());
-    }
-    if (windowControls) this.maximizeBtn = pill('maximize', 'Maximize', () => windowControls.toggleMaximize(), 'vt-sb-winbtn');
+    const shared = made => { if (made) this.#unsubs.push(made.off); return made?.el; };
     this.addressIcon = h('span', { class: 'vt-sb-address-icon', 'aria-hidden': 'true' });
     this.addressText = h('span', { class: 'vt-sb-address-text' });
     this.addressEl = actions.openAddressBar
@@ -81,12 +80,9 @@ export class Sidebar {
 
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
       h('div', { class: 'vt-sb-top' },
-        nav ? [this.backBtn, this.forwardBtn, pill('reload', 'Reload', () => nav.reload())] : null,
+        shared(nav && pageButtons(nav, 'vt-sb-pill')),
         h('span', { class: 'vt-sb-spacer' }),
-        windowControls ? h('div', { class: 'vt-sb-winbtns' },
-          pill('minimize', 'Minimize', () => windowControls.minimize(), 'vt-sb-winbtn'),
-          this.maximizeBtn,
-          pill('close', 'Close window', () => windowControls.close(), 'vt-sb-winbtn vt-sb-winclose')) : null),
+        shared(windowControls && windowButtons(windowControls))),
       this.addressRow,
       this.pinnedEl,
       h('div', { class: 'vt-sb-scroll' }, this.listEl,
@@ -111,33 +107,13 @@ export class Sidebar {
     this.el.addEventListener('contextmenu', e => this.#onContextMenu(e));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
+    this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id]', motion });
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
-    if (nav) this.#unsubs.push(nav.on('change', () => this.#syncNav()));
-    if (windowControls) this.#unsubs.push(windowControls.on('change', () => this.#syncWindow()));
-    this.#syncNav();
-    this.#syncWindow();
     this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();
-  }
-
-  #syncNav() {
-    if (!this.#nav) return;
-    const { canGoBack, canGoForward } = this.#nav.state();
-    this.backBtn.disabled = !canGoBack;
-    this.forwardBtn.disabled = !canGoForward;
-  }
-
-  #syncWindow() {
-    if (!this.#window) return;
-    const max = !!this.#window.maximized;
-    const label = max ? 'Restore' : 'Maximize';
-    if (this.maximizeBtn.title === label) return;
-    this.maximizeBtn.title = label;
-    this.maximizeBtn.setAttribute('aria-label', label);
-    this.maximizeBtn.replaceChildren(icon(max ? 'restore' : 'maximize'));
   }
 
   // The address pill shows the active tab's site; the whole address is in the one bar.
@@ -202,17 +178,17 @@ export class Sidebar {
     this.starBtn.setAttribute('aria-label', label);
   }
 
-  // What has no button of its own, there being no toolbar: Vitre's windows and the host's own, then
-  // Vitre's settings and the browser's.
+  // What has no button of its own, there being no toolbar: the host's windows, then places to look
+  // things up, what to do with the page, and the settings.
   #openMainMenu() {
-    const r = this.menuBtn.getBoundingClientRect();
+    const box = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
-    this.menu.open([
-      ...(this.#actions.windowsMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
+    const host = this.#actions.hostMenu?.();
+    this.menu.open(grouped(host?.open, [...(this.#actions.windowsMenu?.() ?? []), ...(host?.places ?? [])], host?.page, [
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
-    ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
+    ]), box.left, box.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
   }
 
   // The picture on the profile button (issue #119).
@@ -240,7 +216,7 @@ export class Sidebar {
   #createRow(tab) {
     const el = h('div', { class: 'vt-tab', role: 'tab', 'data-id': tab.id, tabindex: '-1' },
       h('img', { class: 'vt-tab-icon', alt: '', draggable: 'false' }),
-      h('span', { class: 'vt-tab-title' }),
+      h('span', { class: 'vt-tab-title', dir: 'auto' }),
       h('span', { class: 'vt-tab-state', 'aria-hidden': 'true' }),
       h('button', { class: 'vt-tab-close', tabindex: '-1', 'aria-label': 'Close tab', title: 'Close tab' }, icon('close')));
     this.#patchRow(el, tab);
@@ -251,8 +227,7 @@ export class Sidebar {
   // unchanged writes would still invalidate style for the row.
   #patchRow(el, tab) {
     const img = el.querySelector('.vt-tab-icon');
-    const src = tab.icon || letterIcon(tab);
-    showSiteIcon(img, src);
+    showSiteIcon(img, tab);
     const text = tab.title || tab.url;
     const title = el.querySelector('.vt-tab-title');
     if (title.textContent !== text) title.textContent = text;
@@ -294,7 +269,7 @@ export class Sidebar {
   #syncTabStops() {
     const focused = this.#rowFrom(this.el.ownerDocument.activeElement ?? null);
     const stop = focused?.dataset.id ?? this.#model.active()?.id ?? this.#model.list()[0]?.id;
-    for (const [id, row] of this.#rows) row.tabIndex = id === stop ? 0 : -1;
+    for (const [id, row] of this.#rows) setAttr(row, 'tabindex', id === stop ? '0' : '-1');
   }
 
   #focusRow(id) {
@@ -310,13 +285,13 @@ export class Sidebar {
     const row = this.#rowFrom(e.target);
     if (!row || e.target !== row) return;
     const ids = this.#model.list().map(t => t.id);
-    const i = ids.indexOf(row.dataset.id);
+    const index = ids.indexOf(row.dataset.id);
     const tab = this.#model.get(row.dataset.id);
-    const step = d => ids[Math.min(ids.length - 1, Math.max(0, i + d))];
+    const step = d => ids[Math.min(ids.length - 1, Math.max(0, index + d))];
     let handled = true;
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-      const r = row.getBoundingClientRect();
-      this.#openMenu(row, r.left + 24, r.top + r.height / 2, row);
+      const box = row.getBoundingClientRect();
+      this.#openMenu(row, box.left + 24, box.top + box.height / 2, row);
     } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       this.moveBy(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
       requestAnimationFrame(() => this.#focusRow(row.dataset.id));
@@ -327,7 +302,7 @@ export class Sidebar {
       case 'End': this.#focusRow(ids.at(-1)); break;
       case 'Enter': case ' ': this.#tabs.activate(row.dataset.id); break;
       case 'Delete': case 'Backspace': {
-        const next = ids[i + 1] ?? ids[i - 1];
+        const next = ids[index + 1] ?? ids[index - 1];
         this.#tabs.close(row.dataset.id);
         if (next) this.#focusRow(next);
         break;
@@ -347,9 +322,9 @@ export class Sidebar {
     const tab = this.#model.get(id);
     if (!tab) return;
     const section = this.#model.list().filter(t => t.pinned === tab.pinned);
-    const j = section.findIndex(t => t.id === id) + delta;
-    if (j < 0 || j >= section.length) return;
-    this.#tabs.move(id, this.#model.indexOf(section[j].id));
+    const index = section.findIndex(t => t.id === id) + delta;
+    if (index < 0 || index >= section.length) return;
+    this.#tabs.move(id, this.#model.indexOf(section[index].id));
   }
 
   #update({ added, removed, changed, moved }) {
@@ -372,8 +347,7 @@ export class Sidebar {
       return;
     }
 
-    const doFlip = flip(this.listEl, this.#motion);
-    const doFlipPinned = flip(this.pinnedEl, this.#motion);
+    if (elsewhere) this.#glide.drop(); else this.#glide.hold();
     // If the focused row goes away, focus moves to the row that takes its place.
     const doc = this.el.ownerDocument;
     let refocus = -1;
@@ -397,13 +371,7 @@ export class Sidebar {
       const next = ids[Math.min(refocus, ids.length - 1)];
       if (next) this.#focusRow(next);
     }
-    if (elsewhere) return;
-    doFlip();
-    doFlipPinned();
-    for (const id of added) {
-      const row = this.#rows.get(id);
-      if (row) this.#motion.animate(row, [{ opacity: 0, transform: 'translateX(-12px) scale(0.96)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
-    }
+    if (!elsewhere) for (const id of added) this.#glide.arrive(this.#rows.get(id));
   }
 
   #rowFrom(target) {
@@ -453,9 +421,9 @@ export class Sidebar {
     const autoScroll = () => {
       frame = 0;
       if (!drag || drag.target?.place) return;
-      const r = scroller.getBoundingClientRect();
+      const box = scroller.getBoundingClientRect();
       const edge = 40;
-      const push = y < r.top + edge ? y - (r.top + edge) : y > r.bottom - edge ? y - (r.bottom - edge) : 0;
+      const push = y < box.top + edge ? y - (box.top + edge) : y > box.bottom - edge ? y - (box.bottom - edge) : 0;
       if (!push) return;
       const before = scroller.scrollTop;
       scroller.scrollTop += Math.max(-18, Math.min(18, Math.round(push / 3)));
@@ -526,10 +494,10 @@ export class Sidebar {
     const rows = [...container.children].filter(r => r !== dragged && r.dataset.id);
     let index = rows.length, before = null;
     for (let i = 0; i < rows.length; i++) {
-      const r = rows[i].getBoundingClientRect();
+      const box = rows[i].getBoundingClientRect();
       const hit = overPinned
-        ? (y < r.top || (y <= r.bottom && x < r.left + r.width / 2))
-        : y < r.top + r.height / 2;
+        ? (y < box.top || (y <= box.bottom && x < box.left + box.width / 2))
+        : y < box.top + box.height / 2;
       if (hit) { index = i; before = rows[i]; break; }
     }
     return { pinned: overPinned, index, before, after: before ? null : rows.at(-1) ?? null, container };
@@ -545,17 +513,17 @@ export class Sidebar {
     ind.hidden = false;
     ind.classList.toggle('vt-vertical', t.pinned);
     if (!ref) {
-      const r = t.container.getBoundingClientRect();
-      Object.assign(ind.style, { left: `${r.left - host.left}px`, top: `${r.top - host.top}px`, width: t.pinned ? '' : `${r.width}px`, height: '' });
+      const box = t.container.getBoundingClientRect();
+      Object.assign(ind.style, { left: `${box.left - host.left}px`, top: `${box.top - host.top}px`, width: t.pinned ? '' : `${box.width}px`, height: '' });
       return;
     }
-    const r = ref.getBoundingClientRect();
+    const rect = ref.getBoundingClientRect();
     if (t.pinned) {
-      const x = (t.before ? r.left - 3 : r.right + 3) - host.left;
-      Object.assign(ind.style, { left: `${x - 1}px`, top: `${r.top - host.top}px`, height: `${r.height}px`, width: '' });
+      const x = (t.before ? rect.left - 3 : rect.right + 3) - host.left;
+      Object.assign(ind.style, { left: `${x - 1}px`, top: `${rect.top - host.top}px`, height: `${rect.height}px`, width: '' });
     } else {
-      const y = (t.before ? r.top - 1 : r.bottom + 1) - host.top;
-      Object.assign(ind.style, { left: `${r.left - host.left}px`, top: `${y - 1}px`, width: `${r.width}px`, height: '' });
+      const y = (t.before ? rect.top - 1 : rect.bottom + 1) - host.top;
+      Object.assign(ind.style, { left: `${rect.left - host.left}px`, top: `${y - 1}px`, width: `${rect.width}px`, height: '' });
     }
   }
 
@@ -604,39 +572,16 @@ export class Sidebar {
     this.menu ??= new Menu(this.el.parentElement);
     const tab = this.#model.get(row.dataset.id);
     if (!tab) return;
-    const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
-    this.menu.open([
-      { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
-      this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
-      ...this.#splitItems(tab),
-      ...this.#spaceItems(tab, items => this.menu.open(items, x, y, { returnFocus, label: 'Move to a space' })),
-      { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
-      { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
-      'separator',
-      { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
-    ], x, y, { returnFocus, label: `Actions for ${tab.title || tab.url}` });
-  }
-
-  #splitItems(tab) {
-    const tabs = this.#tabs;
-    if (!tabs.split) return [];
-    if (tab.split) {
-      return [
-        { label: 'Take out of the split', run: () => tabs.leaveSplit(tab.id) },
-        tabs.splitOf(tab.id).ids.length > 2 ? { label: 'End the split', run: () => tabs.endSplit(tab.id) } : null,
-      ];
-    }
-    const front = this.#model.active();
-    if (!front || front.id === tab.id) return [{ label: 'Split with\u2026', run: () => this.#actions.split?.(tab.id) }];
-    return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
-  }
-
-  // again(items): opens the menu once more in the same place, with these.
-  #spaceItems(tab, again) {
-    if (!this.#spaces || tab.pinned) return [];
-    const others = this.#spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => this.#tabs.moveToSpace(tab.id, s.id) }));
-    if (others.length <= SPACES_IN_MENU) return others.map(({ name, run }) => ({ label: `Move to ${name}`, run }));
-    return [{ label: 'Move to a space\u2026', run: () => again(others.map(({ name, run }) => ({ label: name, run }))) }];
+    const open = (items, label) => this.menu.open(items, x, y, { returnFocus, label });
+    const site = iconSiteOf(tab.url);
+    open(grouped(...tabMenu(tab, {
+      model: this.#model, tabs: this.#tabs, spaces: this.#spaces, more: open,
+      actions: {
+        splitWith: id => this.#actions.split?.(id),
+        giveIcon: site && this.#actions.chooseSiteIcon ? () => this.#actions.chooseSiteIcon(site, row) : null,
+        unload: id => this.unload(id), unloadOthers: id => this.unloadOthers(id),
+      },
+    })), `Actions for ${tab.title || tab.url}`);
   }
 
   // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.

@@ -8,8 +8,10 @@
 // another bookmark to make a folder of the two, onto the back button to take it out, and into
 // the sidebar's tab list to open it there.
 
-import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
-import { showSiteIcon } from './site-icon.mjs';
+import { h, swallowClick } from './dom.mjs';
+import { RowGlide } from './row-glide.mjs';
+import { icon } from './icon.mjs';
+import { showSiteIcon, siteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
@@ -21,7 +23,7 @@ const READ_WAIT_MS = 150;   // how long opening waits for the folders' icons
 const SPRING_MS = 450;      // a tab held over the button this long opens the panel
 const LANDING_MS = 1500;    // how long something dropped may take to show up in its place
 
-const nameOf = node => node.title || node.url || (node.type === 'folder' ? 'Untitled folder' : 'Untitled');
+const nameOf = node => node.title?.trim() || node.url || (node.type === 'folder' ? 'Untitled folder' : 'Untitled');
 
 export class BookmarkPanel {
   #host; #settings; #motion; #hooks;
@@ -34,6 +36,7 @@ export class BookmarkPanel {
   #asked = 0;                // the search last asked for, so a slow one cannot replace a newer
   #stop = null;              // the mark Tab goes to
   #panel;                    // comes and goes
+  #slides;                   // how the marks move when the folder changes
   #near = null;              // watches for marks that come into view
   #spotted = [];             // elements showing where a drop would go
   #spring = 0;
@@ -59,7 +62,7 @@ export class BookmarkPanel {
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-expanded', 'false');
     this.backBtn = h('button', { class: 'vt-marks-back', type: 'button', title: 'Back', 'aria-label': 'Back', onclick: () => this.#goBack() }, icon('back'));
-    this.titleEl = h('input', { class: 'vt-marks-title', type: 'text', 'aria-label': 'Folder name', spellcheck: 'false', autocomplete: 'off', maxlength: '200' });
+    this.titleEl = h('input', { class: 'vt-marks-title', dir: 'auto', type: 'text', 'aria-label': 'Folder name', spellcheck: 'false', autocomplete: 'off', maxlength: '200' });
     this.gridEl = h('div', { class: 'vt-marks-grid' });
     this.emptyEl = h('p', { class: 'vt-marks-empty', hidden: true });
     this.lineEl = h('div', { class: 'vt-marks-line', hidden: true });
@@ -69,6 +72,7 @@ export class BookmarkPanel {
       h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.headEl, this.gridEl, this.emptyEl, this.lineEl);
 
     const grid = this.gridEl;
+    this.#slides = new RowGlide({ area: grid, rows: ':scope > [data-id]', motion, arrival: { frames: [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], spring: 'pop' } });
     grid.addEventListener('click', e => this.#onClick(e));
     grid.addEventListener('auxclick', e => { if (e.button === 1) this.#onClick(e, { background: true }); });
     grid.addEventListener('contextmenu', e => this.#onContextMenu(e));
@@ -188,7 +192,8 @@ export class BookmarkPanel {
     const grid = this.gridEl, marks = this.#marks;
     const order = nodes.map(n => n.id).join(' ');
     const changed = order !== this.#order;
-    const slide = changed && marks.size ? flip(grid, this.#motion) : null;
+    const moves = changed && marks.size > 0;
+    if (moves) this.#slides.hold();
     const focused = [...grid.children].findIndex(c => c.contains(this.#focused));
     const ids = new Set(nodes.map(n => n.id));
     for (const [id, mark] of marks) {
@@ -213,13 +218,8 @@ export class BookmarkPanel {
       else grid.insertBefore(mark.el, at);
     });
     this.#order = order;
-    if (slide) {
-      slide();
-      for (const mark of fresh) {
-        if (mark.node.id === this.#landing?.id) continue;   // it arrives in a way of its own
-        this.#motion.animate(mark.el, [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], { spring: 'pop' });
-      }
-    }
+    // The one that was dropped here arrives in a way of its own.
+    if (moves) for (const mark of fresh) if (mark.node.id !== this.#landing?.id) this.#slides.arrive(mark.el);
     if (changed) this.#syncStops();
     // A focused mark that went away hands focus to the one now in its place.
     if (focused !== -1 && !grid.contains(this.#focused)) {
@@ -236,7 +236,7 @@ export class BookmarkPanel {
     setAttr(el, 'aria-label', name);
     if (el.lastElementChild.textContent !== name) el.lastElementChild.textContent = name;
     const shows = node.type === 'folder' ? this.#model?.pile(node.id) : [node];
-    mark.icons = shows?.map(n => n.icon || letterIcon(n.title ? { title: n.title } : n)) ?? null;
+    mark.sites = shows?.map(({ url, icon, title }) => ({ url, icon, name: title })) ?? null;
     if (mark.near) draw(mark);
     else this.#watch(mark);
   }
@@ -257,6 +257,7 @@ export class BookmarkPanel {
   }
 
   #clear() {
+    this.#slides.drop();
     this.#near?.disconnect();
     this.#marks.clear();
     this.gridEl.replaceChildren();
@@ -350,8 +351,8 @@ export class BookmarkPanel {
     if (!mark) return;
     e.preventDefault();
     const { node, el } = mark;
-    const r = el.getBoundingClientRect();
-    const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left + 8, r.bottom];
+    const box = el.getBoundingClientRect();
+    const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [box.left + 8, box.bottom];
     const items = node.type === 'folder' ? [
       { label: 'Open folder', run: () => this.#enter(node, { focus: true }) },
       { label: 'Open all in tabs', disabled: !this.#model.pile(node.id)?.length, run: () => this.#openAll(node) },
@@ -388,16 +389,16 @@ export class BookmarkPanel {
     const mark = this.#markFrom(e.target);
     if (!mark || e.altKey || e.metaKey) return;
     const { node } = mark;
-    const list = this.#list(), i = list.indexOf(mark);
+    const list = this.#list(), index = list.indexOf(mark);
     const columns = this.#win.getComputedStyle(this.gridEl).gridTemplateColumns.split(' ').length;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.key];
     if (e.ctrlKey) {
       // Ctrl with Left or Right carries the bookmark along.
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || this.#found) return;
-      const past = list[i + step];
-      if (past && !node.root && !past.node.root) this.#model.move(node.id, (step < 0 ? past : list[i + 2])?.node.id ?? null);
-    } else if (e.key === 'ArrowUp' && i < columns) this.searchEl.focus();
-    else if (step) (list[i + step] ?? (e.key === 'ArrowDown' ? list.at(-1) : null))?.el.focus();
+      const past = list[index + step];
+      if (past && !node.root && !past.node.root) this.#model.move(node.id, (step < 0 ? past : list[index + 2])?.node.id ?? null);
+    } else if (e.key === 'ArrowUp' && index < columns) this.searchEl.focus();
+    else if (step) (list[index + step] ?? (e.key === 'ArrowDown' ? list.at(-1) : null))?.el.focus();
     else if (e.key === 'Home') list[0].el.focus();
     else if (e.key === 'End') list.at(-1).el.focus();
     else if (e.key === 'Backspace') this.#goBack();
@@ -412,8 +413,8 @@ export class BookmarkPanel {
 
   #inside(el, x, y, by = 0) {
     if (el.hidden) return false;
-    const r = el.getBoundingClientRect();
-    return x >= r.left - by && x <= r.right + by && y >= r.top - by && y <= r.bottom + by;
+    const box = el.getBoundingClientRect();
+    return x >= box.left - by && x <= box.right + by && y >= box.top - by && y <= box.bottom + by;
   }
 
   // Where x, y falls in the open panel, or null outside it. Either onto something, which is the
@@ -473,8 +474,8 @@ export class BookmarkPanel {
     const scroll = () => {
       frame = 0;
       if (!ghost || !this.#inside(this.el, x, y)) return;
-      const r = this.gridEl.getBoundingClientRect(), was = this.gridEl.scrollTop;
-      const push = y < r.top + 18 ? -5 : y > r.bottom - 18 ? 5 : 0;
+      const box = this.gridEl.getBoundingClientRect(), was = this.gridEl.scrollTop;
+      const push = y < box.top + 18 ? -5 : y > box.bottom - 18 ? 5 : 0;
       if (!push) return;
       this.gridEl.scrollTop += push;
       if (this.gridEl.scrollTop === was) return;
@@ -624,25 +625,25 @@ function makeMark(node) {
       h('span', { class: 'vt-tile' }),
       // For the pointer; the keyboard has Delete, and both have the menu.
       node.type === 'bookmark' ? h('span', { class: 'vt-mark-x', title: 'Remove', 'aria-hidden': 'true' }, icon('close')) : null,
-      h('span', { class: 'vt-mark-name' }));
-  return { el, node, icons: null, drawn: null, near: false };
+      h('span', { class: 'vt-mark-name', dir: 'auto' }));
+  return { el, node, sites: null, drawn: null, near: false };
 }
 
 // Puts a mark's icons on its tile: one for a site, the first few for a folder, or a folder sign
 // for one with no sites in it. Nothing while a folder is still being read.
 function draw(mark) {
-  if (!mark.icons) return;
-  const key = mark.icons.join('\n');
+  if (!mark.sites) return;
+  const key = mark.sites.map(siteIcon).join('\n');
   if (mark.drawn === key) return;
   mark.drawn = key;
   const tile = mark.el.firstElementChild;
-  tile.classList.toggle('vt-pile', mark.node.type === 'folder' && mark.icons.length > 0);
-  if (!mark.icons.length) { tile.replaceChildren(icon('folder')); return; }
+  tile.classList.toggle('vt-pile', mark.node.type === 'folder' && mark.sites.length > 0);
+  if (!mark.sites.length) { tile.replaceChildren(icon('folder')); return; }
   const old = tile.querySelectorAll('img');
-  const imgs = mark.icons.map((src, i) => old[i] ?? h('img', { class: 'vt-own-colours', alt: '', draggable: 'false' }));
+  const imgs = mark.sites.map((_, i) => old[i] ?? h('img', { class: 'vt-own-colours', alt: '', draggable: 'false' }));
   tile.replaceChildren(...imgs);
   // In the sites' own colours, as people know them: in one tone many are just a letter (issue #163).
-  imgs.forEach((img, i) => showSiteIcon(img, mark.icons[i]));
+  imgs.forEach((img, i) => showSiteIcon(img, mark.sites[i]));
 }
 
 function setAttr(el, name, value) {
