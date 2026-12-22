@@ -69,6 +69,14 @@ export class FirefoxProfile {
     return this.#rows('formhistory.sqlite', 'SELECT fieldname, value, timesUsed, firstUsed, lastUsed FROM moz_formhistory', ['fieldname', 'value', 'timesUsed', 'firstUsed', 'lastUsed']);
   }
 
+  // The ids of the extensions that are on and come from Mozilla's site for them. One from elsewhere
+  // says where its updates are, and Firefox's own are kept apart.
+  async extensions() {
+    if (!(await this.has('extensions.json'))) return [];
+    const { addons = [] } = await IOUtils.readJSON(PathUtils.join(this.#dir, 'extensions.json'));
+    return addons.filter(a => a.type === 'extension' && a.location === 'app-profile' && a.active && !a.updateURL).map(({ id }) => id);
+  }
+
   // Whether it has any that can be read. With a primary password they cannot.
   async hasOpenLogins() {
     try {

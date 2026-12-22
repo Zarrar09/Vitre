@@ -1,0 +1,23 @@
+Let the import dialog bring the extensions of a Firefox (issue #280). Those of other browsers are
+looked up in a list of Mozilla's of which one is which, and these need none.
+
+--- a/toolkit/mozapps/extensions/internal/AddonRepository.sys.mjs
++++ b/toolkit/mozapps/extensions/internal/AddonRepository.sys.mjs
+@@ -552,6 +552,17 @@ export var AddonRepository = {
+    *        The IDs of the extensions that were not matched to equivalents.
+    */
+   async getMappedAddons(browserID, extensionIDs) {
++    // Those of another Firefox are the very same ones.
++    if (browserID == "firefox") {
++      const addons = await this.getAddonsByIDs(extensionIDs);
++      const matchedIDs = addons.map(addon => addon.id);
++      return {
++        addons,
++        matchedIDs,
++        unmatchedIDs: extensionIDs.filter(id => !matchedIDs.includes(id)),
++      };
++    }
++
+     let matchedExtensionIDs = new Set();
+     let unmatchedExtensionIDs = new Set(extensionIDs);
+ 

@@ -9,6 +9,7 @@ import { FirefoxProfile } from './firefox-profile.mjs';
 const { MigratorBase } = ChromeUtils.importESModule('resource:///modules/MigratorBase.sys.mjs');
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  AddonManager: 'resource://gre/modules/AddonManager.sys.mjs',
   FormHistory: 'resource://gre/modules/FormHistory.sys.mjs',
   MigrationUtils: 'resource:///modules/MigrationUtils.sys.mjs',
   PlacesUtils: 'resource://gre/modules/PlacesUtils.sys.mjs',
@@ -36,12 +37,14 @@ export class OtherFirefoxMigrator extends MigratorBase {
   async getResources(chosen) {
     const found = chosen || (await firefoxProfiles())[0];
     if (!found) return [];
-    const profile = new FirefoxProfile(found.id), { BOOKMARKS, HISTORY, FORMDATA, PASSWORDS } = lazy.MigrationUtils.resourceTypes;
+    const profile = new FirefoxProfile(found.id), { BOOKMARKS, HISTORY, FORMDATA, PASSWORDS, EXTENSIONS } = lazy.MigrationUtils.resourceTypes;
+    const extensions = await missing(await profile.extensions());
     return [
       item(BOOKMARKS, () => bringBookmarks(profile)),
       item(HISTORY, () => bringHistory(profile)),
       (await profile.hasOpenLogins()) && item(PASSWORDS, async () => { await lazy.MigrationUtils.insertLoginsWrapper(await profile.logins()); }),
       (await profile.has('formhistory.sqlite')) && item(FORMDATA, () => bringFormEntries(profile)),
+      extensions.length > 0 && { type: EXTENSIONS, migrate: done => bringExtensions(extensions).then(brought => done(brought.importedExtensions.length > 0, brought)) },
     ].filter(Boolean);
   }
 }
@@ -50,6 +53,19 @@ const item = (type, work) => ({
   type,
   migrate(done) { work().then(() => done(true), error => { console.error(error); done(false); }); },
 });
+
+// Those of these extensions that are not here yet.
+async function missing(ids) {
+  const here = await lazy.AddonManager.getAddonsByIDs(ids);
+  return ids.filter((id, i) => !here[i]);
+}
+
+// They are downloaded from Mozilla's site (engine/patches/0013), so each is signed and up to date, and
+// then wait for a last yes (extension-asks.mjs). Returns what the dialog says about them.
+async function bringExtensions(ids) {
+  const [progressValue, importedExtensions] = await lazy.MigrationUtils.installExtensionsWrapper(OtherFirefoxMigrator.key, ids);
+  return { progressValue, importedExtensions, totalExtensions: ids };
+}
 
 // What a query of one column finds in Vitre's own bookmarks and history.
 async function own(query) {

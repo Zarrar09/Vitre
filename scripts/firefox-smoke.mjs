@@ -89,8 +89,20 @@ const PAGES = {
     setTimeout(() => recorder.stop(), 1200);
   </script>`,
 };
-const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' })
-  .end(PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'));
+// Stands in for Mozilla's site for extensions, which it asks for by their ids (issue #280): it has
+// one, that a check puts in the profile.
+const ADD_ON = 'brought@vitre.test', askedFor = [];
+const ADD_ONS = {
+  '/add-ons': req => {
+    askedFor.push(decodeURIComponent(new URL(req.url, site).searchParams.get('ids')));
+    return ['application/json', JSON.stringify({ next: null, results: [{ guid: ADD_ON, name: 'Brought', type: 'extension', current_version: { version: '1.0', files: [{ platform: 'all', url: `${site}add-on.xpi` }] } }] })];
+  },
+  '/add-on.xpi': () => ['application/x-xpinstall', readFileSync(join(profile, 'add-on.xpi'))],
+};
+const pages = createServer((req, res) => {
+  const [type, body] = ADD_ONS[req.url.split('?')[0]]?.(req) ?? ['text/html', PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'];
+  res.writeHead(200, { 'Content-Type': type }).end(body);
+});
 await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
 pages.unref();
 const site = `http://127.0.0.1:${pages.address().port}/`;
@@ -1615,6 +1627,44 @@ async function main() {
       }
       return result;`,
       v => [v.grown && v.name === 'Firefox' && v.kinds === 'BOOKMARKS,FORMDATA,HISTORY,PASSWORDS', `${v.name}: ${v.kinds}; ${Math.round(v.before)} px, then ${Math.round(v.after)}`]);
+
+    if (opts.built) await check('The extensions of a Firefox come over, and are on after a last yes', `
+      ${madeFirefox}
+      const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs'), { MigrationUtils } = ChromeUtils.importESModule('resource:///modules/MigrationUtils.sys.mjs');
+      const { OtherFirefoxMigrator } = ChromeUtils.importESModule('chrome://browser/content/vitre/hosts/firefox/OtherFirefoxMigrator.sys.mjs');
+      const id = '${ADD_ON}', own = { type: 'extension', location: 'app-profile', active: true, updateURL: null }, prefs = Services.prefs, { host, notice } = vitre;
+      const offered = async () => (await new OtherFirefoxMigrator().getResources(null)).find(r => r.type === MigrationUtils.resourceTypes.EXTENSIONS);
+      const add_on = async () => await AddonManager.getAddonByID(id), result = {};
+      try {
+        result.none = !(await offered());
+        await IOUtils.writeJSON(PathUtils.join(at, 'extensions.json'), { addons: [{ ...own, id }, { ...own, id: 'gone@vitre.test' }, { ...own, id: 'off@vitre.test', active: false },
+          { ...own, id: 'elsewhere@vitre.test', updateURL: 'https://elsewhere.example/' }, { ...own, id: 'part@vitre.test', location: 'app-builtin-addons' }, { ...own, id: 'look@vitre.test', type: 'theme' }] });
+        const zip = Cc['@mozilla.org/zipwriter;1'].createInstance(Ci.nsIZipWriter), file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile), text = Cc['@mozilla.org/io/string-input-stream;1'].createInstance(Ci.nsIStringInputStream);
+        file.initWithPath(PathUtils.join(PathUtils.profileDir, 'add-on.xpi'));
+        text.setByteStringData(JSON.stringify({ manifest_version: 2, name: 'Brought', version: '1.0', browser_specific_settings: { gecko: { id } } }));
+        zip.open(file, 0x02 | 0x08 | 0x20);
+        zip.addEntryStream('manifest.json', Date.now() * 1000, 0, text, false);
+        zip.close();
+        prefs.setStringPref('extensions.getAddons.get.url', '${site}add-ons?ids=%IDS%');
+        prefs.setBoolPref('xpinstall.signatures.required', false);
+        prefs.setBoolPref('extensions.install.requireBuiltInCerts', false);
+        const { migrate } = await offered();
+        const [done, { importedExtensions, totalExtensions }] = await new Promise(ok => migrate((...said) => ok(said)));
+        Object.assign(result, { done, said: importedExtensions.length + ' of ' + totalExtensions.length, waits: !(await add_on()) });
+        result.notice = await until(() => notice.isOpen && notice.text.textContent, 4000);
+        notice.action.click();
+        await until(() => !host.extensionAsks.list.length && host.extensions.list().some(x => x.id === id), 8000);
+        result.on = (await add_on())?.isActive;
+        await new Promise((await offered()).migrate);   // what is here is not asked for again
+      } finally {
+        for (const name of ['extensions.getAddons.get.url', 'xpinstall.signatures.required', 'extensions.install.requireBuiltInCerts']) prefs.clearUserPref(name);
+        await (await add_on())?.uninstall();
+        await open.close();
+        await IOUtils.remove(folder, { recursive: true });
+      }
+      return result;`,
+      v => [v.none && v.done && v.said === '1 of 2' && v.waits && v.notice === '1 extension is ready to be added' && v.on && askedFor.join(' then ') === `${ADD_ON},gone@vitre.test then gone@vitre.test`,
+        `offered without any ${!v.none}, ${v.said}, waits ${v.waits}, "${v.notice}", on ${v.on}, asked for ${askedFor.join(' then ')}`]);
 
     await check('A link dragged to the edge brings the sidebar out, and opens where it is let go', `
       const { dock, sidebar, model, host } = vitre, before = model.list().map(t => t.id);
