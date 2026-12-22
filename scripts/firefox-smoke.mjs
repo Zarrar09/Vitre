@@ -786,6 +786,47 @@ async function main() {
       return { left };`,
     v => [!v.left.length, v.left.length ? 'left ' + v.left.join(', ') : 'four windows, both ways, and the focus stayed in each']);
 
+    // The way to the tabs without a mouse (issue #268), with real presses.
+    await check('F6 goes from the address bar to the tabs and the page, and Tab passes by what cannot be seen', `
+      const keys = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
+      keys.beginInputTransactionForTests(win);
+      const shift = new win.KeyboardEvent('', { key: 'Shift', code: 'ShiftLeft', keyCode: 16 });
+      const press = async (key, keyCode, back = false) => {
+        const event = new win.KeyboardEvent('', { key, code: key, keyCode });
+        if (back) keys.keydown(shift);
+        keys.keydown(event); keys.keyup(event);
+        if (back) keys.keyup(shift);
+        await sleep(150);
+      };
+      const urlbar = doc.getElementById('urlbar'), sidebar = vitre.root.querySelector('.vt-sidebar');
+      const where = () => {
+        const at = win.document.activeElement;
+        return urlbar.contains(at) ? 'bar' : sidebar.contains(at) ? 'sidebar' : at === vitre.dock.notch ? 'notch' : at === win.gBrowser.selectedBrowser ? 'page' : at?.id || at?.localName;
+      };
+      const tab = win.gBrowser.addTrustedTab('data:text/html,<title>Keys</title><input>'), before = win.gBrowser.selectedTab;
+      const way = [], stops = [];
+      try {
+        win.gBrowser.selectedTab = tab;
+        await until(() => !tab.hasAttribute('busy') && !vitre.model.home(), 3000);
+        await sleep(200);
+        vitre.addressBar.show({ focus: true });
+        await sleep(200);
+        for (let i = 0; i < 2; i++) { await press('F6', 117); way.push(where()); }
+        vitre.dock.toggle();
+        await until(() => vitre.dock.state === 'docked', 2000);
+        vitre.addressBar.show({ focus: true });
+        await sleep(200);
+        for (const back of [false, true]) { await press('F6', 117, back); way.push(where()); }
+        for (let i = 0; i < 5 && where() === 'bar'; i++) await press('Tab', 9);
+        stops.push(where());
+      } finally {
+        if (vitre.dock.state === 'docked') vitre.dock.toggle();
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab);
+      }
+      return { way: way.join(' '), after: stops[0] };`,
+    v => [v.way === 'notch page sidebar bar' && v.after === 'page', `from the bar: ${v.way}; Tab after the bar leads to the ${v.after}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).

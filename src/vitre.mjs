@@ -40,6 +40,7 @@ import { SearchLauncher } from './ui/search.mjs';
 import { LibraryPanel } from './ui/library-panel.mjs';
 import { libraryViews } from './ui/library-views.mjs';
 import { PadWindow } from './ui/pad-window.mjs';
+import { areaKeys } from './ui/area-keys.mjs';
 import { keysToPage } from './ui/page-focus.mjs';
 import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
@@ -315,6 +316,12 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.
   vitre.addressBar = addressBar ? new AddressBar({ settings, root, always: !!host.window?.single, ...addressBar }) : null;
+  if (host.window?.focusPage) {
+    const toBar = () => vitre.addressBar.show({ focus: true });
+    // Home has no page to go to: the bar is what is there.
+    const toPage = () => { if (addressBar && model.home()) toBar(); else host.window.focusPage(); };
+    unsubs.push(areaKeys({ root, bar: addressBar?.bar ?? null, dock: vitre.dock, go: { bar: toBar, page: toPage } }));
+  }
   // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
   // still loading its first page passes through about:blank, which is not home.
   const home = () => vitre.addressBar?.setHome(!!model.home());

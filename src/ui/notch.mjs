@@ -288,6 +288,15 @@ export class SidebarDock {
     this.#settings.set('sidebar.autoHide', this.#state === 'docked');
   }
 
+  // Whether an element is in the sidebar or the notch.
+  holds(el) { return this.#sidebar.el.contains(el) || this.notch.contains(el); }
+
+  // The keys go to the tabs, or to the notch while they are away: Enter opens them from there.
+  focus() {
+    if (this.#state === 'hidden') this.notch.focus({ focusVisible: true });
+    else this.#focusActive();
+  }
+
   #focusActive() {
     const row = this.#sidebar.el.querySelector('.vt-tab[tabindex="0"]');
     row?.focus({ preventScroll: false });

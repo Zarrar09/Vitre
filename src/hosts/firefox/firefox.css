@@ -172,6 +172,8 @@
   opacity: 0 !important;
   pointer-events: none !important;
 }
+/* Nor does the Tab key stop at them. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(toolbartabstop:not(#urlbar-container toolbartabstop), #urlbar ~ toolbartabstop) { display: none !important; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar-customization-target { justify-content: flex-end; }
 /* Only what can be seen takes the pointer: the address bar while it is in, and the window
    controls. Everything else here lies over the page, and would take its clicks (issue #128). */
