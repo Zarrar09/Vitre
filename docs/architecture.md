@@ -55,8 +55,8 @@ The optional top bar is made only while it is on: `src/core/top-bar.mjs` has wha
 
 `engine/firefox.json` pins the Firefox ESR version. Two paths load Vitre into Firefox:
 
-- **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads the entry module into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
-- **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load it. This is the release path.
+- **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads `src/hosts/firefox/load.js` into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
+- **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load the same `load.js`. This is the release path.
 
 ## How the code is written
 
@@ -87,6 +87,8 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 **One front for many parts (facade).** The interface knows the browser only as the host, and the browser knows the interface only as what `mount()` returns.
 
 **The hard part is pure.** Rules, layouts and physics are functions in `src/core` that take values and return values, so they are tested without a page. A view asks them and draws the answer. What needs a real window is checked by `scripts/firefox-smoke.mjs` ([building.md](building.md)).
+
+**Measuring is the dear part.** `offsetWidth`, `getBoundingClientRect`, `getComputedStyle` and `getAnimations` make the browser lay out the whole window on the spot when anything changed since the last time, some 5 to 15 ms each. What reacts to changes and measures therefore goes through `oncePerFrame` (`src/core/frame.mjs`), what writes attributes that others watch uses `setAttr` and `setHidden` (`src/ui/dom.mjs`), which leave alone what is so already, and nothing is measured before the styles are in (`measurable`). Without these, Vitre held up the window for about 36 ms with every tab switch; with them, for one or two (issue #226).
 
 **New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel` over the page, `Sheet` over the whole window, `Popover` from a button, `RowList`, `Menu` and the tiles of `site-icon.mjs`, which take a site (`{ url, title, icon }`) and know the icon it was given, so they match without trying. Draw with the tokens of `glass.css` and never with a colour of your own: people can give each part of the window its colours (`part-colours.css`), and the tokens are what those change.
 

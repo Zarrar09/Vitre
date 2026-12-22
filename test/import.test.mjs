@@ -57,10 +57,10 @@ test('import copies UI, patches browser files and is idempotent', () => {
   const jar = readFileSync(join(dir, 'browser/base/jar.mn'), 'utf8');
   assert.equal(jar.match(/vitre-begin/g).length, 1);
   assert.ok(jar.includes('content/browser/vitre/vitre.mjs  (content/vitre/vitre.mjs)'));
-  assert.ok(existsSync(join(dir, 'browser/base/content/vitre/hosts/firefox/boot.mjs')));
+  for (const file of ['load.js', 'boot.mjs']) assert.ok(existsSync(join(dir, 'browser/base/content/vitre/hosts/firefox', file)));
   const xhtml = readFileSync(join(dir, 'browser/base/content/browser.xhtml'), 'utf8');
-  assert.equal(xhtml.match(/boot\.mjs/g).length, 1);
-  assert.ok(xhtml.indexOf('boot.mjs') < xhtml.indexOf('</head>'));
+  assert.equal(xhtml.match(/load\.js/g).length, 1);
+  assert.ok(xhtml.indexOf('load.js') < xhtml.indexOf('</head>'));
   const prefs = readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8');
   assert.ok(prefs.startsWith('pref("a", 1);'));
   assert.ok(prefs.includes(readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trim()));

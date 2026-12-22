@@ -15,7 +15,8 @@
 // CSS animations that exist only while they show, the tick goes when its animation ends, and
 // a running timer redraws only when the number it shows changes.
 
-import { h } from './dom.mjs';
+import { h, measurable } from './dom.mjs';
+import { oncePerFrame } from '../core/frame.mjs';
 import { islandState, tabsThatFit } from '../core/island-state.mjs';
 import { keepInside, shrinkFor } from '../core/notch-place.mjs';
 import { ISLAND_STATES } from './island-states.mjs';
@@ -83,7 +84,9 @@ export class NotchIsland {
     notch.after(this.cardEl);
     this.#shape = new SpringBox(notch, motion);
     this.#cardShape = new SpringBox(this.cardEl, motion);
-    this.#unsubs.push(model.on('change', () => this.#redraw()));
+    // A new tab is several changes in a row: added, chosen, loading.
+    const redraw = oncePerFrame(notch.ownerDocument.defaultView, () => this.#redraw());
+    this.#unsubs.push(model.on('change', redraw), redraw.cancel);
     this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
     for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.place', 'notch.pet']) this.#unsubs.push(settings.on(key, () => this.#fit()));
     const win = notch.ownerDocument.defaultView, onResize = () => this.#fit();
@@ -454,7 +457,7 @@ export class NotchIsland {
   // rest of its parts pop in.
   #show(state, arrive) {
     const old = this.#body;
-    const places = sharedPlaces(old);
+    const places = arrive ? sharedPlaces(old) : null;
     const body = h('div', { class: 'vt-island-body', 'data-kind': state.kind }, this.#states[state.kind].parts(state));
     this.#body = body;
     this.#notch.append(body);
@@ -494,7 +497,7 @@ export class NotchIsland {
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;
-    if (!body) return;
+    if (!body || !measurable(this.#notch)) return;
     const scale = shrinkFor(body.offsetHeight, this.#room);
     body.style.scale = scale < 1 ? scale.toFixed(3) : '';
     const width = body.offsetWidth * scale, height = body.offsetHeight * scale;

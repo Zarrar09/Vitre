@@ -73,6 +73,7 @@ export function createFirefoxHost(win) {
     files: new FirefoxFiles(win),
     cursors: FirefoxCursors.supportedBy(win) ? new FirefoxCursors(win) : undefined,
     now: () => Date.now(),
+    memory: win.Services.sysinfo.getProperty('memsize') / 2 ** 30,
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),
     notify: note => firefoxNotify(win, note),

@@ -3,7 +3,7 @@
 //
 // It does nothing unless the profile has chrome/vitre/chrome.manifest, so other
 // profiles using the same Firefox stay stock. The manifest maps chrome://vitre/ to the
-// copy of the UI in the profile, and every new browser window gets the Vitre boot module.
+// copy of the UI in the profile, and every new browser window gets the script that loads Vitre.
 try {
   (function () {
     const dirs = Cc["@mozilla.org/file/directory_service;1"].getService(Ci.nsIProperties);
@@ -13,14 +13,13 @@ try {
     if (!manifest.exists()) return;
     Components.manager.QueryInterface(Ci.nsIComponentRegistrar).autoRegister(manifest);
 
-    const BOOT = "chrome://vitre/content/hosts/firefox/boot.mjs";
+    const LOAD = "chrome://vitre/content/hosts/firefox/load.js";
     const observer = {
       observe(win) {
         if (win.location.href !== "chrome://browser/content/browser.xhtml") return;
         const doc = win.document;
         const script = doc.createElementNS("http://www.w3.org/1999/xhtml", "script");
-        script.type = "module";
-        script.src = BOOT;
+        script.src = LOAD;
         doc.documentElement.append(script);
       },
     };

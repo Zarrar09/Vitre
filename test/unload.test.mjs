@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectUnloads, nextCheckDelay, isProtected, UnloadScheduler } from '../src/core/unload.mjs';
+import { selectUnloads, nextCheckDelay, isProtected, roomFor, UnloadScheduler } from '../src/core/unload.mjs';
 import { createMockHost } from '../src/core/host.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
 import { Settings } from '../src/core/settings.mjs';
@@ -43,6 +43,36 @@ test('max loaded unloads least recently used fresh tabs', () => {
   // Limit lower than protected count unloads everything it may.
   assert.deepEqual(selectUnloads(tabs, { now: 10, unloadAfterMs: 20 * MIN, maxLoaded: 1 }), ['a', 'b', 'c']);
   assert.deepEqual(selectUnloads(tabs, { now: 10, unloadAfterMs: 20 * MIN, maxLoaded: 0 }), []);
+});
+
+test('the tabs in use stay loaded, also when there are more of them than there is room for', () => {
+  const now = 100 * MIN, limits = { now, unloadAfterMs: 20 * MIN, maxLoaded: 2, freshMs: 5 * MIN };
+  const tabs = [tab('old', now - 9 * MIN), tab('a', now - 4 * MIN), tab('b', now - 2 * MIN), tab('c', now - MIN), tab('d', now, { active: true })];
+  assert.deepEqual(selectUnloads(tabs, limits), ['old']);
+  assert.equal(nextCheckDelay(tabs.slice(1), limits), MIN, 'looked at again once one is not fresh');
+  assert.equal(nextCheckDelay(tabs.slice(3), limits), 19 * MIN, 'with room for all, only once one is idle');
+});
+
+test('there is room for more tabs on a computer with more memory', () => {
+  assert.deepEqual([2, 4, 7.9, 15.8, 31.9, 63.7].map(roomFor), [10, 10, 20, 40, 80, 160]);
+});
+
+test('going round a dozen tabs loads none of them again', async () => {
+  let now = 0;
+  const host = createMockHost({ now: () => now, platform: 'linux' });
+  const model = new TabModel(host.tabs), settings = new Settings(host.prefs, SCHEMA);
+  const ids = Array.from({ length: 24 }, (_, i) => host.tabs.open({ url: `https://${i}.example/` }));
+  const sched = new UnloadScheduler({ model, settings, memory: 4, now: () => now, timers: { setTimeout: () => 1, clearTimeout() {} } });
+  for (let round = 0; round < 3; round++) for (const id of ids.slice(12)) { now += 5000; host.tabs.activate(id); await sched.run(); }
+  assert.ok(ids.slice(12).every(id => !host.tabs.get(id).discarded));
+  assert.ok(ids.slice(0, 12).every(id => !host.tabs.get(id).discarded), 'nor is any other in the first minutes');
+  now += 3 * MIN;
+  await sched.run();
+  assert.equal(ids.filter(id => host.tabs.get(id).discarded).length, 12, 'those left alone go, once they are no longer fresh');
+  settings.set('memory.maxLoaded', 3);
+  await sched.run();
+  assert.equal(ids.filter(id => !host.tabs.get(id).discarded).length, 3, 'a number someone chose holds at once');
+  sched.dispose();
 });
 
 test('nextCheckDelay finds the next tab to go idle', () => {

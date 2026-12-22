@@ -60,7 +60,7 @@ It runs these steps in order and stops at the first one that fails:
 
 The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The program icons are the exception: mach does not see a changed icon, so the build step deletes the resource files that hold them whenever the branding is newer. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
 
-Check a build with the smoke test. `--built` installs nothing, because the UI and prefs are part of the build, and adds a check that the build carries Vitre's name, prefs, boot script and profile folder:
+Check a build with the smoke test. `--built` installs nothing, because the UI and prefs are part of the build, and adds a check that the build carries Vitre's name, prefs, load script and profile folder:
 
 ```
 node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
@@ -89,7 +89,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 1. `npm run engine:pin -- <version>` reads that version's `SHA256SUMS` from archive.mozilla.org and rewrites `engine/firefox.json` (version, channel, source URL, SHA-256 and checksum list). It stops without changing anything if the version is not published or its source is not listed.
 2. `npm run engine:fetch` downloads and verifies the new source, then `npm run engine:import` copies Vitre into it.
-3. `node scripts/check-import.mjs` checks the result: the boot script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
+3. `node scripts/check-import.mjs` checks the result: the load script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
 4. Rebase anything in `engine/patches` and check the Firefox host adapter against API changes in `gBrowser`.
 
 ### Watching for new releases

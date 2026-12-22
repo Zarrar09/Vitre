@@ -127,7 +127,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   ];
 
   const vitre = { host, root, content, settings, motion, model };
-  vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
+  vitre.unloader = new UnloadScheduler({ model, settings, memory: host.memory, now: host.now });
   const files = host.files ?? null;
   // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
   // set up, so a private window has them too, but it writes down no site.

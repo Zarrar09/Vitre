@@ -70,13 +70,13 @@ test('each missing part of the result is reported', () => {
   const edit = (p, fn) => writeFileSync(join(dir, p), fn(readFileSync(join(dir, p), 'utf8')));
 
   edit('browser/base/jar.mn', t => t.replace(/ {8}content\/browser\/vitre\/vitre\.mjs.*\n/, ''));
-  edit('browser/base/content/browser.xhtml', t => t.replace(/boot\.mjs/, 'other.mjs'));
+  edit('browser/base/content/browser.xhtml', t => t.replace(/load\.js/, 'other.js'));
   edit('browser/app/profile/firefox.js', t => t.replace('// vitre-begin', '// begin'));
   rmSync(join(dir, 'browser/branding/vitre'), { recursive: true });
 
   const problems = checkResult(dir);
   assert.ok(problems.some(p => /^browser\/base\/jar\.mn: 1 Vitre file\(s\) not listed, first is src\/vitre\.mjs/.test(p)), problems.join('\n'));
-  assert.ok(problems.some(p => /^browser\/base\/content\/browser\.xhtml: the boot script tag is missing/.test(p)));
+  assert.ok(problems.some(p => /^browser\/base\/content\/browser\.xhtml: the load script tag is missing/.test(p)));
   assert.ok(problems.some(p => /^browser\/app\/profile\/firefox\.js: no "\/\/ vitre-begin"/.test(p)));
   assert.ok(problems.some(p => /^browser\/branding\/vitre: folder not found/.test(p)));
 });

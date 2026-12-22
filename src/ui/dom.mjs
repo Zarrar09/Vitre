@@ -20,6 +20,19 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Whether el can be measured. Vitre is kept out of sight until its styles are in (vitre.mjs), and
+// asking before that only has the window laid out for nothing.
+export const measurable = el => el.closest('.vitre')?.style.display !== 'none';
+
+// Writes an attribute, or with null takes it away, only where that changes something: what watches
+// an element is told of every write, also of the value that was there.
+export function setAttr(el, name, value) {
+  if (el.getAttribute(name) === value) return;
+  if (value === null) el.removeAttribute(name); else el.setAttribute(name, value);
+}
+
+export const setHidden = (el, hidden) => setAttr(el, 'hidden', hidden ? '' : null);
+
 // Whether a dialog that has to be answered first lies over the window of el, such as one of the
 // browser's own. Its keys come by here on their way, and are not for what is behind it.
 export const behindDialog = el => !!el.ownerDocument.querySelector('dialog:modal');

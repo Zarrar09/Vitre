@@ -139,7 +139,7 @@ export const SCHEMA = {
 
   'memory.unload': { type: 'boolean', default: true, label: 'Unload idle tabs', help: 'A tab reloads when you go back to it.' },
   'memory.unloadAfter': { type: 'number', min: 1, max: 240, step: 1, default: 20, unit: 'min', label: 'After' },
-  'memory.maxLoaded': { type: 'number', min: 0, max: 100, step: 1, default: 10, label: 'Most loaded tabs', help: '0 means no limit.' },
+  'memory.maxLoaded': { type: 'number', min: 0, max: 100, step: 1, default: 0, label: 'Most loaded tabs', help: '0 goes by the memory of this computer.' },
   'memory.protectPinned': { type: 'boolean', default: true, label: 'Keep pinned tabs loaded' },
 
   // GNOME and KDE both keep Alt+Space for themselves (window menu, KRunner), so Linux gets another default.

@@ -51,7 +51,7 @@ function boot() {
     root.style.top = `${box.top}px`;
     root.style.height = `${box.height}px`;
   };
-  place();
+  hostStyles.then(place);   // Vitre shows after that, so there is no hurry before
   new win.ResizeObserver(place).observe(doc.getElementById('browser'));
 
   // No tab bar. Firefox's own vertical tabs mode hides the tab strip the same way, and in

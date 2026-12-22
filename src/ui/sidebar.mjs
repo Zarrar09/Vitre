@@ -4,7 +4,7 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h } from './dom.mjs';
+import { h, setAttr, setHidden } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showContainer, showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
@@ -153,7 +153,7 @@ export class Sidebar {
     }
     setAttr(this.addressEl, 'aria-label', `Edit address, ${site.text}${site.secure ? ', secure' : ''}`);
     setAttr(this.addressEl, 'title', tab?.url ?? '');
-    if (this.starBtn) this.starBtn.hidden = !/^(https?|file):/.test(tab?.url ?? '');
+    if (this.starBtn) setHidden(this.starBtn, !/^(https?|file):/.test(tab?.url ?? ''));
     this.#web = /^https?:/.test(tab?.url ?? '');
     this.#showShield();
   }
@@ -169,7 +169,7 @@ export class Sidebar {
     const btn = this.shieldBtn;
     if (!btn) return;
     const state = this.#web ? this.#blocked : null;
-    btn.hidden = !state;
+    setHidden(btn, !state);
     if (!state) return;
     const count = state.count ?? '';
     if (this.shieldCount.textContent !== count) this.shieldCount.textContent = count;
@@ -185,10 +185,12 @@ export class Sidebar {
   setZoom({ percent, zoomed }) {
     const btn = this.zoomBtn;
     if (!btn) return;
-    btn.hidden = !zoomed;
+    const says = `The page is at ${percent}%. Back to the usual size`;
+    setHidden(btn, !zoomed);
+    if (btn.title === says) return;
     btn.textContent = `${percent}%`;
-    btn.title = `The page is at ${percent}%. Back to the usual size`;
-    btn.setAttribute('aria-label', btn.title);
+    btn.title = says;
+    btn.setAttribute('aria-label', says);
   }
 
   // The current page was just bookmarked: the star bounces, and the button it went behind.
@@ -302,7 +304,7 @@ export class Sidebar {
     };
     place(this.pinnedEl, tabs.filter(t => t.pinned));
     place(this.listEl, tabs.filter(t => !t.pinned));
-    this.pinnedEl.hidden = !tabs.some(t => t.pinned);
+    setHidden(this.pinnedEl, !tabs.some(t => t.pinned));
     this.#syncTabStops();
   }
 
@@ -632,8 +634,4 @@ export class Sidebar {
     this.spaces?.dispose();
     this.el.remove();
   }
-}
-
-function setAttr(el, name, value) {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }

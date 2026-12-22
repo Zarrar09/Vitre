@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
-import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD } from './import.mjs';
+import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD, LOAD_TAG } from './import.mjs';
 import { readAddons } from './addons.mjs';
 import { MOZILLA_STUB } from './build-engine.mjs';
 
@@ -19,7 +19,6 @@ const PREFS = 'browser/app/profile/firefox.js';
 const UNOFFICIAL = 'browser/branding/unofficial';
 const BRAND = 'browser/branding/vitre';
 const NSIS_DEFINE = key => new RegExp(`^!define\\s+${key}\\s+"([^"]*)"`, 'm');
-export const BOOT_TAG = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
 
 function listFiles(dir, base = dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(d => {
@@ -87,8 +86,8 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
   if (xhtml !== null) {
     const tag = block(xhtml, '<!-- vitre-begin -->', '<!-- vitre-end -->');
     const head = xhtml.indexOf('</head>');
-    if (tag === null || !tag.includes(BOOT_TAG)) problems.push(`${XHTML}: the boot script tag is missing, expected ${BOOT_TAG}`);
-    else if (head !== -1 && xhtml.indexOf(BOOT_TAG) > head) problems.push(`${XHTML}: the boot script tag is after </head>`);
+    if (tag === null || !tag.includes(LOAD_TAG)) problems.push(`${XHTML}: the load script tag is missing, expected ${LOAD_TAG}`);
+    else if (head !== -1 && xhtml.indexOf(LOAD_TAG) > head) problems.push(`${XHTML}: the load script tag is after </head>`);
   }
 
   const prefs = read(engine, PREFS, problems);

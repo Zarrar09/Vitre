@@ -295,7 +295,7 @@ Inside the sidebar, with a tab focused:
 
 ## Memory
 
-Vitre unloads tabs you are not using after 20 minutes, and keeps at most 10 tabs loaded, least recently used first. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
 
 ## New releases
 

@@ -1,6 +1,7 @@
 // Applies theme values to the Vitre root element as CSS variables and data attributes.
 
 import { contrastText } from '../core/colour.mjs';
+import { setAttr } from './dom.mjs';
 import { clearPartColours, showPartColours } from './part-colours.mjs';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -67,9 +68,4 @@ export function clearTheme(root) {
   for (const p of PROPS) root.style.removeProperty(p);
   for (const a of ATTRS) root.removeAttribute(a);
   clearPartColours(root);
-}
-
-function setAttr(el, name, value) {
-  if (value == null) el.removeAttribute(name);
-  else el.setAttribute(name, value);
 }
