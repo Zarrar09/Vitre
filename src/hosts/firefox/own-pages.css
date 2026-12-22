@@ -22,8 +22,9 @@
     --color-accent-primary: var(--vt-accent) !important;
     --color-accent-primary-hover: color-mix(in oklab, var(--vt-accent) 88%, black) !important;
     --color-accent-primary-active: color-mix(in oklab, var(--vt-accent) 76%, black) !important;
-    --color-accent-primary-selected: var(--vt-accent-text) !important;
-    --text-color-accent-primary-selected: var(--vt-accent-contrast) !important;
+    /* A chosen row, in every list of theirs. */
+    --color-accent-primary-selected: var(--vt-accent-soft) !important;
+    --text-color-accent-primary-selected: var(--vt-text) !important;
     --link-color: var(--vt-accent-text) !important;
     --link-color-hover: var(--vt-accent-text) !important;
     --link-color-active: var(--vt-accent-text) !important;
@@ -71,9 +72,21 @@
   /* The part of the page that is open, as in Vitre's settings: filled, without a bar beside it. */
   moz-page-nav-button {
     --page-nav-button-background-color-selected: var(--vt-accent-soft) !important;
+    --page-nav-button-indicator-color: var(--vt-accent-text) !important;
     --page-nav-button-indicator-width: 0px !important;
     --page-nav-button-border-radius: var(--vt-radius-sm) !important;
   }
+
+  /* The frame of the windows the settings open (own-dialogs.css is for the inside). */
+  .dialogBox { border-radius: var(--vt-radius) !important; }
+
+  /* The older fields, which take the colour of a card and are lost on one. */
+  input:is([type="email"], [type="tel"], [type="text"], [type="password"], [type="url"], [type="number"]), textarea {
+    background-color: var(--vt-hover) !important;
+  }
+  /* In the windows for an address or a card, the name of the field that is written in. It goes by
+     the colour of a chosen row, which here is one to write on and not to write with. */
+  form :is(input, select, textarea):focus ~ .label-text { color: var(--vt-accent-text) !important; }
 }
 
 /* The one card on the settings' pages with colours of its own. */

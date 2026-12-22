@@ -2161,6 +2161,34 @@ async function main() {
       }`,
       v => [v.stays && v.opens && v.quiet && v.one && v.title && v.two && v.there && v.gone, JSON.stringify(v)]);
 
+    await check('Windows of the browser\'s settings have the ground of their frame, and a chosen row the soft accent', `
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:preferences#privacy');
+      const windows = ['chrome://pippki/content/device_manager.xhtml', 'chrome://browser/content/sanitize_v2.xhtml', 'chrome://browser/content/preferences/dialogs/languages.xhtml'];
+      const colour = (el, name) => el.ownerDocument.defaultView.getComputedStyle(el)[name], wrong = [];
+      try {
+        b.selectedTab = tab;
+        const page = () => tab.linkedBrowser.contentWindow;
+        if (!await until(() => page()?.document.getElementById('dialogTemplate') && page().gSubDialog, 6000)) return ['the settings did not open'];
+        await sleep(400);
+        for (const url of windows) {
+          const name = url.split('/').pop();
+          page().gSubDialog.open(url, undefined, { mode: 'clearSiteData' });
+          const inside = () => page().gSubDialog._topDialog?._frame.contentDocument?.documentElement;
+          if (!await until(() => inside()?.ownerDocument.URL === url && (({ visibility, opacity }) => visibility === 'inherit' && !opacity)(page().gSubDialog._topDialog._overlay.style), 5000)) { wrong.push(name + ' did not open'); continue; }
+          const root = inside(), probe = root.appendChild(root.ownerDocument.createElementNS('http://www.w3.org/1999/xhtml', 'i'));
+          probe.style.cssText = 'background-color: var(--color-accent-primary-selected); color: var(--vt-accent-soft)';
+          if (colour(root, 'backgroundColor') !== colour(page().gSubDialog._topDialog._box, 'backgroundColor')) wrong.push(name + ' ground ' + colour(root, 'backgroundColor') + ' in ' + colour(page().gSubDialog._topDialog._box, 'backgroundColor'));
+          if (colour(probe, 'backgroundColor') !== colour(probe, 'color')) wrong.push(name + ' row ' + colour(probe, 'backgroundColor'));
+          page().gSubDialog._topDialog.close();
+          await until(() => !page().gSubDialog._topDialog, 2000);
+        }
+        return wrong;
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [!v.length, v.join('; ') || 'three windows']);
+
     await check('The page that counts blocked trackers offers nothing, and follows the accent', `
       const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:protections'), mm = tab.linkedBrowser.messageManager;
       const look = () => {

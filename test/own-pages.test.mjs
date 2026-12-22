@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageSheet } from '../src/hosts/firefox/own-pages.mjs';
+import { SHEETS, pageSheet } from '../src/hosts/firefox/own-pages.mjs';
 
 const read = file => readFileSync(new URL(`../src/hosts/firefox/${file}`, import.meta.url), 'utf8');
-const css = Object.fromEntries(['own-pages.css', 'own-pages-less.css', 'own-windows.css', 'own-pickers.css'].map(file => [file, read(file)]));
+const css = Object.fromEntries(Object.keys(SHEETS).map(file => [file, read(file)]));
 const all = Object.values(css).join('');
 const sheet = pageSheet(name => `value(${name})`, css);
 const pages = new RegExp(`^${/regexp\("(.+?)"\)/.exec(sheet)[1]}$`);
@@ -29,7 +29,8 @@ test('each file goes to its own documents, and the tokens to all of them', () =>
   for (const file of Object.keys(css)) {
     const [where, ...more] = having(css[file]);
     assert.equal(more.length, 0, file);
-    for (const one of where.match(/chrome:[^"]+/g)) assert.ok(tokens.includes(one), one);
+    for (const one of where.match(/chrome:[^"]+/g) ?? []) assert.ok(tokens.includes(one), one);
+    for (const [, one] of where.matchAll(/"about:([a-z]+)/g)) assert.match(`about:${one}`, pages);
   }
   assert.deepEqual(having(css['own-pickers.css']), ['url-prefix("chrome://global/content/datetimepicker.xhtml")']);
 });

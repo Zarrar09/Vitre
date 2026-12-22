@@ -14,7 +14,10 @@
 const PAGES = ['about', 'addons', 'certerror', 'certificate', 'config', 'downloads', 'httpsonlyerror', 'license', 'logins',
   'neterror', 'performance', 'policies', 'preferences', 'processes', 'profiles', 'protections', 'restartrequired', 'rights', 'sessionrestore', 'settings',
   'support', 'tabcrashed', 'unloads', 'welcomeback'];
-const DIALOGS = 'chrome://browser/content/preferences/dialogs/';
+// What the settings open over themselves: theirs, what to clear, addresses and cards, the primary
+// password, and certificates.
+const DIALOGS = ['chrome://browser/content/preferences/dialogs/', 'chrome://browser/content/sanitize_v2.xhtml',
+  'chrome://formautofill/content/', 'chrome://mozapps/content/preferences/', 'chrome://pippki/content/'];
 const PRINT = 'chrome://global/content/print.html';
 // Page info and the library of bookmarks.
 const WINDOWS = ['chrome://browser/content/pageinfo/pageInfo.xhtml', 'chrome://browser/content/places/places.xhtml'];
@@ -22,10 +25,11 @@ const PICKERS = ['chrome://global/content/datetimepicker.xhtml'];
 
 // The files, and which documents each is for.
 const urls = list => list.map(url => `url-prefix("${url}")`);
-const OWN_PAGES = [`regexp("about:(${PAGES.join('|')})([?#].*)?")`, ...urls([DIALOGS]), `url("${PRINT}")`, ...urls(WINDOWS)];
-const SHEETS = {
+const OWN_PAGES = [`regexp("about:(${PAGES.join('|')})([?#].*)?")`, ...urls(DIALOGS), `url("${PRINT}")`, ...urls(WINDOWS)];
+export const SHEETS = {
   'own-pages.css': OWN_PAGES,
   'own-pages-less.css': OWN_PAGES,
+  'own-dialogs.css': urls(DIALOGS),
   'own-protections.css': ['regexp("about:protections([?#].*)?")'],
   'own-windows.css': urls(WINDOWS),
   'own-pickers.css': urls(PICKERS),
