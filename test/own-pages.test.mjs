@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { pageSheet } from '../src/hosts/firefox/own-pages.mjs';
 
 const read = file => readFileSync(new URL(`../src/hosts/firefox/${file}`, import.meta.url), 'utf8');
-const css = { pages: read('own-pages.css'), windows: read('own-windows.css') };
+const css = Object.fromEntries(['own-pages.css', 'own-windows.css', 'own-pickers.css'].map(file => [file, read(file)]));
+const all = Object.values(css).join('');
 const sheet = pageSheet(name => `value(${name})`, css);
 const pages = new RegExp(`^${/regexp\("(.+?)"\)/.exec(sheet)[1]}$`);
 
@@ -18,7 +19,19 @@ test('no page a website can make or read gets it, so the accent stays private', 
 
 test('every token the stylesheet reads is handed to it or made in it', () => {
   const known = new Set([...sheet.matchAll(/(--vt-[a-z-]+):/g)].map(m => m[1]));
-  for (const [, name] of (css.pages + css.windows).matchAll(/var\((--vt-[a-z-]+)/g)) assert.ok(known.has(name), name);
+  for (const [, name] of all.matchAll(/var\((--vt-[a-z-]+)/g)) assert.ok(known.has(name), name);
+});
+
+test('each file goes to its own documents, and the tokens to all of them', () => {
+  const parts = sheet.split('@-moz-document ').slice(1).map(part => ({ where: part.slice(0, part.indexOf(' {\n')), rules: part }));
+  const having = text => parts.filter(p => p.rules.includes(text)).map(p => p.where);
+  const [tokens] = having('--vt-accent: value(--vt-accent)');
+  for (const file of Object.keys(css)) {
+    const [where, ...more] = having(css[file]);
+    assert.equal(more.length, 0, file);
+    for (const one of where.match(/chrome:[^"]+/g)) assert.ok(tokens.includes(one), one);
+  }
+  assert.deepEqual(having(css['own-pickers.css']), ['url-prefix("chrome://global/content/datetimepicker.xhtml")']);
 });
 
 test('the theme that is picked goes along, and without one the computer\'s', () => {
@@ -27,7 +40,7 @@ test('the theme that is picked goes along, and without one the computer\'s', () 
 });
 
 test('every line wins over the page\'s own styles', () => {
-  const lines = (css.pages + css.windows).replace(/\/\*[\s\S]*?\*\//g, '').match(/[a-z-]+:[^;{}]+;/g);
+  const lines = all.replace(/\/\*[\s\S]*?\*\//g, '').match(/[a-z-]+:[^;{}]+;/g);
   assert.ok(lines.length > 40);
   for (const line of lines) assert.match(line, /!important;$/);
 });

@@ -1,0 +1,32 @@
+/* What a form's date or time field opens, in Vitre's look (own-pages.mjs, issue #238). Firefox
+   shows it as a page in one of its panels, which is glass already (popups.css), so it lies on that
+   clear. As in own-pages.css, every line needs !important. Firefox sizes it, so no size here. */
+
+@media not (forced-colors) {
+  :root {
+    --font-size-default: 1.2rem !important;
+    --border-radius: min(var(--vt-radius-sm), 1.2rem) !important;
+    --border-color: transparent !important;
+    --button-background: var(--vt-hover) !important;
+    --button-background-hover: color-mix(in srgb, var(--vt-text) 12%, transparent) !important;
+    --button-background-active: color-mix(in srgb, var(--vt-text) 18%, transparent) !important;
+    --calendar-item-background-hover: var(--vt-hover) !important;
+    --today-background: var(--vt-accent-soft) !important;
+    --today-color: var(--vt-text) !important;
+    --weekend-font-color: var(--vt-text-dim) !important;
+    --disabled-background-color: transparent !important;
+  }
+  body {
+    background: transparent !important;
+    color: var(--vt-text) !important;
+    font-family: var(--vt-font) !important;
+  }
+  .days-view > tr > td.selection,
+  .spinner-container > .spinner:not(.scrolling) > div.selection {
+    background-color: var(--vt-accent) !important;
+    color: var(--vt-accent-contrast) !important;
+  }
+  /* Firefox has a grey tile behind these. */
+  .days-view > tr > td:is(.out-of-range, .off-step) { opacity: 0.3 !important; }
+  :focus-visible { outline-color: var(--vt-accent) !important; }
+}

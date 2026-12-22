@@ -1,6 +1,7 @@
 // Firefox's own pages, its settings, its extensions and its error pages, in Vitre's look (issue
 // #186): the same text, accent, corners and cards as Vitre's panels, by own-pages.css. So are the
-// two windows of Firefox's a person still meets, by own-windows.css (issue #219). Websites
+// two windows of Firefox's a person still meets, by own-windows.css (issue #219), and what a form
+// opens to pick a day or a time, by own-pickers.css (issue #238). Websites
 // and those pages are also told which theme is picked, light or dark, as Firefox does for its own
 // themes; a person can still choose otherwise under Browser settings, Appearance.
 //
@@ -16,6 +17,16 @@ const DIALOGS = 'chrome://browser/content/preferences/dialogs/';
 const PRINT = 'chrome://global/content/print.html';
 // Page info and the library of bookmarks.
 const WINDOWS = ['chrome://browser/content/pageinfo/pageInfo.xhtml', 'chrome://browser/content/places/places.xhtml'];
+const PICKERS = ['chrome://global/content/datetimepicker.xhtml'];
+
+// The files, and which documents each is for.
+const urls = list => list.map(url => `url-prefix("${url}")`);
+const OWN_PAGES = [`regexp("about:(${PAGES.join('|')})([?#].*)?")`, ...urls([DIALOGS]), `url("${PRINT}")`, ...urls(WINDOWS)];
+const SHEETS = {
+  'own-pages.css': OWN_PAGES,
+  'own-windows.css': urls(WINDOWS),
+  'own-pickers.css': urls(PICKERS),
+};
 
 const TOKENS = ['--vt-font', '--vt-window', '--vt-bg', '--vt-glass-rgb', '--vt-glass-floor', '--vt-text', '--vt-text-dim',
   '--vt-hover', '--vt-selected', '--vt-raise', '--vt-group', '--vt-separator', '--vt-accent', '--vt-accent-contrast',
@@ -28,19 +39,14 @@ const THEMES = { dark: 0, light: 1 };               // anything else follows the
 const SYSTEM = 2;
 const SETTLE_MS = 120;                              // a slider being dragged is one change
 
-// The sheet for these pages. value(name): what a token is now. css: the text of own-pages.css, and
-// of own-windows.css for those two. theme: 'light', 'dark' or the computer's. Pages in tabs know it
+// The sheet for these pages. value(name): what a token is now. css: the text of each file of SHEETS
+// by its name. theme: 'light', 'dark' or the computer's. Pages in tabs know it
 // already (#tellTheme), the rest is told here.
 export function pageSheet(value, css, theme) {
   const tokens = TOKENS.map(name => `${name}: ${value(name)} !important;`).join(' ');
-  const windows = WINDOWS.map(url => `url-prefix("${url}")`).join(', ');
-  return `@-moz-document regexp("about:(${PAGES.join('|')})([?#].*)?"), url-prefix("${DIALOGS}"), url("${PRINT}"), ${windows} {
-:root { color-scheme: ${theme in THEMES ? theme : 'light dark'} !important; ${tokens} }
-${css.pages}
-}
-@-moz-document ${windows} {
-${css.windows}
-}`;
+  const root = `:root { color-scheme: ${theme in THEMES ? theme : 'light dark'} !important; ${tokens} }`;
+  return [[[...OWN_PAGES, ...urls(PICKERS)], root], ...Object.entries(SHEETS).map(([file, documents]) => [documents, css[file]])]
+    .map(([documents, rules]) => `@-moz-document ${documents.join(', ')} {\n${rules}\n}`).join('\n');
 }
 
 export class OwnPages {
@@ -58,9 +64,9 @@ export class OwnPages {
     // Firefox sets the prefs for its own theme whenever a window opens.
     win.addEventListener('windowlwthemeupdate', this.#tellTheme);
     this.#tellTheme();
-    const read = file => win.fetch(new URL(file, import.meta.url)).then(r => r.text());
-    Promise.all([read('./own-pages.css'), read('./own-windows.css')])
-      .then(([pages, windows]) => { this.#css = { pages, windows }; this.#apply(); })
+    const read = async file => [file, await (await win.fetch(new URL(file, import.meta.url))).text()];
+    Promise.all(Object.keys(SHEETS).map(read))
+      .then(files => { this.#css = Object.fromEntries(files); this.#apply(); })
       .catch(e => console.error('Vitre: the look of Firefox\'s own pages', e));
   }
 
