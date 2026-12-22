@@ -1395,6 +1395,39 @@ user_pref("browser.dom.window.dump.enabled", true);
       }`,
       v => [v.frames > 20 && !v.missing && v.worst <= 1 && v.faint === 1 && v.grew && v.rest === 'rest', `${v.frames} frames, ${v.missing} without it, ${v.worst} px outside at most, faintest ${v.faint}, opened ${v.grew}, then ${v.rest}`]);
 
+    await check('The launcher\'s cards open first and get their pictures after', `
+      const { launcher, settings } = vitre, b = win.gBrowser, was = b.selectedTab;
+      const added = [1, 2, 3].map(n => b.addTrustedTab('data:text/html,<title>Card ' + n + '</title><body style="background:teal">'));
+      const cards = () => [...doc.querySelectorAll('.vt-ln-item')];
+      const drawn = () => cards().filter(el => el.dataset.picture === 'drawn' && el.querySelector('canvas')).length;
+      const allDone = () => cards().length > 0 && cards().every(el => ['drawn', 'none'].includes(el.dataset.picture));
+      try {
+        await until(() => added.every(tab => !tab.hasAttribute('busy') && tab.label.startsWith('Card')), 6000);
+        settings.set('launcher.layout', 'cards');
+        launcher.open();
+        const early = cards().filter(el => el.dataset.picture).length;
+        await until(allDone, 6000);
+        const opened = { done: allDone(), drawn: drawn() };
+        launcher.close();
+        await until(() => !launcher.isOpen, 2000);
+        await sleep(400);
+        settings.set('launcher.layout', 'list');
+        launcher.open();
+        await sleep(400);
+        settings.set('launcher.layout', 'cards');   // another look while it is open
+        await sleep(200);
+        if (!launcher.isOpen) launcher.open();
+        await until(allDone, 6000);
+        return { early, opened, switched: { done: allDone(), drawn: drawn() } };
+      } finally {
+        launcher.close();
+        settings.reset('launcher.layout');
+        b.selectedTab = was;
+        for (const tab of added) b.removeTab(tab, { animate: false });
+        await sleep(400);
+      }`,
+      v => [v.early === 0 && v.opened.done && v.opened.drawn >= 3 && v.switched.done && v.switched.drawn >= 3, `${v.early} begun at once, ${v.opened.drawn} drawn after, ${v.switched.drawn} after a change of look`]);
+
     await check('A page that fills the screen has all of it, and what was there comes back', `
       const { dock, root } = vitre, docked = dock.state === 'docked', browser = win.gBrowser.selectedBrowser;
       const filled = on => until(() => doc.documentElement.hasAttribute('inDOMFullscreen') === on && root.hasAttribute('data-vt-page-fills') === on, 5000);
