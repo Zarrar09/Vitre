@@ -1,6 +1,6 @@
 // How the notch looks in each of its states (src/core/island-state.mjs). To add one, give it a
-// rule there and an object here. s is the state with what it is about, and s.clock the time, or
-// null with the clock off. Each has:
+// rule there and an object here. s is the state with what it is about, s.clock the time, or null
+// with the clock off, and s.isPrivate whether the window is private. Each has:
 //   parts(s)          its elements, at the size and place they end up in
 //   title             what a pointer and a screen reader are told: text, or a function of s
 //   look(s)           optional: what the drawing depends on; while it is the same nothing is done
@@ -28,8 +28,8 @@ const DOWNLOADS = '[data-widget="downloads"]';
 
 export const ISLAND_STATES = {
   rest: {
-    title: 'Show tabs',
-    parts: s => [span('vt-island-lens'), clockPart(s.clock)],
+    title: s => (s.isPrivate ? 'Private window. Show tabs' : 'Show tabs'),
+    parts: s => [s.isPrivate ? span('vt-island-mask', icon('private')) : span('vt-island-lens'), clockPart(s.clock)],
   },
   loading: {
     title: 'Show tabs',

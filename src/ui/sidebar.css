@@ -276,6 +276,11 @@
 .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { color: #fff; }
 .vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 64px); }
 .vt-island-body[data-kind="rest"] > .vt-island-lens { top: 9px; }
+/* A private window has a mask in its place (issue #225). */
+.vt-island-mask { position: absolute; top: 10px; }
+.vt-island-mask > .vt-svg { display: block; width: 18px; height: 18px; }
+.vt-island-mask:last-child { top: 7px; }   /* the narrow pill, with the clock off */
+.vt-island-mask:last-child > .vt-svg { width: 12px; height: 12px; }
 .vt-island-clockbtn { display: grid; place-items: center; width: 40px; padding: 5px 0 4px; border-radius: 11px; flex: none; transition: scale var(--vt-pop), background-color 120ms; }
 .vt-island-clockbtn > .vt-island-clock { font-size: 16px; }
 .vt-island-clockbtn:hover { background: var(--vt-tile-lit); scale: 1.08; }

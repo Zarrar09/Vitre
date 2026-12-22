@@ -40,6 +40,7 @@ export const ICONS = {
   download: 'arrow_download_20_regular',
   history: 'history_20_regular',
   profile: 'person_circle_20_regular',
+  private: 'incognito_20_regular',
   more: 'more_horizontal_20_regular',
   undo: 'arrow_undo_20_regular',
   redo: 'arrow_redo_20_regular',

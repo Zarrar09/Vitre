@@ -1245,6 +1245,21 @@ async function main() {
       return result;`,
       v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
 
+    // A private window (issue #225) says so on every page, and has no containers.
+    await check('A private window has a mask in the notch and the sidebar, and a normal one has not', `
+      const signs = v => [!!v.dock.notch.querySelector('.vt-island-mask'), v.sidebar.menuBtn.title.startsWith('Private window'), !!v.host.isPrivate, !v.host.containers].map(Number).join('');
+      const here = signs(vitre), opened = win.OpenBrowserWindow({ private: true });
+      try {
+        await until(() => opened.vitre?.sidebar && opened.gBrowserInit?.delayedStartupFinished, 15000);
+        const page = opened.gBrowser.selectedTab = opened.gBrowser.addTrustedTab('data:text/html,<title>Quiet</title>');
+        await until(() => page.label === 'Quiet' && opened.vitre.dock.notch.querySelector('.vt-island-mask'), 5000);
+        return { here, there: signs(opened.vitre) };
+      } finally {
+        opened.close();
+        await until(() => opened.closed, 5000);
+      }`,
+      v => [v.here === '0000' && v.there === '1111', JSON.stringify(v)]);
+
     // The pages of a tab (issue #223), from a right click on Back, and the middle button.
     await check('Back lists the pages of the tab, and the middle button opens one in a new tab', `
       const b = win.gBrowser, before = b.selectedTab, result = {}, principal = Services.scriptSecurityManager.getSystemPrincipal();

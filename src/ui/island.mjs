@@ -59,12 +59,15 @@ export class NotchIsland {
   #outside = null;
   #cardFrom = { middle: 0, top: 0 };   // the height it was opened from, and where it went
   #body = null;          // what the pill shows now
+  #isPrivate;
   #shape; #cardShape;    // the springs of the pill and of the card
   #enter; #leave;
 
   // actions: { newTab(), openBookmarks(from), panelOpenFrom(el) }, the last two
   // optional; panelOpenFrom says whether a popup of the browser's hangs from something in el. tools: a NotchTools, or null for no widgets.
-  constructor({ notch, model, tabs, downloads = null, settings, actions, tools = null, motion = null }) {
+  // isPrivate: whether the window is, which the notch says at rest.
+  constructor({ notch, model, tabs, downloads = null, settings, actions, tools = null, motion = null, isPrivate = false }) {
+    this.#isPrivate = isPrivate;
     this.#notch = notch;
     this.#model = model;
     this.#tabs = tabs;
@@ -409,6 +412,7 @@ export class NotchIsland {
       hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
+    state.isPrivate = this.#isPrivate;
     state.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
     state.downloads = this.#downloads;
     if (state.kind !== this.#note?.kind) this.#note = null;   // it is for now or not at all

@@ -36,7 +36,8 @@ export class Sidebar {
   // windowControls: the host's window when it has window buttons, or null.
   // spaces: the host's SpaceHost, or null for one set of tabs.
   // containers: the host's ContainerHost, or null for none.
-  constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null, spaces = null, containers = null }) {
+  // isPrivate: whether the window is, which the menu button says.
+  constructor({ model, settings, motion, actions = {}, bookmarks = null, nav = null, windowControls = null, spaces = null, containers = null, isPrivate = false }) {
     this.#model = model;
     this.#tabs = model.host;
     this.#settings = settings;
@@ -85,8 +86,8 @@ export class Sidebar {
       menu: this.#showMenu,
       menuOpen: () => !!this.menu?.isOpen,
     } }) : null;
-    this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
-    this.#syncPicture();
+    this.menuBtn = pill('profile', isPrivate ? 'Private window: menu' : 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
+    if (isPrivate) this.menuBtn.replaceChildren(icon('private')); else this.#syncPicture();
     this.menuBtn.setAttribute('aria-haspopup', 'menu');
 
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
@@ -134,7 +135,7 @@ export class Sidebar {
     } });
 
     this.#applyWidth();
-    this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
+    if (!isPrivate) this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
     this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();

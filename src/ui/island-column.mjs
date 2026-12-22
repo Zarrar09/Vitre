@@ -24,7 +24,7 @@ export class IslandColumn {
   }
 
   look(s) {
-    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
+    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.container?.colour ?? ''}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
     return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.playing)}|${s.widgets.join(',')}`;
   }
 
@@ -38,7 +38,7 @@ export class IslandColumn {
     for (const t of s.pinned) {
       const title = t.audible ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
       const on = t.id === s.activeId;
-      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t)].join('|'), h('span', {
+      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t), t.container?.colour].join('|'), h('span', {
         class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
       }, iconTile(t), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
     }
