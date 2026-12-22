@@ -529,6 +529,13 @@ test('a tab that was not loaded since the start has the address of its page', ()
   assert.equal(tabs.get(home).url, 'about:blank');
 });
 
+test('a tab in the reader is still on the page that is read (issue #235)', () => {
+  const page = 'https://news.example/story', gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser, ReaderMode: { getOriginalUrl: url => new URL(url).searchParams.get('url') } });
+  assert.equal(tabs.get(tabs.open({ url: `about:reader?url=${encodeURIComponent(page)}` })).url, page);
+  assert.equal(tabs.get(tabs.open({ url: 'about:reader?nothing' })).url, 'about:reader?nothing');
+});
+
 test('a zoom somebody makes is told apart from one that comes with the page (issue #216)', async () => {
   const page = url => ({ zoom: 1, currentURI: { spec: url } });
   const shop = page('https://shop.example/'), news = page('https://news.example/');

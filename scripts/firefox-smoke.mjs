@@ -54,6 +54,7 @@ function note(text) {
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
 const PAGES = {
+  '/story': `<!doctype html><html lang="en"><title>Story</title><article><h1>Story</h1>${`<p>${'Long enough to be read, and so the reader offers itself for it. '.repeat(9)}</p>`.repeat(6)}</article>`,
   // Opens a blank tab and fills it, as shops do.
   '/receipt': '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>',
   // Records a second of its own drawing with a tone, and plays that over and over.
@@ -284,9 +285,11 @@ async function main() {
         boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/load.js"]'),
         // Where profiles go when none is given. It must be Vitre's own, never Firefox's.
         profiles: Services.dirsvc.get('DefProfRt', Ci.nsIFile).path,
+        // Not Mozilla's, which Firefox gives a new profile (issue #236).
+        bookmarks: (await win.PlacesUtils.bookmarks.getRecent(5)).map(b => b.url.href),
       };`,
-    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && /[\\/]vitre[\\/]profiles$/i.test(v.profiles),
-      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}`]);
+    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre[\\/]profiles$/i.test(v.profiles),
+      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}, bookmarks ${v.bookmarks.join(' ') || 'none'}`]);
   }
 
   if (mounted) {
@@ -2049,6 +2052,29 @@ async function main() {
         await sleep(400);
       }`,
       v => [v.dragged === '80 15' && v.low.at === 80 && v.low.inside && v.high.at === 12 && v.high.inside, `dragged to ${v.dragged}; low at ${v.low.at} inside ${v.low.inside}, high at ${v.high.at} inside ${v.high.inside}`]);
+
+    // The reader is an address of its own to Firefox, not to the person reading (issue #235).
+    await check('Reader view keeps the site, and the star saves the page', `
+      const b = win.gBrowser, before = b.selectedTab, { sidebar } = vitre, url = '${site}story', button = doc.getElementById('reader-mode-button');
+      const look = () => sidebar.addressEl.textContent + ' ' + !sidebar.starBtn.hidden, saved = () => win.PlacesUtils.bookmarks.fetch({ url }), result = {};
+      const tab = b.selectedTab = b.addTrustedTab(url);
+      try {
+        await until(() => !button.hidden && vitre.model.active()?.title === 'Story', 8000);
+        const page = look();
+        button.click();
+        await until(() => tab.linkedBrowser.currentURI.spec.startsWith('about:reader') && !tab.linkedBrowser.webProgress.isLoadingDocument, 8000);
+        await until(() => look() === page, 3000);
+        Object.assign(result, { reader: tab.linkedBrowser.currentURI.spec.startsWith('about:reader'), page, now: look() });
+        sidebar.starBtn.click();
+        for (let i = 0; i < 40 && !result.saved; i++) { await sleep(100); result.saved = !!await saved(); }
+      } finally {
+        const mark = await saved();
+        if (mark) await win.PlacesUtils.bookmarks.remove(mark.guid);
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }
+      return result;`,
+      v => [v.reader && v.page.endsWith('true') && v.now === v.page && (v.saved || !opts.built), JSON.stringify(v)]);   // the star needs a patch
 
     // Firefox's settings and error pages follow the theme and the accent (issue #186).
     await check('Firefox\'s own pages follow the theme and the accent, and websites cannot read it', `
