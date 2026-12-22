@@ -61,6 +61,8 @@ pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 // Vitre offers both where they are looked for: in its welcome, its settings and its menu.
 pref("browser.shell.checkDefaultBrowser", false);
 pref("browser.startup.couldRestoreSession.count", -1);
+// Mozilla's terms of use for Firefox, which an official build puts in front of the first page.
+pref("browser.preonboarding.enabled", false);
 // None of Firefox's tips, promotions and callouts, which it asks Mozilla for every hour. A source
 // that is null is no source.
 pref("browser.newtabpage.activity-stream.asrouter.providers.onboarding", "null");

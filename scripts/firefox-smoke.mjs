@@ -2047,7 +2047,7 @@ async function firstStarts() {
     await Promise.race([BrowserInitState.startupIdleTaskPromise, sleep(15000)]);
     await sleep(1500);
     const { ASRouter } = ChromeUtils.importESModule('resource:///modules/asrouter/ASRouter.sys.mjs');
-    const seen = [doc.querySelector('#window-modal-dialog')?.open && 'a dialog', ...[...doc.querySelectorAll('notification-message')].map(n => n.getAttribute('value')),
+    const seen = [doc.querySelector('#window-modal-dialog')?.open && 'the dialog ' + (win.gDialogBox?.dialog?._frame?.contentWindow?.location.href ?? 'of Firefox'), ...[...doc.querySelectorAll('notification-message')].map(n => n.getAttribute('value')),
       ASRouter.state?.messages?.length && ASRouter.state.messages.length + ' messages'].filter(Boolean).join(', ');
     const { host, sidebar, model } = vitre;`;
   await startFirefox('', { quiet: false });
