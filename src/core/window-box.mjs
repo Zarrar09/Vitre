@@ -1,14 +1,17 @@
 // Where floating windows may be, and what they cover: numbers only, for src/ui/floating-window.mjs
-// and the host. A box is { x, y, w, h } and the room is { w, h }, the browser's window.
+// and the host. A box is { x, y, w, h } and the room is { w, h, top }, the browser's window and how
+// much of it is taken at the top.
 
 const EDGE = 8;             // kept free around it
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const highest = ({ top = 0 }) => top + EDGE;
 
 // The box at a size and a place that fit, as near as can be to what was asked for.
 export function fitBox({ x, y, w, h }, room, min) {
   const fw = clamp(w, Math.min(min.w, room.w - 2 * EDGE), room.w - 2 * EDGE);
-  const fh = clamp(h, Math.min(min.h, room.h - 2 * EDGE), room.h - 2 * EDGE);
-  return { x: clamp(x, EDGE, room.w - fw - EDGE), y: clamp(y, EDGE, room.h - fh - EDGE), w: fw, h: fh };
+  const high = highest(room), most = room.h - high - EDGE;
+  const fh = clamp(h, Math.min(min.h, most), most);
+  return { x: clamp(x, EDGE, room.w - fw - EDGE), y: clamp(y, high, room.h - fh - EDGE), w: fw, h: fh };
 }
 
 // The box after one of its edges was dragged; the edge across stays where it is.
@@ -17,7 +20,7 @@ export function pullBox({ x, y, w, h }, edge, dx, dy, room, min) {
   let left = x, top = y, right = x + w, bottom = y + h;
   if (edge.includes('w')) left = clamp(x + dx, EDGE, right - min.w);
   if (edge.includes('e')) right = clamp(right + dx, left + min.w, room.w - EDGE);
-  if (edge.includes('n')) top = clamp(y + dy, EDGE, bottom - min.h);
+  if (edge.includes('n')) top = clamp(y + dy, highest(room), bottom - min.h);
   if (edge.includes('s')) bottom = clamp(bottom + dy, top + min.h, room.h - EDGE);
   return { x: left, y: top, w: right - left, h: bottom - top };
 }

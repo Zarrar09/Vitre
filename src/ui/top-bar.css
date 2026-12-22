@@ -1,6 +1,7 @@
 /* The optional top bar (issue #51, top-bar.mjs): a strip of glass along the top of the window, and
    a floating one beside an open sidebar or while it comes in from the edge. */
 .vitre, .vitre-tokens { --vt-topbar-height: 34px; }
+.vitre[data-vt-topbar="always"] { --vt-top-taken: var(--vt-topbar-height); }     /* for floating-window.mjs */
 
 .vitre > .vt-topbar {
   position: absolute; z-index: 17; inset: 0 0 auto; box-sizing: border-box;
