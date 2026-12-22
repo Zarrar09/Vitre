@@ -25,6 +25,7 @@ const FROM_FIREFOX = {
 // Where a tab's notch pin is kept: a SessionStore value saves it with the session, so it
 // comes back after a restart (issue #115).
 const NOTCH_KEY = 'vitre.notch';
+const READER = 'about:reader?';
 
 export class FirefoxTabs {
   #win; #gBrowser; #tiles; #spaces; #picks; #containers; #video;
@@ -100,11 +101,12 @@ export class FirefoxTabs {
   }
 
   // A tab that was not loaded since the browser started has its page's address in the saved
-  // session only: Firefox itself calls it about:blank until then.
+  // session only: Firefox itself calls it about:blank until then. A page that is read in the
+  // reader is still that page (issue #235).
   #urlOf(tab) {
-    const url = tab.linkedBrowser?.currentURI?.spec ?? '';
-    if (url !== 'about:blank' || !tab.hasAttribute('pending')) return url;
-    return this.#win.SessionStore?.getLazyTabValue(tab, 'url') || url;
+    let url = tab.linkedBrowser?.currentURI?.spec ?? '';
+    if (url === 'about:blank' && tab.hasAttribute('pending')) url = this.#win.SessionStore?.getLazyTabValue(tab, 'url') || url;
+    return url.startsWith(READER) ? this.#win.ReaderMode.getOriginalUrl(url) ?? url : url;
   }
 
   #info(tab) {

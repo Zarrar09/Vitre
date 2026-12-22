@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
-import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD, LOAD_TAG } from './import.mjs';
+import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD, FIRST_BOOKMARKS, LOAD_TAG, hasBookmarkList } from './import.mjs';
 import { readAddons } from './addons.mjs';
 import { MOZILLA_STUB } from './build-engine.mjs';
 
@@ -55,6 +55,8 @@ export function checkAnchors(engine) {
   }
   read(engine, PREFS, problems);
   read(engine, DISTRIBUTION_BUILD, problems);
+  const bookmarks = read(engine, FIRST_BOOKMARKS, problems);
+  if (bookmarks !== null && !hasBookmarkList(bookmarks)) problems.push(`${FIRST_BOOKMARKS}: no list found, the import empties it`);
   if (!existsSync(join(engine, UNOFFICIAL))) problems.push(`${UNOFFICIAL}: folder not found, the Vitre branding is copied from it`);
   else {
     const nsi = read(engine, `${UNOFFICIAL}/branding.nsi`, problems);
@@ -97,6 +99,8 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
     if (mine === null) problems.push(`${PREFS}: no "// vitre-begin" ... "// vitre-end" block`);
     else if (!mine.includes(expected)) problems.push(`${PREFS}: the Vitre prefs block does not match engine/prefs/vitre.js`);
   }
+
+  if (/<a /i.test(read(engine, FIRST_BOOKMARKS, problems) ?? '')) problems.push(`${FIRST_BOOKMARKS}: a new profile would start with bookmarks`);
 
   const distribution = read(engine, DISTRIBUTION_BUILD, problems);
   if (distribution !== null) {

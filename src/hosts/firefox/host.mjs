@@ -4,6 +4,7 @@
 
 import { MemoryDocuments } from '../../core/host.mjs';
 import { FirefoxBookmarks } from './bookmarks.mjs';
+import { FirefoxClosedTabs } from './closed-tabs.mjs';
 import { FirefoxContainers } from './containers.mjs';
 import { FirefoxCursors } from './cursors.mjs';
 import { FirefoxDocuments } from './documents.mjs';
@@ -36,6 +37,7 @@ export function createFirefoxHost(win) {
   const nav = new FirefoxNav(win);
   const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
+  const closedTabs = win.SessionStore ? new FirefoxClosedTabs(win, { isPrivate }) : undefined;
   let downloads;
   try {
     downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate });
@@ -68,8 +70,10 @@ export function createFirefoxHost(win) {
       prefs.dispose();
       this.bookmarks?.dispose();
       downloads?.dispose();
+      closedTabs?.dispose();
     },
     downloads,
+    closedTabs,
     extensions: new FirefoxExtensions(win),
     files: new FirefoxFiles(win),
     cursors: FirefoxCursors.supportedBy(win) ? new FirefoxCursors(win) : undefined,

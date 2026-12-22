@@ -1,0 +1,42 @@
+Bookmark the page that is read in the reader, not the reader (issue #235). Firefox saves an
+address like about:reader?url=..., which has no icon and leaves the star of the page itself empty.
+
+--- a/browser/base/content/browser-places.js
++++ b/browser/base/content/browser-places.js
+@@ -409,7 +409,9 @@
+    */
+   async bookmarkPage() {
+     let browser = gBrowser.selectedBrowser;
+-    let url = URL.fromURI(Services.io.createExposableURI(browser.currentURI));
++    let url = URL.fromURI(
++      Services.io.createExposableURI(BookmarkingUI.pageURI)
++    );
+     let info = await PlacesUtils.bookmarks.fetch({ url });
+     let isNewBookmark = !info;
+     let showEditUI = !isNewBookmark || StarUI.showForNewBookmarks;
+@@ -1796,15 +1798,23 @@
+     }
+   },
+ 
++  // What a bookmark is for: in the reader the page that is read, not the reader.
++  get pageURI() {
++    let uri = gBrowser.currentURI;
++    return uri.spec.startsWith("about:reader?")
++      ? (ReaderMode.getOriginalUrlObjectForDisplay(uri.spec) ?? uri)
++      : uri;
++  },
++
+   onLocationChange: function BUI_onLocationChange() {
+-    if (this._uri && gBrowser.currentURI.equals(this._uri)) {
++    if (this._uri && this.pageURI.equals(this._uri)) {
+       return;
+     }
+     this.updateStarState();
+   },
+ 
+   updateStarState: function BUI_updateStarState() {
+-    this._uri = gBrowser.currentURI;
++    this._uri = this.pageURI;
+     this._itemGuids.clear();
+     let guids = new Set();
+ 

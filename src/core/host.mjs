@@ -27,6 +27,7 @@
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
 //   containers: ContainerHost                    optional: tabs with cookies of their own
 //   history: HistoryHost                         optional: the pages that were visited
+//   closedTabs: ClosedTabHost                    optional: the tabs and windows closed lately
 //   copy(text)                                  optional: puts text on the clipboard
 //   memory: number                              optional: the computer's, in gigabytes
 //   isPrivate: boolean                          optional: the window keeps nothing of what is done
@@ -156,6 +157,13 @@
 //                                           their last visit. next goes into before for the part
 //                                           after it, and is null at the end
 //   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
+//
+// ClosedTabHost (optional, host.closedTabs)
+//   on('change', fn): unsubscribe           one was closed, came back or was forgotten
+//   recent(): [{ id, time, icon, pages }]   newest first; pages: [{ url, title }], one for a tab, and
+//                                           for a window all it had, the one in front first
+//   reopen(id)                              brings it back where it was, with the pages behind it
+//   forget(id), forgetAll()
 //
 // ExtensionHost (optional, host.extensions)
 //   list(): [{ id, name, icon, badge, enabled, hasOptions, hasPanel }]   those allowed in this window, as
@@ -622,6 +630,22 @@ function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).
 
 // In memory back and forward for MockTabs: each tab keeps the addresses it has shown.
 // go(url) loads an address in the active tab, as following a link would.
+export class MockClosedTabs {
+  #items = [];
+  #events = new Emitter('change');
+  #nextId = 1;
+  reopened = [];
+
+  // item: { time, pages }, closed after those before it.
+  close(item) { this.#items.unshift({ id: this.#nextId++, icon: '', ...item }); this.#events.emit('change'); }
+
+  recent() { return [...this.#items]; }
+  reopen(id) { this.reopened.push(id); this.forget(id); }
+  forget(id) { this.#items = this.#items.filter(item => item.id !== id); this.#events.emit('change'); }
+  forgetAll() { this.#items = []; this.#events.emit('change'); }
+  on(type, fn) { return this.#events.on(type, fn); }
+}
+
 export class MockNav {
   #tabs; #home;
   #events = new Emitter('change');
