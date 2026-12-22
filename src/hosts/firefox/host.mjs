@@ -7,6 +7,7 @@ import { FirefoxBookmarks } from './bookmarks.mjs';
 import { FirefoxCursors } from './cursors.mjs';
 import { FirefoxDocuments } from './documents.mjs';
 import { FirefoxDownloads } from './downloads.mjs';
+import { FirefoxDroppedLinks } from './dropped-links.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
 import { FirefoxFiles } from './files.mjs';
 import { FirefoxHistory } from './history.mjs';
@@ -35,6 +36,7 @@ export function createFirefoxHost(win) {
   } catch { /* no download list here */ }
   return {
     tabs,
+    droppedLinks: new FirefoxDroppedLinks(win, tabs),
     spaces,
     nav,
     bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs,

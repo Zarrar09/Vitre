@@ -50,7 +50,7 @@ function splitItems(tab, { model, tabs, actions }) {
 // left with nothing in it.
 function moveItems(tab, { model, tabs, spaces, more }) {
   const places = tab.pinned || !spaces ? [] : spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => tabs.moveToSpace(tab.id, s.id) }));
-  if (tabs.moveToWindow && model.all().some(t => t.id !== tab.id && !(tab.split && t.split === tab.split))) {
+  if (tabs.moveToWindow && model.othersThan(tab.id).length) {
     places.push({ name: 'a new window', run: () => tabs.moveToWindow(tab.id) });
   }
   const move = tab.split ? 'Move the split to' : 'Move to';

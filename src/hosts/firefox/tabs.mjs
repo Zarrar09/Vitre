@@ -4,6 +4,7 @@ import { Emitter } from '../../core/emitter.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
+import { cornerOnScreen } from './screen.mjs';
 import { pageSays } from './tab-page.mjs';
 
 // Firefox's tab events, and what each is in the contract.
@@ -68,6 +69,9 @@ export class FirefoxTabs {
   }
 
   get tiles() { return this.#tiles; }
+
+  // For the parts of this host that open tabs in other ways.
+  idOf(tab) { return this.#id(tab); }
 
   #id(tab) {
     let id = this.#ids.get(tab);
@@ -255,9 +259,11 @@ export class FirefoxTabs {
   }
 
   // A tab in a split takes the whole of it along.
-  moveToWindow(id) {
+  moveToWindow(id, at) {
     const tab = this.#tab(id);
-    if (tab) this.#gBrowser.replaceTabWithWindow(tab);
+    if (!tab) return;
+    const corner = at && cornerOnScreen(tab.ownerDocument.defaultView, at);
+    this.#gBrowser.replaceTabWithWindow(tab, corner ? { screenX: corner.x, screenY: corner.y } : {});
   }
 
   activate(id) {

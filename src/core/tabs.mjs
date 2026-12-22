@@ -91,6 +91,9 @@ export class TabModel {
   // The tab in front when it is Vitre's home, which a page then opens in, or null.
   home() { const tab = this.active(); return tab && isHomePage(tab.url) && !tab.written && !tab.loading ? tab : null; }
 
+  // What the window has left when a tab leaves it, which takes all of its split along.
+  othersThan(id) { const { split } = this.get(id) ?? {}; return this.all().filter(t => t.id !== id && !(split && t.split === split)); }
+
   indexOf(id) { return this.list().findIndex(t => t.id === id); }
 
   // Most recently used first. The active tab is always first.

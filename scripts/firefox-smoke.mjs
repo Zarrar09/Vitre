@@ -1213,6 +1213,87 @@ async function main() {
       return result;`,
       v => [v.closed && v.settings && !v.launcher && Math.abs(v.left - v.right) < 3 && v.top > 60 && v.after, `Escape closes it ${v.closed} and not the settings ${v.settings}, launcher opened ${v.launcher}, ${v.left} px left, ${v.right} px right, ${v.top} px above, shortcuts back ${v.after}`]);
 
+    await check('A link dragged to the edge brings the sidebar out, and opens where it is let go', `
+      const { dock, sidebar, model, host } = vitre, before = model.list().map(t => t.id);
+      const data = new win.DataTransfer();
+      for (const [type, text] of [['text/x-moz-url', '${site}dropped\\nDropped'], ['text/uri-list', '${site}dropped'], ['text/plain', '${site}dropped']]) data.setData(type, text);
+      const send = (type, el, x, y) => { const e = new win.DragEvent(type, { bubbles: true, cancelable: true, view: win, dataTransfer: data, clientX: x, clientY: y }); el.dispatchEvent(e); return e.defaultPrevented; };
+      const page = win.gBrowser.selectedBrowser, y = win.innerHeight - 90, result = {}, hides = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', true);
+      const one = host.tabs.open({ url: '${site}one', background: true }), two = host.tabs.open({ url: '${site}two', background: true });
+      try {
+        await until(() => dock.state === 'hidden', 3000);
+        send('dragover', page, 300, y); send('dragover', page, 0, y);
+        result.out = await until(() => dock.state === 'peek', 2000);
+        const row = await until(() => sidebar.rowFor(two), 3000); await sleep(700);
+        const r = row.getBoundingClientRect();
+        result.takes = send('dragover', row, r.x + 30, r.y + 4);
+        result.line = !sidebar.indicator.hidden;
+        send('drop', row, r.x + 30, r.y + 4);
+        const added = await until(() => model.list().find(t => !before.includes(t.id) && t.id !== one && t.id !== two), 5000);
+        const order = () => model.list().map(t => t.id);
+        result.between = !!added && await until(() => order().indexOf(added.id) === order().indexOf(one) + 1 && order().indexOf(two) === order().indexOf(one) + 2, 3000);
+        result.opens = !!added && await until(() => model.get(added.id)?.url.endsWith('/dropped'), 8000);
+        result.quiet = !model.get(added.id).active && sidebar.indicator.hidden;
+        send('dragover', page, 900, 300);
+        result.away = await until(() => dock.state === 'hidden', 4000);
+      } finally {
+        for (const t of model.list()) if (!before.includes(t.id)) host.tabs.close(t.id);
+        vitre.settings.set('sidebar.autoHide', hides);
+      }
+      return result;`,
+      v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
+
+    await check('A tab dragged out of the window gets one of its own', `
+      const { sidebar, model, host, dock } = vitre, windows = () => [...Services.wm.getEnumerator('navigator:browser')], open = windows();
+      const id = host.tabs.open({ url: 'data:text/html,<title>Taken out</title>Out', background: true }), peeked = dock.state === 'hidden';
+      if (peeked) dock.peek({ focus: true });
+      let other = null;
+      try {
+        await until(() => model.get(id)?.title === 'Taken out', 8000);
+        const row = await until(() => sidebar.rowFor(id), 3000); await sleep(600);
+        const r = row.getBoundingClientRect(), x = r.x + 40, y = r.y + r.height / 2;
+        const send = (type, el, px, py, buttons) => el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, view: win, pointerId: 1, button: type === 'pointermove' ? -1 : 0, buttons, clientX: px, clientY: py }));
+        send('pointerdown', row, x, y, 1);
+        for (const px of [x + 20, win.innerWidth / 2, win.innerWidth + 120]) { send('pointermove', row, px, y, 1); await sleep(30); }
+        send('pointerup', row, win.innerWidth + 120, y, 0);
+        other = await until(() => windows().find(w => !open.includes(w) && w.gBrowser?.selectedBrowser?.contentTitle === 'Taken out'), 15000);
+        return { moved: !!other && !model.get(id), kept: model.list().length };
+      } finally {
+        other?.close();
+        await until(() => windows().length === open.length, 5000);
+        if (model.get(id)) host.tabs.close(id);
+        if (peeked) dock.hide();
+      }`,
+      v => [v.moved && v.kept > 0, `moved ${v.moved}, ${v.kept} tabs left here`]);
+
+    await check('A panel from the hidden address bar opens beside the notch', `
+      const { dock, model, host } = vitre, front = model.active().id, hides = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', true);
+      const id = host.tabs.open({ url: '${site}marked' });
+      const panel = () => doc.getElementById('editBookmarkPanel');
+      try {
+        await until(() => model.active()?.id === id && !model.active().loading && model.active().url.endsWith('/marked'), 8000);
+        win.gBrowser.selectedBrowser.focus();
+        await until(() => !vitre.addressBar.shown && dock.state === 'hidden', 4000);
+        const placed = p => { const r = p.getBoundingClientRect(), n = dock.notch.getBoundingClientRect(); return { from: p.anchorNode?.className, gap: Math.round(r.left - n.right), below: Math.round(r.top - n.top) }; };   // a shadow's room of 18 px included
+        const result = {}, hint = () => doc.getElementById('confirmation-hint');
+        win.ConfirmationHint.show(doc.getElementById('PanelUI-menu-button'), 'confirmation-hint-password-saved');
+        if (await until(() => hint()?.state === 'open', 8000)) result.hint = placed(hint());
+        hint()?.hidePopup();
+        // The first press saves the page, the second opens the editor.
+        for (let n = 0; n < 2; n++) await win.PlacesCommandHook.bookmarkPage();
+        if (await until(() => panel()?.state === 'open', 8000)) result.editor = placed(panel());
+        return { ...result, shown: vitre.addressBar.shown };
+      } finally {
+        panel()?.hidePopup();
+        await until(() => panel()?.state !== 'open', 3000);
+        await win.PlacesUtils.bookmarks.fetch({ url: '${site}marked' }).then(b => b && win.PlacesUtils.bookmarks.remove(b));
+        host.tabs.close(id); host.tabs.activate(front);
+        vitre.settings.set('sidebar.autoHide', hides);
+      }`,
+      v => [[v.hint, v.editor].every(p => p?.from === 'vt-panel-place' && Math.abs(p.gap) < 30 && Math.abs(p.below) < 60) && !v.shown, `the hint ${JSON.stringify(v.hint)}, the editor ${JSON.stringify(v.editor)}, bar shown ${v.shown}`]);
+
     await check('The tab menu copies, mutes and closes tabs, and moves one to a new window', `
       const { host, model, sidebar } = win.vitre, tabs = host.tabs, before = model.list().map(t => t.id);
       const page = n => 'data:text/html,<title>Menu ' + n + '</title>' + n;

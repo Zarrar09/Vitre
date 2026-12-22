@@ -17,7 +17,7 @@ import { mainMenu } from './main-menu.mjs';
 import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
-import { QuestionPlace } from './questions.mjs';
+import { PanelPlace } from './panel-place.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 import { iconUrl } from '../../ui/icon.mjs';
 
@@ -134,7 +134,7 @@ function boot() {
     blocker, controls, barCover,
     new FindBarOptions({ win }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
-    new QuestionPlace({ win, root }),
+    new PanelPlace({ win, root }),
     new Dialogs({ win, covered: on => (on ? win.vitre.hotkeys.suspend() : win.vitre.hotkeys.resume()) }),
     new OwnPages({ win }),
     new TileBar({ win, tiles }),
