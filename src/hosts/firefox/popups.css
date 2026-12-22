@@ -58,8 +58,17 @@
   > .menuitem-iconic > .menu-icon { box-sizing: content-box; width: 18px; height: 18px; padding: 0; margin: 8px 0; mask-size: 18px; }
 }
 
-/* What a site asks (questions.mjs). The place is a point for the card to hang from. */
-.vt-question-place { position: absolute; width: 1px; height: 0; pointer-events: none; }
+/* A short note that something was done, such as that a password was saved. Firefox has it white on blue. */
+:root[vitre] #confirmation-hint {
+  --panel-text-color: var(--vt-text);
+  --panel-border-color: transparent;
+  --panel-padding: 8px 14px 8px 10px;
+  font-size: 13px;
+}
+:root[vitre] #confirmation-hint #confirmation-hint-checkmark-image { fill: var(--vt-text); }
+
+/* What a site asks. It hangs from a line beside the notch, as other panels do (panel-place.mjs). */
+.vt-panel-place { position: absolute; height: 0; pointer-events: none; }
 :root[vitre] .popup-notification-panel {
   --panel-border-radius: var(--vt-radius-lg);
   --panel-padding: 18px;

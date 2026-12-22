@@ -8,6 +8,7 @@ import { h, flip, swallowClick } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
+import { edgePush } from '../core/edge-scroll.mjs';
 import { grouped, Menu } from './menu.mjs';
 import { iconSiteOf } from '../core/given-icons.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
@@ -16,7 +17,6 @@ import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
 import { tabMenu } from './tab-menu.mjs';
 import { pageButtons, windowButtons } from './window-buttons.mjs';
-
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #spaces; #shownSpace;
@@ -392,8 +392,10 @@ export class Sidebar {
     if (row) { e.preventDefault(); this.#tabs.close(row.dataset.id); }
   }
 
-  // Where else a tab can be dragged to: the bookmarks, and the page, where it becomes a tile.
-  get #places() { return [this.bookmarks, this.tileDrop].filter(Boolean); }
+  // Where else a tab can be dragged to: the bookmarks, and what dropPlaces holds, such as the page,
+  // where it becomes a tile (tile-drop.mjs).
+  dropPlaces = [];
+  get #places() { return [this.bookmarks, ...this.dropPlaces].filter(Boolean); }
 
   // Drag to reorder. Rows stay in place while dragging; a line shows where the tab will land.
   // Dropping over the pinned grid pins the tab, dropping over the list unpins it.
@@ -421,13 +423,7 @@ export class Sidebar {
     const autoScroll = () => {
       frame = 0;
       if (!drag || drag.target?.place) return;
-      const box = scroller.getBoundingClientRect();
-      const edge = 40;
-      const push = y < box.top + edge ? y - (box.top + edge) : y > box.bottom - edge ? y - (box.bottom - edge) : 0;
-      if (!push) return;
-      const before = scroller.scrollTop;
-      scroller.scrollTop += Math.max(-18, Math.min(18, Math.round(push / 3)));
-      if (scroller.scrollTop === before) return;
+      if (!this.scrollNear(y)) return;
       position();
       frame = win.requestAnimationFrame(autoScroll);
     };
@@ -537,6 +533,19 @@ export class Sidebar {
     this.#tabs.move(id, pinned ? index : pinnedCount + index);
   }
 
+  // For what is dragged here from elsewhere (link-drop.mjs): where it would go among the tabs, the
+  // line that shows it, and a tab that was opened for it put there.
+  targetAt(x, y) { return this.#tabAreaTarget(x, y); }
+  showTarget(target) { this.#showIndicator(target); }
+  place(id, target) { this.#drop(id, target); }
+
+  // Scrolls the list while something is held near its top or bottom. Returns whether it did.
+  scrollNear(y) {
+    const scroller = this.listEl.parentElement, before = scroller.scrollTop;
+    scroller.scrollTop += edgePush(y, scroller.getBoundingClientRect());
+    return scroller.scrollTop !== before;
+  }
+
   // Where a bookmark dragged to x, y would open among the tabs, or null outside the tab area.
   #tabAreaTarget(x, y) {
     const box = this.el.getBoundingClientRect();
@@ -610,6 +619,7 @@ export class Sidebar {
 
   dispose() {
     for (const u of this.#unsubs) u();
+    for (const place of this.dropPlaces) place.clearTarget();
     this.bookmarks?.dispose();
     this.menu?.dispose();
     this.spaces?.dispose();

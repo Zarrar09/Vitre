@@ -10,7 +10,9 @@ import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
 import { NotchPet } from './ui/pet.mjs';
 import { SplitPicker } from './ui/split-picker.mjs';
+import { LinkDrop } from './ui/link-drop.mjs';
 import { TileDrop } from './ui/tile-drop.mjs';
+import { WindowDrop } from './ui/window-drop.mjs';
 import { registerTileKeys } from './ui/tile-keys.mjs';
 import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
@@ -219,8 +221,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   if (host.tabs.split && !host.window?.single) {
     vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
     registerTileKeys({ hotkeys, settings, model, tabs: host.tabs, picker: vitre.split, root });
-    if (content) sidebar.tileDrop = new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs });
+    if (content) sidebar.dropPlaces.push(new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs }));
   }
+  if (host.tabs.moveToWindow && !host.window?.single) sidebar.dropPlaces.push(new WindowDrop({ win: root.ownerDocument.defaultView, model, tabs: host.tabs }));
+  if (host.droppedLinks) vitre.linkDrop = new LinkDrop({ root, sidebar, dock: vitre.dock, links: host.droppedLinks });
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.
   hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const tab = model.active(); if (tab) host.tabs.setNotch(tab.id, !(tab.notch > 0)); } });
@@ -343,7 +347,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.library.dispose();
     vitre.pad.dispose();
     vitre.split?.dispose();
-    sidebar.tileDrop?.dispose();
+    vitre.linkDrop?.dispose();
     vitre.pet.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();

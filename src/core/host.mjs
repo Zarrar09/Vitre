@@ -22,6 +22,8 @@
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
+//   droppedLinks: { accepts(event), open(event) }   optional: whether a drag has links or files to
+//                                               open; opens them and resolves to the tabs' ids
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
 //   history: HistoryHost                         optional: the pages that were visited
 //   copy(text)                                  optional: puts text on the clipboard
@@ -75,7 +77,8 @@
 //   closeOthers(id)                         optional: every other tab on the list that is not pinned
 //   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
 //   setMuted(id, on)                        optional
-//   moveToWindow(id)                        optional: to a window of its own, with all of its split
+//   moveToWindow(id, at)                    optional: to a window of its own, with all of its split;
+//                                           at: { x, y } on the screen, where it was let go
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)

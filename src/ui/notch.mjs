@@ -167,6 +167,21 @@ export class SidebarDock {
     this.#awayTimer = setTimeout(() => { this.#atNotch = false; this.island?.reach(false); }, AWAY_MS);
   }
 
+  // Something is dragged over the window from elsewhere, such as a link: there are no pointer events
+  // while that lasts, so whoever hears of it says where it is (link-drop.mjs), or null once it left.
+  // The notch does for it what the edge does.
+  dragged(at) {
+    this.#pointer = at;
+    if (!at) { this.reach.reset(); this.#scheduleHide(); return; }
+    if (this.#state === 'peek') {
+      if (this.#onPanel(at.x, at.y)) this.#cancelHide(); else if (!this.#hideTimer) this.#scheduleHide();
+      return;
+    }
+    const box = this.notch.getBoundingClientRect();
+    const onNotch = at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+    if (onNotch || this.#watchesEdge) this.reach.move({ distance: onNotch ? 0 : this.#fromEdge(at.x), y: at.y });
+  }
+
   #fromSettings(animate) {
     this.#set(this.#settings.get('sidebar.autoHide') ? 'hidden' : 'docked', animate);
   }

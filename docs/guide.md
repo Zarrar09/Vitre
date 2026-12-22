@@ -27,7 +27,8 @@ From the top:
 Every button works from the keyboard and has a name for screen readers.
 
 - **Click** a tab to switch to it. **Middle click** or the close button closes it.
-- **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag.
+- **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag. Let it go well outside the window and it gets a window of its own.
+- **Drop a link** from a page, or a file from your desktop, between two tabs to open it there. While the sidebar is hidden, hold it at the edge or over the notch and the sidebar comes out. Shift switches to it at once.
 - **Right click** a tab, or focus it and press the Menu key or Shift+F10, to reload it, copy it, mute it while it plays, pin it, move it to a new window or another space, unload it, or close it or every other tab. Pinned tabs stay when you close the others.
 - Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
