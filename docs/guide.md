@@ -177,6 +177,7 @@ Press **Mod+Shift+F** to search everything at once: your open tabs, your bookmar
 - **Arrows** move the highlight; in the grid, Left and Right move between tiles. **Tab** and **Shift+Tab** move it too.
 - **Enter** switches to an open tab, or opens a bookmark or page in a new tab. **Shift+Enter**, **Ctrl+click** or a middle click opens it in the background.
 - **Escape**, a click outside or Mod+Shift+F again closes the panel.
+- **A sign in front** keeps to one group: `*` your bookmarks, `%` your open tabs, `^` your history. They are the signs the address bar takes too. `*recipes` finds only bookmarks about recipes, also those open in a tab.
 
 Under Search in settings, **Layout** switches between large tiles and a list. History is matched the same way as in Firefox's address bar: each word you type has to start a word in the page's title or address.
 

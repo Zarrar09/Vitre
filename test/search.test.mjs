@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Search, pageKey } from '../src/core/search.mjs';
+import { Search, pageKey, readQuery } from '../src/core/search.mjs';
 import { createMockHost } from '../src/core/host.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
 
@@ -107,6 +107,25 @@ test('without bookmarks or history only tabs are searched', async () => {
   const calls = await run(search, 'example');
   assert.equal(calls.length, 1);
   assert.deepEqual(urls(calls[0].tabs), ['https://example.org/']);
+});
+
+test('a sign in front keeps to one group (issue #117)', async () => {
+  assert.deepEqual(readQuery('* glass'), { scope: 'bookmarks', query: 'glass' });
+  assert.deepEqual(readQuery('^glass '), { scope: 'history', query: 'glass' });
+  assert.deepEqual(readQuery('5 * 4'), { scope: null, query: '5 * 4' }, 'only in front');
+
+  const { search } = setup();
+  const marks = (await run(search, '*mozilla')).at(-1);
+  assert.deepEqual(urls(marks.bookmarks), ['https://developer.mozilla.org/en-US', 'https://blog.mozilla.org/'], 'also the page that is open');
+  assert.deepEqual([marks.tabs, marks.history], [[], []]);
+
+  const tabs = await run(search, '% mozilla');
+  assert.equal(tabs.length, 1, 'open tabs need no answer from the host');
+  assert.deepEqual(urls(tabs[0].tabs), ['https://developer.mozilla.org/en-US/']);
+
+  const visits = (await run(search, '^mozilla')).at(-1);
+  assert.deepEqual(urls(visits.history).sort(), ['https://blog.mozilla.org/', 'https://www.mozilla.org/firefox/']);
+  assert.deepEqual([visits.tabs, visits.bookmarks], [[], []]);
 });
 
 test('pages compare without fragment and trailing slash', () => {

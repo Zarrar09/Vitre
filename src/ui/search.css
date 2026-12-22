@@ -12,6 +12,8 @@
 }
 .vt-sr-bar { display: flex; align-items: center; gap: 12px; flex: none; padding: 16px 20px; border-bottom: 1px solid var(--vt-glass-rim-low); }
 .vt-sr-bar > .vt-svg { width: 18px; height: 18px; flex: none; color: var(--vt-text-dim); }
+/* Kept to one group with a sign in front. */
+.vt-sr-bar[data-scope] > .vt-svg { color: var(--vt-accent-text); }
 .vt-sr-input {
   flex: 1; min-width: 0; padding: 0; border: 0; outline: none;
   background: transparent; color: var(--vt-text);

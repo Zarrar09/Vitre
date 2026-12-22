@@ -1257,6 +1257,33 @@ user_pref("browser.dom.window.dump.enabled", true);
         v => [!v.open && !v.focused, `open ${v.open}, focused ${v.focused}`]);
     }
 
+    // A sign in front of the words keeps to one group, with pages that are open too (issue #117).
+    await check('A * in the search finds only bookmarks, also one that is open', `
+      const search = vitre.search;
+      const { bookmarks } = win.PlacesUtils;
+      const mark = await bookmarks.insert({ parentGuid: bookmarks.menuGuid, title: 'Quince and glass', url: '${site}' });
+      const tab = win.gBrowser.addTrustedTab('${site}');
+      await until(() => tab.linkedBrowser.currentURI.spec.startsWith('${site}'), 5000);
+      const ask = async text => {
+        search.input.value = text;
+        search.input.dispatchEvent(new win.Event('input'));
+        await sleep(400);
+        return search.items.map(i => i.kind + ' ' + i.title).join(', ');
+      };
+      try {
+        search.open();
+        const marks = await ask('*quince'), sign = search.bar.dataset.scope;
+        const tabs = await ask('%quince');
+        const none = await ask('');
+        return { marks, sign, tabs, plain: !search.bar.dataset.scope && none.includes('tab ') };
+      } finally {
+        await search.close();
+        win.gBrowser.removeTab(tab);
+        await bookmarks.remove(mark);
+      }`,
+      v => [v.marks === 'bookmark Quince and glass' && v.sign === 'bookmarks' && v.tabs === '' && v.plain,
+        `* finds "${v.marks}" under the sign ${v.sign}, % finds "${v.tabs}", no sign goes back to the tabs ${v.plain}`]);
+
     // Several pages at once, moved and closed again (issue #49): four, or the two a Firefox
     // without Vitre's engine patches can hold.
     await check('A split window holds its tiles, moves them and closes down to one page', `

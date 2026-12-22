@@ -1,7 +1,7 @@
 // Small DOM helpers. Works in normal HTML documents and in Firefox chrome documents.
 
 import { ICONS, VIEWBOX } from './icons.mjs';
-import { isHomePage } from '../core/address.mjs';
+import { isHomePage, siteName } from '../core/address.mjs';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElementNS('http://www.w3.org/1999/xhtml', tag);
@@ -71,15 +71,15 @@ function homeTile() {
 
 export function letterIcon(tab) {
   if (tab.url !== undefined && isHomePage(tab.url)) return (homeIcon ??= homeTile());
-  let name = tab.title || '';
+  let name = tab.title || '', word = name;
   try {
     const host = new URL(tab.url).hostname.replace(/^www\./, '');
     // Punycode hosts (xn--) would show an X; the title reads better for those.
-    if (host && !(host.startsWith('xn--') && name)) name = host;
+    if (host && !(host.includes('xn--') && name)) { name = host; word = siteName(host); }
   } catch { /* not a URL with a host */ }
   let src = letters.get(name);
   if (src) return src;
-  const ch = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
+  const ch = (word.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
   let hash = 0;
   for (const c of name) hash = (hash * 31 + c.codePointAt(0)) >>> 0;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="hsl(${hash % 360} 52% 50%)"/>` +

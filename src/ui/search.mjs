@@ -8,6 +8,14 @@ import { showSiteIcon } from './site-icon.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
 
+// The signs that keep to one group (src/core/search.mjs), said once nothing is typed.
+const HINT = 'Start with * for bookmarks, % for open tabs or ^ for history';
+const SCOPES = {
+  bookmarks: { icon: 'bookmark', ask: 'Type to find a bookmark' },
+  tabs: { icon: 'tabs', ask: 'No open tabs' },
+  history: { icon: 'history', ask: 'Type to find a page you have been to' },
+};
+
 let launchers = 0;
 
 export class SearchLauncher {
@@ -40,7 +48,7 @@ export class SearchLauncher {
     });
     this.status = h('div', { class: 'vt-sr-status', role: 'status', 'aria-live': 'polite' });
     this.panel = h('div', { class: 'vt-sr-panel vt-glass', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' },
-      h('div', { class: 'vt-sr-bar' }, icon('search'), this.input),
+      this.bar = h('div', { class: 'vt-sr-bar' }, icon('search'), this.input),
       this.list,
       this.status);
     this.#el = h('div', { class: 'vt-search', hidden: true },
@@ -102,6 +110,13 @@ export class SearchLauncher {
     });
   }
 
+  // The sign in front of the field is that of the group being searched.
+  #showScope(scope) {
+    if ((this.bar.dataset.scope ?? null) === scope) return;
+    if (scope) this.bar.dataset.scope = scope; else delete this.bar.dataset.scope;
+    this.bar.querySelector('.vt-svg').replaceWith(icon(SCOPES[scope]?.icon ?? 'search'));
+  }
+
   // Rebuilds the results. There are a few dozen at most, so this stays within a frame.
   #render(results) {
     const groups = SEARCH_GROUPS.map(([key, label]) => [label, results[key]]).filter(([, list]) => list.length);
@@ -111,11 +126,16 @@ export class SearchLauncher {
     this.list.replaceChildren(...groups.map(([label, list]) => h('section', { class: 'vt-sr-group', role: 'group', 'aria-label': label },
       h('h3', { class: 'vt-sr-heading', text: label, 'aria-hidden': 'true' }),
       h('div', { class: 'vt-sr-items' }, list.map(item => this.#itemEl(item, i++))))));
-    const n = this.#items.length;
-    this.status.textContent = results.pending ? ''
-      : n ? `${n} ${n === 1 ? 'result' : 'results'}`
-      : results.query ? 'No matches' : 'No open tabs';
+    this.#showScope(results.scope);
+    this.status.textContent = results.pending ? '' : this.#say(results);
     this.#highlight();
+  }
+
+  #say({ query, scope }) {
+    const n = this.#items.length;
+    if (!query && !scope) return HINT;
+    if (n) return `${n} ${n === 1 ? 'result' : 'results'}`;
+    return query ? 'No matches' : SCOPES[scope].ask;
   }
 
   #itemEl(item, i) {
