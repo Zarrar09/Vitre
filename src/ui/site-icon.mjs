@@ -4,9 +4,15 @@
 // icons setting can bring its colours back with a style alone. In its own colours an icon that is
 // all white or all black is still drawn as a symbol where it would be lost (issue #163). An
 // icon's pixels are read once and the symbol is remembered.
+//
+// An icon someone gave to a site themselves (issue #59) stands in for the site's own wherever that
+// is shown. An emoji and a photo keep their colours: they were picked for them.
 
 import { h } from './dom.mjs';
+import { initialsIcon, letterIcon } from './letter-icon.mjs';
 import { iconGlyph } from '../core/icon-glyph.mjs';
+import { givenKind, iconSiteOf } from '../core/given-icons.mjs';
+import { svgText } from '../core/svg-icon.mjs';
 
 const SIZE = 64;
 const KEEP = 200;
@@ -14,22 +20,53 @@ const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const glyphs = new Map();    // icon address -> { src, tone } of the symbol, or null when it has none
 const reading = new Map();   // icon address -> a promise of the same, while it is worked out
+const shown = new WeakMap();   // <img> -> the site it stands for
+let given = new Map();       // site -> address of the icon someone gave it
+let coloured = new Set();    // the addresses of those that keep their colours
 
-// Puts the icon at src into an <img>, and does nothing when it already shows it. An <img> with the
+// The address of the icon a site has here: the one given to it, its own, or its letter.
+// site: { url, title, icon, name }, as a tab, a bookmark or a page of the history is.
+export function siteIcon(site) {
+  return (given.size && given.get(iconSiteOf(site.url))) || site.icon || letterIcon(site);
+}
+
+// Puts a site's icon into an <img>, and does nothing when it already shows it. An <img> with the
 // class vt-own-colours keeps the site's colours whatever the setting.
-export function showSiteIcon(img, src) {
+export function showSiteIcon(img, site) {
+  shown.set(img, site);
+  const src = siteIcon(site);
   if (img.getAttribute('src') === src) return;
   img.setAttribute('src', src);
+  if (coloured.has(src)) { mark(img, undefined); return; }
   mark(img, glyphs.get(src));
   if (!glyphs.has(src)) read(src, img.ownerDocument).then(glyph => { if (img.getAttribute('src') === src) mark(img, glyph); });
 }
 
 // The icon on a clear glass tile.
-export function iconTile(src) {
+export function iconTile(site) {
   const img = h('img', { alt: '', draggable: 'false' });
-  showSiteIcon(img, src);
+  showSiteIcon(img, site);
   return h('span', { class: 'vt-tile' }, img);
 }
+
+// The icons given to sites, by site, as given-icons.mjs has them. Those on screen follow.
+export function setGivenIcons(sites, doc) {
+  given = new Map([...sites].map(([site, value]) => [site, sourceOf[givenKind(value)](value, site)]));
+  coloured = new Set([...sites].filter(([, value]) => ['emoji', 'photo'].includes(givenKind(value))).map(([site]) => given.get(site)));
+  redrawSiteIcons(doc);
+}
+
+export function redrawSiteIcons(doc) {
+  for (const img of doc.images) if (shown.has(img)) showSiteIcon(img, shown.get(img));
+}
+
+const sourceOf = {
+  emoji: value => svgSource(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><text x="8" y="8" font-size="13" text-anchor="middle" dominant-baseline="central">${value}</text></svg>`),
+  initials: (value, site) => initialsIcon(value, site),
+  photo: value => value,
+  drawing: value => svgSource(svgText(value, { width: SIZE, height: SIZE })),
+};
+const svgSource = svg => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
 // glyph: the symbol, null for an icon that has none and is drawn in greys, or undefined while
 // that is not known yet.

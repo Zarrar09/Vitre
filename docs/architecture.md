@@ -71,13 +71,15 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a launcher look | a class with the members of `PanelLook` in `src/ui/launcher-list.mjs` | the map in `src/ui/launcher.mjs`, the setting in `src/core/schema.mjs` |
 | a widget for the notch | its card in `src/ui/notch-tools.mjs` | `WIDGETS` in `src/core/notch-tools.mjs`, a setting `notch.<name>` |
 | a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
+| an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
+| something a picture is chosen for | a subject in `src/ui/picture-subjects.mjs` for the one picker | whoever opens the picker |
 | something only the browser can do | an optional part of the contract in `src/core/host.mjs` | a file in `src/hosts/firefox`, and `host.mjs` there |
 
 **One front for many parts (facade).** The interface knows the browser only as the host, and the browser knows the interface only as what `mount()` returns.
 
 **The hard part is pure.** Rules, layouts and physics are functions in `src/core` that take values and return values, so they are tested without a page. A view asks them and draws the answer. What needs a real window is checked by `scripts/firefox-smoke.mjs` ([building.md](building.md)).
 
-**New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel` over the page, `Sheet` over the whole window, `Popover` from a button, `RowList`, `Menu` and the tiles of `site-icon.mjs`, so they match without trying. Draw with the tokens of `glass.css` and never with a colour of your own: people can give each part of the window its colours (`part-colours.css`), and the tokens are what those change.
+**New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel` over the page, `Sheet` over the whole window, `Popover` from a button, `RowList`, `Menu` and the tiles of `site-icon.mjs`, which take a site (`{ url, title, icon }`) and know the icon it was given, so they match without trying. Draw with the tokens of `glass.css` and never with a colour of your own: people can give each part of the window its colours (`part-colours.css`), and the tokens are what those change.
 
 ## Memory budget
 

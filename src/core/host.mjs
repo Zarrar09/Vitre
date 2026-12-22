@@ -14,14 +14,20 @@
 //     pickPicture(), pictureUrl(name)          optional: asks for a photo for the profile button,
 //                                               keeps a small square copy and resolves to its
 //                                               name, or null; the address of one it kept
+//     openIcons(), openSvg()                   optional: asks for SVG files or an icon pack, as
+//                                               [{ name, text }]; for one SVG, its text or null
+//     pickSiteIcon()                           optional: { svg: text }, { photo: a small WebP as a
+//                                               data: address } or null
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
 //   history: HistoryHost                         optional: the pages that were visited
 //   copy(text)                                  optional: puts text on the clipboard
-//   documents(folder): DocumentHost             optional: small files of Vitre's own, kept
-//                                               between sessions
+//   isPrivate: boolean                          optional: the window keeps nothing of what is done
+//   documents(folder, { ofSettings }): DocumentHost   optional: small files of Vitre's own, kept
+//                                               between sessions. Those of a private window go
+//                                               with it, but not those that are settings
 //   cursors: CursorHost                         optional: the system's cursors, for Vitre only
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the

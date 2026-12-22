@@ -6,7 +6,7 @@ const EDGE = 8;   // pixels kept free at the edges of the window
 const GAP = 10;   // between the panel and what it was opened from
 
 export class Popover {
-  #motion; #anchor = null; #returnTo = null; #onClose; #closing = null;
+  #motion; #anchor = null; #returnTo = null; #onClose; #closing = null; #size;
 
   // el: the panel, already in the window's root and hidden. onClose: called as it goes.
   constructor({ el, motion, onClose = null }) {
@@ -17,6 +17,9 @@ export class Popover {
     el.setAttribute('role', 'dialog');
     el.tabIndex = -1;
     el.hidden = true;
+    // It stays beside what opened it when what is inside grows.
+    const Observer = el.ownerDocument.defaultView?.ResizeObserver;
+    this.#size = Observer ? new Observer(() => { if (this.isOpen) this.#place(); }) : null;
     this.onOutside = e => { if (!el.contains(e.target) && !this.#anchor?.contains(e.target)) this.close({ restore: false }); };
     this.onKey = e => {
       if (e.key !== 'Escape') return;
@@ -35,6 +38,7 @@ export class Popover {
     if (!this.isOpen) {
       this.#returnTo = doc.activeElement;
       this.#listen('addEventListener');
+      this.#size?.observe(this.el);
     }
     this.#anchor = anchor;
     anchor.setAttribute('aria-expanded', 'true');
@@ -48,6 +52,7 @@ export class Popover {
     this.#anchor.setAttribute('aria-expanded', 'false');
     this.#anchor = null;
     this.#listen('removeEventListener');
+    this.#size?.disconnect();
     const { activeElement } = this.el.ownerDocument;
     if (this.el.contains(activeElement)) {
       if (restore) this.#returnTo?.focus?.({ preventScroll: true });

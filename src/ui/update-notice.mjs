@@ -1,7 +1,8 @@
 // A small glass notice in the bottom right corner that says a newer Vitre release is out.
 // It never takes focus and never blocks the page.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 
 export class UpdateNotice {
   #version = null;

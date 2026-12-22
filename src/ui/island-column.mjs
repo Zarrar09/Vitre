@@ -1,9 +1,10 @@
 // The notch open: a column of the tabs pinned to it, what plays and the chosen widgets. It is one
 // of the notch's states, with the same parts as the others (island-states.mjs).
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { formatCombo } from '../core/hotkeys.mjs';
-import { iconTile } from './site-icon.mjs';
+import { iconTile, siteIcon } from './site-icon.mjs';
 import { popIn } from './shared-parts.mjs';
 import { clockPart, markDownloads, meter, playingTile } from './island-parts.mjs';
 
@@ -37,10 +38,9 @@ export class IslandColumn {
     for (const t of s.pinned) {
       const title = t.audible ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
       const on = t.id === s.activeId;
-      const src = t.icon || letterIcon(t);
-      add(`tab:${t.id}`, [on, t.audible, title, src].join('|'), h('span', {
+      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t)].join('|'), h('span', {
         class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
-      }, iconTile(src), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
+      }, iconTile(t), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
     }
     if (s.pinnable && this.#canPin) {
       // An empty place for the tab in front; with nothing pinned yet it says what it is for.

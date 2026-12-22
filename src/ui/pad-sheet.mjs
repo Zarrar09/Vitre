@@ -3,7 +3,8 @@
 // has what is on the page, `wet` what is only there while the pointer is down. A change draws
 // again just the part of the page it is in.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { SHEET, boundsOf, boundsOfAll, changedPart } from '../core/ink.mjs';
 import { PENS, TEXT_STYLE, paint, sizeOfText } from './ink-painter.mjs';
 import { ERASERS, EraserTool, InkTool, SelectTool, TextTool } from './pad-tools.mjs';

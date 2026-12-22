@@ -3,7 +3,8 @@
 // Nothing ticks on its own. The island asks next() how long until anything it shows changes
 // and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { iconTile } from './site-icon.mjs';
 import { Emitter } from '../core/emitter.mjs';
 import { siteOf } from '../core/address.mjs';
@@ -219,7 +220,7 @@ export class NotchTools {
       const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist].join('|');
       if (key === shown) return;
       shown = key;
-      art.replaceChildren(iconTile(tab.icon || letterIcon(tab)));
+      art.replaceChildren(iconTile(tab));
       title.textContent = info?.title || tab.title || 'A tab';
       sub.textContent = info?.artist || siteOf(tab.url);
       toggle.replaceChildren(icon(stopped ? 'play' : 'pause'));

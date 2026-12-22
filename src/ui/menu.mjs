@@ -1,6 +1,7 @@
 // A small glass context menu. One instance is reused per owner.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 
 export class Menu {
   #el;

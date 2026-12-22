@@ -801,7 +801,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       const symbol = async (...sources) => {
         const img = doc.createElementNS('http://www.w3.org/1999/xhtml', 'img');
         vitre.root.append(img);
-        for (const src of sources) { showSiteIcon(img, src); await sleep(1); }
+        for (const src of sources) { showSiteIcon(img, { icon: src }); await sleep(1); }
         await until(() => img.classList.contains('vt-glyph'), 2000);
         const found = img.style.getPropertyValue('--vt-glyph');
         img.remove();
@@ -1559,8 +1559,8 @@ user_pref("browser.dom.window.dump.enabled", true);
       const token = (el, name) => win.getComputedStyle(el).getPropertyValue(name).trim();
       const before = token(vitre.sidebar.el, '--vt-text');
       vitre.settingsPage.open();
-      await until(() => doc.querySelector('.vt-st-parts'));
-      doc.querySelector('.vt-st-parts').click();
+      await until(() => doc.querySelector('.vt-st-more[data-panel="colours"]'));
+      doc.querySelector('.vt-st-more[data-panel="colours"]').click();
       const panel = vitre.colourPanel.el, press = selector => panel.querySelector(selector).click();
       await until(() => vitre.colourPanel.isOpen);
       press('[role="group"][aria-label="Glass"] [data-colour="#1f2a44"]');
@@ -1574,13 +1574,53 @@ user_pref("browser.dom.window.dump.enabled", true);
       const warned = !fix.hidden && panel.querySelector('.vt-cp-note').textContent;
       fix.click();
       const fixed = fix.hidden && token(panel, '--vt-text');
-      vitre.colourPanel.toggle(doc.querySelector('.vt-st-parts'));
+      vitre.colourPanel.toggle(doc.querySelector('.vt-st-more[data-panel="colours"]'));
       vitre.settingsPage.close();
       for (const part of ['sidebar', 'windows']) for (const role of ['glass', 'text']) vitre.settings.reset(key(part, role));
       return { sidebar, others, windows, warned, fixed, back: token(vitre.sidebar.el, '--vt-text') === before && !vitre.root.hasAttribute('data-vt-own') };`,
     v => [v.sidebar.glass === '31 42 68' && v.sidebar.text === '#ffffff' && v.others
       && v.windows.glass === '243 238 227' && v.windows.bar === '243 238 227' && v.windows.text === '#f4e7cf'
       && /hard to read/.test(v.warned) && v.fixed === '#1d1d1f' && v.back, JSON.stringify(v)]);
+
+    await check('Icons come from the chosen pack, from your own SVG and, for a site, from what you gave it', `
+      const drawn = name => doc.querySelector('.vt-sidebar [data-icon="' + name + '"]').innerHTML;
+      const files = vitre.host.files, { openSvg } = files, settings = vitre.settings;
+      const outline = drawn('plus');
+      try {
+        vitre.settingsPage.open();
+        await until(() => doc.querySelector('.vt-st-more[data-panel="icons"]'));
+        const button = doc.querySelector('.vt-st-more[data-panel="icons"]');
+        button.click();
+        await until(() => vitre.iconPanel.isOpen);
+        const press = selector => vitre.iconPanel.el.querySelector(selector).click();
+        press('input[value="filled"]');
+        await until(() => drawn('plus') !== outline);
+        const filled = drawn('plus') !== outline;
+        files.openSvg = async () => '<svg viewBox="0 0 24 24"><rect width="20" height="20"/></svg>';
+        press('[data-name="plus"]');
+        await until(() => /<rect/.test(drawn('plus')));
+        const own = /<rect/.test(drawn('plus')), saved = Object.keys(vitre.icons.toFile().icons).join();
+        press('[data-name="plus"]');
+        press('input[value="outline"]');
+        await until(() => drawn('plus') === outline);
+        vitre.iconPanel.toggle(button);
+        vitre.settingsPage.close();
+
+        const tab = win.gBrowser.addTrustedTab('${site}');
+        const row = () => [...vitre.sidebar.el.querySelectorAll('.vt-tab')].find(el => el.dataset.id === vitre.model.list().find(t => t.url.startsWith('${site}'))?.id);
+        await until(() => row(), 5000);
+        const img = row().querySelector('.vt-tab-icon'), before = img.src;
+        row().dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 90 }));
+        [...doc.querySelectorAll('.vt-menu-item')].find(el => el.textContent.startsWith('Icon for this site')).click();
+        await until(() => vitre.picturePicker.isOpen);
+        vitre.picturePicker.el.querySelector('[data-value="🦊"]').click();
+        const given = decodeURIComponent(img.src).includes('🦊') && !img.classList.contains('vt-glyph') && !vitre.picturePicker.isOpen;
+        for (const [name] of vitre.icons.sites) vitre.icons.giveSite(name, null);
+        const back = img.src === before;
+        win.gBrowser.removeTab(tab);
+        return { filled, own, saved, put: drawn('plus') === outline, given, back };
+      } finally { files.openSvg = openSvg; settings.reset('appearance.iconPack'); }`,
+    v => [v.filled && v.own && v.saved === 'plus' && v.put && v.given && v.back, JSON.stringify(v)]);
 
     await check('Spaces keep their tabs apart, and a swipe in the sidebar switches', `
       const b = win.gBrowser, spaces = vitre.host.spaces, before = b.selectedTab;

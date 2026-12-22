@@ -3,7 +3,8 @@
 // near, or the space changes. A two finger swipe over the sidebar switches too, and the tabs
 // follow the fingers.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { MAX_SPACES, spaceBeside } from '../core/spaces.mjs';
 import { Swipe, QUIET_MS } from '../core/swipe.mjs';
 

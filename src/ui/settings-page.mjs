@@ -2,7 +2,8 @@
 // the Round 6 settings board. Rows are generated from the settings schema; which settings
 // appear, and on which page, comes from PAGES in schema.mjs. Built on first open.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { WIDGET_ICONS } from './notch-tools.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
@@ -23,7 +24,7 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidd
 const capital = v => v[0].toUpperCase() + v.slice(1);
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #chooseColours; #openUrl; #cursors;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #cursors;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -34,7 +35,9 @@ export class SettingsPage {
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
   // cursors: whether the host can change the cursor; without that it is not offered.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, chooseColours = null, openUrl = null, cursors = false }) {
+  // panels: what a row can open for more of what it sets, by the name its setting has for it, as
+  // { label, icon, toggle(button) }.
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, cursors = false }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
@@ -42,7 +45,7 @@ export class SettingsPage {
     this.#root = root;
     this.#files = files;
     this.#choosePicture = choosePicture;
-    this.#chooseColours = chooseColours;
+    this.#panels = panels;
     this.#openUrl = openUrl;
     this.#cursors = cursors;
   }
@@ -160,10 +163,18 @@ export class SettingsPage {
       h('div', { class: 'vt-st-text' },
         h('label', { class: 'vt-st-label', for: id, text: def.label }),
         def.help ? h('div', { class: 'vt-st-help', text: def.help }) : null),
-      h('div', { class: 'vt-st-control' }, control.el, reset));
+      h('div', { class: 'vt-st-control' }, control.el, this.#panelButton(def), reset));
     this.#controls.set(key, { ...control, row, reset });
     this.#sync(key);
     return row;
+  }
+
+  // The way to a panel with more of what a row sets, at the row's end.
+  #panelButton({ panel }) {
+    if (!this.#panels[panel]) return null;
+    const { label, icon: glyph, toggle } = this.#panels[panel];
+    const button = h('button', { class: 'vt-icon-button vt-st-more', type: 'button', title: label, 'aria-label': label, 'aria-haspopup': 'dialog', 'data-panel': panel, onclick: () => toggle(button) }, icon(glyph));
+    return button;
   }
 
   // Switches that belong together, as one row of chips to press on or off.
@@ -226,9 +237,7 @@ export class SettingsPage {
           class: c ? 'vt-st-swatch' : 'vt-st-swatch vt-st-swatch-none', style: c ? { background: c } : null,
           title: c || 'None', 'aria-label': c ? `Use ${c}` : 'No colour', 'data-value': c, onclick: () => settings.set(key, c),
         }));
-        const parts = def.parts && this.#chooseColours
-          ? h('button', { class: 'vt-icon-button vt-st-parts', type: 'button', title: 'Colours of each part', 'aria-label': 'Colours of each part', 'aria-haspopup': 'dialog', onclick: () => this.#chooseColours(parts) }, icon('appearance')) : null;
-        const el = h('div', { class: 'vt-st-colors' }, ...swatches, input, parts);
+        const el = h('div', { class: 'vt-st-colors' }, ...swatches, input);
         return { el, update: v => { if (v) input.value = v; for (const b of swatches) b.classList.toggle('vt-on', b.dataset.value === v); } };
       }
       case 'hotkey':

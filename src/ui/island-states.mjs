@@ -10,7 +10,8 @@
 //                     opens from this state, so the music it came for is right there (issue #161)
 // The open column has the same shape and is a class of its own (island-column.mjs).
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { compactTime } from '../core/notch-tools.mjs';
 import { arc, clockPart, downloaded, downloading, islandClock, percent, playingTile, ring, sweep } from './island-parts.mjs';
 

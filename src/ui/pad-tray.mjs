@@ -2,7 +2,8 @@
 // colour they write, and the one in the hand stands out. Beside them what is not a pen, the
 // colours, and the thickness. It shows a PadKit (src/core/pad-kit.mjs) and changes it.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { COLOURS, STEPS } from '../core/pad-kit.mjs';
 import { PENS } from './ink-painter.mjs';
 

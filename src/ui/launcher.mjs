@@ -14,7 +14,8 @@
 //   wheel(event)                                  optional
 //   hold()                                        optional: called before the tabs change
 
-import { h, icon, letterIcon, pointerIn } from './dom.mjs';
+import { h, pointerIn } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { DialLook, DIALS } from './launcher-dial.mjs';
 import { ListLook } from './launcher-list.mjs';
@@ -296,9 +297,8 @@ export class Launcher {
   }
 
   #fillItem(el, tab, i) {
-    const src = tab.icon || letterIcon(tab);
-    showSiteIcon(el.querySelector('.vt-ln-icon'), src);
-    if (this.#el.dataset.layout === 'cards') showSiteIcon(el.querySelector('.vt-ln-page-icon'), src);
+    showSiteIcon(el.querySelector('.vt-ln-icon'), tab);
+    if (this.#el.dataset.layout === 'cards') showSiteIcon(el.querySelector('.vt-ln-page-icon'), tab);
     setMarked(el.querySelector('.vt-ln-label'), tab.title || tab.url, this.#marks.get(tab.id));
     el.querySelector('.vt-ln-host').textContent = siteOf(tab.url);
     el.dataset.index = String(i);

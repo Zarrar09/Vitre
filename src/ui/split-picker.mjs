@@ -2,7 +2,8 @@
 // tiles, and the new one asks what goes there. Typing narrows the open tabs; Enter, or a click,
 // puts one in. With every place taken it asks in the active tile, whose page then steps out.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { iconTile } from './site-icon.mjs';
 import { siteOf } from '../core/address.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
@@ -81,7 +82,7 @@ export class SplitPicker {
     const choices = splitChoices(this.#model.list(), this.#taken, typed);
     this.#rows = [
       ...(typed ? [] : [this.#row(null, icon('plus'), 'New tab')]),
-      ...choices.map(t => this.#row(t.id, iconTile(t.icon || letterIcon(t)), t.title || t.url, siteOf(t.url))),
+      ...choices.map(t => this.#row(t.id, iconTile(t), t.title || t.url, siteOf(t.url))),
     ];
     this.list.replaceChildren(...this.#rows.map(r => r.el));
     if (!this.#rows.length) this.list.append(h('div', { class: 'vt-tool-sub vt-list-empty', text: 'No open tab matches.' }));

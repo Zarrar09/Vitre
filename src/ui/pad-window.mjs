@@ -3,7 +3,8 @@
 // (floating-window.mjs), the sheet, the tray, the clipboard and the keys. Nothing of it is made
 // before it is opened once, and it lets go of its pages and canvases when it closes.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { FloatingWindow } from './floating-window.mjs';
 import { Menu } from './menu.mjs';
 import { PadSheet } from './pad-sheet.mjs';
