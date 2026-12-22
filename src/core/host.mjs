@@ -140,11 +140,13 @@
 //   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
 //
 // ExtensionHost (optional, host.extensions)
-//   list(): [{ id, name, icon, badge, enabled, hasOptions }]   those allowed in this window, as
+//   list(): [{ id, name, icon, badge, enabled, hasOptions, hasPanel }]   those allowed in this window, as
 //                                           they are for the tab in front
 //   run(id, anchor): 'popup' | 'ran' | ''   what the extension's own button does; a popup hangs
 //                                           from anchor
 //   options(id)
+//   togglePanel(id)                         its panel beside the page. run() does this too for one
+//                                           that has no button
 //
 // SpaceHost (optional, host.spaces; issue #164)
 //   list: [{ id, name }], current: id

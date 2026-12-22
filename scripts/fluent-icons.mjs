@@ -45,6 +45,7 @@ export const ICONS = {
   redo: 'arrow_redo_20_regular',
   appearance: 'paint_brush_20_regular',
   sidebar: 'panel_left_20_regular',
+  sidePanel: 'panel_right_20_regular',
   tabs: 'tab_desktop_20_regular',
   keyboard: 'keyboard_20_regular',
   info: 'info_20_regular',

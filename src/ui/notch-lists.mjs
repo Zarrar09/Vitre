@@ -47,7 +47,10 @@ export function extensionsCard({ extensions, openAll, close }) {
     title: x.enabled ? x.name : `${x.name} has nothing to do on this page`,
     // The card stays under a popup, which hangs from the row; anything else is done here.
     run: x.enabled ? row => { if (extensions.run(x.id, row) === 'popup') row.blur(); else close(); } : null,
-    actions: x.hasOptions ? [{ icon: 'gear', label: 'Options', run: () => { extensions.options(x.id); close(); } }] : [],
+    actions: [
+      x.hasPanel && { icon: 'sidePanel', label: 'Panel beside the page', run: () => { extensions.togglePanel(x.id); close(); } },
+      x.hasOptions && { icon: 'gear', label: 'Options', run: () => { extensions.options(x.id); close(); } },
+    ].filter(Boolean),
   })));
   return { el: card.el, width: card.width, update() {} };
 }

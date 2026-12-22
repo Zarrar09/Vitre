@@ -2049,6 +2049,45 @@ async function main() {
       }`,
     v => [Object.values(v).every(Boolean), Object.entries(v).map(([k, on]) => `${k} ${on}`).join(', ')]);
 
+    // An extension that has only a panel beside the page, made on the spot (issue #217).
+    await check('A panel of an extension opens from the notch, on the side the sidebar is not on', `
+      const { AddonManager } = win.ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      const { host, dock, settings } = vitre, id = 'panel@vitre.test', dir = await win.IOUtils.createUniqueDirectory(win.PathUtils.tempDir, 'vitre-panel');
+      const file = win.Cc['@mozilla.org/file/local;1'].createInstance(win.Ci.nsIFile); file.initWithPath(dir);
+      const box = el => el.getBoundingClientRect(), panel = doc.getElementById('sidebar-box'), page = win.gBrowser.tabbox, side = settings.get('sidebar.side');
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('${site}panel');
+      let addon = null;
+      try {
+        await win.IOUtils.writeJSON(win.PathUtils.join(dir, 'manifest.json'), { manifest_version: 2, name: 'Panel', version: '1.0', browser_specific_settings: { gecko: { id } }, sidebar_action: { default_panel: 'p.html', open_at_install: false } });
+        await win.IOUtils.writeUTF8(win.PathUtils.join(dir, 'p.html'), '<!doctype html><title>Panel</title>Panel');
+        win.gBrowser.selectedTab = tab;
+        addon = await AddonManager.installTemporaryAddon(file);
+        const listed = await until(() => host.extensions.list().find(x => x.id === id)?.hasPanel, 8000);
+        host.extensions.run(id, dock.notch);
+        const free = () => box(panel).width > 100 && (settings.get('sidebar.side') === 'left' ? box(panel).left >= box(page).right : box(panel).right <= box(page).left);
+        const result = { listed, right: await until(free, 8000) };
+        settings.set('sidebar.autoHide', false);
+        result.docked = await until(() => dock.state === 'docked' && free() && box(vitre.sidebar.el).right < box(page).left, 4000);
+        settings.set('sidebar.side', 'right');
+        result.left = await until(() => free() && box(panel).left < 20, 4000);
+        settings.set('sidebar.autoHide', true);
+        doc.documentElement.toggleAttribute('inDOMFullscreen', true);
+        result.gone = await until(() => box(page).left === 0 && box(page).right === win.innerWidth, 4000);
+        doc.documentElement.removeAttribute('inDOMFullscreen');
+        host.extensions.togglePanel(id);
+        result.closed = await until(() => box(panel).width === 0 && !doc.documentElement.hasAttribute('data-vt-side-panel'), 4000);
+        return result;
+      } finally {
+        doc.documentElement.removeAttribute('inDOMFullscreen');
+        settings.set('sidebar.autoHide', true);
+        settings.set('sidebar.side', side);
+        await addon?.uninstall();
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+        await win.IOUtils.remove(dir, { recursive: true });
+      }`,
+    v => [Object.values(v).every(Boolean), Object.entries(v).map(([k, on]) => `${k} ${on}`).join(', ')]);
+
     await check('The sidebar and a menu are in front of the address bar at home', `
       const size = [win.outerWidth, win.outerHeight], bar = doc.getElementById('urlbar'), side = vitre.settings.get('sidebar.side');
       const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('about:newtab');

@@ -244,16 +244,21 @@
 }
 #vitre-root > :is(.vt-topstrip, .vt-cornerstrip):not([hidden]) { pointer-events: auto; }
 
-/* In a narrow window it makes way for a sidebar that stays, as far as that takes (issue #213). */
-:root[vitre][data-vt-sidebar="docked"][data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
-  --vt-bar-room: calc(100vw - var(--vt-sidebar-room, 0px) - 16px);
-  width: min(var(--vt-bar-width), var(--vt-bar-room)) !important;
+/* In a narrow window it makes way for a sidebar that stays (issue #213) and for an extension's
+   panel on the other side (issue #217), as far as that takes. */
+:root[vitre] { --vt-room-left: 0px; --vt-room-right: 0px; --vt-room-notch: 56px; }
+:root[vitre][data-vt-side-panel]:not([data-vt-side="right"]) { --vt-room-left: var(--vt-room-notch); }
+:root[vitre][data-vt-side-panel][data-vt-side="right"] { --vt-room-right: var(--vt-room-notch); }
+:root[vitre][data-vt-sidebar="docked"]:not([data-vt-side="right"]) { --vt-room-left: var(--vt-sidebar-room, 0px); }
+:root[vitre][data-vt-sidebar="docked"][data-vt-side="right"] { --vt-room-right: var(--vt-sidebar-room, 0px); }
+:root[vitre][data-vt-side-panel]:not([data-vt-side="right"]) { --vt-room-right: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
+:root[vitre][data-vt-side-panel][data-vt-side="right"] { --vt-room-left: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
+:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-side-panel])[data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
+  --vt-bar-fits: min(var(--vt-bar-width), 100vw - var(--vt-room-left) - var(--vt-room-right) - 16px);
+  width: var(--vt-bar-fits) !important;
   margin: 0 !important;
   inset-inline: auto;
-  left: max(50vw - min(var(--vt-bar-width), var(--vt-bar-room)) / 2, var(--vt-sidebar-room, 0px));
-}
-:root[vitre][data-vt-sidebar="docked"][data-vt-side="right"][data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
-  left: min(50vw - min(var(--vt-bar-width), var(--vt-bar-room)) / 2, 100vw - var(--vt-sidebar-room, 0px) - min(var(--vt-bar-width), var(--vt-bar-room)));
+  left: clamp(var(--vt-room-left), 50vw - var(--vt-bar-fits) / 2, 100vw - var(--vt-room-right) - var(--vt-bar-fits));
 }
 
 /* Placement (issue #57). The hidden address bar can come in at the centre of the window. */
