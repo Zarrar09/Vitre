@@ -596,12 +596,14 @@ export class BookmarkPanel {
 
   #unspring() { clearTimeout(this.#spring); this.#spring = 0; }
 
-  // Bookmarks a tab that was dropped there.
-  async take(tab, { parentId, index }) {
-    if (!tab?.url) return null;
-    const id = await this.#host.insert({ parentId, url: tab.url, title: tab.title || tab.url, index }).catch(() => null);
-    if (id && !this.isOpen) this.nudge();
-    return id;
+  // Bookmarks the tabs that were dropped there, one below the other.
+  async take(tab, { parentId, index }, tabs = [tab]) {
+    let saved = 0;
+    for (const { url, title } of tabs.filter(t => t?.url)) {
+      const id = await this.#host.insert({ parentId, url, title: title || url, index: index === undefined ? undefined : index + saved }).catch(() => null);
+      if (id) saved++;
+    }
+    if (saved && !this.isOpen) this.nudge();
   }
 
   // The button gives a small bounce: something was put behind it.

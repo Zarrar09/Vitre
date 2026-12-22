@@ -81,11 +81,18 @@
 //   list(): TabInfo[]                       in display order, pinned first
 //   open({ url, background, index, pinned }): id
 //   close(id)
-//   closeOthers(id)                         optional: every other tab on the list that is not pinned
+//   closeOthers(id)                         optional: every other tab on the list that is not pinned,
+//                                           nor picked with it
 //   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
 //   setMuted(id, on)                        optional
-//   moveToWindow(id, at)                    optional: to a window of its own, with all of its split;
-//                                           at: { x, y } on the screen, where it was let go
+//   moveToWindow(id, at)                    optional: to a window of its own, with all of its split
+//                                           and those picked with it; at: { x, y } on the screen,
+//                                           where it was let go
+//   pick(id, on)                            optional, with the three after it: picks a tab along
+//                                           with the one in front, or takes it out again
+//   pickTo(id, { add })                     every tab from the last one picked to this one, and
+//                                           with add those picked before too
+//   pickNone(), closePicked()               going to a tab gives up what is picked as well
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
@@ -161,7 +168,8 @@
 //                                           leave it to the user; both say whether it is
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked }
+//   picked is true while several tabs are picked and this is one of them; the one in front always is.
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
 //   true while that space is not on screen.
 //   split is the number of the split the tab is in, or 0; beside is true while the tab is on
@@ -302,7 +310,33 @@ export class MockTabs {
     }
   }
 
-  closeOthers(id) { for (const t of [...this.#tabs]) if (t.id !== id && !t.pinned) this.close(t.id); }
+  closeOthers(id) {
+    const { picked } = this.get(id) ?? {};
+    for (const t of [...this.#tabs]) if (t.id !== id && !t.pinned && !(picked && t.picked)) this.close(t.id);
+  }
+
+  #lastPicked = null;
+  #setPicked(ids) {
+    const picked = ids.size > 1 ? ids : new Set();
+    for (const t of this.#tabs) if (!!t.picked !== picked.has(t.id)) this.patch(t.id, { picked: picked.has(t.id) });
+  }
+
+  pick(id, on) {
+    const front = this.#tabs.find(t => t.active)?.id, ids = new Set(this.#tabs.filter(t => t.picked).map(t => t.id));
+    if (on) { ids.add(front).add(id); this.#lastPicked = id; } else ids.delete(id);
+    if (!ids.has(front) && ids.size) this.activate([...ids].at(-1));
+    this.#setPicked(ids);
+  }
+
+  pickTo(id, { add = false } = {}) {
+    const order = this.#tabs.map(t => t.id);
+    const from = this.get(this.#lastPicked)?.picked ? this.#lastPicked : this.#tabs.find(t => t.active)?.id;
+    const [a, b] = [order.indexOf(from), order.indexOf(id)].sort((x, y) => x - y);
+    this.#setPicked(new Set([...(add ? this.#tabs.filter(t => t.picked).map(t => t.id) : []), ...order.slice(a, b + 1)]));
+  }
+
+  pickNone() { this.#lastPicked = null; this.#setPicked(new Set()); }
+  closePicked() { for (const t of this.#tabs.filter(x => x.picked)) this.close(t.id); }
   reload() { /* there is no page here to load */ }
   setMuted(id, muted) { this.patch(id, { muted }); }
 
@@ -324,6 +358,7 @@ export class MockTabs {
     tab.discarded = false;
     tab.lastAccessed = this.#now();
     this.#events.emit('activate', { ...tab });
+    this.pickNone();
   }
 
   move(id, index) {

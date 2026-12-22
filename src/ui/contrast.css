@@ -59,7 +59,7 @@
   .vitre .vt-tool-btn.vt-tool-danger { color: CanvasText; }
 
   /* What is chosen has a line around it as well as a fill. */
-  .vitre :is(.vt-tab.vt-active, .vt-sr-item.vt-selected, .vt-sw-card.vt-highlight, .vt-st-seg input:checked + span),
+  .vitre :is(.vt-tab.vt-active, .vt-tab.vt-picked, .vt-sr-item.vt-selected, .vt-sw-card.vt-highlight, .vt-st-seg input:checked + span),
   .vt-launcher .vt-ln-spot { outline: 2px solid SelectedItem; outline-offset: -2px; }
 
   /* Nothing is faint. Grey is for what cannot be pressed and for tabs that are unloaded. */

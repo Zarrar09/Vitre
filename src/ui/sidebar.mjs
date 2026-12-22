@@ -4,7 +4,7 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, flip, swallowClick } from './dom.mjs';
+import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
@@ -15,11 +15,15 @@ import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
+import { pickedMenu } from './picked-menu.mjs';
+import { TabDrag } from './tab-drag.mjs';
 import { tabMenu } from './tab-menu.mjs';
+import { TabPicks } from './tab-picks.mjs';
 import { pageButtons, windowButtons } from './window-buttons.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #spaces; #shownSpace;
+  #picks; #drag;
   #rows = new Map();
   #glide;                // how the rows move when tabs come and go
   #unsubs = [];
@@ -39,9 +43,10 @@ export class Sidebar {
     this.#actions = actions;
     this.#spaces = spaces;
     this.#shownSpace = spaces?.current;
+    this.#picks = new TabPicks(model);
 
-    this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
-    this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
+    this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal', 'aria-multiselectable': 'true' });
+    this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical', 'aria-multiselectable': 'true' });
     const pill = (name, label, run, cls = 'vt-sb-pill') => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name));
     const shared = made => { if (made) this.#unsubs.push(made.off); return made?.el; };
     this.addressIcon = h('span', { class: 'vt-sb-address-icon', 'aria-hidden': 'true' });
@@ -109,9 +114,22 @@ export class Sidebar {
     this.el.addEventListener('keydown', e => this.#onKeyDown(e));
     this.el.addEventListener('pointerdown', e => this.#onPointerDown(e));
     this.el.addEventListener('contextmenu', e => this.#onContextMenu(e));
+    // A press on the page gives up the picked tabs, as one on another tab does.
+    const win = this.el.ownerDocument.defaultView;
+    const elsewhere = e => { if (!this.el.parentElement?.contains(e.target)) this.#picks.clear(); };
+    win?.addEventListener('mousedown', elsewhere, true);
+    this.#unsubs.push(() => win?.removeEventListener('mousedown', elsewhere, true));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
     this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id]', motion });
+    this.#drag = new TabDrag({ area: this.el, list: this.listEl, motion, hooks: {
+      along: id => this.#along(id),
+      target: (x, y, drag) => this.#dropTarget(x, y, drag),
+      show: target => this.#showIndicator(target),
+      scrollNear: y => this.scrollNear(y),
+      drop: (row, rows, target) => this.#drop(row.dataset.id, target, rows.map(r => r.dataset.id)),
+      end: () => { this.indicator.hidden = true; for (const place of this.#places) place.clearTarget(); },
+    } });
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
@@ -249,7 +267,11 @@ export class Sidebar {
     el.classList.toggle('vt-pinned', tab.pinned);
     el.classList.toggle('vt-active', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);
-    setAttr(el, 'aria-selected', String(tab.active));
+    el.classList.toggle('vt-picked', !!tab.picked);
+    setAttr(el, 'aria-selected', String(tab.active || !!tab.picked));
+    const close = el.querySelector('.vt-tab-close'), closes = tab.picked ? 'Close the picked tabs' : 'Close tab';
+    setAttr(close, 'title', closes);
+    setAttr(close, 'aria-label', closes);
     el.classList.toggle('vt-split-tab', tab.split > 0);
     const state = el.querySelector('.vt-tab-state');
     const want = tab.audible ? 'speaker' : tab.discarded ? 'sleep' : '';
@@ -302,6 +324,7 @@ export class Sidebar {
     const index = ids.indexOf(row.dataset.id);
     const tab = this.#model.get(row.dataset.id);
     const step = d => ids[Math.min(ids.length - 1, Math.max(0, index + d))];
+    const go = d => { this.#focusRow(step(d)); if (e.shiftKey) this.#picks.extend(step(d)); };
     let handled = true;
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
       const box = row.getBoundingClientRect();
@@ -310,14 +333,18 @@ export class Sidebar {
       this.moveBy(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
       requestAnimationFrame(() => this.#focusRow(row.dataset.id));
     } else switch (e.key) {
-      case 'ArrowDown': case 'ArrowRight': this.#focusRow(step(1)); break;
-      case 'ArrowUp': case 'ArrowLeft': this.#focusRow(step(-1)); break;
+      case 'ArrowDown': case 'ArrowRight': go(1); break;
+      case 'ArrowUp': case 'ArrowLeft': go(-1); break;
       case 'Home': this.#focusRow(ids[0]); break;
       case 'End': this.#focusRow(ids.at(-1)); break;
-      case 'Enter': case ' ': this.#tabs.activate(row.dataset.id); break;
+      case 'Enter': case ' ':
+        if (e.key === ' ' && e.ctrlKey) this.#picks.toggle(row.dataset.id); else this.#tabs.activate(row.dataset.id);
+        break;
+      case 'Escape': handled = this.#picks.clear(); break;
       case 'Delete': case 'Backspace': {
-        const next = ids[index + 1] ?? ids[index - 1];
-        this.#tabs.close(row.dataset.id);
+        const gone = this.#along(row.dataset.id).map(r => r.dataset.id), left = ids.filter((id, i) => i === index || !gone.includes(id));
+        const at = left.indexOf(row.dataset.id), next = left[at + 1] ?? left[at - 1];
+        this.#picks.close(row.dataset.id);
         if (next) this.#focusRow(next);
         break;
       }
@@ -396,14 +423,15 @@ export class Sidebar {
   #onClick(e) {
     const row = this.#rowFrom(e.target);
     if (!row) return;
-    if (e.target.closest('.vt-tab-close')) this.#tabs.close(row.dataset.id);
-    else this.#tabs.activate(row.dataset.id);
+    const { id } = row.dataset;
+    if (e.target.closest('.vt-tab-close')) this.#picks.close(id);
+    else if (!this.#picks.press(id, e)) this.#tabs.activate(id);
   }
 
   #onAuxClick(e) {
     if (e.button !== 1) return;
     const row = this.#rowFrom(e.target);
-    if (row) { e.preventDefault(); this.#tabs.close(row.dataset.id); }
+    if (row) { e.preventDefault(); this.#picks.close(row.dataset.id); }
   }
 
   // Where else a tab can be dragged to: the bookmarks, and what dropPlaces holds, such as the page,
@@ -411,97 +439,31 @@ export class Sidebar {
   dropPlaces = [];
   get #places() { return [this.bookmarks, ...this.dropPlaces].filter(Boolean); }
 
-  // Drag to reorder. Rows stay in place while dragging; a line shows where the tab will land.
-  // Dropping over the pinned grid pins the tab, dropping over the list unpins it.
-  // Near the top or bottom of a long list the list scrolls, and Escape cancels the drag.
+  // A tab is moved by dragging it (tab-drag.mjs). Over the pinned grid it gets pinned, over the
+  // list unpinned.
   #onPointerDown(e) {
     if (e.button !== 0) return;
     const row = this.#rowFrom(e.target);
-    if (!row || e.target.closest('.vt-tab-close')) return;
-    const win = this.el.ownerDocument.defaultView;
-    const scroller = this.listEl.parentElement;
-    const inScroller = scroller.contains(row);
-    const startX = e.clientX, startY = e.clientY, startScroll = scroller.scrollTop;
-    let drag = null, x = startX, y = startY, frame = 0, maxDown = Infinity;
-
-    const position = () => {
-      const follow = inScroller ? startScroll - scroller.scrollTop : 0;
-      // A row moved below the end of the list would make the list longer, and the auto
-      // scroll would chase it forever. It may not go past the last row.
-      const dy = Math.min(y - startY - follow, maxDown);
-      row.style.transform = `translate(${x - startX}px, ${dy}px)`;
-      drag.target = this.#dropTarget(x, y, row);
-      this.#showIndicator(drag.target);
-    };
-    // Scrolls while the pointer rests near an edge, faster the closer it gets.
-    const autoScroll = () => {
-      frame = 0;
-      if (!drag || drag.target?.place) return;
-      if (!this.scrollNear(y)) return;
-      position();
-      frame = win.requestAnimationFrame(autoScroll);
-    };
-    const move = ev => {
-      x = ev.clientX; y = ev.clientY;
-      if (!drag) {
-        if (Math.hypot(x - startX, y - startY) < 5) return;
-        drag = { id: row.dataset.id };
-        if (inScroller) maxDown = this.listEl.offsetHeight - (row.offsetTop - this.listEl.offsetTop) - row.offsetHeight;
-        row.classList.add('vt-dragging');
-        this.el.classList.add('vt-drag-active');
-        // Keep receiving the pointer even outside the window, so a release there ends the drag.
-        try { row.setPointerCapture(ev.pointerId); } catch { /* not supported */ }
-      }
-      position();
-      if (!frame) frame = win.requestAnimationFrame(autoScroll);
-    };
-    const finish = (ev, { drop }) => {
-      win.removeEventListener('pointermove', move);
-      win.removeEventListener('pointerup', up);
-      win.removeEventListener('pointercancel', cancel);
-      win.removeEventListener('keydown', key, true);
-      row.removeEventListener('lostpointercapture', cancel);
-      win.cancelAnimationFrame(frame);
-      frame = 0;
-      if (!drag) return;
-      ev?.preventDefault();
-      row.classList.remove('vt-dragging');
-      this.el.classList.remove('vt-drag-active');
-      this.indicator.hidden = true;
-      for (const place of this.#places) place.clearTarget();
-      const settle = flip(row.parentElement, this.#motion, ':scope > .vt-dragging, :scope > [data-id]');
-      row.style.transform = '';
-      const target = drag.target;
-      drag = null;
-      if (drop && target) this.#drop(row.dataset.id, target);
-      settle();
-      swallowClick(this.el, { held: !ev });
-    };
-    const up = ev => finish(ev, { drop: true });
-    const cancel = ev => finish(ev, { drop: false });
-    const key = ev => {
-      if (ev.key !== 'Escape' || !drag) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      finish(null, { drop: false });
-    };
-    win.addEventListener('pointermove', move);
-    win.addEventListener('pointerup', up);
-    win.addEventListener('pointercancel', cancel);
-    win.addEventListener('keydown', key, true);
-    row.addEventListener('lostpointercapture', cancel);
+    if (row && !e.target.closest('.vt-tab-close')) this.#drag.start(e, row);
   }
 
-  #dropTarget(x, y, dragged) {
-    if (dragged) for (const place of this.#places) {
-      const target = place.target(x, y, this.#model.get(dragged.dataset.id));
+  // The rows that something done to one of them is done to: all that are picked, or itself.
+  #along(id) {
+    const picked = this.#model.picked().map(t => t.id);
+    return (picked.includes(id) ? picked : [id]).map(one => this.#rows.get(one));
+  }
+
+  // drag: the row that is held and all that go with it, or null for something from elsewhere.
+  #dropTarget(x, y, drag) {
+    if (drag) for (const place of this.#places) {
+      const target = place.target(x, y, this.#model.get(drag.row.dataset.id));
       if (target) return { ...target, place };
     }
     const pr = this.pinnedEl.getBoundingClientRect();
     const lr = this.listEl.getBoundingClientRect();
     const overPinned = !this.pinnedEl.hidden ? (y <= pr.bottom + 4) : (y < lr.top - 4);
     const container = overPinned ? this.pinnedEl : this.listEl;
-    const rows = [...container.children].filter(r => r !== dragged && r.dataset.id);
+    const rows = [...container.children].filter(r => r.dataset.id && !drag?.rows.includes(r));
     let index = rows.length, before = null;
     for (let i = 0; i < rows.length; i++) {
       const box = rows[i].getBoundingClientRect();
@@ -537,14 +499,20 @@ export class Sidebar {
     }
   }
 
-  #drop(id, target) {
-    const { pinned, index } = target;
+  // ids: all that were dragged, in order; id is the one that was held.
+  #drop(id, target, ids = [id]) {
+    const { pinned, before, after } = target;
     const tab = this.#model.get(id);
     if (!tab) return;
-    if (target.place) { target.place.take(tab, target); return; }
-    if (tab.pinned !== pinned) this.#tabs.pin(id, pinned);
-    const pinnedCount = this.#model.pinned().filter(t => t.id !== id).length;
-    this.#tabs.move(id, pinned ? index : pinnedCount + index);
+    if (target.place) { target.place.take(tab, target, ids.map(one => this.#model.get(one)).filter(Boolean)); return; }
+    let last = null;
+    for (const one of ids) {
+      const moving = this.#model.get(one);
+      if (!moving) continue;
+      if (moving.pinned !== pinned) this.#tabs.pin(one, pinned);
+      this.#tabs.move(one, this.#model.indexBeside(one, last ? { after: last } : { before: before?.dataset.id, after: after?.dataset.id }));
+      last = one;
+    }
   }
 
   // For what is dragged here from elsewhere (link-drop.mjs): where it would go among the tabs, the
@@ -597,26 +565,27 @@ export class Sidebar {
     if (!tab) return;
     const open = (items, label) => this.menu.open(items, x, y, { returnFocus, label });
     const site = iconSiteOf(tab.url);
-    open(grouped(...tabMenu(tab, {
+    const parts = {
       model: this.#model, tabs: this.#tabs, spaces: this.#spaces, more: open,
       actions: {
         splitWith: id => this.#actions.split?.(id),
         giveIcon: site && this.#actions.chooseSiteIcon ? () => this.#actions.chooseSiteIcon(site, row) : null,
-        unload: id => this.unload(id), unloadOthers: id => this.unloadOthers(id),
+        unload: (...ids) => this.unload(...ids), unloadOthers: id => this.unloadOthers(id),
       },
-    })), `Actions for ${tab.title || tab.url}`);
+    };
+    if (tab.picked) open(grouped(...pickedMenu(parts)), 'Actions for the picked tabs');
+    else open(grouped(...tabMenu(tab, parts)), `Actions for ${tab.title || tab.url}`);
   }
 
-  // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.
-  unload(id) {
-    const tab = this.#model.get(id);
-    if (!tab || tab.discarded) return;
-    if (tab.active) {
-      const prev = this.#model.mru().find(t => t.id !== id);
-      if (!prev) return;
-      this.#tabs.activate(prev.id);
+  // Unloads tabs. The one in front cannot be, so the last one used that stays comes there first;
+  // where there is none, it is left as it is.
+  unload(...ids) {
+    const tabs = ids.map(id => this.#model.get(id)).filter(t => t && !t.discarded);
+    if (tabs.some(t => t.active)) {
+      const stays = this.#model.mru().find(t => !ids.includes(t.id));
+      if (stays) this.#tabs.activate(stays.id);
     }
-    this.#tabs.discard(id);
+    for (const { id } of tabs) this.#tabs.discard(id);
   }
 
   unloadOthers(keepId) {
@@ -627,9 +596,12 @@ export class Sidebar {
 
   rowFor(id) { return this.#rows.get(id) ?? null; }
 
-  // True while the context menu or one of the browser's own panels hangs from the sidebar (the
-  // blocker's, the bookmark star's), so the dock does not hide the sidebar under it.
-  get busy() { return !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || !!this.#actions.choosingPicture?.() || this.el.classList.contains('vt-drag-active'); }
+  // Several tabs are picked only as long as the list shows: Ctrl+W would close them all, unseen.
+  putAway() { this.#picks.clear(); }
+
+  // True while tabs are picked, and while the context menu or one of the browser's own panels hangs
+  // from the sidebar (the blocker's, the bookmark star's), so the dock does not hide it.
+  get busy() { return this.#picks.any || !!this.menu?.isOpen || !!this.#actions.panelOpenFrom?.(this.el) || !!this.#actions.choosingPicture?.() || this.el.classList.contains('vt-drag-active'); }
 
   dispose() {
     for (const u of this.#unsubs) u();

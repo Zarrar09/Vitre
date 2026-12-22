@@ -27,7 +27,7 @@ const FROM_FIREFOX = {
 const NOTCH_KEY = 'vitre.notch';
 
 export class FirefoxTabs {
-  #win; #gBrowser; #tiles; #spaces;
+  #win; #gBrowser; #tiles; #spaces; #picks;
   #ids = new WeakMap();
   #seen = new WeakMap();
   #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
@@ -37,13 +37,20 @@ export class FirefoxTabs {
   #listeners = [];
 
   // tiles: FirefoxTiles, which places the pages of a split window. spaces: FirefoxSpaces.
-  constructor(win, { tiles = null, spaces = null } = {}) {
+  // picks: FirefoxPicks, which knows the tabs that are picked together.
+  constructor(win, { tiles = null, spaces = null, picks = null } = {}) {
     this.#win = win;
     this.#gBrowser = win.gBrowser;
     this.#tiles = tiles;
     this.#spaces = spaces;
+    this.#picks = picks;
+    if (picks) this.#listeners.push(picks.on('change', () => this.#emit('move', null)));
     // Switching hides and shows many tabs, so the list is read once, after it.
     if (spaces) this.#listeners.push(spaces.on('change', () => this.#emit('activate', this.#gBrowser.selectedTab)));
+    // Firefox would animate tabs coming and going in its own strip, which nobody sees here. Until
+    // that is over a closed tab still counts, so several came back in the wrong order (issue #220).
+    win.gReduceMotionOverride = true;
+    this.#listeners.push(() => { win.gReduceMotionOverride = undefined; });
     const container = this.#gBrowser.tabContainer;
     for (const [type, mapped] of Object.entries(FROM_FIREFOX)) {
       const fn = e => { if (mapped === 'open') this.#opens(e.target); this.#emit(mapped, e.target); };
@@ -125,6 +132,7 @@ export class FirefoxTabs {
       space: this.#spaces?.spaceOf(tab) ?? '',
       written: url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
       away: !!this.#spaces?.isAway(tab),
+      picked: !!this.#picks?.has(tab) && !tab.hidden,
       beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
     };
   }
@@ -232,7 +240,16 @@ export class FirefoxTabs {
     if (tab) this.#gBrowser.removeTab(tab, { animate: false });
   }
 
-  // Every other tab of the space on screen but the pinned ones. Firefox asks first when they are many.
+  pick(id, on) { const tab = this.#tab(id); if (tab) this.#picks?.pick(tab, on); }
+
+  pickTo(id, options) { const tab = this.#tab(id); if (tab) this.#picks?.pickTo(tab, options); }
+
+  pickNone() { this.#picks?.none(); }
+
+  closePicked() { this.#picks?.close(); }
+
+  // Every other tab of the space on screen but the pinned ones and, from one that is picked, those
+  // picked with it. Firefox asks first when they are many.
   closeOthers(id) {
     const tab = this.#tab(id);
     if (tab) this.#gBrowser.removeAllTabsBut(tab);
@@ -263,7 +280,8 @@ export class FirefoxTabs {
     const tab = this.#tab(id);
     if (!tab) return;
     const corner = at && cornerOnScreen(tab.ownerDocument.defaultView, at);
-    this.#gBrowser.replaceTabWithWindow(tab, corner ? { screenX: corner.x, screenY: corner.y } : {});
+    const options = corner ? { screenX: corner.x, screenY: corner.y } : {};
+    if (this.#picks?.has(tab)) this.#picks.toWindow(tab, options); else this.#gBrowser.replaceTabWithWindow(tab, options);
   }
 
   activate(id) {
@@ -377,5 +395,5 @@ export class FirefoxTabs {
 
   on(type, fn) { return this.#events.on(type, fn); }
 
-  dispose() { for (const off of this.#listeners) off(); this.#tiles?.dispose(); }
+  dispose() { for (const off of this.#listeners) off(); this.#tiles?.dispose(); this.#picks?.dispose(); }
 }

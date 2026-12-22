@@ -10,7 +10,7 @@ import { Emitter } from './emitter.mjs';
 import { isHomePage } from './address.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
-const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written'];
+const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked'];
 
 export class TabModel {
   #host;
@@ -86,15 +86,29 @@ export class TabModel {
   all() { return this.#order.map(id => this.#byId.get(id)); }
   pinned() { return this.list().filter(t => t.pinned); }
   unpinned() { return this.list().filter(t => !t.pinned); }
+  // Those picked together, or none (issue #220).
+  picked() { return this.list().filter(t => t.picked); }
   active() { return this.list().find(t => t.active) ?? null; }
 
   // The tab in front when it is Vitre's home, which a page then opens in, or null.
   home() { const tab = this.active(); return tab && isHomePage(tab.url) && !tab.written && !tab.loading ? tab : null; }
 
-  // What the window has left when a tab leaves it, which takes all of its split along.
-  othersThan(id) { const { split } = this.get(id) ?? {}; return this.all().filter(t => t.id !== id && !(split && t.split === split)); }
+  // What the window has left when a tab leaves it, which takes along all of its split and, when it
+  // is one of those that are picked, all of them.
+  othersThan(id) {
+    const { split, picked } = this.get(id) ?? {};
+    return this.all().filter(t => t.id !== id && !(split && t.split === split) && !(picked && t.picked));
+  }
 
   indexOf(id) { return this.list().findIndex(t => t.id === id); }
+
+  // Where a tab goes, counted without itself, to come right before or after another one. With
+  // neither it is the only one of its section, pinned or not.
+  indexBeside(id, { before, after }) {
+    const rest = this.list().filter(t => t.id !== id), at = other => rest.findIndex(t => t.id === other);
+    if (before) return at(before);
+    return after ? at(after) + 1 : rest.filter(t => t.pinned).length;
+  }
 
   // Most recently used first. The active tab is always first.
   mru() { return this.allMru().filter(t => !t.away); }

@@ -56,9 +56,14 @@ export class TileDrop {
 
   clearTarget() { this.#el?.remove(); this.#el = null; }
 
-  take(tab, { beside, direction }) {
+  // Those picked with it come along, as far as there is room.
+  take(tab, { beside, direction }, tabs = []) {
     const id = this.#tabs.split(beside, tab.id);
     if (id && direction) this.#tabs.moveTile(id, direction);
+    for (const other of tabs.filter(t => t.id !== tab.id)) {
+      const { ids, most } = this.#tabs.splitOf(beside);
+      if (ids.length < most && !ids.includes(other.id)) this.#tabs.split(beside, other.id);
+    }
   }
 
   dispose() { this.clearTarget(); }
