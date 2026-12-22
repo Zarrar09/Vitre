@@ -120,6 +120,7 @@ export class Switcher {
     if (this.#shown) {
       this.#shown = false;
       this.#el.hidden = true;
+      this.said.textContent = '';                      // so the same tab is said again next time
       this.#el.getAnimations?.().forEach(a => a.cancel());
     }
   }
@@ -134,9 +135,11 @@ export class Switcher {
 
   #build() {
     this.list = h('div', { class: 'vt-sw-list', role: 'listbox', 'aria-label': 'Recent tabs' });
-    this.caption = h('div', { class: 'vt-sw-caption', 'aria-live': 'polite' });
+    this.caption = h('div', { class: 'vt-sw-caption', 'aria-hidden': 'true' });
+    // The focus stays in the page, so a screen reader is told of each tab in words.
+    this.said = h('div', { class: 'vt-visually-hidden', role: 'status' });
     this.#el = h('div', { class: 'vt-switcher', hidden: true },
-      h('div', { class: 'vt-sw-panel vt-glass' }, this.list, this.caption));
+      h('div', { class: 'vt-sw-panel vt-glass' }, this.list, this.caption, this.said));
     // Clicking a card switches to it, for a pointer user who opened the overlay by keyboard.
     this.#el.addEventListener('mousedown', e => e.preventDefault());
     this.#el.addEventListener('click', e => {
@@ -203,6 +206,7 @@ export class Switcher {
     this.#el.dataset.moreAfter = start + ids.length < total ? 'true' : 'false';
     const cur = this.#model.get(this.#cycle.current);
     this.caption.textContent = cur ? shortAddress(cur.url) : '';
+    this.said.textContent = [cur?.title, this.caption.textContent].filter(Boolean).join(', ');
   }
 
   dispose() {

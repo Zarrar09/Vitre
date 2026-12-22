@@ -490,18 +490,19 @@ async function main() {
         vitre.switcher.press();
         vitre.switcher.press();
         const ctrlTab = vitre.switcher.highlighted === id;
+        const said = await until(() => vitre.switcher.said?.textContent.startsWith(vitre.model.get(id).title), 2000);
         vitre.switcher.cancel();
         vitre.host.tabs.setNotch(id, false);
         await sleep(100);
         const off = !win.SessionStore.getCustomTabValue(other, 'vitre.notch') && !(vitre.model.get(id)?.notch > 0);
-        return { kept, top, alt, ctrlTab, off };
+        return { kept, top, alt, ctrlTab, said: !!said, off };
       } finally {
         vitre.switcher.cancel();
         notch.dispatchEvent(new win.PointerEvent('pointerleave'));
         gb.selectedTab = before;
         for (const tab of [other, third, fourth]) gb.removeTab(tab, { animate: false });
       }`,
-    v => [v.kept && v.top && v.alt && v.ctrlTab && v.off, `kept in the session ${v.kept}, at the top ${v.top}, Alt+1 ${v.alt}, second in Ctrl+Tab ${v.ctrlTab}, taken off ${v.off}`]);
+    v => [v.kept && v.top && v.alt && v.ctrlTab && v.said && v.off, `kept in the session ${v.kept}, at the top ${v.top}, Alt+1 ${v.alt}, second in Ctrl+Tab ${v.ctrlTab}, and said by name ${v.said}, taken off ${v.off}`]);
 
     // Notch widgets (issue #105): the hover column ends with the chosen tools; a timer
     // started from its card shows on the resting island and goes when it is reset.
@@ -906,6 +907,8 @@ async function main() {
           await sleep(400);
           const spot = box(L.element.querySelector('.vt-ln-spot')), at = box(L.items[3]);
           if (apart(spot, at) > 3) faults.push(look + ': the marker is not on its tab');
+          const nameless = L.items.find(el => !el.getAttribute('aria-label')?.startsWith(vitre.model.get(el.dataset.id).title));
+          if (nameless) faults.push(look + ': a screen reader says "' + nameless.getAttribute('aria-label') + '" for ' + vitre.model.get(nameless.dataset.id).title);
           const count = L.items.length;
           L.closeTab(L.items.findIndex(el => vitre.model.get(el.dataset.id).url === 'about:robots'));
           if (!(await until(() => L.items.length === count - 1, 2000))) faults.push(look + ': closing left ' + L.items.length + ' of ' + count);
