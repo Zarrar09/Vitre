@@ -277,6 +277,8 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 
 **Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 
+To change one, press it under **Shortcuts** in settings and type the new keys. **Every other shortcut** there leads to those of the browser itself, such as `Ctrl+T` and `Ctrl+P`, which are changed the same way. Where both have the same keys, Vitre's win.
+
 Inside the launcher:
 
 | Key | Action |

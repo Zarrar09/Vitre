@@ -2189,6 +2189,36 @@ async function main() {
       }`,
       v => [!v.length, v.join('; ') || 'three windows']);
 
+    await check('Settings lead to the browser\'s own shortcuts, with a key to press in every row that does something', `
+      // From a page, as an empty tab would become the page itself.
+      const b = win.gBrowser, before = b.selectedTab, from = b.addTrustedTab('data:text/html,<title>From here</title>');
+      await until(() => from.label === 'From here', 3000);
+      b.selectedTab = from;
+      vitre.settingsPage.open('shortcuts');
+      doc.querySelector('.vt-st-page[data-page="shortcuts"] .vt-st-btn').click();
+      const there = await until(() => b.selectedBrowser.currentURI.spec === 'about:keyboard' && b.selectedTab, 5000);
+      if (!there) return { page: b.selectedBrowser.currentURI.spec };
+      const mm = there.linkedBrowser.messageManager;
+      const look = () => {
+        const doc = content.document, seen = [...doc.querySelectorAll('tr.key')].filter(row => row.getClientRects().length);
+        const over = row => { const [keys, button] = [row.children[1], row.querySelector('.change')].map(el => el.getBoundingClientRect()); return Math.abs(keys.x - button.x) < 2 && Math.abs(keys.width - button.width) < 2 && button.height > 24; };
+        sendAsyncMessage('vt:keys', { rows: seen.length, off: seen.filter(row => !over(row)).map(row => row.dataset.id),
+          idle: ['toggleSidebarKb', 'viewBookmarksToolbarKb', 'key_addTabSplitView'].filter(id => seen.some(row => row.dataset.id === id)) });
+      };
+      let page = null;
+      mm.addMessageListener('vt:keys', m => { page = m.data; });
+      try {
+        for (let i = 0; i < 20 && !(page?.rows && !page.off.length); i++) {
+          await sleep(250);
+          mm.loadFrameScript('data:,' + encodeURIComponent('(' + look + ')()'), false);
+        }
+        return { ...page, settings: vitre.settingsPage.isOpen, name: vitre.model.active().title };
+      } finally {
+        b.selectedTab = before;
+        for (const tab of [there, from]) b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.rows > 50 && !v.off.length && !v.idle.length && !v.settings, JSON.stringify(v)]);
+
     await check('The page that counts blocked trackers offers nothing, and follows the accent', `
       const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:protections'), mm = tab.linkedBrowser.messageManager;
       const look = () => {

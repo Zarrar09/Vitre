@@ -11,9 +11,10 @@
 
 // By name, and never "about:" as a whole: a website can make an about:blank frame and read the
 // styles in it, which would tell it the user's accent.
-const PAGES = ['about', 'addons', 'certerror', 'certificate', 'config', 'downloads', 'httpsonlyerror', 'license', 'logins',
-  'neterror', 'performance', 'policies', 'preferences', 'processes', 'profiles', 'protections', 'restartrequired', 'rights', 'sessionrestore', 'settings',
-  'support', 'tabcrashed', 'unloads', 'welcomeback'];
+const PAGES = ['about', 'addons', 'certerror', 'certificate', 'compat', 'config', 'debugging', 'downloads', 'httpsonlyerror', 'keyboard',
+  'license', 'logging', 'logins', 'memory', 'neterror', 'networking', 'performance', 'policies', 'preferences', 'processes', 'profiles',
+  'protections', 'restartrequired', 'rights', 'serviceworkers', 'sessionrestore', 'settings', 'support', 'tabcrashed', 'telemetry',
+  'translations', 'unloads', 'webrtc', 'welcomeback'];
 // What the settings open over themselves: theirs, what to clear, addresses and cards, the primary
 // password, and certificates.
 const DIALOGS = ['chrome://browser/content/preferences/dialogs/', 'chrome://browser/content/sanitize_v2.xhtml',
@@ -30,6 +31,7 @@ export const SHEETS = {
   'own-pages.css': OWN_PAGES,
   'own-pages-less.css': OWN_PAGES,
   'own-dialogs.css': urls(DIALOGS),
+  'own-keyboard.css': ['regexp("about:keyboard([?#].*)?")'],
   'own-protections.css': ['regexp("about:protections([?#].*)?")'],
   'own-windows.css': urls(WINDOWS),
   'own-pickers.css': urls(PICKERS),

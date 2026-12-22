@@ -90,6 +90,7 @@ function boot() {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
       clearBrowsingData: () => win.Sanitizer.showUI(win),
       openBrowserSettings: () => win.openPreferences?.(),
+      openBrowserShortcuts: () => win.switchToTabHavingURI('about:keyboard', true),
       hostMenu: () => mainMenu(win),
       importFromBrowser: () => importFromBrowser(win),
       // Firefox's own command keeps its new tab rules (position, container). It returns

@@ -22,8 +22,14 @@ import { topBarChips } from './top-bar-chips.mjs';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
 
+// A row with buttons that do something, where others have a setting.
+const doing = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
+const doingRow = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'data-search': `${label} ${help}`.toLowerCase() },
+  h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: label }), h('div', { class: 'vt-st-help', text: help })),
+  h('div', { class: 'vt-st-control' }, ...buttons));
+
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #build;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #build;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -39,10 +45,11 @@ export class SettingsPage {
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
   // start: the rows for a new browser, from startRows() (start-rows.mjs).
   // cursors: whether the host can change the cursor; without that it is not offered.
+  // browserKeys(): opens the host's page for its own shortcuts; without one, no row leads there.
   // panels: what a row can open for more of what it sets, by the name its setting has for it, as
   // { label, icon, toggle(button) }.
   // build: { logo, version } of this Vitre, as far as the host knows them.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, build = {} }) {
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, browserKeys = null, build = {} }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
@@ -54,6 +61,7 @@ export class SettingsPage {
     this.#openUrl = openUrl;
     this.#start = start;
     this.#cursors = cursors;
+    this.#browserKeys = browserKeys;
     this.#build = build;
   }
 
@@ -100,13 +108,14 @@ export class SettingsPage {
       const section = h('section', { class: 'vt-st-page', 'data-page': page.id, 'aria-label': page.label },
         h('h3', { class: 'vt-st-pagehead', text: page.label }));
       for (const group of page.groups) {
-        if ((group.cursors && !this.#cursors) || (group.start && !this.#start?.els.length)) continue;
+        if ((group.cursors && !this.#cursors) || (group.start && !this.#start?.els.length) || (group.browserKeys && !this.#browserKeys)) continue;
         let rows;
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.cursors) rows = [this.#cursorRow(), this.#row('appearance.cursorSize', schema['appearance.cursorSize'])];
         else if (group.start) rows = this.#start.els;
         else if (group.files) rows = this.#fileRows();
+        else if (group.browserKeys) rows = [this.#browserKeysRow()];
         else if (group.credits) rows = this.#creditRows();
         else if (group.chips) rows = [this.#chipsRow(group, schema)];
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
@@ -175,18 +184,19 @@ export class SettingsPage {
 
   // Settings and theme files, and starting over.
   #fileRows() {
-    const row = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'data-search': `${label} ${help}`.toLowerCase() },
-      h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: label }), h('div', { class: 'vt-st-help', text: help })),
-      h('div', { class: 'vt-st-control' }, ...buttons));
-    const btn = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
     return [
-      row('Settings file', 'Every setting, to keep or to move to another computer.',
-        btn('Export', () => this.#export()), btn('Import', () => this.#import(null))),
-      row('Theme file', 'Just the look, to share.',
-        btn('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), btn('Import', () => this.#import('theme'))),
-      row('Reset all settings', 'Back to how Vitre came.', btn('Reset', () => this.#resetAll(), ' vt-st-danger')),
+      doingRow('Settings file', 'Every setting, to keep or to move to another computer.',
+        doing('Export', () => this.#export()), doing('Import', () => this.#import(null))),
+      doingRow('Theme file', 'Just the look, to share.',
+        doing('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), doing('Import', () => this.#import('theme'))),
+      doingRow('Reset all settings', 'Back to how Vitre came.', doing('Reset', () => this.#resetAll(), ' vt-st-danger')),
       this.status,
     ];
+  }
+
+  #browserKeysRow() {
+    return doingRow('Every other shortcut', 'New tab, print, zoom, back and the rest of the browser.',
+      doing('Change', () => { this.close(); this.#browserKeys(); }));
   }
 
   // What Vitre is built with, each with its licence and source.
