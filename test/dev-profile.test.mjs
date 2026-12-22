@@ -36,6 +36,8 @@ test('the loader goes in and comes out of a Firefox folder', () => {
 test('user prefs and launch arguments', () => {
   assert.ok(vitreUserPrefs().split('\n').filter(l => l.startsWith('pref(')).length === 0);
   assert.match(vitreUserPrefs(), /user_pref\("browser\.tabs\.unloadOnLowMemory", true\)/);
+  // A user.js cannot lock a pref: the file would end at the first that tries.
+  assert.match(vitreUserPrefs(), /user_pref\("browser\.urlbar\.quicksuggest\.enabled", false\);/);
   const a = launchArgs('/p', ['https://example.com/']);
   assert.deepEqual(a.slice(0, 3), ['-profile', '/p', '-no-remote']);
   assert.equal(a.at(-1), 'https://example.com/');

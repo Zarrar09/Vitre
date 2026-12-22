@@ -232,8 +232,9 @@
    launcher.mjs). */
 .vitre .vt-closing, .vitre .vt-closing * { pointer-events: none !important; }
 
-/* Shared controls */
-.vitre button { font: inherit; color: inherit; }
+/* Shared controls. A button has the text around it, unless its own style says otherwise: the
+   selector weighs as little as can be, so that one class is enough for that. */
+:where(.vitre) button { font: inherit; color: inherit; }
 .vt-icon-button {
   display: inline-grid; place-items: center;
   width: 28px; height: 28px; padding: 0;

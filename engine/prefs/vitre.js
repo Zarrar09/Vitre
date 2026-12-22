@@ -112,6 +112,8 @@ pref("browser.netError.illustration.enabled", false);
 pref("browser.settings-redesign.promo.dismissed", true);
 // Nor a page that offers Mozilla's other products as if they were Vitre's.
 pref("browser.preferences.moreFromMozilla", false);
+// Nor offers of its mail service in email fields (issue #214).
+pref("signon.firefoxRelay.feature", "disabled");
 // The extensions page has the user's extensions, without suggestions fetched from Mozilla each time.
 pref("extensions.getAddons.showPane", false);
 pref("extensions.htmlaboutaddons.recommendations.enabled", false);
@@ -125,6 +127,20 @@ pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
 // Address bar -----------------------------------------------------------------------
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);
+// No adverts in it (issue #214). Firefox switches its Suggest service on, sponsored results
+// included, once it knows that the user is in one of some countries, and sets a list of sites to
+// begin with the same way. What is locked stays as it is here.
+pref("browser.urlbar.quicksuggest.enabled", false, locked);
+pref("browser.urlbar.suggest.quicksuggest.all", false, locked);
+pref("browser.urlbar.suggest.quicksuggest.sponsored", false, locked);
+// Empty, it has the sites the user visits most: not what is searched for in the country, which
+// would be asked for each time, nor sites chosen by Mozilla.
+pref("browser.urlbar.trending.featureGate", false);
+pref("browser.topsites.contile.enabled", false);
+pref("browser.topsites.useRemoteSetting", false);
+pref("browser.newtabpage.activity-stream.default.sites", "", locked);
+// And no headings between the results. One of them is "Firefox Suggest".
+pref("browser.urlbar.groupLabels.enabled", false);
 
 // Alt begins most of Vitre's shortcuts, so pressing it alone does not bring Firefox's menu bar in
 // over the page (issue #201). F10 does.

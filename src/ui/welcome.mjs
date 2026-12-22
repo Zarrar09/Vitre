@@ -15,9 +15,9 @@ export class Welcome {
   #leave = null;       // of the step that shows
 
   // targets: the elements told which side it opens at, as data-vt-welcome, so that the address bar
-  // of a start page can make way. parts: what the steps need, besides root. onPlace(box | null): told where it is.
+  // of a start page can make way. parts: what the steps need, besides root.
   // onClose(): it was closed, and is off the screen.
-  constructor({ root, targets, motion, parts, onPlace, onClose = () => {} }) {
+  constructor({ root, targets, motion, parts, onClose = () => {} }) {
     const steps = welcomeSteps({ root, ...parts });
     this.#motion = motion;
     this.#targets = targets;
@@ -41,7 +41,7 @@ export class Welcome {
       const { innerWidth: w, innerHeight: tall } = root.ownerDocument.defaultView;
       return { ...SIZE, x: this.side === 'left' ? SIDE : w - SIZE.w - SIDE, y: (tall - SIZE.h) / 2 };
     } };
-    this.#window = new FloatingWindow({ el: this.#el, head, motion, min: MIN, first: SIZE, sizable: false, place, onMove: onPlace });
+    this.#window = new FloatingWindow({ el: this.#el, head, motion, min: MIN, first: SIZE, sizable: false, place });
   }
 
   get isOpen() { return this.#window.isOpen; }

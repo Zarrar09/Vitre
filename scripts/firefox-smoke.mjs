@@ -1,6 +1,6 @@
 // Boots Vitre inside a stock Firefox ESR and checks that it works, over Marionette.
 //
-//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4] [--only <words>]
+//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4] [--only <words>|<words>]
 //   node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
 //
 // <dir> is the same Firefox folder that npm run firefox:dev takes; scripts/fetch-firefox.mjs
@@ -96,10 +96,11 @@ async function shot(name) {
 }
 
 // With --part 2/4 a run does every fourth check, so that four runs side by side, each with its
-// own port, do them all. With --only it does those with these words in their name. ours() says
-// whether the next check(), the one of that name, is this run's.
+// own port, do them all. With --only it does those with these words in their name; with several,
+// apart by a |, it shows what one check leaves behind for a later one. ours() says whether the
+// next check(), the one of that name, is this run's.
 let turn = 0, done = 0;
-const ours = name => (opts.only ? name.toLowerCase().includes(opts.only) : turn % opts.parts === opts.part - 1);
+const ours = name => (opts.only.length ? opts.only.some(words => name.toLowerCase().includes(words)) : turn % opts.parts === opts.part - 1);
 
 async function check(name, ...rest) {
   const mine = ours(name);
@@ -1276,6 +1277,7 @@ async function main() {
         await until(() => model.active()?.id === id && !model.active().loading && model.active().url.endsWith('/marked'), 8000);
         win.gBrowser.selectedBrowser.focus();
         await until(() => !vitre.addressBar.shown && dock.state === 'hidden', 4000);
+        dock.peek({ focus: true }); await sleep(600); dock.hide();   // still on its way when the hint comes
         const placed = p => { const r = p.getBoundingClientRect(), n = dock.notch.getBoundingClientRect(); return { from: p.anchorNode?.className, gap: Math.round(r.left - n.right), below: Math.round(r.top - n.top) }; };   // a shadow's room of 18 px included
         const result = {}, hint = () => doc.getElementById('confirmation-hint');
         win.ConfirmationHint.show(doc.getElementById('PanelUI-menu-button'), 'confirmation-hint-password-saved');
@@ -1574,7 +1576,7 @@ async function main() {
         await launcher.close({ animate: false });
         b.selectedTab = before;
         for (const t of [front, dragged, picked]) b.removeTab(t, { animate: false });
-        if (wasOpen) dock.toggle();
+        if (!wasOpen) dock.toggle();
         await sleep(400);
       }
       return result;`,
@@ -2011,6 +2013,69 @@ async function main() {
     v => [v.width <= 510 && v.rows > 4 && !v.under && v.switcher && v.column,
       `${v.width} px wide: ${v.under} of ${v.rows} settings under their control, ${v.cards} cards ${v.switcher ? 'inside' : 'outside'}, notch ${v.column ? 'inside' : 'outside'}`]);
 
+    // The address bar is in Firefox's top layer (issue #213). What is at a point tells what is in front.
+    await check('The sidebar and a menu are in front of the address bar at home', `
+      const size = [win.outerWidth, win.outerHeight], bar = doc.getElementById('urlbar'), side = vitre.settings.get('sidebar.side');
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('about:newtab');
+      const box = el => el.getBoundingClientRect();
+      const inFront = el => {
+        const a = box(el), b = box(bar), x = Math.max(a.left, b.left), right = Math.min(a.right, b.right), y = Math.max(a.top, b.top), below = Math.min(a.bottom, b.bottom);
+        return right - x > 4 && below - y > 4 ? !!doc.elementFromPoint((x + right) / 2, (y + below) / 2)?.closest('#' + (el.id ||= 'vt-smoke-front')) : null;
+      };
+      try {
+        win.gBrowser.selectedTab = tab;
+        win.resizeTo(900, 640);
+        await until(() => win.innerWidth <= 910 && doc.documentElement.hasAttribute('data-vt-home'), 5000);
+        vitre.dock.peek({ focus: true });   // and there the focus stays: the sidebar goes when it leaves
+        const sidebar = await until(() => inFront(vitre.sidebar.el), 4000);
+        const at = [win.innerWidth, vitre.dock.state, doc.activeElement?.className || doc.activeElement?.id, doc.hasFocus()].join(' ') + ' ' + [vitre.sidebar.el, bar].map(el => { const b = box(el); return [b.left, b.right].map(Math.round).join('-'); }).join(' ');
+        vitre.sidebar.menuBtn.click();
+        const menu = await until(() => inFront(vitre.sidebar.menu.element), 4000);
+        vitre.sidebar.menu.close();
+        const clear = [];
+        for (const where of ['left', 'right']) {
+          vitre.settings.set('sidebar.side', where);
+          vitre.settings.set('sidebar.autoHide', false);
+          await until(() => vitre.dock.state === 'docked' && inFront(vitre.sidebar.el) === null, 4000);
+          const b = box(bar);
+          clear.push(inFront(vitre.sidebar.el) === null && b.left >= 0 && b.right <= win.innerWidth && b.width > 300);
+        }
+        vitre.settings.set('sidebar.autoHide', true);
+        await until(() => !bar.style.getPropertyValue('--vt-bar-cut'), 4000);
+        return { sidebar, at, menu, clear, whole: !bar.style.getPropertyValue('--vt-bar-cut') };
+      } finally {
+        vitre.settings.set('sidebar.autoHide', true);
+        vitre.settings.set('sidebar.side', side);
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+        win.resizeTo(...size);
+        await sleep(300);
+      }`,
+    v => [v.sidebar && v.menu && v.clear.every(Boolean) && v.whole,
+      `sidebar ${v.sidebar} (${v.at}), menu ${v.menu}, bar beside a sidebar that stays: left ${v.clear[0]}, right ${v.clear[1]}, whole again ${v.whole}`]);
+
+    // Firefox writes these as defaults once it knows the country (issue #214).
+    await check('No adverts and no trends in the address bar, and the About box is ours', `
+      const load = file => { for (const from of ['moz-src:///browser/components/urlbar/', 'resource:///modules/']) try { return ChromeUtils.importESModule(from + file); } catch {} throw new Error('no ' + file); };
+      const { UrlbarPrefs } = load('UrlbarPrefs.sys.mjs'), defaults = Services.prefs.getDefaultBranch('browser.urlbar.');
+      const adverts = ['quicksuggest.enabled', 'suggest.quicksuggest.all', 'suggest.quicksuggest.sponsored'];
+      for (const name of adverts) defaults.setBoolPref(name, true);
+      const on = [...adverts, 'trending.featureGate', 'groupLabels.enabled'].filter(name => UrlbarPrefs.get(name));
+      const { AboutNewTab } = ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');
+      const given = (AboutNewTab.getTopSites() ?? []).filter(site => site?.isDefault || site?.sponsored_position).map(site => site.url);
+      win.openAboutDialog();
+      const about = await until(() => vitre.settingsPage.isOpen && vitre.settingsPage.element.querySelector('.vt-st-version, [data-page="about"]'), 4000);
+      await vitre.settingsPage.close();
+      // Only an open menu has a look to ask for.
+      const help = doc.getElementById('menu_HelpPopup'), seen = el => win.getComputedStyle(el).display !== 'none';
+      doc.getElementById('helpMenu').openMenu(true);
+      await until(() => help.state === 'open' && seen(doc.getElementById('aboutName')), 4000);
+      const entries = help.state === 'open' ? ['menu_openHelp', 'help_reportBrokenSite', 'feedbackPage', 'helpSwitchDevice'].filter(id => doc.getElementById(id) && seen(doc.getElementById(id))) : ['menu shut'];
+      help.hidePopup();
+      return { on, given, about: !!about, entries };`,
+    v => [!v.on.length && !v.given.length && v.about && !v.entries.length,
+      `on: ${v.on.join(', ') || 'none'}, sites given: ${v.given.length}, about ${v.about}, menu entries left: ${v.entries.join(', ') || 'none'}`]);
+
     await check('A popup shows its address and leaves the rest of Vitre out', `
       const opened = win.openDialog('chrome://browser/content/browser.xhtml', '_blank', 'chrome,dialog=no,resizable,location,width=480,height=420', '${site}');
       try {
@@ -2239,5 +2304,5 @@ if (opts.shots) {
 }
 if (crashed?.stack) console.error(crashed.stack);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
-if (!done) console.error(opts.only ? `No check has "${opts.only}" in its name` : 'No check was done');
+if (!done) console.error(opts.only.length ? `No check has "${opts.only.join('" or "')}" in its name` : 'No check was done');
 process.exit(failed.length || timedOut || !done ? 1 : 0);
