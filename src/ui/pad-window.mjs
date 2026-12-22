@@ -75,6 +75,7 @@ export class PadWindow {
   async write(text) {
     await this.open();
     const pad = this.#pad;
+    if (!pad) return;   // closed again before its page was read
     this.sheet.endWriting();
     let item = this.sheet.textItem({ text: text.trim(), x: MARGIN, y: pad.items.length ? boundsOfAll(pad.items).b + SPACE : MARGIN });
     if (pad.items.length && item.y + item.h > SHEET.h) {

@@ -2,17 +2,20 @@
 // lands elsewhere, on Escape, and when focus moves out, and gives focus back to where it was.
 // What is inside is up to the owner.
 
+import { Leaving } from './leaving.mjs';
+
 const EDGE = 8;   // pixels kept free at the edges of the window
 const GAP = 10;   // between the panel and what it was opened from
 
 export class Popover {
-  #motion; #anchor = null; #returnTo = null; #onClose; #closing = null; #size;
+  #motion; #anchor = null; #returnTo = null; #onClose; #leaving; #size;
 
   // el: the panel, already in the window's root and hidden. onClose: called as it goes.
   constructor({ el, motion, onClose = null }) {
     this.el = el;
     this.#motion = motion;
     this.#onClose = onClose;
+    this.#leaving = new Leaving(el, motion);
     el.classList.add('vt-popover', 'vt-glass');
     el.setAttribute('role', 'dialog');
     el.tabIndex = -1;
@@ -32,8 +35,7 @@ export class Popover {
   get isOpen() { return !!this.#anchor; }
 
   open(anchor) {
-    this.#closing?.cancel();
-    this.#closing = null;
+    this.#leaving.stop();
     const doc = this.el.ownerDocument;
     if (!this.isOpen) {
       this.#returnTo = doc.activeElement;
@@ -60,10 +62,7 @@ export class Popover {
     }
     this.#returnTo = null;
     this.#onClose?.();
-    const hide = () => { this.#closing = null; this.el.hidden = true; };
-    this.#closing = this.#motion.play(this.el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { spring: 'snappy', speed: 1.8 });
-    if (this.#closing) this.#closing.finished.then(hide, () => {});
-    else hide();
+    this.#leaving.start();
   }
 
   // Above what opened it in the lower half of the window and below it in the upper half, over
@@ -89,7 +88,7 @@ export class Popover {
 
   dispose() {
     this.close({ restore: false });
-    this.#closing?.cancel();
+    this.#leaving.stop();
     this.el.remove();
   }
 }

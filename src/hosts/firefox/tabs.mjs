@@ -4,6 +4,7 @@ import { Emitter } from '../../core/emitter.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
+import { pageSays } from './tab-page.mjs';
 
 // Firefox's tab events, and what each is in the contract.
 const FROM_FIREFOX = {
@@ -113,12 +114,12 @@ export class FirefoxTabs {
       audible: !!tab.soundPlaying,
       muted: !!tab.muted,
       sharing: tab.hasAttribute('sharing'),
-      hasFormInput: this.#pageSays(tab, page => page.hasBeforeUnload),
+      hasFormInput: pageSays(tab, page => page.hasBeforeUnload),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
       notch: this.#notch(tab),
       split: tab.splitview?.splitViewId || 0,
       space: this.#spaces?.spaceOf(tab) ?? '',
-      written: url === 'about:blank' && this.#pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
+      written: url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
       away: !!this.#spaces?.isAway(tab),
       beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
     };
@@ -188,18 +189,6 @@ export class FirefoxTabs {
   // saw the tab instead.
   #lastAccessed(tab) {
     return Math.max(tab.lastAccessed || 0, this.#seen.get(tab) ?? 0);
-  }
-
-  // Asks what only a tab with a page can answer. Unloaded tabs have none, nor do those that are
-  // just being restored, and Firefox's getters throw for them instead of saying false. One that
-  // threw here would take the whole list with it (issue #201).
-  #pageSays(tab, question) {
-    if (!tab.linkedBrowser || tab.hasAttribute('pending')) return false;
-    try {
-      return !!question(tab.linkedBrowser);
-    } catch {
-      return false;
-    }
   }
 
   #listed(tab) { return !tab.closing && !tab.hidden; }

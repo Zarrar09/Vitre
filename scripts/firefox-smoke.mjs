@@ -1673,13 +1673,17 @@ async function main() {
       const back = spaces.current === first && names() === 'In one' && b.selectedTab === before;
       b.selectedTab = c;
       const followed = spaces.current === second;
+      const away = add('three');
+      await until(() => names() === 'In two, In three', 4000);
+      b.discardBrowser(away, true);
+      const unloaded = away.hasAttribute('pending');
       const tabs = b.tabs.length;
       spaces.remove(second);
       const joined = names(), left = spaces.list.length, gone = tabs - b.tabs.length;
       b.selectedTab = before;
-      for (const tab of [...b.tabs]) if (tab === a || tab === c || (tab !== before && tab.label === start && tab.isEmpty)) b.removeTab(tab);
-      return { there, page, back, followed, joined, left, gone };`,
-      v => [v.there === 'In two' && v.page && v.back && v.followed && v.joined === 'In one, In two' && v.left === 1 && v.gone === 1, JSON.stringify(v)]);
+      for (const tab of [...b.tabs]) if (tab === a || tab === c || tab === away || (tab !== before && tab.label === start && tab.isEmpty)) b.removeTab(tab);
+      return { there, page, back, followed, unloaded, joined, left, gone };`,
+      v => [v.there === 'In two' && v.page && v.back && v.followed && v.unloaded && v.joined === 'In one, In two, In three' && v.left === 1 && v.gone === 1, JSON.stringify(v)]);
 
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();

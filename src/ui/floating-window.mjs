@@ -6,14 +6,14 @@
 import { h } from './dom.mjs';
 import { fitBox, pullBox } from '../core/window-box.mjs';
 import { placeGlass } from './glass-align.mjs';
+import { Leaving } from './leaving.mjs';
 
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
 
 export class FloatingWindow {
-  #el; #motion; #min; #first; #place; #onMove;
+  #el; #motion; #min; #first; #place; #onMove; #leaving;
   #box = null;
   #drag = null;             // { x, y, box, edge } from a press until it is let go
-  #leaving = null;          // the animation of it going away
   #onResize = () => this.#put(this.#box);
 
   // el: the window, already in the root and hidden. head: what it is moved by.
@@ -27,6 +27,7 @@ export class FloatingWindow {
     this.#first = first;
     this.#place = place;
     this.#onMove = onMove;
+    this.#leaving = new Leaving(el, motion);
     el.classList.add('vt-window', 'vt-glass');
     el.append(...EDGES.map(edge => h('div', { class: 'vt-window-edge', 'data-edge': edge })));
     head.classList.add('vt-window-head');
@@ -46,8 +47,7 @@ export class FloatingWindow {
 
   // from: the element it grows out of, or null.
   open(from = null) {
-    this.#leaving?.cancel();
-    this.#leaving = null;
+    this.#leaving.stop();
     const room = this.#room;
     this.#el.hidden = false;
     this.#put(this.#place.get() ?? { ...this.#first, x: room.w - this.#first.w - 28, y: (room.h - this.#first.h) / 2 });
@@ -57,18 +57,14 @@ export class FloatingWindow {
     this.#motion.play(this.#el, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
   }
 
-  // Resolves once it is off the screen.
+  // Resolves once it is off the screen, or open again.
   async close() {
     if (!this.isOpen) return;
     this.#drop();
     this.#box = null;
     this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
     this.#onMove(null);
-    const leaving = this.#leaving = this.#motion.play(this.#el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { spring: 'snappy', speed: 1.8 });
-    await leaving?.finished.catch(() => {});
-    if (this.isOpen) return;   // asked for again meanwhile
-    this.#leaving = null;
-    this.#el.hidden = true;
+    await this.#leaving.start();
   }
 
   #pull(e) {
@@ -91,7 +87,7 @@ export class FloatingWindow {
   }
 
   dispose() {
-    this.#leaving?.cancel();
+    this.#leaving.stop();
     this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
   }
 }

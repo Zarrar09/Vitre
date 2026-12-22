@@ -224,8 +224,9 @@
    button keeps its place in the row instead (settings.css). */
 .vitre [hidden]:not(.vt-st-reset) { display: none !important; }
 
-/* What is on its way out takes no presses: they are for what is under it (sheet.mjs, launcher.mjs). */
-.vitre > .vt-closing, .vitre > .vt-closing * { pointer-events: none !important; }
+/* What is on its way out takes no presses: they are for what is under it (leaving.mjs, sheet.mjs,
+   launcher.mjs). */
+.vitre .vt-closing, .vitre .vt-closing * { pointer-events: none !important; }
 
 /* Shared controls */
 .vitre button { font: inherit; color: inherit; }
