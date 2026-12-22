@@ -177,16 +177,20 @@ export class NotchTools {
     const tabs = this.#tabs;
     const stop = fn => e => { e.stopPropagation(); fn(); };
     const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: stop(fn) }, icon(name));
-    const act = action => tabs.mediaAction?.(id, action);
     const art = h('span', { class: 'vt-tool-art' });
     const title = h('span', { class: 'vt-tool-title', dir: 'auto' });
     const sub = h('span', { class: 'vt-tool-sub' });
     // Paused, or muted where the page's sound could not be paused. The page's media state
     // knows first; the tab's sound mark lags a few seconds behind it.
     const paused = (t, info = tabs.mediaInfo?.(id)) => !!t?.muted || (typeof info?.playing === 'boolean' ? !info.playing : !t?.audible);
+    // What a button did shows a moment later, once the page has done it.
     let soon = 0;
-    const press = action => { act(action); clearTimeout(soon); soon = setTimeout(() => update(), 180); };
+    const lookAgain = () => { clearTimeout(soon); soon = setTimeout(() => update(), 180); };
+    const press = action => { tabs.mediaAction?.(id, action); lookAgain(); };
     const toggle = round('pause', 'Pause', () => press(paused(this.#model.get(id)) ? 'play' : 'pause'));
+    // A video can go on in a small window of its own (issue #230).
+    const video = h('button', { type: 'button', class: 'vt-tool-icon', 'data-tool': 'video', hidden: true, onclick: stop(() => { tabs.moveVideo(id); lookAgain(); }) });
+    head.append(video);
     const pin = h('button', { type: 'button', class: 'vt-tool-btn', 'data-tool': 'notch', onclick: stop(() => { const t = this.#model.get(id); if (t) tabs.setNotch?.(id, !(t.notch > 0)); }) });
     // Volume: a slider, the wheel anywhere on it, and the speaker to mute and back.
     let volumeRow = null, slider = null, speaker = null, before = 1;
@@ -217,7 +221,8 @@ export class NotchTools {
       if (!tab) { close(); return; }
       const info = tabs.mediaInfo?.(id) ?? null;
       const stopped = paused(tab, info);
-      const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist].join('|');
+      const place = tabs.videoPlace?.(id) ?? null;
+      const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist, place].join('|');
       if (key === shown) return;
       shown = key;
       art.replaceChildren(iconTile(tab));
@@ -227,6 +232,10 @@ export class NotchTools {
       toggle.dataset.tool = stopped ? 'play' : 'pause';
       toggle.title = stopped ? 'Play' : 'Pause';
       toggle.setAttribute('aria-label', toggle.title);
+      video.hidden = !place;
+      video.title = place === 'window' ? 'Put the video back in its page' : 'Watch the video in a small window';
+      video.setAttribute('aria-label', video.title);
+      video.replaceChildren(icon(place === 'window' ? 'videoBack' : 'videoOut'));
       pin.replaceChildren(h('span', { text: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch' }));
     };
     update();

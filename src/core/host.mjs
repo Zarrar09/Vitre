@@ -114,6 +114,9 @@
 //   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
 //                                           playing, and whether it is (null when unknown)
 //   canSetVolume, setVolume(id, 0..1)      optional: the volume of what the tab plays
+//   videoPlace(id): 'page' | 'window' | null   optional: where the video it plays is, in its page or
+//                                           in a small window of its own; null for none
+//   moveVideo(id)                           optional: from the one to the other
 //   split(id, otherId | null)              optional: shows another tab, or a new one, in a tile
 //                                           beside id; up to four (issue #49)
 //   leaveSplit(id), endSplit(id)            takes one tab out of its split, or all of them
@@ -413,6 +416,9 @@ export class MockTabs {
 
   get canSetVolume() { return true; }
   setVolume(id, volume) { (this.volumes ??= {})[id] = volume; return true; }
+
+  videoPlace(id) { return this.videos?.[id] ?? null; }
+  moveVideo(id) { if (this.videos?.[id]) this.videos[id] = this.videos[id] === 'page' ? 'window' : 'page'; }
 
   setNotch(id, on) {
     const tab = this.#tabs.find(t => t.id === id);
