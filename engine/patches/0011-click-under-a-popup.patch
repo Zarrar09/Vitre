@@ -1,0 +1,22 @@
+A click on the invisible margin of a popup goes to what is under it (issue #256). Windows sees to that
+already, but Firefox then looks for a popup at the point once more and counted the margin in. Vitre's
+is wider, for its shadow (--panel-box-shadow-margin in src/hosts/firefox/popups.css), and lies over the
+end of the field that a list belongs to.
+
+--- a/layout/base/nsLayoutUtils.cpp
++++ b/layout/base/nsLayoutUtils.cpp
+@@ -1670,8 +1670,12 @@
+     if (popup->PresContext()->GetRootPresContext() != aRootPresContext) {
+       continue;
+     }
+-    if (!popup->ScrollableOverflowRect().Contains(GetEventCoordinatesRelativeTo(
+-            aWidget, aPoint, RelativeTo{popup}))) {
++    // The input margin can't be interacted with: what is under it is meant.
++    nsRect rect = popup->ScrollableOverflowRect();
++    rect.Deflate(
++        popup->StyleUIReset()->mMozWindowInputRegionMargin.ToAppUnits());
++    if (!rect.Contains(GetEventCoordinatesRelativeTo(aWidget, aPoint,
++                                                     RelativeTo{popup}))) {
+       continue;
+     }
+     if (aFlags & GetPopupFrameForPointFlags::OnlyReturnFramesWithWidgets) {
