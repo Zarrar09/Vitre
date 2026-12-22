@@ -33,6 +33,7 @@
 :root[vitre] menupopup :is(menu, menuitem)[_moz-menuactive][disabled] { background-color: transparent; }
 :root[vitre] menupopup :is(menu, menuitem)[disabled] { color: var(--vt-text); opacity: 0.4; }
 :root[vitre] menupopup menuseparator { padding: 4px 6px; }
+:root[vitre] menupopup menuseparator[collapsed="true"] { display: none; }   /* Firefox leaves its room */
 :root[vitre] menupopup .menu-accel { margin-inline: 28px 0; font-size: 11.5px; color: var(--vt-text-dim); }
 :root[vitre] menupopup .menu-icon { margin-top: 0; margin-inline-end: 10px; }
 

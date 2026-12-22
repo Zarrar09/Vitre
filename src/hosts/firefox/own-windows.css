@@ -1,5 +1,5 @@
-/* Firefox's page info and its library of bookmarks (own-pages.mjs, issue #219), which are windows
-   and older than its pages: what own-pages.css gives them as well does not reach their lists,
+/* Firefox's page info, its library of bookmarks (own-pages.mjs, issue #219) and the window that
+   puts a picture on the desktop, which are windows and older than its pages: what own-pages.css gives them as well does not reach their lists,
    buttons and tabs. As there, every line needs !important. */
 
 @media not (forced-colors) {
@@ -78,4 +78,29 @@
   #permList { border-radius: var(--vt-radius-sm) !important; }
   .permission { border-bottom: 1px solid var(--vt-separator) !important; }
   .permission:hover { background: var(--vt-hover) !important; color: inherit !important; }
+
+  /* A picture for the desktop: the screen without a monitor drawn around it. */
+  #SetDesktopBackgroundDialog { padding: 16px !important; }
+  #SetDesktopBackgroundDialog #screen {
+    margin-block: 16px 12px !important;
+    border: 0 !important;
+    border-radius: var(--vt-radius-sm) !important;
+    box-shadow: 0 0 0 1px var(--vt-separator), 0 6px 16px rgb(0 0 0 / 0.18) !important;
+  }
+  #monitor-base { display: none !important; }
+  #menuPosition, #desktopColor {
+    appearance: none !important;
+    height: 28px !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    border-radius: var(--vt-radius-pill) !important;
+    background: var(--vt-hover) !important;
+    color: var(--vt-text) !important;
+  }
+  #menuPosition { padding: 0 12px !important; }
+  #menuPosition::part(dropmarker) { display: block !important; width: 12px !important; margin-inline-start: 6px !important; content: url("chrome://global/skin/icons/arrow-down-12.svg") !important; -moz-context-properties: fill !important; fill: currentColor !important; }
+  #desktopColor { width: 44px !important; padding: 4px !important; }
+  #desktopColor::-moz-color-swatch { border: 0 !important; border-radius: var(--vt-radius-pill) !important; }
+  button[dlgtype="accept"] { background: var(--vt-accent) !important; color: var(--vt-accent-contrast) !important; }
+  button[dlgtype="accept"]:not([disabled]):hover { background: var(--color-accent-primary-hover) !important; }
 }

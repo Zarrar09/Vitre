@@ -21,7 +21,8 @@ const DIALOGS = ['chrome://browser/content/preferences/dialogs/', 'chrome://brow
   'chrome://formautofill/content/', 'chrome://mozapps/content/preferences/', 'chrome://pippki/content/'];
 const PRINT = 'chrome://global/content/print.html';
 // Page info and the library of bookmarks.
-const WINDOWS = ['chrome://browser/content/pageinfo/pageInfo.xhtml', 'chrome://browser/content/places/places.xhtml'];
+const WINDOWS = ['chrome://browser/content/pageinfo/pageInfo.xhtml', 'chrome://browser/content/places/places.xhtml',
+  'chrome://browser/content/setDesktopBackground.xhtml'];
 const PICKERS = ['chrome://global/content/datetimepicker.xhtml'];
 
 // The files, and which documents each is for.
