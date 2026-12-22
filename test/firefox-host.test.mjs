@@ -463,7 +463,7 @@ test('a background photo is copied into the profile and only the newest is kept'
   await assert.rejects(new FirefoxFiles(photoWindow({ size: 50 * 1024 * 1024 })).pickImage(), { reason: 'That photo is over 40 MB' });
 });
 
-test('downloads: running, how far along, and done once when the last finishes well', async () => {
+test('downloads: running, how far along, and done once when the last is over and any of them arrived', async () => {
   let view;
   const list = { addView: async v => { view = v; }, removeView: async () => {} };
   const downloads = new FirefoxDownloads({ ALL: 'all', getList: async () => list });
@@ -486,6 +486,12 @@ test('downloads: running, how far along, and done once when the last finishes we
   view.onDownloadAdded(failed);
   Object.assign(failed, { stopped: true, succeeded: false }); view.onDownloadChanged(failed);
   assert.deepEqual(seen.slice(3), [{ active: 1, progress: null, done: false }, { active: 0, progress: null, done: false }]);
+  const good = { stopped: false, hasProgress: false }, bad = { stopped: false, hasProgress: false };
+  view.onDownloadAdded(good); view.onDownloadAdded(bad);
+  Object.assign(good, { stopped: true, succeeded: true }); view.onDownloadChanged(good);
+  assert.equal(seen.at(-1).done, false, 'one is still on its way');
+  view.onDownloadRemoved(bad);
+  assert.deepEqual(seen.at(-1), { active: 0, progress: null, done: true });
   downloads.dispose();
 });
 
@@ -494,4 +500,30 @@ test('an icon that Firefox draws small is asked for in the size Vitre shows', ()
   assert.equal(sharpIcon(svg), svg.replace('height=16&width=16', 'height=64&width=64'));
   assert.equal(sharpIcon('data:image/png;base64,width=16'), 'data:image/png;base64,width=16');
   assert.equal(sharpIcon(''), '');
+});
+
+test('a tab that has no page yet does not take the others with it', () => {
+  const gBrowser = fakeGBrowser();
+  const tabs = new FirefoxTabs({ gBrowser });
+  tabs.open({ url: 'https://a.example/' });
+  const coming = tabs.open({ url: 'about:blank', background: true });
+  const { linkedBrowser } = gBrowser.tabs[1];
+  // Like Firefox while a session is being restored.
+  for (const name of ['contentPrincipal', 'hasBeforeUnload']) Object.defineProperty(linkedBrowser, name, { get() { throw new TypeError('this.contentDocument is null'); } });
+  assert.equal(tabs.list().length, 2);
+  assert.equal(tabs.get(coming).written, false);
+  assert.equal(tabs.get(coming).hasFormInput, false);
+});
+
+test('a tab that was not loaded since the start has the address of its page', () => {
+  const gBrowser = fakeGBrowser(), saved = new WeakMap();
+  const tabs = new FirefoxTabs({ gBrowser, SessionStore: { getCustomTabValue: () => '', getLazyTabValue: (tab, key) => (key === 'url' ? saved.get(tab) : undefined) } });
+  tabs.open({ url: 'https://a.example/' });
+  const waiting = tabs.open({ url: 'about:blank', background: true }), home = tabs.open({ url: 'about:blank', background: true });
+  for (const tab of gBrowser.tabs.slice(1)) tab.attrs.set('pending', '');
+  gBrowser.tabs[1].image = 'page-icon:https://b.example/';
+  saved.set(gBrowser.tabs[1], 'https://b.example/');
+  assert.equal(tabs.get(waiting).url, 'https://b.example/');
+  assert.notEqual(tabs.get(waiting).icon, '');
+  assert.equal(tabs.get(home).url, 'about:blank');
 });

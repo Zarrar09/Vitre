@@ -19,6 +19,7 @@ function downloadState(d) {
 export class FirefoxDownloads {
   #events = new Emitter('change', 'list');
   #running = new Set();
+  #arrived = false;        // one of those running together is on the disk
   #list = null;
   #last = '0:';
   #disposed = false;
@@ -29,7 +30,7 @@ export class FirefoxDownloads {
   #view = {
     onDownloadAdded: d => this.#change(d),
     onDownloadChanged: d => this.#change(d),
-    onDownloadRemoved: d => { if (this.#running.delete(d)) this.#emit(false); this.#events.emit('list'); },
+    onDownloadRemoved: d => { if (this.#running.has(d)) this.#over(d); else this.#events.emit('list'); },
   };
 
   // A private window has only its own downloads, and no other window has those.
@@ -45,10 +46,21 @@ export class FirefoxDownloads {
   }
 
   #change(d) {
-    const was = this.#running.has(d);
-    if (d.stopped) this.#running.delete(d); else this.#running.add(d);
     // Downloads from before, which the list replays when the view is added, change nothing.
-    this.#emit(was && d.stopped && !!d.succeeded && this.#running.size === 0);
+    if (!d.stopped) this.#running.add(d);
+    else if (this.#running.has(d)) return this.#over(d);
+    this.#emit(false);
+    this.#events.emit('list');
+  }
+
+  // One that was running stopped. They are done when the last of them is, if any arrived: that
+  // one may as well have failed (issue #201).
+  #over(d) {
+    this.#running.delete(d);
+    this.#arrived ||= !!d.succeeded;
+    const last = this.#running.size === 0;
+    this.#emit(last && this.#arrived);
+    if (last) this.#arrived = false;
     this.#events.emit('list');
   }
 

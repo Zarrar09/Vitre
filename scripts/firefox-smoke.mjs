@@ -138,9 +138,45 @@ function descendants(pid) {
   }
 }
 
+// Starts Firefox with the profile and waits until it answers. prefs: lines for user.js that
+// come after the ones here, and so win.
+async function startFirefox(prefs = '') {
+  writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
+${QUIET_PREFS}
+user_pref("marionette.port", ${opts.port});
+user_pref("app.update.auto", false);
+user_pref("app.update.disabledForTesting", true);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("datareporting.healthreport.uploadEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("devtools.console.stdout.chrome", true);
+user_pref("browser.dom.window.dump.enabled", true);
+${prefs}
+`);
+  const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
+  exited = false;
+  child = spawn(exe, launchArgs(profile, extra), {
+    stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
+    // Its own process group elsewhere, so the whole group can be stopped.
+    detached: process.platform !== 'win32',
+    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
+  });
+  child.once('exit', () => { exited = true; });
+  child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
+
+  client = await Marionette.connectRetry(opts.port, { timeout: 120000, alive: () => !exited && !timedOut });
+  await client.newSession({ 'moz:accessibilityChecks': false });
+  await client.setContext('chrome');
+}
+
 // Stops the Firefox this script started, and everything it started, by process id only.
-async function stopFirefox() {
+// crash: without a word first, as when the power goes.
+async function stopFirefox({ crash = false } = {}) {
   if (!child) return;
+  if (client && crash) {
+    await client.close().catch(() => {});
+    client = null;
+  }
   if (client) {
     // A clean quit first, so Firefox does not report a crash next time. Best effort.
     await Promise.race([client.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(10000)]);
@@ -187,33 +223,9 @@ async function main() {
     installLoader(opts.firefox);
     installUi(profile);
   }
-  writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
-${QUIET_PREFS}
-user_pref("marionette.port", ${opts.port});
-user_pref("app.update.auto", false);
-user_pref("app.update.disabledForTesting", true);
-user_pref("browser.sessionstore.resume_from_crash", false);
-user_pref("datareporting.healthreport.uploadEnabled", false);
-user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
-user_pref("devtools.console.stdout.chrome", true);
-user_pref("browser.dom.window.dump.enabled", true);
-`);
-
   logFd = opts.shots ? openSync(join(opts.shots, 'firefox.log'), 'w') : null;
-  const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
   console.log(`Starting ${exe}${opts.headless ? ' headless' : ''}, Marionette on port ${opts.port}`);
-  child = spawn(exe, launchArgs(profile, extra), {
-    stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
-    // Its own process group elsewhere, so the whole group can be stopped.
-    detached: process.platform !== 'win32',
-    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
-  });
-  child.once('exit', () => { exited = true; });
-  child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
-
-  client = await Marionette.connectRetry(opts.port, { timeout: 120000, alive: () => !exited && !timedOut });
-  await client.newSession({ 'moz:accessibilityChecks': false });
-  await client.setContext('chrome');
+  await startFirefox();
   await client.send('WebDriver:SetWindowRect', { width: 1280, height: 800 }).catch(() => {});
 
   const mounted = await always('Vitre mounted', `
@@ -1881,6 +1893,29 @@ user_pref("browser.dom.window.dump.enabled", true);
     return [ours.length === 0, `${ours.length} from Vitre, ${list.length - ours.length} other errors`];
   });
   if (opts.shots) writeFileSync(join(opts.shots, 'console-errors.json'), JSON.stringify(errors, null, 2) + '\n');
+
+  // The last one, as it takes the browser away under the others' feet (issue #201).
+  const comesBack = 'Every tab, pin and space is back after the browser was stopped in the middle';
+  if (!ours(comesBack)) return;
+  done++;
+  const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');`;
+  const before = await client.run(`${PRELUDE}${SHOWN}
+    const store = name => ChromeUtils.importESModule('resource:///modules/sessionstore/' + name + '.sys.mjs')[name];
+    const b = win.gBrowser, open = n => b.addTrustedTab('${site}kept' + n);
+    b.pinTab(open(1)); open(2);
+    vitre.host.spaces.add('Kept');
+    open(3); b.selectedTab = open(4);
+    await until(() => shown() === '1 pinned, 2 away, 3, 4' && [...b.tabs].every(t => !t.hasAttribute('busy')), 10000);
+    // Firefox does both every fifteen seconds.
+    await store('TabStateFlusher').flushWindow(win);
+    await store('SessionSaver').run();
+    return shown();`);
+  await stopFirefox({ crash: true });
+  await startFirefox('user_pref("browser.sessionstore.resume_from_crash", true);');
+  await always(comesBack, `${SHOWN}
+    await until(() => win.vitre && vitre.model && shown() === '${before}', 15000);
+    return { back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
+  v => [before === '1 pinned, 2 away, 3, 4' && v.back === before && v.space.endsWith('Kept'), `open before it: ${before}; after it: ${v.back}; spaces ${v.space}`], 60000);
 }
 
 let crashed = null;
