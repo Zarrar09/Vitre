@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitBox, meet, oddly } from '../src/core/window-box.mjs';
+import { fitBox, meet, oddly, pullBox } from '../src/core/window-box.mjs';
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
@@ -16,6 +16,14 @@ test('boxes that lie over each other are an odd number deep wherever there is on
   for (let x = 0.5; x < 34; x++) {
     for (let y = 0.5; y < 34; y++) assert.equal(parts.filter(inside(x, y)).length % 2 === 1, boxes.some(inside(x, y)), `at ${x}, ${y}`);
   }
+});
+
+test('a box stays below what is taken at the top', () => {
+  const room = { w: 1000, h: 800, top: 34 }, min = { w: 300, h: 320 };
+  assert.deepEqual(fitBox(box(500, 0, 400, 500), room, min), box(500, 42, 400, 500));
+  assert.deepEqual(fitBox(box(500, 8, 400, 784), room, min), box(500, 42, 400, 750), 'and is no taller than the rest');
+  assert.deepEqual(pullBox(box(500, 100, 400, 500), 'n', 0, -90, room, min), box(500, 42, 400, 558));
+  assert.equal(pullBox(box(500, 100, 400, 500), 'n', 0, -99, { w: 1000, h: 800 }, min).y, 8);
 });
 
 test('a box is kept inside a window that is too small for it', () => {

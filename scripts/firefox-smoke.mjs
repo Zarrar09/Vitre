@@ -1832,6 +1832,14 @@ async function main() {
         dock.hide(); await until(() => dock.state === 'hidden', 3000);
         settings.set('notch.pet', 'cat'); await sleep(300);
         result.rest = feet();
+        result.wish = [];     // is what it wishes for on the side away from the window's edge
+        for (const side of ['right', 'left']) {
+          settings.set('sidebar.side', side); await sleep(300);
+          pet.wishEl.hidden = false;
+          const r = pet.wishEl.getBoundingClientRect(), body = pet.walkerEl.getBoundingClientRect();
+          result.wish.push(r.width > 0 && (side === 'right' ? r.right < body.right && r.left < body.left : r.left > body.left && r.right > body.right));
+          pet.wishEl.hidden = true;
+        }
         island.openCard('downloads'); await sleep(900);
         result.card = feet();
         island.closeCard(); await sleep(900);
@@ -1845,10 +1853,10 @@ async function main() {
         result.other = settings.get('notch.pet');
         settings.set('notch.pet', 'none'); await sleep(100);
         result.gone = pet.el.hidden && !pet.awake;
-      } finally { island.closeCard(); settings.set('notch.pet', had); }
+      } finally { island.closeCard(); settings.reset('sidebar.side'); settings.set('notch.pet', had); }
       return result;`,
-      v => [v.rest === 2 && v.card === 2 && v.fed && v.heart && v.other === 'fox' && v.gone,
-        `feet ${v.rest} px into the notch, ${v.card} into a card, fed ${v.fed}, heart ${v.heart}, then a ${v.other}, gone when turned off ${v.gone}`]);
+      v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.other === 'fox' && v.gone,
+        `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, then a ${v.other}, gone when turned off ${v.gone}`]);
 
     // The pad (issue #112): a window from the notch that keeps what is drawn and written.
     await check('Notes opens from the notch, takes ink and words, and keeps them', `
@@ -2150,6 +2158,10 @@ async function main() {
         result.title = bar.querySelector('.vt-bar-title').hidden === !!vitre.model.home();
         result.count = parseInt(bar.querySelector('.vt-bar-count').textContent) === vitre.model.list().length;
         result.first = has('.vt-winbtns') && !has('[title="Search"]');
+        vitre.pad.open();
+        await sleep(400);
+        result.clear = vitre.root.querySelector('.vt-pad').getBoundingClientRect().top >= bar.getBoundingClientRect().bottom;
+        await vitre.pad.close();
         vitre.settingsPage.open(); vitre.settingsPage.show('split');
         await sleep(400);
         const row = vitre.settingsPage.element.querySelector('.vt-st-barchips');
