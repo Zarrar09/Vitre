@@ -47,8 +47,11 @@
 //                                           what is behind) or 'solid'. setBackdrop returns the
 //                                           kind in use.
 //   minimize(), toggleMaximize(), close()   optional: the window buttons
-//   maximized: boolean
-//   on('change', fn): unsubscribe           after the window is maximized or restored
+//   maximized: boolean                      full screen counts as maximized; restoring leaves it
+//   fillScreen(): Promise                   optional: takes the window full screen as soon as it is
+//                                           up, unless it is a site's popup
+//   pageFills: boolean                      whether a page has the screen to itself, such as a video
+//   on('change', fn): unsubscribe           after any of these changes
 //
 // NavHost
 //   back(), forward(), reload(), home()

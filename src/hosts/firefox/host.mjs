@@ -712,6 +712,7 @@ export class FirefoxHistory {
 // it, so every system gets every look. Clear shows the background sharp, frosted blurs it
 // in the window, and solid is for reduced transparency. Vitre once asked Windows for an
 // acrylic backdrop for frosted; that is undone where it was set.
+const PAGE_FILLS = 'inDOMFullscreen';
 const ACRYLIC = 2; // widget.windows.mica.toplevel-backdrop: DWMSBT_TRANSIENTWINDOW
 
 export class FirefoxWindow {
@@ -740,7 +741,8 @@ export class FirefoxWindow {
   minimize() { this.#win.minimize(); }
   toggleMaximize() {
     const w = this.#win;
-    if (w.windowState === w.STATE_MAXIMIZED) w.restore();
+    if (w.fullScreen) w.fullScreen = false;
+    else if (w.windowState === w.STATE_MAXIMIZED) w.restore();
     else w.maximize();
   }
   close() {
@@ -748,12 +750,27 @@ export class FirefoxWindow {
     if (w.BrowserCommands?.tryToCloseWindow) w.BrowserCommands.tryToCloseWindow();
     else w.close();
   }
-  get maximized() { return this.#win.windowState === this.#win.STATE_MAXIMIZED; }
+  get maximized() { return !!this.#win.fullScreen || this.#win.windowState === this.#win.STATE_MAXIMIZED; }
+
+  // A site's popup has the size the site asked for, and keeps it. A window that is not on the
+  // screen yet cannot fill it, so a new one waits until Firefox has it up.
+  async fillScreen() {
+    if (!this.#win.toolbar?.visible) return;
+    await this.#win.delayedStartupPromise;
+    if (!this.#win.closed) this.#win.fullScreen = true;
+  }
+
+  // Firefox marks its window while a page has the screen to itself, after F11 as well, when the
+  // window itself does not change.
+  get pageFills() { return !!this.#win.document?.documentElement.hasAttribute(PAGE_FILLS); }
+
   on(type, fn) {
     if (type !== 'change') return () => {};
     const handler = () => fn();
     this.#win.addEventListener('sizemodechange', handler);
-    return () => this.#win.removeEventListener('sizemodechange', handler);
+    const marks = this.#win.document && new this.#win.MutationObserver(handler);
+    marks?.observe(this.#win.document.documentElement, { attributes: true, attributeFilter: [PAGE_FILLS] });
+    return () => { this.#win.removeEventListener('sizemodechange', handler); marks?.disconnect(); };
   }
 }
 

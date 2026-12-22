@@ -325,6 +325,38 @@ test('the window buttons minimize, maximize or restore, and close through Firefo
   assert.equal(listeners.size, 0);
 });
 
+test('full screen counts as maximized, and a page that fills the screen is told apart from it (issue #189)', async () => {
+  const marks = new Set();
+  let observer = null;
+  const win = {
+    fullScreen: false, STATE_MAXIMIZED: 1, windowState: 3, toolbar: { visible: true },
+    document: { documentElement: { hasAttribute: name => marks.has(name) } },
+    MutationObserver: class { constructor(fn) { observer = this; this.fn = fn; } observe(el, options) { this.options = options; } disconnect() { this.gone = true; } },
+    addEventListener() {}, removeEventListener() {},
+  };
+  const w = new FirefoxWindow(win);
+  await w.fillScreen();
+  assert.equal(win.fullScreen, true);
+  assert.equal(w.maximized, true);
+  assert.equal(w.pageFills, false);
+  w.toggleMaximize();
+  assert.equal(win.fullScreen, false, 'the middle button leaves it');
+
+  let changes = 0;
+  const off = w.on('change', () => changes++);
+  marks.add('inDOMFullscreen');
+  assert.deepEqual(observer.options.attributeFilter, ['inDOMFullscreen']);
+  observer.fn();
+  assert.equal(changes, 1);
+  assert.equal(w.pageFills, true);
+  off();
+  assert.equal(observer.gone, true);
+
+  win.toolbar.visible = false;
+  await w.fillScreen();
+  assert.equal(win.fullScreen, false, 'a popup keeps the size its site asked for');
+});
+
 test('navigation uses Firefox commands and reports when back or forward change', () => {
   const calls = [];
   let observed = null, disconnected = false;

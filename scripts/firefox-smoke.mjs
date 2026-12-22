@@ -1368,6 +1368,42 @@ user_pref("browser.dom.window.dump.enabled", true);
       }`,
       v => [v.frames > 20 && !v.missing && v.worst <= 1 && v.faint === 1 && v.grew && v.rest === 'rest', `${v.frames} frames, ${v.missing} without it, ${v.worst} px outside at most, faintest ${v.faint}, opened ${v.grew}, then ${v.rest}`]);
 
+    await check('A page that fills the screen has all of it, and what was there comes back', `
+      const { dock, root } = vitre, docked = dock.state === 'docked', browser = win.gBrowser.selectedBrowser;
+      const filled = on => until(() => doc.documentElement.hasAttribute('inDOMFullscreen') === on && root.hasAttribute('data-vt-page-fills') === on, 5000);
+      const size = () => { const r = win.gBrowser.selectedBrowser.getBoundingClientRect(); return [r.left, r.top, win.innerWidth - r.right, win.innerHeight - r.bottom].map(Math.round).join(' '); };
+      const seen = () => [...root.querySelectorAll('.vt-notch, .vt-sidebar, .vt-pet, .vt-topstrip, .vt-cornerstrip')].filter(el => el.getClientRects().length).length;
+      let tab = null;
+      try {
+        tab = win.gBrowser.addTab('${site}', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), inBackground: false });
+        win.gBrowser.selectedTab = tab;
+        await until(() => tab.linkedBrowser.currentURI.spec === '${site}' && !tab.hasAttribute('busy'), 8000);
+        if (!docked) dock.toggle();
+        await sleep(600);
+        const before = size();
+        tab.linkedBrowser.focus();
+        await sleep(200);
+        tab.linkedBrowser.messageManager.loadFrameScript('data:,content.document.notifyUserGestureActivation(); content.document.body.requestFullscreen();', false);
+        const went = await filled(true);
+        await sleep(300);
+        const during = { size: size(), seen: seen() };
+        win.synthesizeMouseEvent('mousemove', 300, 300, {});
+        win.synthesizeMouseEvent('mousemove', 0, 300, {});
+        await sleep(500);
+        during.state = dock.state;
+        win.FullScreen.exitDomFullScreen();
+        await filled(false);
+        await sleep(600);
+        return { went: !!went, during, before, after: size(), state: dock.state, seen: seen() };
+      } finally {
+        if (doc.fullscreenElement) win.FullScreen.exitDomFullScreen();
+        if (tab) win.gBrowser.removeTab(tab, { animate: false });
+        if ((dock.state === 'docked') !== docked) dock.toggle();
+        await sleep(500);
+      }`,
+      v => [v.went && v.during.size === '0 0 0 0' && v.during.seen === 0 && v.before === v.after && v.before !== '0 0 0 0' && v.state === 'docked' && v.seen > 0,
+        `filled ${v.went}: page ${v.during.size} from the edges with ${v.during.seen} of Vitre's parts; before ${v.before}, after ${v.after}, ${v.seen} parts back`]);
+
     await check('The notch goes where it is dragged in the settings, and opens inside the window', `
       const { dock, settings, settingsPage } = vitre, notch = dock.notch, docked = dock.state === 'docked';
       const mouse = (type, x, y) => win.synthesizeMouseEvent(type, x, y, { button: 0, buttons: type === 'mouseup' ? 0 : 1, clickCount: 1 });

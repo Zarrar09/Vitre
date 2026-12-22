@@ -107,5 +107,9 @@ pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);
 
+// After F11 the address bar and the window buttons come in at the top edge as they do in a window
+// (issue #87). Firefox would slide its whole toolbar away, and the buttons with it.
+pref("browser.fullscreen.autohide", false);
+
 // The notch shows downloads (issue #156), so Firefox's own panel does not open over the page.
 pref("browser.download.alwaysOpenPanel", false);
