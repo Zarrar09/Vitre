@@ -55,6 +55,9 @@ function note(text) {
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
 const PAGES = {
+  '/suggest': `<!doctype html><title>Suggest</title><style>* { box-sizing: border-box; margin: 0; } input, button { position: absolute; top: 200px; height: 40px; }</style>
+    <input id=field list=words style="left: 300px; width: 200px"><button id=beside style="left: 500px; width: 90px">Go</button>
+    <datalist id=words><option>One of a few longer words<option>Two of a few longer words</datalist>`,
   '/form': `<!doctype html><title>Form</title><style>#coloured { color: rgb(17, 17, 17); background: rgb(255, 255, 255); }</style>
     <input id="day" type="date" value="2026-12-22"><select id="plain"><option>One<option selected>Two<option disabled>Three</select><select id="coloured"><option>One<option selected>Two</select>`,
   '/story': `<!doctype html><html lang="en"><title>Story</title><article><h1>Story</h1>${`<p>${'Long enough to be read, and so the reader offers itself for it. '.repeat(9)}</p>`.repeat(6)}</article>`,
@@ -2360,6 +2363,38 @@ async function main() {
       }`,
       v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
         `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}`]);
+
+    // Firefox alone counts the margin that a list has for its shadow as part of the list: this needs a patch.
+    if (opts.built) await check('A click on a field reaches it where the shadow of its open list lies', `
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('${site}suggest'), page = tab.linkedBrowser;
+      const pressed = [];
+      page.messageManager.addMessageListener('vt:pressed', m => pressed.push(m.data));
+      const list = doc.getElementById('PopupAutoComplete');
+      const press = (x, y) => { for (const type of ['mousemove', 'mousedown', 'mouseup']) win.synthesizeMouseEvent(type, x, y, { button: 0, buttons: type === 'mousedown' ? 1 : 0, clickCount: 1 }); };
+      try {
+        b.selectedTab = tab;
+        await until(() => page.contentTitle === 'Suggest' && !tab.hasAttribute('busy') && !b._switcher, 8000);
+        page.focus();
+        page.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.addEventListener('mousedown', e => sendAsyncMessage('vt:pressed', e.target.id), true)"), false);
+        const at = page.getBoundingClientRect(), [x, y] = [at.x + 340, at.y + 220];          // the field: 300, 200, 200 by 40
+        press(x, y);
+        await until(() => pressed.length, 3000);
+        page.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.getElementById('field').showPicker()"), false);
+        const open = await until(() => list.state === 'open', 5000);
+        const margin = parseFloat(win.getComputedStyle(list).marginTop);
+        pressed.length = 0;
+        press(x, y + 14);
+        await until(() => pressed.length, 1500);
+        const still = list.state;
+        press(at.x + 510, y + 14);
+        await until(() => pressed.length > 1, 1500);
+        return { open: !!open, still, margin, pressed };
+      } finally {
+        if (list.state !== 'closed') list.hidePopup();
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.open && v.margin < -14 && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
 
     // With the picture and the sound that Firefox makes up for its own tests.
     await check('A tab that uses the camera shows it, and the notch can stop it', `
