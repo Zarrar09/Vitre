@@ -1,0 +1,32 @@
+/* The page that counts the trackers Vitre blocked, about:protections (own-pages.mjs, issue #250).
+   Firefox gives each kind a colour of its own; here they are steps of the accent, as in the rest
+   of the browser, from the strongest to the faintest in the order the page has them. */
+
+@media not (forced-colors) {
+  :root {
+    --social-color: var(--vt-accent) !important;
+    --cookie-color: color-mix(in oklab, var(--vt-accent) 80%, var(--vt-page)) !important;
+    --tracker-color: color-mix(in oklab, var(--vt-accent) 64%, var(--vt-page)) !important;
+    --fingerprinter-color: color-mix(in oklab, var(--vt-accent) 50%, var(--vt-page)) !important;
+    --cryptominer-color: color-mix(in oklab, var(--vt-accent) 38%, var(--vt-page)) !important;
+    /* Under the pointer each one turns the same way, towards the text. */
+    --social-highlight-color: color-mix(in oklab, var(--social-color) 78%, var(--vt-text)) !important;
+    --cookie-highlight-color: color-mix(in oklab, var(--cookie-color) 78%, var(--vt-text)) !important;
+    --tracker-highlight-color: color-mix(in oklab, var(--tracker-color) 78%, var(--vt-text)) !important;
+    --fingerprinter-highlight-color: color-mix(in oklab, var(--fingerprinter-color) 78%, var(--vt-text)) !important;
+    --cryptominer-highlight-color: color-mix(in oklab, var(--cryptominer-color) 78%, var(--vt-text)) !important;
+    --tab-highlight: var(--vt-accent) !important;
+    --graph-empty: var(--vt-separator) !important;
+    --gear-icon-fill: var(--vt-text-dim) !important;
+    --hover-grey-link: var(--vt-text) !important;
+  }
+
+  /* The symbols of the kinds are to be read and not to be told apart by colour: their words and
+     numbers are beside them. */
+  #legend .icon-small { fill: var(--vt-text) !important; }
+
+  /* The shield, in one tone. */
+  .etp-card .icon { filter: grayscale(1) !important; }
+
+  .tab-content { border-radius: 0 0 var(--vt-radius-sm) var(--vt-radius-sm) !important; }
+}
