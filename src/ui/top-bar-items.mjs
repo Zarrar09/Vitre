@@ -2,6 +2,7 @@
 // src/core). To add one, name it there and make it here. A function gets
 //   model, nav, spaces, window, now   the tabs, and what the host has of these
 //   actions                           what the buttons do
+//   menu(items, x, y, options)        opens a menu, as Menu.open does
 //   follow(source, update)            calls update() now and on each change, while the item is there
 //   until(stop)                       stop() is called when the item goes
 // and returns an element, or null when the host has no such thing.
@@ -30,7 +31,7 @@ export const TOP_BAR_ITEMS = {
     return el;
   },
 
-  navigate: bar => (bar.nav ? buttons(pageButtons(bar.nav, BUTTON), bar) : null),
+  navigate: bar => (bar.nav ? buttons(pageButtons(bar.nav, BUTTON, bar.menu), bar) : null),
   newTab: ({ actions }) => button('plus', 'New tab', () => actions.newTab()),
 
   // The page's icon and title. The address bar opens in its place.

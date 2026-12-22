@@ -1245,6 +1245,39 @@ async function main() {
       return result;`,
       v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
 
+    // The pages of a tab (issue #223), from a right click on Back, and the middle button.
+    await check('Back lists the pages of the tab, and the middle button opens one in a new tab', `
+      const b = win.gBrowser, before = b.selectedTab, result = {}, principal = Services.scriptSecurityManager.getSystemPrincipal();
+      const tab = b.selectedTab = b.addTrustedTab('${site}page1'), made = [tab];
+      const at = (page, of = b.selectedBrowser) => until(() => of.currentURI.spec === '${site}' + page && !b.getTabForBrowser(of).hasAttribute('busy'), 5000);
+      const press = (label, type, init) => vitre.sidebar.el.querySelector('.vt-pagebtns [aria-label="' + label + '"]').dispatchEvent(new win.MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+      const items = () => [...vitre.root.querySelectorAll('.vt-menu:not([hidden]) .vt-menu-item')];
+      try {
+        await at('page1');
+        for (const page of ['page2', 'page3']) {
+          tab.linkedBrowser.fixupAndLoadURIString('${site}' + page, { triggeringPrincipal: principal });
+          await at(page);
+        }
+        // As if something had been clicked on each: a page nobody used is not listed.
+        const history = tab.linkedBrowser.browsingContext.sessionHistory;
+        for (let i = 0; i < history.count; i++) history.getEntryAtIndex(i).hasUserInteraction = true;
+        press('Back', 'contextmenu');
+        result.listed = items().map(i => i.title.slice(-5) + (i.getAttribute('aria-checked') === 'true' ? '*' : '')).join(' ');
+        items().at(-1)?.click();
+        result.twoBack = !!(await at('page1'));
+        await until(() => vitre.host.nav.state().canGoForward, 2000);
+        const count = b.tabs.length;
+        press('Forward', 'auxclick', { button: 1 });
+        await until(() => b.tabs.length > count, 3000);
+        made.push(...[...b.tabs].slice(-1));
+        result.beside = !!(await at('page2', made.at(-1).linkedBrowser)) && tab.linkedBrowser.currentURI.spec.endsWith('page1');
+        return result;
+      } finally {
+        b.selectedTab = before;
+        for (const one of new Set(made)) if (one !== before && one.isConnected) b.removeTab(one, { animate: false });
+      }`,
+      v => [v.listed === 'page3* page2 page1' && v.twoBack && v.beside, JSON.stringify(v)]);
+
     // Container tabs (issue #221): cookies of their own, a ring in the sidebar, and a new tab whose
     // address can be typed at once.
     await check('A page opens again in a container, with cookies of its own and a ring that says so', `

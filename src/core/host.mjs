@@ -68,7 +68,11 @@
 //   on('change', fn): unsubscribe           after any of these changes
 //
 // NavHost
-//   back(), forward(), reload(), home()
+//   back(e), forward(e), reload(e), home(e)  e: the click it was asked for with, if any. With Ctrl
+//                                           or the middle button it opens in a new tab
+//   pages(): [{ step, title, url, icon }]   the active tab's, newest first. step: how far on from
+//                                           the one it is on, which is 0
+//   go(step, e)                             to one of them
 //   state(): { canGoBack, canGoForward }    for the active tab
 //   on('change', fn): unsubscribe           when state() may have changed
 //
@@ -623,7 +627,8 @@ export class MockNav {
     tabs.on('close', ({ id }) => this.#stacks.delete(id));
   }
 
-  go(url) {
+  // The tab goes to a page, as when a link was pressed.
+  visit(url) {
     const tab = this.#active();
     if (!tab) return;
     const stack = this.#stack(tab);
@@ -635,7 +640,16 @@ export class MockNav {
   back() { this.#step(-1); }
   forward() { this.#step(1); }
   reload() { /* there is no page here to load */ }
-  home() { this.go(this.#home); }
+  home() { this.visit(this.#home); }
+
+  pages() {
+    const tab = this.#active();
+    if (!tab) return [];
+    const { urls, at } = this.#stack(tab);
+    return urls.map((url, i) => ({ step: i - at, title: url, url, icon: '' })).reverse();
+  }
+
+  go(step) { this.#step(step); }
 
   state() {
     const tab = this.#active();

@@ -8,6 +8,7 @@
 import { h } from './dom.mjs';
 import { EdgeReveal } from './edge-reveal.mjs';
 import { placeGlass } from './glass-align.mjs';
+import { Menu } from './menu.mjs';
 import { TOP_BAR_ITEMS } from './top-bar-items.mjs';
 import { readItems, sidesOf } from '../core/top-bar.mjs';
 
@@ -16,6 +17,7 @@ export class TopBar {
   #reveal = null;
   #itemOffs = [];     // what the items on it follow
   #off; #moved;
+  #menu = null;       // made when an item first opens one
 
   // targets: the elements that say there is a bar. parts: what the items need (top-bar-items.mjs).
   constructor({ root, targets, settings, motion, parts }) {
@@ -35,7 +37,7 @@ export class TopBar {
   // hides: it only comes in when it is asked for.
   place({ hides }) {
     for (const el of this.#targets) el.dataset.vtTopbar = hides ? 'auto' : 'always';
-    if (hides) this.#reveal ??= new EdgeReveal({ el: this.el, motion: this.#motion });
+    if (hides) this.#reveal ??= new EdgeReveal({ el: this.el, motion: this.#motion, held: () => !!this.#menu?.isOpen });
     else { this.#reveal?.dispose(); this.#reveal = null; }
   }
 
@@ -44,6 +46,7 @@ export class TopBar {
     const sides = sidesOf(readItems(this.#settings.get('layout.topBarItems')));
     const bar = {
       ...this.#parts,
+      menu: (...args) => (this.#menu ??= new Menu(this.el.parentElement)).open(...args),
       follow: (source, update) => { this.#itemOffs.push(source.on('change', update)); update(); },
       until: stop => this.#itemOffs.push(stop),
     };
@@ -62,6 +65,7 @@ export class TopBar {
     this.#moved.disconnect();
     this.#empty();
     this.#reveal?.dispose();
+    this.#menu?.dispose();
     this.el.remove();
     for (const el of this.#targets) { delete el.dataset.vtTopbar; delete el.dataset.vtTopbarHas; }
   }

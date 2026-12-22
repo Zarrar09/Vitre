@@ -1,4 +1,7 @@
 import { Emitter } from '../../core/emitter.mjs';
+import { pageIcon } from './icons.mjs';
+
+const LISTED = 15;   // of a tab's pages, at most
 
 // Back, forward, reload and home for the selected tab, through Firefox's own commands so
 // they behave exactly like the toolbar buttons. Firefox keeps the disabled state of its
@@ -18,10 +21,32 @@ export class FirefoxNav {
     }
   }
 
-  back() { this.#win.BrowserCommands.back(); }
-  forward() { this.#win.BrowserCommands.forward(); }
-  reload() { this.#win.BrowserCommands.reload(); }
-  home() { this.#win.BrowserCommands.home(); }
+  back(e) { this.#win.BrowserCommands.back(e); }
+  forward(e) { this.#win.BrowserCommands.forward(e); }
+  reload(e) { if (e) this.#win.BrowserCommands.reloadOrDuplicate(e); else this.#win.BrowserCommands.reload(); }
+  home(e) { this.#win.BrowserCommands.home(e); }
+
+  // A page that went on to another by itself is left out: Back passes over it too.
+  pages() {
+    const { selectedBrowser } = this.#win.gBrowser, history = selectedBrowser.browsingContext?.sessionHistory;
+    const count = history?.count ?? 0, here = history?.index ?? 0;
+    const start = Math.max(0, Math.min(here - Math.floor(LISTED / 2), count - LISTED)), end = Math.min(count, start + LISTED);
+    const passesOver = this.#win.BrowserUtils.navigationRequireUserInteraction;
+    const pages = [];
+    for (let at = end - 1; at >= start; at--) {
+      const { title, URI: { spec: url }, hasUserInteraction } = history.getEntryAtIndex(at);
+      if (passesOver && hasUserInteraction === false && at !== here && at !== end - 1) continue;
+      pages.push({ step: at - here, title, url, icon: pageIcon(url) });
+    }
+    return pages;
+  }
+
+  go(step, e) {
+    const { gBrowser, BrowserUtils } = this.#win;
+    const where = BrowserUtils.whereToOpenLink(e, false, true);
+    if (where === 'current') gBrowser.gotoIndex(gBrowser.selectedBrowser.browsingContext.sessionHistory.index + step);
+    else this.#win.duplicateTabIn(gBrowser.selectedTab, where, step);
+  }
 
   state() {
     const gBrowser = this.#win.gBrowser;

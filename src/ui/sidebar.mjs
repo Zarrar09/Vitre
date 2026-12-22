@@ -19,7 +19,7 @@ import { pickedMenu } from './picked-menu.mjs';
 import { TabDrag } from './tab-drag.mjs';
 import { tabMenu } from './tab-menu.mjs';
 import { TabPicks } from './tab-picks.mjs';
-import { pageButtons, windowButtons } from './window-buttons.mjs';
+import { pageButton, pageButtons, windowButtons } from './window-buttons.mjs';
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #spaces; #shownSpace;
@@ -82,7 +82,7 @@ export class Sidebar {
       open: (id, t) => this.#openBookmark(id, t),
       dragging: on => this.el.classList.toggle('vt-drag-active', on),
       homeTab: () => model.home()?.id ?? null,
-      menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args),
+      menu: this.#showMenu,
       menuOpen: () => !!this.menu?.isOpen,
     } }) : null;
     this.menuBtn = pill('profile', 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
@@ -91,7 +91,7 @@ export class Sidebar {
 
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
       h('div', { class: 'vt-sb-top' },
-        shared(nav && pageButtons(nav, 'vt-sb-pill')),
+        shared(nav && pageButtons(nav, 'vt-sb-pill', this.#showMenu)),
         h('span', { class: 'vt-sb-spacer' }),
         shared(windowControls && windowButtons(windowControls))),
       this.addressRow,
@@ -99,7 +99,7 @@ export class Sidebar {
       h('div', { class: 'vt-sb-scroll' }, this.listEl,
         h('button', { class: 'vt-sb-newtab', type: 'button', onclick: e => (this.#containers?.asked ? this.#openNewTabMenu(e) : this.#newTab()) }, icon('plus'), h('span', { text: 'New tab' }))),
       h('div', { class: 'vt-sb-bottom' },
-        nav ? pill('home', 'Home', () => nav.home()) : null,
+        nav ? pageButton('vt-sb-pill', 'home', 'Home', e => nav.home(e)) : null,
         this.bookmarksBtn,
         h('span', { class: 'vt-sb-spacer' }),
         actions.openExtensions ? pill('extensions', 'Extensions', () => this.#actions.openExtensions()) : null,
@@ -107,7 +107,7 @@ export class Sidebar {
 
     if (spaces) {
       this.spaces = new SpaceSwitcher({ spaces, motion, area: this.el, list: this.el.querySelector('.vt-sb-scroll'),
-        menu: (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args) });
+        menu: this.#showMenu });
       this.el.querySelector('.vt-sb-bottom').before(this.spaces.el);
     }
 
@@ -216,9 +216,8 @@ export class Sidebar {
   // things up, what to do with the page, and the settings.
   #openMainMenu() {
     const box = this.menuBtn.getBoundingClientRect();
-    this.menu ??= new Menu(this.el.parentElement);
     const host = this.#actions.hostMenu?.();
-    this.menu.open(grouped(host?.open, [...(this.#actions.windowsMenu?.() ?? []), ...(host?.places ?? [])], host?.page, [
+    this.#showMenu(grouped(host?.open, [...(this.#actions.windowsMenu?.() ?? []), ...(host?.places ?? [])], host?.page, [
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
@@ -232,6 +231,9 @@ export class Sidebar {
     this.menuBtn.toggleAttribute('data-picture', picture.classList.contains('vt-picture'));
     return picture;
   }
+
+  // The one menu of the sidebar, made when it is first asked for.
+  #showMenu = (...args) => (this.menu ??= new Menu(this.el.parentElement)).open(...args);
 
   #applyWidth() {
     this.el.style.setProperty('--vt-sidebar-width', `${this.#settings.get('sidebar.width')}px`);
@@ -433,6 +435,7 @@ export class Sidebar {
 
   #onAuxClick(e) {
     if (e.button !== 1) return;
+    if (e.target.closest('.vt-sb-newtab')) { this.#newTab(); return; }
     const row = this.#rowFrom(e.target);
     if (row) { e.preventDefault(); this.#picks.close(row.dataset.id); }
   }
@@ -571,17 +574,16 @@ export class Sidebar {
   #openNewTabMenu({ clientX, clientY, target }) {
     // A press with the keyboard has no place of its own.
     if (!clientX && !clientY) ({ left: clientX, bottom: clientY } = target.closest('.vt-sb-newtab').getBoundingClientRect());
-    (this.menu ??= new Menu(this.el.parentElement)).open(grouped([{ label: 'New tab', run: () => this.#newTab() }],
+    this.#showMenu(grouped([{ label: 'New tab', run: () => this.#newTab() }],
       this.#containers.list.map(({ id, name, colour }) => ({ label: `New tab in ${name}`, colour, run: () => this.#newTab({ container: id }) })),
       [{ label: 'Manage containers\u2026', run: () => this.#containers.manage() }]),
     clientX, clientY, { returnFocus: this.el.ownerDocument.activeElement, label: 'New tab' });
   }
 
   #openMenu(row, x, y, returnFocus) {
-    this.menu ??= new Menu(this.el.parentElement);
     const tab = this.#model.get(row.dataset.id);
     if (!tab) return;
-    const open = (items, label) => this.menu.open(items, x, y, { returnFocus, label });
+    const open = (items, label) => this.#showMenu(items, x, y, { returnFocus, label });
     const site = iconSiteOf(tab.url);
     const parts = {
       model: this.#model, tabs: this.#tabs, spaces: this.#spaces, containers: this.#containers, more: open,

@@ -2,12 +2,19 @@
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
+import { showSiteIcon } from './site-icon.mjs';
 
 // Lists of items as one, with a line between those that have any. Where there is no item there
 // can be null, undefined or false.
 export function grouped(...lists) {
   return lists.map(list => (list ?? []).filter(Boolean)).filter(list => list.length)
     .flatMap((list, i) => (i ? ['separator', ...list] : list));
+}
+
+function siteImage(site) {
+  const img = h('img', { alt: '', draggable: 'false' });
+  showSiteIcon(img, site);
+  return img;
 }
 
 export class Menu {
@@ -19,22 +26,25 @@ export class Menu {
     this.#el = h('div', { class: 'vt-menu vt-glass', role: 'menu', hidden: true });
     root.append(this.#el);
     this.#el.addEventListener('keydown', e => this.#onKey(e));
-    this.#el.addEventListener('click', e => {
+    const choose = e => {
       const item = e.target.closest('.vt-menu-item');
       if (!item || item.disabled) return;
       const fn = item._run;
       this.close();
-      fn?.();
-    });
+      fn?.(e);
+    };
+    this.#el.addEventListener('click', choose);
+    this.#el.addEventListener('auxclick', e => { if (e.button === 1) choose(e); });
     this.onOutside = e => { if (!this.#el.contains(e.target)) this.close({ restore: false }); };
   }
 
   get isOpen() { return !this.#el.hidden; }
   get element() { return this.#el; }
 
-  // items: [{ label, run, disabled, keys, checked, colour }] or 'separator'. keys: its shortcut, as
-  // it is read. checked: for one of several to choose from, whether it is the one. colour: a dot
-  // of it before the label.
+  // items: [{ label, run, disabled, keys, checked, colour, site }] or 'separator'. run gets the
+  // click. keys: its shortcut, as it is read. checked: for one of several to choose from, whether
+  // it is the one. colour: a dot of it before the label. site: { url, title, icon } of the page it
+  // stands for, for its icon.
   // x, y: where to open, in client coordinates. returnFocus: element to focus on close.
   // above: open upwards from y, for a button at the foot of a surface. before: end at x, for
   // one at the right of it.
@@ -45,8 +55,9 @@ export class Menu {
     this.#el.setAttribute('aria-label', label);
     this.#el.replaceChildren(...items.filter(Boolean).map(it => it === 'separator'
       ? h('div', { class: 'vt-menu-sep', role: 'separator' })
-      : Object.assign(h('button', { class: 'vt-menu-item', role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(it.checked), tabindex: '-1', disabled: it.disabled || null, 'aria-keyshortcuts': it.keys || null },
-        h('span', { class: it.colour ? 'vt-menu-dot' : null, style: { '--vt-container': it.colour ?? '' }, text: it.label }), it.keys ? h('span', { class: 'vt-menu-keys', 'aria-hidden': 'true', text: it.keys }) : null, it.checked ? icon('check') : null), { _run: it.run })));
+      : Object.assign(h('button', { title: it.site?.url ?? null, class: 'vt-menu-item', role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(it.checked), tabindex: '-1', disabled: it.disabled || null, 'aria-keyshortcuts': it.keys || null },
+        it.site ? siteImage(it.site) : null,
+        h('span', { class: it.colour ? 'vt-menu-dot' : 'vt-menu-label', dir: it.site ? 'auto' : null, style: { '--vt-container': it.colour ?? '' }, text: it.label }), it.keys ? h('span', { class: 'vt-menu-keys', 'aria-hidden': 'true', text: it.keys }) : null, it.checked ? icon('check') : null), { _run: it.run })));
     this.#el.hidden = false;
     const w = this.#el.offsetWidth, hgt = this.#el.offsetHeight;
     const left = Math.min(x - box.left - (before ? w : 0), box.width - w - 8);
