@@ -1,6 +1,6 @@
 // Boots Vitre inside a stock Firefox ESR and checks that it works, over Marionette.
 //
-//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4]
+//   node scripts/firefox-smoke.mjs --firefox <dir> [--headless] [--shots <dir>] [--port 2829] [--part 1/4] [--only <words>]
 //   node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
 //
 // <dir> is the same Firefox folder that npm run firefox:dev takes; scripts/fetch-firefox.mjs
@@ -92,14 +92,17 @@ async function shot(name) {
 }
 
 // With --part 2/4 a run does every fourth check, so that four runs side by side, each with its
-// own port, do them all. ours() says whether the next check() is this run's.
-let turn = 0;
-const ours = () => turn % opts.parts === opts.part - 1;
+// own port, do them all. With --only it does those with these words in their name. ours() says
+// whether the next check(), the one of that name, is this run's.
+let turn = 0, done = 0;
+const ours = name => (opts.only ? name.toLowerCase().includes(opts.only) : turn % opts.parts === opts.part - 1);
 
-async function check(...args) {
-  const mine = ours();
+async function check(name, ...rest) {
+  const mine = ours(name);
   turn++;
-  return mine ? always(...args) : null;
+  if (!mine) return null;
+  done++;
+  return always(name, ...rest);
 }
 
 // Each check runs in the browser. A thrown error fails the named check instead of the run.
@@ -945,7 +948,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       return { mode: root.dataset.vtAddressbar ?? null, shown: root.dataset.vtUrlbar === 'shown',
         focused: doc.activeElement?.id === 'urlbar-input', top: Math.round(win.gBrowser.selectedBrowser.getBoundingClientRect().top),
         opacity: win.getComputedStyle(doc.getElementById('urlbar')).opacity };`;
-    if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: 'l' }, { type: 'keyUp', value: 'l' }, { type: 'keyUp', value: '\uE009' }]);
+    if (ours('Ctrl+L brings the address bar in')) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: 'l' }, { type: 'keyUp', value: 'l' }, { type: 'keyUp', value: '\uE009' }]);
     const barIn = await check('Ctrl+L brings the address bar in', `await sleep(400);${urlbarState}`,
       v => [v.mode === 'auto' && v.shown && v.focused && v.opacity === '1', `mode ${v.mode}, shown ${v.shown}, focused ${v.focused}, opacity ${v.opacity}`]);
     await shot('address-bar');
@@ -1242,7 +1245,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         `ink ${v.ink}, cut by the eraser ${v.cut}, open again with ${v.again} drawn ${v.sharp}, inside the window ${v.inside}, lets go of its canvases ${v.gone}`]);
 
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
-    if (ours()) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
+    if (ours('Ctrl+Shift+F opens the search launcher')) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
       { type: 'keyUp', value: 'f' }, { type: 'keyUp', value: '\uE008' }, { type: 'keyUp', value: '\uE009' }]);
     const searchState = `
       const sr = win.vitre.search;
@@ -1362,6 +1365,7 @@ user_pref("browser.dom.window.dump.enabled", true);
     // What the notch has at rest and open is one thing on the move (issue #148).
     await check('The clock rides the foot of the notch as it opens, turns round and closes', `
       const { dock, settings } = vitre, notch = dock.notch, was = settings.get('notch.clock'), docked = dock.state === 'docked';
+      const dateNow = win.Date.now, clockNow = () => dateNow.call(win.Date);
       const point = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
       let frames = 0, worst = 0, faint = 1, missing = 0, tall = 0;
       const watch = async ms => {
@@ -1383,17 +1387,25 @@ user_pref("browser.dom.window.dump.enabled", true);
         await until(() => notch.dataset.island === 'rest', 4000);
         await sleep(900);
         const r = notch.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-        point(x, y); await watch(300);            // opening
+        const time = () => [...notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-island-clock > span')].map(el => el.textContent).join(':');
+        const early = time();
+        point(x, y); await watch(150);            // opening, and the minute goes by halfway
+        win.Date.now = () => clockNow() + 60000;
+        vitre.island.render();
+        const told = time() !== early;
+        await watch(150);
         point(700, 600); await watch(460);        // changes its mind once it is open
         point(x, y); await watch(700);
         point(700, 600); await watch(1300);
-        return { frames, missing, worst: Math.round(worst * 10) / 10, faint, grew: tall > r.height * 2, rest: notch.dataset.island };
+        return { frames, missing, told, worst: Math.round(worst * 10) / 10, faint, grew: tall > r.height * 2, rest: notch.dataset.island };
       } finally {
+        win.Date.now = dateNow;
+        vitre.island.render();
         settings.set('notch.clock', was);
         if (docked) dock.toggle();
         await sleep(400);
       }`,
-      v => [v.frames > 20 && !v.missing && v.worst <= 1 && v.faint === 1 && v.grew && v.rest === 'rest', `${v.frames} frames, ${v.missing} without it, ${v.worst} px outside at most, faintest ${v.faint}, opened ${v.grew}, then ${v.rest}`]);
+      v => [v.frames > 20 && !v.missing && v.told && v.worst <= 1 && v.faint === 1 && v.grew && v.rest === 'rest', `${v.frames} frames, ${v.missing} without it, ${v.worst} px outside at most, faintest ${v.faint}, opened ${v.grew}, then ${v.rest}`]);
 
     await check('The launcher\'s cards open first and get their pictures after', `
       const { launcher, settings } = vitre, b = win.gBrowser, was = b.selectedTab;
@@ -1660,4 +1672,5 @@ if (opts.shots) {
 }
 if (crashed?.stack) console.error(crashed.stack);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
-process.exit(failed.length || timedOut ? 1 : 0);
+if (!done) console.error(opts.only ? `No check has "${opts.only}" in its name` : 'No check was done');
+process.exit(failed.length || timedOut || !done ? 1 : 0);
