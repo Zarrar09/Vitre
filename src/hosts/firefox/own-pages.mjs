@@ -10,7 +10,7 @@
 // By name, and never "about:" as a whole: a website can make an about:blank frame and read the
 // styles in it, which would tell it the user's accent.
 const PAGES = ['about', 'addons', 'certerror', 'certificate', 'config', 'downloads', 'httpsonlyerror', 'license', 'logins',
-  'neterror', 'performance', 'policies', 'preferences', 'processes', 'profiles', 'rights', 'sessionrestore', 'settings',
+  'neterror', 'performance', 'policies', 'preferences', 'processes', 'profiles', 'restartrequired', 'rights', 'sessionrestore', 'settings',
   'support', 'tabcrashed', 'unloads', 'welcomeback'];
 const DIALOGS = 'chrome://browser/content/preferences/dialogs/';
 const PRINT = 'chrome://global/content/print.html';

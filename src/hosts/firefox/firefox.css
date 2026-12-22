@@ -278,9 +278,10 @@
 }
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"]:not([data-vt-urlbar="shown"]) #urlbar { translate: 0 14px; }
 
-/* The address bar and its suggestions follow Vitre's theme where it differs from the system's. */
-:root[vitre][data-vt-theme="light"] #urlbar { color-scheme: light; }
-:root[vitre][data-vt-theme="dark"] #urlbar { color-scheme: dark; }
+/* The toolbar, the address bar and its suggestions follow Vitre's theme where it differs from the system's. */
+:root[vitre] #navigator-toolbox { color: var(--vt-text); }
+:root[vitre][data-vt-theme="light"] :is(#navigator-toolbox, #urlbar) { color-scheme: light; }
+:root[vitre][data-vt-theme="dark"] :is(#navigator-toolbox, #urlbar) { color-scheme: dark; }
 /* And windows with colours of their own (part-colours.css): Firefox has its text from these. */
 :root[vitre][data-vt-own~="windows-light"] :is(#urlbar, findbar, menupopup, panel, tooltip) { color-scheme: light !important; }
 :root[vitre][data-vt-own~="windows-dark"] :is(#urlbar, findbar, menupopup, panel, tooltip) { color-scheme: dark !important; }
