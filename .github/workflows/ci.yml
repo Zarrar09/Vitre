@@ -1,10 +1,16 @@
 name: CI
 
+# Once for each change: its pull request. That is tested as merged into its base, so the merge into
+# dev needs no run of its own. Minutes are counted while the repository is private.
 on:
   push:
-    # Issue branches such as 31-firefox-smoke-ci run CI too.
-    branches: [main, dev, '[0-9]+-**']
+    branches: [main]
   pull_request:
+
+# A newer push to a pull request stops the run of the older one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
