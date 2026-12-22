@@ -466,7 +466,9 @@ export class NotchIsland {
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
     if (wait) this.#tick = setTimeout(() => this.#redraw(), wait);
     s.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
-    const key = this.#card ? `card|${this.#card.name}` : `${this.#keyOf(s)}|${s.clock ? s.clock.hour + s.clock.minute : ''}`;
+    // A minute that goes by is new text and nothing else: the clock may be on the move just then.
+    if (s.clock) tellTime(this.#body, s.clock);
+    const key = this.#card ? `card|${this.#card.name}` : `${this.#keyOf(s)}|${s.clock ? 'clock' : ''}`;
     if (key === this.#key) return;
     const n = this.#notch;
     const was = n.dataset.island;
@@ -686,7 +688,7 @@ export class NotchIsland {
       // The clock is the time itself, at the foot, in place of an icon.
       const face = s.widgets.includes('clock') ? s.clock : null;
       for (const w of s.widgets) if (w !== 'clock') add(`widget:${w}`, '', h('span', { class: 'vt-island-widget', 'data-act': 'widget', 'data-widget': w, title: this.#tools.label(w) }, icon(this.#tools.iconFor(w))));
-      if (face) add('widget:clock', face.hour + face.minute, h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockEl(face)));
+      if (face) add('widget:clock', '', h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockEl(face)));
       this.#markDownloads(items.find(el => el.dataset.widget === 'downloads'));
     }
     return items;
@@ -752,6 +754,14 @@ function ring(progress, glyph, text) {
 // The time, hours over minutes.
 function clockEl(face) {
   return face && h('span', { class: 'vt-island-clock', 'data-shared': 'clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
+}
+
+// Sets the clocks of a body to a time, in the elements they have.
+function tellTime(body, { hour, minute }) {
+  for (const { children: [hours, minutes] } of body?.querySelectorAll('.vt-island-clock') ?? []) {
+    if (hours.textContent !== hour) hours.textContent = hour;
+    if (minutes.textContent !== minute) minutes.textContent = minute;
+  }
 }
 
 // A download as a phone shows one: a blue ring around how much is done, then a green one
