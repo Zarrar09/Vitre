@@ -130,6 +130,10 @@ Everything Firefox's address bar does still works there: suggestions, search, si
 
 Pressed while it is empty, it lists the sites you visit most. There are no adverts and no trending searches in it, in any country.
 
+### Tabs opened behind the page
+
+A link opened with **Ctrl** or the middle button waits behind the page. While the sidebar is hidden the notch shows its icon for a moment, with how many there are when you open several in a row. Press it to go to the last one, or leave it and it folds away by itself. Rest the pointer on it and the notch opens as always.
+
 ### Zoom
 
 **Ctrl** with **+**, **-** or the wheel makes the page larger or smaller, and it is remembered for that site. The notch shows how far for a moment, and while a page is zoomed the sidebar has it at the end of the address. Press either to go back to the usual size, or press **Ctrl+0**.

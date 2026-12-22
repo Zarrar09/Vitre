@@ -20,6 +20,11 @@ export function playingTile(tab, under = meter()) {
   return [tile, under];
 }
 
+// The icon of a tab that was just opened behind the page, with how many were.
+export function openedTile(tab, count) {
+  return [iconTile(tab), h('span', { class: 'vt-island-added' }, count > 1 ? `${count}` : icon('plus'))];
+}
+
 export function meter() {
   return h('span', { class: 'vt-island-meter' }, h('span'), h('span'), h('span'), h('span'));
 }

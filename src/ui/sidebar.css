@@ -301,7 +301,20 @@
 .vt-island-watch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
 .vt-island-watch > .vt-svg { width: 20px; height: 20px; }
 
-/* For a moment: a star for a page that was bookmarked, or how far it was zoomed. */
+/* For a moment: a tab that was opened behind the page. It leaves to the edge, where the sidebar is. */
+.vt-island-body[data-kind="opened"] { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: auto; gap: 11px; padding: 6px 0; }
+.vt-island-body[data-kind="opened"]:has(.vt-island-clock) { padding-bottom: 13px; }
+.vt-island-opened { position: relative; display: grid; animation: vt-island-away 2.6s ease-in forwards; }
+.vt-island-opened > .vt-tile { width: 34px; height: 34px; border-radius: 11px; }
+.vt-island-added {
+  position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; box-sizing: border-box;
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--vt-accent); color: var(--vt-accent-contrast);
+}
+.vt-island-added > .vt-svg { width: 11px; height: 11px; margin: 0 -1px; }
+@keyframes vt-island-away { 0%, 88% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-26px) scale(0.86); } }
+
+/* A star for a page that was bookmarked, or how far it was zoomed. */
 .vt-island-tick, .vt-island-zoom { display: grid; place-items: center; animation: vt-island-done 2.4s ease-in forwards; }
 .vt-island-tick { width: 32px; height: 32px; border-radius: 50%; }
 .vt-island-zoom { gap: 5px; }

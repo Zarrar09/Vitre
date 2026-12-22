@@ -14,7 +14,7 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { compactTime } from '../core/notch-tools.mjs';
 import { usesOf } from '../core/in-use.mjs';
-import { arc, clockPart, downloaded, downloading, islandClock, percent, playingTile, ring, sweep } from './island-parts.mjs';
+import { arc, clockPart, downloaded, downloading, islandClock, openedTile, percent, playingTile, ring, sweep } from './island-parts.mjs';
 
 const span = (name, ...children) => h('span', { class: name }, ...children);
 const timeText = text => h('span', { class: 'vt-island-time', text });
@@ -72,6 +72,19 @@ export const ISLAND_STATES = {
     update(body, s) {
       body.querySelector('.vt-island-part').textContent = `${s.percent}%`;
       again(body.querySelector('.vt-island-zoom'));
+      return true;
+    },
+  },
+  // It comes in from the page and leaves to the edge, where the sidebar with the tab is.
+  opened: {
+    title: s => `${s.tab.title || 'A tab'} was opened behind this page. Click to go there.`,
+    look: s => `${s.tab.id}|${s.tab.icon}|${s.count}`,
+    parts: s => [h('span', { class: 'vt-island-opened', 'data-tab': s.tab.id }, openedTile(s.tab, s.count)), clockPart(s.clock)],
+    update(body, s) {
+      const sign = body.querySelector('.vt-island-opened');
+      if (sign.dataset.tab !== s.tab.id) again(sign);        // one more; the icon of the same comes later
+      sign.dataset.tab = s.tab.id;
+      sign.replaceChildren(...openedTile(s.tab, s.count));
       return true;
     },
   },

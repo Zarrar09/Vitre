@@ -97,12 +97,21 @@ test('a finished timer stays in view under the pointer, so a click can dismiss i
   assert.deepEqual(s, { kind: 'alarm', length: 60000 });
 });
 
+test('a tab that was opened behind the page shows until somebody goes there (issue #245)', () => {
+  const [a, b, c] = [tab('a', { active: true }), tab('b'), tab('c')], note = { kind: 'opened', ids: ['b', 'c'] };
+  assert.deepEqual(islandState({ tabs: [a, b, c], note }), { kind: 'opened', tab: c, count: 2 }, 'the last one, with how many there are');
+  assert.equal(islandState({ tabs: [a, b, c], note, hovered: true }).kind, 'opened', 'it stays, to be clicked');
+  assert.equal(islandState({ tabs: [a, b], note }).tab, b, 'without one that was closed');
+  assert.equal(islandState({ tabs: [{ ...b, active: true }], note }).kind, 'rest', 'nor the one in front');
+});
+
 test('every state has a look of its own (issue #113)', () => {
   const active = tab('a', { active: true });
   const kinds = [
     islandState({ tabs: [active] }), islandState({ tabs: [tab('a', { active: true, loading: true })] }),
     islandState({ tabs: [tab('a', { audible: true })] }), islandState({ tabs: [active], download: { active: 1, progress: 0.5 } }),
     islandState({ tabs: [active], fresh: true }), ...['saved', 'zoom'].map(kind => islandState({ tabs: [active], note: { kind } })),
+    islandState({ tabs: [active, tab('b')], note: { kind: 'opened', ids: ['b'] } }),
     ...['alarm', 'timer', 'stopwatch'].map(kind => islandState({ tabs: [active], activity: { kind, remaining: 1000, elapsed: 1000, length: 2000 } })),
   ].map(s => s.kind);
   assert.deepEqual(kinds.toSorted(), Object.keys(ISLAND_STATES).toSorted(), 'and none that no rule leads to');

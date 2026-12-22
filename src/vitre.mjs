@@ -4,6 +4,7 @@ import { Settings } from './core/settings.mjs';
 import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, PAGES } from './core/schema.mjs';
 import { Motion } from './core/motion.mjs';
 import { TabModel } from './core/tabs.mjs';
+import { OpenedBehind } from './core/opened-behind.mjs';
 import { applyTheme, clearTheme } from './ui/theme.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
@@ -198,6 +199,11 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     if (!added.some(b => b.url === model.active()?.url)) return;
     if (vitre.dock.state === 'hidden') vitre.island.saved(); else sidebar.saved();
   }));
+
+  // A tab was opened behind the page: the notch says so while the sidebar, which has it, is away.
+  const behind = new OpenedBehind(model);
+  behind.on('open', ids => { if (vitre.dock.state === 'hidden') vitre.island.opened(ids); });
+  unsubs.push(() => behind.dispose());
 
   // How far the page in front is zoomed (issue #216): the sidebar says so for as long as it is, and
   // the notch for a moment when somebody zooms while the sidebar is away.
