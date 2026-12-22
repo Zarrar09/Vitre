@@ -29,6 +29,7 @@ import { carryTab } from './island-drag.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
 import { others, popIn, sharedPlaces, travel } from './shared-parts.mjs';
+import { keepTabIn } from './tab-loop.mjs';
 
 const ENTER_MS = 60;
 const LEAVE_MS = 320;
@@ -154,6 +155,7 @@ export class NotchIsland {
     this.cardEl.addEventListener('pointerdown', () => { if (this.#card) this.#card.hover = false; });
     this.cardEl.addEventListener('pointerleave', () => this.#cardLeaveSoon());
     this.cardEl.addEventListener('focusout', e => { if (!this.cardEl.contains(e.relatedTarget)) this.#cardLeaveSoon(); });
+    keepTabIn(this.cardEl);
     this.cardEl.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
