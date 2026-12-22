@@ -1,5 +1,5 @@
-// Where a floating window may be: numbers only, for src/ui/floating-window.mjs. A box is
-// { x, y, w, h } and the room is { w, h }, the browser's window.
+// Where floating windows may be, and what they cover: numbers only, for src/ui/floating-window.mjs
+// and the host. A box is { x, y, w, h } and the room is { w, h }, the browser's window.
 
 const EDGE = 8;             // kept free around it
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -21,3 +21,14 @@ export function pullBox({ x, y, w, h }, edge, dx, dy, room, min) {
   if (edge.includes('s')) bottom = clamp(bottom + dy, top + min.h, room.h - EDGE);
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
+
+// The part two boxes share, or null.
+export function meet(a, b) {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x, h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+// Every box, and every part that some of them share: laid over each other they are an odd number
+// deep wherever there is a box, so an even-odd shape can leave all of them out.
+export const oddly = boxes => boxes.reduce((parts, box) => [...parts, ...parts.map(part => meet(part, box)).filter(Boolean), box], []);

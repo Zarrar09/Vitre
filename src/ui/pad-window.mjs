@@ -12,7 +12,6 @@ import { PadTray } from './pad-tray.mjs';
 import { PadClipboard } from './pad-clipboard.mjs';
 import { PAPERS, Pad } from '../core/pad.mjs';
 import { PadKit } from '../core/pad-kit.mjs';
-import { Emitter } from '../core/emitter.mjs';
 import { SHEET, boundsOfAll } from '../core/ink.mjs';
 
 const PLACE_KEY = 'state.padPlace';
@@ -23,9 +22,8 @@ const MARGIN = 48, SPACE = 28;        // on the sheet: around text put on it, an
 const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squared paper', dots: 'Dotted paper' };
 
 export class PadWindow {
-  #root; #motion; #prefs; #store; #settings; #mac;
+  #root; #motion; #prefs; #store; #settings; #mac; #onPlace;
   #id = Math.random().toString(36).slice(2);
-  #events = new Emitter('place');
   #pad = null;
   #window = null;
   #returnTo = null;
@@ -35,19 +33,19 @@ export class PadWindow {
   el = null;                // made when it is first opened
 
   // store: a DocumentHost for the pages.
-  constructor({ root, motion, prefs, settings, store, platform }) {
+  // onPlace(box | null): told where it is each time it moves, and null once it goes.
+  constructor({ root, motion, prefs, settings, store, platform, onPlace = () => {} }) {
     this.#root = root;
     this.#motion = motion;
     this.#prefs = prefs;
     this.#settings = settings;
     this.#store = store;
+    this.#onPlace = onPlace;
     this.#mac = platform === 'mac';
     if (store.shared) this.#unsubs.push(prefs.on(HOLDER_KEY, id => { if (id !== this.#id) this.close(); }));
   }
 
   get isOpen() { return !!this.#pad; }
-  // fn(box | null): where it is each time it moves, and null once it goes.
-  onPlace(fn) { return this.#events.on('place', fn); }
 
   toggle(options) { return this.isOpen ? this.close() : this.open(options); }
 
@@ -121,7 +119,7 @@ export class PadWindow {
     this.#root.append(this.el);
     this.#window = new FloatingWindow({ el: this.el, head: this.headEl, motion: this.#motion, min: MIN, first: FIRST,
       place: { get: () => this.#prefs.get(PLACE_KEY, null), set: box => this.#prefs.set(PLACE_KEY, box) },
-      onMove: box => this.#events.emit('place', box) });
+      onMove: this.#onPlace });
     this.el.addEventListener('keydown', e => this.#onKey(e));
 
     const win = this.el.ownerDocument.defaultView, recolour = () => { if (this.isOpen) this.sheet.readColours(this.tray.colours); };

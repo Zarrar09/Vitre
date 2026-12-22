@@ -17,6 +17,10 @@ test('every preset value is valid for the schema', () => {
   }
 });
 
+test('Vitre comes with one of the presets, so there is a way back to it', () => {
+  assert.equal(currentPreset(make()), 'clear');
+});
+
 test('applying a preset is detected as current', () => {
   const s = make();
   applyPreset(s, 'midnight');

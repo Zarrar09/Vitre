@@ -39,3 +39,11 @@
   #infoTitle { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
   input { font: 14px var(--vt-font); }
 }
+
+/* The import from another browser (import.mjs). Its wizard is as wide as the dialog. */
+migration-wizard {
+  width: 360px;
+  --embedded-wizard-header-font-size: 18px;
+  --embedded-wizard-header-font-weight: 600;
+  --embedded-wizard-header-margin-block: 0 14px;
+}

@@ -20,6 +20,10 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Whether a dialog that has to be answered first lies over the window of el, such as one of the
+// browser's own. Its keys come by here on their way, and are not for what is behind it.
+export const behindDialog = el => !!el.ownerDocument.querySelector('dialog:modal');
+
 // Where a pointer event is in the window. Firefox runs its own pages, such as its settings, in
 // the browser's process, and their events come up to the window with positions counted from the
 // page's own corner: the middle of the window, for a tile on the right of a split (issue #171).

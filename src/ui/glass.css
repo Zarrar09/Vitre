@@ -44,6 +44,8 @@
   --vt-selected: rgb(255 255 255 / 0.72);
   /* A control raised above its track, such as the chosen part of a segmented control. */
   --vt-raise: rgb(255 255 255);
+  /* What a control moves in: a switch that is off, a slider. */
+  --vt-track: rgb(0 0 0 / 0.16);
   /* A grouped list on a glass panel, and the hairline between its rows. */
   --vt-group: rgb(118 118 128 / 0.08);
   --vt-separator: rgb(0 0 0 / 0.08);
@@ -124,6 +126,7 @@
     --vt-selected: rgb(255 255 255 / 0.12);
     --vt-accent-contrast-neutral: rgb(38 38 42);
     --vt-raise: rgb(255 255 255 / 0.16);
+    --vt-track: rgb(255 255 255 / 0.18);
     --vt-group: rgb(255 255 255 / 0.045);
     --vt-separator: rgb(255 255 255 / 0.08);
     --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
@@ -148,6 +151,7 @@
   --vt-selected: rgb(255 255 255 / 0.12);
   --vt-accent-contrast-neutral: rgb(38 38 42);
   --vt-raise: rgb(255 255 255 / 0.16);
+  --vt-track: rgb(255 255 255 / 0.18);
   --vt-group: rgb(255 255 255 / 0.045);
   --vt-separator: rgb(255 255 255 / 0.08);
   --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);

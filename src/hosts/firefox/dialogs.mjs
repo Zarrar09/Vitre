@@ -4,16 +4,29 @@
 // document, the glass itself, is in popups.css.
 
 const LOADED = 'subdialog-loaded';                  // told with the dialog's window
+const COVERED = 'window-modal-open';                 // on the root while a dialog is over the window
 const SHEETS = ['../../ui/glass.css', '../../ui/contrast.css', './dialogs.css'];
 const WITHOUT = /^chrome:\/\/global\/content\/print/; // the print window is one of Firefox's pages (own-pages.mjs)
 
 export class Dialogs {
-  #doc; #services;
+  #doc; #services; #covered; #observer;
+  #over = false;
 
-  constructor({ win }) {
+  // covered(on): one lies over the whole window, or did. Firefox puts its own shortcuts away then.
+  constructor({ win, covered }) {
+    this.#covered = covered;
     this.#doc = win.document;
     this.#services = win.Services;
     this.#services.obs.addObserver(this, LOADED);
+    this.#observer = new win.MutationObserver(() => this.#look());
+    this.#observer.observe(this.#doc.documentElement, { attributes: true, attributeFilter: [COVERED] });
+  }
+
+  #look() {
+    const over = this.#doc.documentElement.hasAttribute(COVERED);
+    if (over === this.#over) return;
+    this.#over = over;
+    this.#covered(over);
   }
 
   observe(dialog) {
@@ -37,5 +50,8 @@ export class Dialogs {
     for (const name of from.style) if (name.startsWith('--vt-')) to.style.setProperty(name, from.style.getPropertyValue(name));
   }
 
-  dispose() { this.#services.obs.removeObserver(this, LOADED); }
+  dispose() {
+    this.#observer.disconnect();
+    this.#services.obs.removeObserver(this, LOADED);
+  }
 }

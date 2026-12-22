@@ -3,7 +3,7 @@
 // the settings schema; which settings appear, and on which page, comes from PAGES in
 // schema.mjs. Built on first open.
 
-import { h } from './dom.mjs';
+import { behindDialog, h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { WIDGET_ICONS } from './notch-tools.mjs';
 import { pictureEl } from './picture-picker.mjs';
@@ -15,18 +15,15 @@ import { backgroundTiles } from './background-tiles.mjs';
 import { cursorTiles } from './cursor-tiles.mjs';
 import { notchPicture } from './notch-picture.mjs';
 import { presetTiles } from './preset-tiles.mjs';
+import { settingControl } from './setting-controls.mjs';
 import { settingsTiles } from './settings-tiles.mjs';
 import { Sheet } from './sheet.mjs';
 import { topBarChips } from './top-bar-chips.mjs';
 
-const SWATCHES = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
-
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
 
-const capital = v => v[0].toUpperCase() + v.slice(1);
-
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #importFromBrowser; #cursors; #build;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #build;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -40,12 +37,12 @@ export class SettingsPage {
   // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
-  // importFromBrowser(): the host's own way to bring things over from another browser.
+  // start: the rows for a new browser, from startRows() (start-rows.mjs).
   // cursors: whether the host can change the cursor; without that it is not offered.
   // panels: what a row can open for more of what it sets, by the name its setting has for it, as
   // { label, icon, toggle(button) }.
   // build: { logo, version } of this Vitre, as far as the host knows them.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, importFromBrowser = null, cursors = false, build = {} }) {
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, build = {} }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
@@ -55,7 +52,7 @@ export class SettingsPage {
     this.#choosePicture = choosePicture;
     this.#panels = panels;
     this.#openUrl = openUrl;
-    this.#importFromBrowser = importFromBrowser;
+    this.#start = start;
     this.#cursors = cursors;
     this.#build = build;
   }
@@ -103,11 +100,12 @@ export class SettingsPage {
       const section = h('section', { class: 'vt-st-page', 'data-page': page.id, 'aria-label': page.label },
         h('h3', { class: 'vt-st-pagehead', text: page.label }));
       for (const group of page.groups) {
-        if (group.cursors && !this.#cursors) continue;
+        if ((group.cursors && !this.#cursors) || (group.start && !this.#start?.els.length)) continue;
         let rows;
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.cursors) rows = [this.#cursorRow(), this.#row('appearance.cursorSize', schema['appearance.cursorSize'])];
+        else if (group.start) rows = this.#start.els;
         else if (group.files) rows = this.#fileRows();
         else if (group.credits) rows = this.#creditRows();
         else if (group.chips) rows = [this.#chipsRow(group, schema)];
@@ -182,15 +180,13 @@ export class SettingsPage {
       h('div', { class: 'vt-st-control' }, ...buttons));
     const btn = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
     return [
-      this.#importFromBrowser && row('From another browser', 'Bookmarks, passwords and history.',
-        btn('Import\u2026', () => { this.close(); this.#importFromBrowser(); })),
       row('Settings file', 'Every setting, to keep or to move to another computer.',
         btn('Export', () => this.#export()), btn('Import', () => this.#import(null))),
       row('Theme file', 'Just the look, to share.',
         btn('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), btn('Import', () => this.#import('theme'))),
       row('Reset all settings', 'Back to how Vitre came.', btn('Reset', () => this.#resetAll(), ' vt-st-danger')),
       this.status,
-    ].filter(Boolean);
+    ];
   }
 
   // What Vitre is built with, each with its licence and source.
@@ -243,56 +239,7 @@ export class SettingsPage {
       const el = h('button', { id, class: 'vt-st-picture', type: 'button', title: 'Choose your picture', onclick: () => this.#choosePicture?.(el) });
       return { el, update: v => el.replaceChildren(pictureEl(v, this.#files)) };
     }
-    switch (def.type) {
-      case 'boolean': {
-        const el = h('input', { id, type: 'checkbox', role: 'switch', class: 'vt-st-switch', onchange: e => settings.set(key, e.target.checked) });
-        return { el, update: v => { el.checked = v; } };
-      }
-      case 'number': {
-        if (def.stops) {
-          const name = `${id}-group`;
-          const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label },
-            ...def.stops.map(([v, label], i) => h('label', { class: 'vt-st-seg' },
-              h('input', { type: 'radio', name, value: String(v), id: i === 0 ? id : null, onchange: () => settings.set(key, v) }),
-              h('span', { text: label }))));
-          return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = Number(b.value) === v; } };
-        }
-        const out = h('output', { class: 'vt-st-value', for: id });
-        const input = h('input', { id, type: 'range', min: def.min, max: def.max, step: def.step ?? 1, oninput: e => settings.set(key, Number(e.target.value)) });
-        const el = h('div', { class: 'vt-st-range' }, input, out);
-        return { el, update: v => { input.value = v; out.textContent = `${v}${def.unit ? ` ${def.unit}` : ''}`; } };
-      }
-      case 'enum': {
-        // More than fits as a segmented control: a dropdown.
-        if (def.values.length > 5) {
-          const select = h('select', { id, class: 'vt-st-select', onchange: e => settings.set(key, e.target.value) },
-            ...def.values.map(v => h('option', { value: v, text: def.names?.[v] ?? capital(v) })));
-          return { el: select, update: v => { select.value = v; } };
-        }
-        const name = `${id}-group`;
-        const buttons = def.values.map(v => h('label', { class: 'vt-st-seg' },
-          h('input', { type: 'radio', name, value: v, id: v === def.values[0] ? id : null, onchange: () => settings.set(key, v) }),
-          h('span', { text: def.names?.[v] ?? capital(v) })));
-        const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label }, ...buttons);
-        return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = b.value === v; } };
-      }
-      case 'color': {
-        const input = h('input', { id, type: 'color', class: 'vt-st-color', oninput: e => settings.set(key, e.target.value) });
-        const choices = def.none ? SWATCHES : SWATCHES.filter(Boolean);
-        const swatches = choices.map(c => h('button', {
-          class: c ? 'vt-st-swatch' : 'vt-st-swatch vt-st-swatch-none', style: c ? { background: c } : null,
-          title: c || 'None', 'aria-label': c ? `Use ${c}` : 'No colour', 'data-value': c, onclick: () => settings.set(key, c),
-        }));
-        const el = h('div', { class: 'vt-st-colors' }, ...swatches, input);
-        return { el, update: v => { if (v) input.value = v; for (const b of swatches) b.classList.toggle('vt-on', b.dataset.value === v); } };
-      }
-      case 'hotkey':
-        return this.#hotkeyControl(key, def, id);
-      default: {
-        const el = h('input', { id, type: 'text', onchange: e => settings.set(key, e.target.value) });
-        return { el, update: v => { el.value = v; } };
-      }
-    }
+    return def.type === 'hotkey' ? this.#hotkeyControl(key, def, id) : settingControl(settings, key, id);
   }
 
   // Click, then press the new shortcut. Escape cancels, Backspace clears.
@@ -508,11 +455,12 @@ export class SettingsPage {
     // that re-rendered the control that had it.
     this.#root.ownerDocument.addEventListener('keydown', this.#onEscape, true);
     this.status.textContent = '';
+    this.#start?.refresh();
     this.#sheet.open(this.search);
   }
 
   #onEscape = e => {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('.vt-st-recording')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('.vt-st-recording') || behindDialog(this.#root)) return;
     e.preventDefault();
     e.stopPropagation();
     this.close();

@@ -31,6 +31,7 @@
 #vitre-root > .vt-marks,
 #vitre-root > .vt-library,
 #vitre-root > .vt-pad,
+#vitre-root > .vt-welcome,
 #vitre-root > .vt-split:not([hidden]),
 #vitre-root > .vt-popover,
 #vitre-root > .vt-search,
@@ -276,8 +277,19 @@
   --urlbar-min-height: 48px;
 }
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] #urlbar-container {
+  --vt-bar-width: min(640px, 70vw);
   top: calc(46vh - 24px);
-  width: min(640px, 70vw) !important;
+  width: var(--vt-bar-width) !important;
+}
+/* It makes way for the welcome beside it, as far as that takes (src/ui/welcome.mjs). */
+@media (min-width: 900px) {
+  :root[vitre][data-vt-welcome][data-vt-addressbar="auto"][data-vt-addressbar-at="home"]:not([data-vt-split]) #urlbar-container {
+    inset-inline: auto;
+    left: max(16px, min(50vw - var(--vt-bar-width) / 2, 100vw - var(--vt-welcome-width) - var(--vt-bar-width)));
+  }
+  :root[vitre][data-vt-welcome="left"][data-vt-addressbar="auto"][data-vt-addressbar-at="home"]:not([data-vt-split]) #urlbar-container {
+    left: min(100vw - var(--vt-bar-width) - 16px, max(50vw - var(--vt-bar-width) / 2, var(--vt-welcome-width)));
+  }
 }
 :root[vitre][data-vt-addressbar-at="home"] #urlbar:not([open]) > .urlbar-background {
   border-radius: calc(var(--vt-radius-pill) * 1.4) !important;

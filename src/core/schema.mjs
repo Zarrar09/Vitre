@@ -50,9 +50,10 @@ export const PAGES = [
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', about: 'Every key, and your own', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
-  { id: 'about', label: 'About', icon: 'info', about: 'Updates, files, reset', groups: [
+  { id: 'about', label: 'About', icon: 'info', about: 'Updates, import, reset', groups: [
     { keys: ['updates.check'] },
-    { files: true },
+    { title: 'First steps', start: true },
+    { title: 'Files and reset', files: true },
     { title: 'Built with', credits: true },
   ] },
 ];

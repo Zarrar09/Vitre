@@ -54,6 +54,8 @@ export const QUIET_PREFS = [
   'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.shell.checkDefaultBrowser", false);',
   'user_pref("browser.tabs.warnOnClose", false);',
+  // Nor Vitre's own welcome (issue #205).
+  'user_pref("vitre.state.welcomed", "true");',
   // No release check from test and benchmark profiles.
   'user_pref("vitre.updates.check", "false");',
 ].join('\n');

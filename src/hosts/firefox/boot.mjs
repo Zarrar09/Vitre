@@ -12,6 +12,7 @@ import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
 import { quietMenuBar } from './menu-bar.mjs';
+import { importFromBrowser } from './import.mjs';
 import { mainMenu } from './main-menu.mjs';
 import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
@@ -76,6 +77,7 @@ function boot() {
     leave: () => host.window.focusPage(),
   };
 
+  const barCover = new BarCover({ win, bar: urlbar });
   let blocker = null;
   win.vitre = mount({
     host,
@@ -89,7 +91,8 @@ function boot() {
       clearBrowsingData: () => win.Sanitizer.showUI(win),
       openBrowserSettings: () => win.openPreferences?.(),
       hostMenu: () => mainMenu(win),
-      importFromBrowser: () => win.document.getElementById('cmd_file_importFromAnotherBrowser').doCommand(),
+      importFromBrowser: () => importFromBrowser(win),
+      windowPlaced: (id, box) => barCover.cover(id, box),
       // Firefox's own command keeps its new tab rules (position, container). It returns
       // nothing, so it must not be chained with ?? or a second tab opens (issue #104).
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),
@@ -126,15 +129,13 @@ function boot() {
     doc.documentElement.toggleAttribute('data-vt-overlay', open);
   };
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-  const barCover = new BarCover({ win, bar: urlbar });
-  win.vitre.pad.onPlace(box => barCover.cover(box));
   const { tiles } = host.tabs;
   const parts = [
     blocker, controls, barCover,
     new FindBarOptions({ win }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
     new QuestionPlace({ win, root }),
-    new Dialogs({ win }),
+    new Dialogs({ win, covered: on => (on ? win.vitre.hotkeys.suspend() : win.vitre.hotkeys.resume()) }),
     new OwnPages({ win }),
     new TileBar({ win, tiles }),
     new TileFocus({ win, tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') }),

@@ -33,6 +33,7 @@
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//   startup: StartupHost                        optional: how the browser starts
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
@@ -139,6 +140,13 @@
 //   list: [{ id, name }], current: id
 //   switchTo(id), add(name): id | null, rename(id, name), remove(id)
 //   on('change', fn): unsubscribe           after any of it changed
+//
+// StartupHost (optional, host.startup; issue #205)
+//   first: boolean                          this is the first start of a new profile
+//   reopens: boolean, setReopens(on)        whether it starts with the tabs of last time
+//   canBeDefault: boolean                   whether the system can make it the default browser
+//   isDefault(), makeDefault(): Promise<boolean>   the second asks the system for it, which may
+//                                           leave it to the user; both say whether it is
 //
 // TabInfo
 //   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away }
@@ -604,9 +612,22 @@ export class MockNav {
   }
 }
 
+export class MockStartup {
+  reopens = false;
+  canBeDefault = true;
+  #default = false;
+
+  // first: whether it is the first start. asks: the system leaves the choice to the user.
+  constructor({ first = false, asks = false } = {}) { this.first = first; this.asks = asks; }
+
+  setReopens(on) { this.reopens = on; }
+  async isDefault() { return this.#default; }
+  async makeDefault() { this.#default = !this.asks; return this.#default; }
+}
+
 export function createMockHost({ storage = null, now = () => Date.now(), platform = detectPlatform() } = {}) {
   const tabs = new MockTabs({ now });
-  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), prefs: new MemoryPrefs(storage), now, platform };
+  return { tabs, nav: new MockNav(tabs), bookmarks: new MockBookmarks({ tabs }), history: new MockHistory({ now }), startup: new MockStartup(), prefs: new MemoryPrefs(storage), now, platform };
 }
 
 // In memory documents, for a window that keeps nothing.

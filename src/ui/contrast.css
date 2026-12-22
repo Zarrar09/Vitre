@@ -23,6 +23,7 @@
     --vt-hover: color-mix(in srgb, SelectedItem 16%, Canvas) !important;
     --vt-selected: color-mix(in srgb, SelectedItem 30%, Canvas) !important;
     --vt-raise: var(--vt-selected) !important;
+    --vt-track: var(--vt-selected) !important;
     --vt-group: Canvas !important;
     --vt-separator: CanvasText !important;
 

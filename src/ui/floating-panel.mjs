@@ -2,6 +2,7 @@
 // grows out of what it was asked for from, goes away on Escape, on a press outside it and when
 // the focus moves on, and gives the focus back to where it was.
 
+import { behindDialog } from './dom.mjs';
 import { Leaving } from './leaving.mjs';
 
 export class FloatingPanel {
@@ -9,7 +10,7 @@ export class FloatingPanel {
   #open = false;
   #returnTo = null;        // what had the focus before
   #onPress = e => { if (!this.#holds(e.target)) this.#hooks.close(); };
-  #onKey = e => { if (e.key === 'Escape') this.#hooks.escape(e); };
+  #onKey = e => { if (e.key === 'Escape' && !behindDialog(this.#el)) this.#hooks.escape(e); };
 
   // hooks:
   //   close()         something outside was pressed or took the focus
