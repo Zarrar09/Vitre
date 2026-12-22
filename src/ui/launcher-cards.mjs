@@ -1,7 +1,7 @@
 // The launcher as an overview: a card for each tab with a picture of its page.
 //
-// The pictures are drawn one at a time once the cards are up, those in view first, so opening
-// stays instant. Each lives in its card and goes when the launcher closes. An unloaded tab keeps
+// The pictures are drawn once the panel has sprung open, one at a time whenever the window has
+// nothing better to do, those in view first, so that opening stays smooth (issue #48). Each lives in its card and goes when the launcher closes. An unloaded tab keeps
 // its icon: drawing it would mean loading it again.
 
 import { gridLayout } from '../core/layout.mjs';
@@ -10,12 +10,14 @@ import { PanelLook } from './launcher-list.mjs';
 // In CSS pixels, with launcher.css.
 const GRID = { card: { width: 188, height: 144 }, gap: 12, padding: 14, across: 4, most: 3 };
 const PICTURE = { width: 176, height: 102 };
+const IDLE_WAIT_MS = 120;   // a picture waits for a quiet moment this long at most
 const XHTML = 'http://www.w3.org/1999/xhtml';
 
 export class CardsLook extends PanelLook {
   #preview;
   #items = [];
   #drawing = false;
+  #opening = false;        // the panel is still springing open
 
   // preview(id, canvas): draws a tab's page, and resolves to whether it could; or null.
   constructor(parts, { preview, ...rest }) {
@@ -45,6 +47,13 @@ export class CardsLook extends PanelLook {
 
   scrolled() { this.#draw(); }
 
+  async enter(items) {
+    this.#opening = true;
+    await super.enter(items);
+    this.#opening = false;
+    this.#draw();
+  }
+
   leave() {
     this.#items = [];
     return super.leave();
@@ -54,14 +63,24 @@ export class CardsLook extends PanelLook {
     if (!this.#preview || this.#drawing) return;
     this.#drawing = true;
     try {
-      for (let el = this.#next(); el; el = this.#next()) await this.#drawOne(el);
+      while (this.#next()) {
+        await this.#quiet();
+        const el = this.#next();   // what is in view may have changed meanwhile
+        if (el) await this.#drawOne(el);
+      }
     } finally {
       this.#drawing = false;
     }
   }
 
+  #quiet() {
+    const win = this.parts.stage.ownerDocument.defaultView;
+    return new Promise(done => (win.requestIdleCallback ? win.requestIdleCallback(done, { timeout: IDLE_WAIT_MS }) : done()));
+  }
+
   // The first card in view, or a row away from it, that has no picture yet.
   #next() {
+    if (this.#opening) return null;
     const { stage } = this.parts;
     const top = stage.scrollTop - GRID.card.height, bottom = stage.scrollTop + stage.clientHeight + GRID.card.height;
     return this.#items.find(el => !el.dataset.picture && el.offsetTop + el.offsetHeight > top && el.offsetTop < bottom);
