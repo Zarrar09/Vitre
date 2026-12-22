@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byDay, dayLabel, dayStart, nextDay } from '../src/core/days.mjs';
-import { HistoryList, DownloadList, matchesDownload } from '../src/core/library.mjs';
-import { MockHistory } from '../src/core/host.mjs';
+import { HistoryList, ClosedTabList, DownloadList, matchesDownload } from '../src/core/library.mjs';
+import { MockClosedTabs, MockHistory } from '../src/core/host.mjs';
 
 const NOW = new Date(2026, 5, 17, 15, 0).getTime();   // a Wednesday
 const HOUR = 60 * 60 * 1000;
@@ -160,6 +160,29 @@ test('downloads: a part shows at a time, and the list is followed only while it 
   assert.equal(list.days.length, 0);
   list.stop();
   assert.equal(downloads.followed, false);
+});
+
+test('closed tabs: newest first, found by any of their pages, and followed while the list shows', async () => {
+  const closed = new MockClosedTabs(), list = new ClosedTabList({ closed, now: () => NOW });
+  const page = name => ({ url: `https://${name}.example/`, title: name });
+  closed.close({ time: at(16, 9), pages: [page('old')] });
+  closed.close({ time: at(17, 9), pages: [page('front'), page('behind')] });
+  await list.search();
+  const names = () => list.days.map(d => [d.label, d.items.map(i => i.pages[0].title)]);
+  assert.deepEqual(names(), [['Today', ['front']], ['Yesterday', ['old']]]);
+  assert.equal(list.ended, true);
+  closed.close({ time: at(17, 10), pages: [page('new')] });
+  assert.deepEqual(names()[0], ['Today', ['new', 'front']]);
+  await list.search('behind');
+  assert.deepEqual(names(), [['Today', ['front']]], 'a window by a tab that was not in front');
+  list.remove(list.days[0].items[0]);
+  await list.search('');
+  assert.deepEqual(names(), [['Today', ['new']], ['Yesterday', ['old']]]);
+  list.clear();
+  assert.deepEqual(names(), []);
+  list.stop();
+  closed.close({ time: at(17, 11), pages: [page('later')] });
+  assert.deepEqual(names(), [], 'not followed once it is gone');
 });
 
 test('a download is found by its name and its site', () => {

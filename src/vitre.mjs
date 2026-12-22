@@ -148,6 +148,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
   const newTab = options => (actions.newTab ? actions.newTab(options) : host.tabs.open(options));
   const resetZoom = host.zoom ? () => host.zoom.reset() : null;
+  const keyOf = id => (settings.schema[`hotkeys.${id}`] ? `hotkeys.${id}` : null);
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, containers: host.containers ?? null, isPrivate: host.isPrivate, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
@@ -158,7 +159,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
-      ].map(({ id, name, open }) => ({ label: name, keys: formatCombo(settings.get(`hotkeys.${id}`), host.platform), run: () => open(sidebar.menuBtn) })),
+      ].map(({ id, name, open }) => ({ label: name, keys: keyOf(id) ? formatCombo(settings.get(keyOf(id)), host.platform) : '', run: () => open(sidebar.menuBtn) })),
       ...actions,
     } });
   root.append(sidebar.el);
@@ -221,7 +222,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
   if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
-  for (const id of Object.keys(library)) hotkeys.register(id, `hotkeys.${id}`, { onDown: () => vitre.library.toggle(id) });
+  for (const id of Object.keys(library).filter(keyOf)) hotkeys.register(id, keyOf(id), { onDown: () => vitre.library.toggle(id) });
   hotkeys.register('pad', 'hotkeys.pad', { onDown: () => vitre.pad.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : null }) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
   if (host.spaces) {

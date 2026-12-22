@@ -30,7 +30,10 @@ export class RowList {
   }
 
   // The item of the row that an element is in, or null.
-  itemAt(target) { return this.#rows.get(target.closest?.('.vt-list-row')?.dataset.id)?.item ?? null; }
+  itemAt(target) {
+    const el = target.closest?.('.vt-list-row');
+    return [...this.#rows.values()].find(row => row.el === el)?.item ?? null;
+  }
 }
 
 function createRow(id) {

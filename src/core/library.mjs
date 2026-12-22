@@ -1,6 +1,6 @@
-// The two lists of the library (issue #158): the pages that were visited and the files that were
-// downloaded. Both are read a part at a time, newest first, and say 'change' when what they hold
-// does. Both have:
+// The lists of the library (issue #158): the pages that were visited, the tabs that were closed and
+// the files that were downloaded. They are read a part at a time, newest first, and say 'change'
+// when what they hold does. All have:
 //   days            what they hold, by day (days.mjs)
 //   query, ended    what is searched for, and whether there is nothing more to read
 //   search(query)   starts again with what matches; '' is everything
@@ -160,8 +160,37 @@ export class DownloadList extends LibraryList {
   async clear() { await this.#downloads.clear(); await this.#read(); }
 }
 
-// Whether a download matches what is typed: every word in its name or its site.
-export function matchesDownload({ name, url }, query) {
-  const text = `${name} ${siteOf(url)}`.toLowerCase();
-  return query.toLowerCase().split(/\s+/).every(word => text.includes(word));
+// The tabs and windows that were closed (issue #231). There are few, and all are at hand.
+export class ClosedTabList extends LibraryList {
+  #closed;
+  #off = null;
+  ended = true;
+
+  // closed: a ClosedTabHost (src/core/host.mjs).
+  constructor({ closed, now = Date.now }) {
+    super({ now });
+    this.#closed = closed;
+  }
+
+  // Follows what is closed from the first search until stop().
+  async search(query = '') {
+    this.query = query.trim();
+    this.#off ??= this.#closed.on('change', () => this.#read());
+    this.#read();
+  }
+
+  async more() {}
+  stop() { this.#off?.(); this.#off = null; }
+  #read() { this.show(this.#closed.recent().filter(item => matchesClosed(item, this.query))); }
+
+  remove({ id }) { this.#closed.forget(id); }
+  clear() { this.#closed.forgetAll(); }
 }
+
+const hasWords = (text, query) => query.toLowerCase().split(/\s+/).every(word => text.toLowerCase().includes(word));
+
+// Whether a download matches what is typed: every word in its name or its site.
+export const matchesDownload = ({ name, url }, query) => hasWords(`${name} ${siteOf(url)}`, query);
+
+// And whether something that was closed does: every word in one of its pages.
+export const matchesClosed = ({ pages }, query) => pages.some(({ title, url }) => hasWords(`${title} ${url}`, query));

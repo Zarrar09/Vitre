@@ -27,7 +27,7 @@ export class LibraryPanel {
   constructor({ views, motion, root }) {
     this.#views = views;
     this.#root = root;
-    this.tabs = Object.values(views).map(v => h('button', { class: 'vt-lib-tab', type: 'button', role: 'tab', 'data-view': v.id, onclick: () => this.#choose(v.id) }, icon(v.glyph), h('span', { text: v.name })));
+    this.tabs = Object.values(views).map(v => h('button', { class: 'vt-lib-tab', type: 'button', role: 'tab', title: v.name, 'aria-label': v.name, 'data-view': v.id, onclick: () => this.#choose(v.id) }, icon(v.glyph), h('span', { text: v.name })));
     this.searchEl = h('input', { class: 'vt-marks-search', type: 'text', spellcheck: 'false', autocomplete: 'off' });
     this.moreBtn = h('button', { class: 'vt-tool-icon', type: 'button', title: 'Clear and more', 'aria-label': 'Clear and more', 'aria-haspopup': 'menu', onclick: () => this.#openBelow(this.moreBtn, this.#view.choices()) }, icon('more'));
     this.emptyEl = h('p', { class: 'vt-marks-empty', hidden: true });

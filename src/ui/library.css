@@ -15,6 +15,12 @@
   background: none; color: var(--vt-text-dim); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; transition: background-color 140ms, color 140ms;
 }
 .vt-lib-tab > .vt-svg { width: 16px; height: 16px; }
+/* In a narrow window only the chosen one has its name, so that the search keeps its room. */
+.vt-lib-head { container-type: inline-size; }
+@container (max-width: 600px) {
+  .vitre .vt-lib-tab:not([aria-selected="true"]) { padding: 0 11px; }
+  .vt-lib-tab:not([aria-selected="true"]) > span { display: none; }
+}
 .vitre .vt-lib-tab:hover { color: var(--vt-text); }
 .vitre .vt-lib-tab[aria-selected="true"] { background: var(--vt-tile-lit); box-shadow: var(--vt-tile-rim); color: var(--vt-text); }
 

@@ -1,5 +1,6 @@
-// What the library shows (issue #158): the pages that were visited and the files that were
-// downloaded. The panel (library-panel.mjs) draws either; a view says what is in it. A view has:
+// What the library shows (issue #158): the pages that were visited, the tabs that were closed and
+// the files that were downloaded. The panel (library-panel.mjs) draws any; a view says what is in
+// it. A view has:
 //   id, name, glyph        and find, empty: the words in the search field and in an empty list
 //   list                   what it holds (src/core/library.mjs)
 //   row(item)              its row (row-list.mjs)
@@ -15,14 +16,14 @@ import { iconTile, siteIcon } from './site-icon.mjs';
 import { shortAddress, siteOf } from '../core/address.mjs';
 import { clockText, dayStart } from '../core/days.mjs';
 import { fileIcon, downloadLine } from '../core/downloads.mjs';
-import { HistoryList, DownloadList } from '../core/library.mjs';
+import { HistoryList, ClosedTabList, DownloadList } from '../core/library.mjs';
 
 const HOUR = 60 * 60 * 1000;
 
 // The views of what the host has, by id. leave() closes the panel. seen(): the downloads were
 // looked at. clearMore(): optional, the browser's own dialog for cookies and the rest.
 export function libraryViews({ host, model, leave, seen, clearMore }) {
-  const { history, downloads, now } = host, copy = text => host.copy?.(text);
+  const { history, closedTabs, downloads, now } = host, copy = text => host.copy?.(text);
   // A page opens in Vitre's home if that is in front, as from the address bar.
   const open = (url, { background = false } = {}) => {
     const home = background ? null : model.home();
@@ -31,6 +32,7 @@ export function libraryViews({ host, model, leave, seen, clearMore }) {
   };
   return {
     ...(history?.visits ? { history: historyView({ history, now, open, copy, leave, clearMore }) } : {}),
+    ...(closedTabs ? { closed: closedView({ closed: closedTabs, now, copy, leave }) } : {}),
     ...(downloads?.recent ? { downloads: downloadsView({ downloads, now, copy, leave, seen }) } : {}),
   };
 }
@@ -65,6 +67,34 @@ function historyView({ history, now, open, copy, leave, clearMore }) {
       { label: 'Clear all history…', ask: sure('all history', () => list.removeSince(0)) },
       ...(clearMore ? ['separator', { label: 'Cookies and other data…', run: clearMore }] : []),
     ]),
+  };
+}
+
+function closedView({ closed, now, copy, leave }) {
+  const list = new ClosedTabList({ closed, now });
+  const reopen = ({ id }) => { leave(); closed.reopen(id); };
+  const remove = item => ({ label: 'Remove from the list', run: () => list.remove(item) });
+  return {
+    id: 'closed', name: 'Closed tabs', glyph: 'undo', find: 'Search closed tabs', empty: 'Tabs you close show up here.', list,
+    row: item => {
+      const { pages, icon: src, time } = item, [{ url, title }] = pages, short = shortAddress(url), shown = { url, icon: src };
+      return {
+        look: siteIcon(shown), tile: () => iconTile(shown), name: title || short,
+        line: pages.length > 1 ? `A window with ${pages.length} tabs` : title ? short : siteOf(url), aside: clockText(time),
+        title: pages.map(page => page.title || shortAddress(page.url)).join('\n'),
+        run: () => reopen(item), aux: () => closed.reopen(item.id),
+        actions: [{ icon: 'close', ...remove(item) }],
+      };
+    },
+    removing: item => list.remove(item),
+    menu: item => [
+      { label: item.pages.length > 1 ? 'Reopen the window' : 'Reopen', run: () => reopen(item) },
+      item.pages.length > 1 ? null : { label: 'Copy address', run: () => copy(item.pages[0].url) },
+      'separator',
+      remove(item),
+    ],
+    choices: () => [{ label: 'Clear the list', run: () => list.clear() }],
+    stop: () => list.stop(),
   };
 }
 

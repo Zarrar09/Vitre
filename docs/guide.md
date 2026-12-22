@@ -56,12 +56,13 @@ Bookmarks are read when the panel opens and let go when it closes: the folder yo
 
 ### History and downloads
 
-Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y** on Linux), or pick them in the menu at the foot of the sidebar. They share one panel over the page, and the two names at its top switch between them.
+Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y** on Linux), or pick them in the menu at the foot of the sidebar. They share one panel over the page with the **closed tabs**, and the names at its top switch between them.
 
 ![History, by day](images/library.jpg)
 
 - **Type** to search. History finds pages by title and address, downloads by file name and site.
 - **Click** a page to open it in a new tab, or in place of the home page. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open. Click a file to open it.
+- **Closed tabs** has what you closed lately, newest first. **Click** a tab and it comes back where it was, with the pages behind Back. A window you closed is one row and comes back whole. **Mod+Shift+T** still brings back the last one.
 - **The buttons on a row** show while the pointer is on it: remove a page, show a file in its folder, try a download again or stop it. Removing a file from the list leaves the file itself where it is.
 - **Right click** a page to copy its address, or to remove everything from that site.
 - **Clear**, beside a day, removes that day. The **three dots** have the last hour, today, all of it, and Firefox's own window for cookies and other data.

@@ -1593,6 +1593,39 @@ async function main() {
       v => [v.opened.join() === 'history,downloads,history,downloads' && !v.tabs && !v.windows && ['New window', 'New private window', 'Reopen closed tab', 'Passwords', 'Print\u2026'].every(l => v.labels.includes(l)) && !v.labels.includes('Tab launcher'),
         `opened ${v.opened.join(', ')}, ${v.tabs} new tabs, ${v.windows} library windows; the menu has ${v.labels.join(', ')}`]);
 
+    // What was closed is listed there too, and comes back with its past (issue #231).
+    await check('Closed tabs are listed, and one comes back where it was with the pages behind it', `
+      const { gBrowser, SessionStore } = win, { library } = win.vitre, result = {}, before = gBrowser.selectedTab;
+      const load = async (browser, path) => { browser.fixupAndLoadURIString('${site}' + path, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); await until(() => browser.currentURI.spec.endsWith(path) && !browser.webProgress.isLoadingDocument, 8000); };
+      const rows = () => [...library.bodyEl.querySelectorAll('.vt-list-row')], find = text => rows().find(r => r.textContent.includes(text));
+      const open = path => { const tab = gBrowser.addTrustedTab('about:blank', { index: gBrowser.tabs.length }); gBrowser.selectedTab = tab; return load(tab.linkedBrowser, path).then(() => tab); };
+      let back = null;
+      try {
+        while (SessionStore.getClosedTabCountForWindow(win)) SessionStore.forgetClosedTab(win, 0);
+        const first = await open('closed-one');
+        await load(first.linkedBrowser, 'closed-two');
+        const other = await open('closed-three'), place = first._tPos;
+        await sleep(300);
+        gBrowser.selectedTab = before;
+        gBrowser.removeTab(first); gBrowser.removeTab(other);
+        await library.open('closed');
+        await until(() => find('closed-two') && find('closed-three'), 4000);
+        result.rows = rows().length;
+        find('closed-three').querySelector('.vt-tool-icon').click();
+        await until(() => !find('closed-three'), 3000);
+        result.removed = !find('closed-three') && rows().length === result.rows - 1;
+        find('closed-two').querySelector('.vt-list-name').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, clientX: 500, clientY: 300 }));
+        [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(e => e.textContent === 'Reopen')?.click();
+        await until(() => { back = gBrowser.selectedTab; return back !== before && back.linkedBrowser.currentURI.spec.endsWith('closed-two') && back.linkedBrowser.canGoBack; }, 6000);
+        Object.assign(result, { there: back.linkedBrowser.currentURI.spec.endsWith('closed-two'), past: back.linkedBrowser.canGoBack, place: back._tPos === place, away: !library.isOpen, left: SessionStore.getClosedTabCountForWindow(win) });
+      } finally {
+        library.close();
+        gBrowser.selectedTab = before;
+        if (back && back !== before) gBrowser.removeTab(back);
+      }
+      return result;`,
+      v => [v.rows >= 2 && v.removed && v.there && v.past && v.place && v.away && !v.left, JSON.stringify(v)]);
+
     await check('History is read by day, searched and cleared', `
       const { library } = win.vitre, { history } = win.PlacesUtils, HOUR = 3600e3, now = Date.now(), result = {};
       const at = (path, hours) => ({ url: 'https://vitre-library.example/' + path, title: 'Library ' + path, visits: hours.map(h => ({ date: new Date(now - h * HOUR), transition: history.TRANSITIONS.LINK })) });
