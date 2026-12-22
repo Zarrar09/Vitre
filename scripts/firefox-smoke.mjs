@@ -53,7 +53,10 @@ function note(text) {
 
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
-const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Vitre smoke page</title><p>Hello'));
+// Its receipt opens a blank tab and fills it, as shops do.
+const RECEIPT = '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>';
+const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' })
+  .end(req.url === '/receipt' ? RECEIPT : '<!doctype html><title>Vitre smoke page</title><p>Hello'));
 await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
 pages.unref();
 const site = `http://127.0.0.1:${pages.address().port}/`;
@@ -1702,6 +1705,110 @@ user_pref("browser.dom.window.dump.enabled", true);
         return { open: vitre.settingsPage.isOpen, hidden: !el || el.hidden };`,
       v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
     }
+
+    // Awkward places (issue #201): a small window, a site's popup, a page made by another page, and
+    // windows that open over each other.
+    await check('A small window holds the settings, the switcher and the open notch', `
+      const size = [win.outerWidth, win.outerHeight];
+      const added = [1, 2, 3, 4, 5, 6, 7, 8].map(n => win.gBrowser.addTrustedTab('data:text/html,<title>Small ' + n + '</title>', { inBackground: true }));
+      const box = el => el.getBoundingClientRect();
+      const inside = el => { const r = box(el); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth + 1 && r.bottom <= win.innerHeight + 1; };
+      try {
+        win.resizeTo(500, 420);
+        await until(() => win.innerWidth <= 510, 3000);
+        const width = win.innerWidth;
+        vitre.settingsPage.open('notch');
+        await sleep(400);
+        const rows = [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].filter(r => box(r).height > 0);
+        const under = rows.filter(row => {
+          const text = row.querySelector('.vt-st-text'), control = row.querySelector('.vt-st-control');
+          if (!text || !control) return false;
+          const a = box(text), b = box(control);
+          return a.width < 100 || (a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1);
+        }).length;
+        await vitre.settingsPage.close();
+        vitre.switcher.press(false);
+        await sleep(500);
+        const cards = [...doc.querySelectorAll('.vt-switcher .vt-sw-card')];
+        const switcher = cards.length >= 3 && cards.every(inside);
+        vitre.switcher.cancel();
+        for (const t of vitre.model.list().slice(0, 5)) vitre.host.tabs.setNotch(t.id, true);
+        vitre.island.reach(true);
+        await sleep(700);
+        const column = vitre.dock.notch.getBoundingClientRect().height > 150 && inside(vitre.dock.notch);
+        vitre.island.reach(false);
+        return { width, rows: rows.length, under, cards: cards.length, switcher, column };
+      } finally {
+        for (const t of vitre.model.all()) if (t.notch) vitre.host.tabs.setNotch(t.id, false);
+        for (const t of added) win.gBrowser.removeTab(t, { animate: false });
+        win.resizeTo(...size);
+        await sleep(300);
+      }`,
+    v => [v.width <= 510 && v.rows > 4 && !v.under && v.switcher && v.column,
+      `${v.width} px wide: ${v.under} of ${v.rows} settings under their control, ${v.cards} cards ${v.switcher ? 'inside' : 'outside'}, notch ${v.column ? 'inside' : 'outside'}`]);
+
+    await check('A popup shows its address and leaves the rest of Vitre out', `
+      const opened = win.openDialog('chrome://browser/content/browser.xhtml', '_blank', 'chrome,dialog=no,resizable,location,width=480,height=420', '${site}');
+      try {
+        await until(() => opened.vitre?.model && opened.gBrowser?.currentURI.spec === '${site}', 10000);
+        await sleep(400);
+        const d = opened.document, seen = el => !!el && opened.getComputedStyle(el).display !== 'none' && opened.getComputedStyle(el).visibility !== 'hidden';
+        const bar = d.getElementById('urlbar').getBoundingClientRect();
+        return { single: opened.vitre.host.window.single, bar: bar.height > 0 && bar.top >= 0 && opened.getComputedStyle(d.getElementById('urlbar')).opacity === '1',
+          page: Math.round(opened.gBrowser.selectedBrowser.getBoundingClientRect().top), notch: seen(d.querySelector('.vt-notch')), aside: opened.vitre.dock.aside };
+      } finally { opened.close(); win.focus(); }`,
+    v => [v.single && v.bar && v.page > 20 && !v.notch && v.aside, `one page ${v.single}, address ${v.bar}, page from ${v.page} px, notch ${v.notch}, sidebar aside ${v.aside}`]);
+
+    await check('A blank tab a site writes into is a page, and an empty one is home', `
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const home = () => doc.documentElement.hasAttribute('data-vt-home');
+      const count = gb.tabs.length;
+      Services.prefs.setBoolPref('dom.disable_open_during_load', false);
+      gb.selectedTab = gb.addTrustedTab('${site}receipt');
+      try {
+        await until(() => gb.tabs.length === count + 2 && gb.selectedTab.label === 'Receipt' && vitre.model.active()?.title === 'Receipt', 8000);
+        const active = vitre.model.active(), written = { url: active.url, mark: active.written, home: home() };
+        const empty = gb.addTrustedTab('about:blank');
+        gb.selectedTab = empty;
+        await until(home, 4000);
+        const plain = { mark: !!vitre.model.active()?.written, home: home() };
+        return { written, plain };
+      } finally {
+        Services.prefs.clearUserPref('dom.disable_open_during_load');
+        gb.selectedTab = before;
+        while (gb.tabs.length > count) gb.removeTab(gb.tabs[gb.tabs.length - 1], { animate: false });
+      }`,
+    v => [v.written.url === 'about:blank' && v.written.mark && !v.written.home && !v.plain.mark && v.plain.home, `written ${JSON.stringify(v.written)}, empty ${JSON.stringify(v.plain)}`]);
+
+    await check('Keys go to the page when windows opened over each other are closed', `
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const tab = gb.addTrustedTab('data:text/html,<title>Keys</title>');
+      try {
+        gb.selectedTab = tab;
+        await sleep(300);
+        gb.selectedBrowser.focus();
+        vitre.launcher.open();
+        await sleep(300);
+        const field = doc.activeElement?.className ?? '';
+        vitre.split.open(vitre.model.active().id);
+        await sleep(200);
+        const asked = !!doc.querySelector('.vt-split:not([hidden])');
+        await vitre.launcher.close();
+        doc.querySelector('.vt-split .vt-marks-search').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(300);
+        return { field, asked, focus: doc.activeElement === gb.selectedBrowser, on: doc.activeElement?.localName };
+      } finally { gb.selectedTab = before; gb.removeTab(tab, { animate: false }); }`,
+    v => [v.field.includes('vt-ln') && v.asked && v.focus, `launcher field ${v.field}, picker ${v.asked}, then on ${v.on}`]);
+
+    // Alt begins most shortcuts, so it leaves the menu bar where it is. F10 is there for it.
+    const menuBar = `await sleep(400); const m = doc.getElementById('toolbar-menubar'), r = m.getBoundingClientRect();
+      const item = doc.getElementById('file-menu').getBoundingClientRect();
+      return { shown: r.height > 0, height: Math.round(r.height), centred: Math.abs((r.top + r.bottom) - (item.top + item.bottom)) <= 3, wide: r.width > win.innerWidth / 2 };`;
+    if (ours('Alt leaves Firefox\'s menu bar away')) for (const list of [['\uE00A'], ['\uE00A', 'f']]) await keys([...list.map(value => ({ type: 'keyDown', value })), ...list.toReversed().map(value => ({ type: 'keyUp', value }))]);
+    await check('Alt leaves Firefox\'s menu bar away', menuBar, v => [!v.shown, `height ${v.height}`]);
+    if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE03A' }, { type: 'keyUp', value: '\uE03A' }]);
+    await check('F10 brings in Firefox\'s menu bar', menuBar, v => [v.shown && v.centred && !v.wide, `height ${v.height}, menus in its middle ${v.centred}, as wide as they are ${!v.wide}`]);
+    if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
 
     // The release check itself is off in test profiles, so the notice is shown directly.
     const noticeShown = await check('Release notice shows', `

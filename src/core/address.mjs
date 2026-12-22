@@ -40,8 +40,9 @@ export function siteLabel(url) {
   return { text: url.replace(/[?#].*$/, ''), icon: 'globe', secure: false };
 }
 
-// Just the site of an address, or nothing for one without a site.
+// Just the site of an address, or nothing for one without a site, as the browser's own pages are.
 export function siteOf(url) {
+  if (!/^(https?|ftp):/i.test(url ?? '')) return '';
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 

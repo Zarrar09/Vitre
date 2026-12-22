@@ -17,7 +17,7 @@
 
 import { h } from './dom.mjs';
 import { islandState, tabsThatFit } from '../core/island-state.mjs';
-import { keepInside } from '../core/notch-place.mjs';
+import { keepInside, shrinkFor } from '../core/notch-place.mjs';
 import { ISLAND_STATES } from './island-states.mjs';
 import { IslandColumn } from './island-column.mjs';
 import { markDownloads, tellTime } from './island-parts.mjs';
@@ -266,11 +266,10 @@ export class NotchIsland {
     this.#hovered = false;
     if (before === this.#body) this.#body = null;
     this.render();
-    const win = this.cardEl.ownerDocument.defaultView;
     const width = view.width ?? CARD_WIDTH;
     const tall = this.#cardHeight();
     const base = this.cardEl.offsetParent?.getBoundingClientRect().top ?? 0;
-    const top = Math.min(Math.max(8, from.top + from.height / 2 - tall / 2), win.innerHeight - tall - 8);
+    const top = this.#cardTop(from.top + from.height / 2, tall);
     this.cardEl.style.top = `${Math.round(top - base)}px`;
     this.#cardFrom = { middle: from.top + from.height / 2, top };
     this.#alignCard(top - base + tall / 2);
@@ -310,7 +309,7 @@ export class NotchIsland {
   #settleCard() {
     const { middle, top } = this.#cardFrom;
     const tall = this.#cardHeight();
-    const to = Math.min(Math.max(8, middle - tall / 2), this.cardEl.ownerDocument.defaultView.innerHeight - tall - 8);
+    const to = this.#cardTop(middle, tall);
     this.#cardShape.to({ height: tall, y: to - top });
     this.#alignCard(to - (this.cardEl.offsetParent?.getBoundingClientRect().top ?? 0) + tall / 2);
   }
@@ -319,6 +318,9 @@ export class NotchIsland {
   #alignCard(middle) {
     this.cardEl.style.setProperty('--vt-shift', `calc(${Math.round(middle)}px - var(--vt-notch-at))`);
   }
+
+  // Beside what it was opened from and inside the window; its head is, where not all of it can be.
+  #cardTop(middle, tall) { return Math.max(EDGE, Math.min(middle - tall / 2, this.cardEl.ownerDocument.defaultView.innerHeight - tall - EDGE)); }
 
   #cardHeight() { return Math.ceil(this.#card.view.el.offsetHeight) + CARD_PADDING * 2; }
 
@@ -371,7 +373,7 @@ export class NotchIsland {
     this.#shift = 0;
     if (!item) return;
     const tall = this.#body.offsetHeight;
-    const middle = item.offsetTop + Math.min(item.offsetHeight, 34) / 2 - tall / 2;
+    const middle = (item.offsetTop + Math.min(item.offsetHeight, 34) / 2 - tall / 2) * shrinkFor(tall, this.#room);
     const base = this.#notch.offsetParent.getBoundingClientRect().top;
     this.#shift = this.#pointerY - base - this.#notch.offsetTop - middle;
     this.#dwellOn(item);
@@ -476,16 +478,20 @@ export class NotchIsland {
   // Growing has a little bounce, folding has none.
   #springTo(height, from = this.#shape.now('height')?.value ?? 0) { return height >= from ? 'island' : 'islandFold'; }
 
+  // The window's height, and what stays free of the column at its ends.
+  get #room() {
+    return { room: this.#notch.offsetParent?.offsetHeight ?? 0, top: EDGE + (this.#settings.get('notch.pet') === 'none' ? 0 : PET_ROOM), bottom: EDGE };
+  }
+
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;
     if (!body) return;
-    const width = body.offsetWidth, height = body.offsetHeight;
+    const scale = shrinkFor(body.offsetHeight, this.#room);
+    body.style.scale = scale < 1 ? scale.toFixed(3) : '';
+    const width = body.offsetWidth * scale, height = body.offsetHeight * scale;
     if (!width) return;
-    const shift = keepInside(this.#shift, {
-      at: this.#notch.offsetTop, tall: height, room: this.#notch.offsetParent?.offsetHeight ?? height,
-      top: EDGE + (this.#settings.get('notch.pet') === 'none' ? 0 : PET_ROOM), bottom: EDGE,
-    });
+    const shift = keepInside(this.#shift, { at: this.#notch.offsetTop, tall: height, ...this.#room });
     this.#notch.style.setProperty('--vt-shift', `${shift}px`);
     this.#shape.to({ width, height, y: shift }, { from, spring: this.#springTo(height, from.height) });
   }

@@ -68,7 +68,7 @@ export class SettingsPage {
     this.importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: e => this.#importFile(e) });
     this.status = h('div', { class: 'vt-st-status', role: 'status', 'aria-live': 'polite' });
     this.navItems = this.#pages.map(p => h('button', {
-      class: 'vt-st-navitem', type: 'button', 'data-page': p.id, onclick: () => this.show(p.id),
+      class: 'vt-st-navitem', type: 'button', 'data-page': p.id, title: p.label, onclick: () => this.show(p.id),
     }, icon(p.icon), h('span', { text: p.label })));
     this.back = h('button', { class: 'vt-st-brand', type: 'button', onclick: () => this.home() }, icon('back'), h('span', { text: 'Settings' }));
     this.header = h('header', { class: 'vt-st-header' }, this.title);

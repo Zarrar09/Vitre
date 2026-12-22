@@ -296,15 +296,32 @@
 /* Private windows (issue #104): Vitre's home with one quiet line under the bar, in place of
    Firefox's purple page and the mask in the corner. */
 :root[vitre] .private-browsing-indicator-with-label { display: none !important; }
-:root[vitre][privatebrowsingmode][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles])::after {
+:root[vitre][privatebrowsingmode][data-vt-home]:not(:has(#tabbrowser-tabbox[data-vt-tiles])) #urlbar-container::after {
   content: "Private window. History, cookies and searches are forgotten when you close it.";
-  position: fixed;
-  inset: calc(46vh + 40px) 0 auto;
+  position: absolute;
+  inset: calc(100% + 16px) 0 auto;
   text-align: center;
   font: 500 12.5px/1.4 var(--vt-font, system-ui);
-  color: var(--vt-text-2, rgb(128 128 128));
+  color: var(--vt-text-dim, rgb(128 128 128));
   pointer-events: none;
 }
+
+/* Firefox's menu bar, which F10 brings in (menu-bar.mjs): a strip of the same glass, as wide as
+   its menus, over the page or above the toolbar. The window's buttons are where they always are. */
+:root[vitre] #toolbar-menubar:not([inactive]) {
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-cover)));
+  width: fit-content;
+  min-height: 0 !important;
+  margin: 6px 0 0 6px;
+  padding: 4px;
+  border-radius: var(--vt-radius-sm);
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg) !important;
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow);
+  color: var(--vt-text) !important;
+  pointer-events: auto;
+  -moz-window-dragging: no-drag;
+}
+:root[vitre] #toolbar-menubar :is(.titlebar-buttonbox-container, .titlebar-spacer, spacer) { display: none !important; }
 
 /* High contrast (issue #138, contrast.css): the tokens are system colours there, but these two
    work their tint out from the glass colour, and the page card needs a line around it. The

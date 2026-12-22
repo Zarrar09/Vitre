@@ -36,9 +36,9 @@ import { SearchLauncher } from './ui/search.mjs';
 import { LibraryPanel } from './ui/library-panel.mjs';
 import { libraryViews } from './ui/library-views.mjs';
 import { PadWindow } from './ui/pad-window.mjs';
+import { keysToPage } from './ui/page-focus.mjs';
 import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
-import { isHomePage } from './core/address.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
@@ -168,14 +168,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
 
-  // A page that fills the screen, such as a video, has all of it (issue #189).
+  // A page that fills the screen, such as a video, has all of it (issue #189). So has the one page
+  // of a site's popup, where there are no tabs to look after (issue #201).
   if (host.window) {
     const fills = () => {
-      const on = !!host.window.pageFills;
+      const on = !!host.window.pageFills || !!host.window.single;
       root.toggleAttribute('data-vt-page-fills', on);
       vitre.dock.stepAside(on);
     };
     unsubs.push(host.window.on('change', fills));
+    if (host.window.focusPage) unsubs.push(keysToPage(root, () => host.window.focusPage()));
     fills();
     if (settings.get('layout.openFullScreen')) host.window.fillScreen?.();
   }
@@ -207,7 +209,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     hotkeys.register('previousSpace', 'hotkeys.previousSpace', { when: several, onDown: () => go(-1) });
   }
   // Several pages at once, as tiles (issue #49).
-  if (host.tabs.split) {
+  if (host.tabs.split && !host.window?.single) {
     vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
     registerTileKeys({ hotkeys, settings, model, tabs: host.tabs, picker: vitre.split, root });
     if (content) sidebar.tileDrop = new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs });
@@ -261,13 +263,11 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   vitre.updates.start();
 
-  vitre.addressBar = addressBar ? new AddressBar({ settings, root, ...addressBar }) : null;
+  // A popup always says whose page it is: it looks like whatever its site wants it to.
+  vitre.addressBar = addressBar ? new AddressBar({ settings, root, always: !!host.window?.single, ...addressBar }) : null;
   // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
   // still loading its first page passes through about:blank, which is not home.
-  const home = () => {
-    const tab = model.active();
-    vitre.addressBar?.setHome(!!tab && isHomePage(tab.url) && !tab.loading);
-  };
+  const home = () => vitre.addressBar?.setHome(!!model.home());
   if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 
   vitre.dispose = () => {

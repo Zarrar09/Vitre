@@ -90,7 +90,11 @@
 .vt-sb-address-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Favourites: the pinned tabs as tiles, four to a row. */
-.vt-sb-pinned { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: none; }
+/* Many pinned tabs scroll, so that the list under them keeps most of the sidebar. */
+.vt-sb-pinned {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: none;
+  box-sizing: border-box; max-height: 38%; overflow: hidden auto; scrollbar-width: none;
+}
 .vt-sb-pinned .vt-tab {
   height: 46px; padding: 0; justify-content: center;
   border-radius: max(calc(var(--vt-radius) - 2px), 2px); background: var(--vt-hover);

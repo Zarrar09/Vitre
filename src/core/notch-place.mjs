@@ -13,6 +13,11 @@ export function draggedTo({ y, gap }) {
   return { place: Math.abs(place - PLACE.middle) <= SNAP ? PLACE.middle : place, gap: clamp(gap, GAP) };
 }
 
+// How much smaller the open notch is drawn in a window too low for it, 1 where there is room.
+export function shrinkFor(tall, { room, top, bottom }) {
+  return room && tall ? Math.min(1, Math.max(0, room - top - bottom) / tall) : 1;
+}
+
 // How far a notch of this height moves from its place, so that all of it is in the window.
 // wish: where it would go by itself. at: the middle of its place, and room: the window's height.
 export function keepInside(wish, { at, tall, room, top, bottom }) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TabCycle, Switcher } from '../src/ui/switcher.mjs';
+import { TabCycle, Switcher, VISIBLE, cardsThatFit } from '../src/ui/switcher.mjs';
 import { createMockHost } from '../src/core/host.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
 import { Settings } from '../src/core/settings.mjs';
@@ -37,6 +37,16 @@ test('the visible window follows the highlight', () => {
   assert.equal(c.current, 't11');
   assert.equal(c.window(7).start, 5);
   assert.deepEqual(new TabCycle(['a', 'b']).window(7).ids, ['a', 'b']);
+});
+
+test('a narrow window holds fewer cards, and never less than three', () => {
+  assert.equal(cardsThatFit(1366), VISIBLE);
+  assert.equal(cardsThatFit(3840), VISIBLE);
+  for (const width of [500, 640, 760]) {
+    const n = cardsThatFit(width);
+    assert.ok(n >= 3 && n < VISIBLE && n * 102 + 76 <= width, `${n} cards in ${width}`);
+  }
+  assert.equal(cardsThatFit(200), 3);
 });
 
 function setup() {

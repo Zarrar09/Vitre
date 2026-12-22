@@ -10,7 +10,7 @@ import { Emitter } from './emitter.mjs';
 import { isHomePage } from './address.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
-const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away'];
+const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written'];
 
 export class TabModel {
   #host;
@@ -89,7 +89,7 @@ export class TabModel {
   active() { return this.list().find(t => t.active) ?? null; }
 
   // The tab in front when it is Vitre's home, which a page then opens in, or null.
-  home() { const tab = this.active(); return tab && isHomePage(tab.url) && !tab.loading ? tab : null; }
+  home() { const tab = this.active(); return tab && isHomePage(tab.url) && !tab.written && !tab.loading ? tab : null; }
 
   indexOf(id) { return this.list().findIndex(t => t.id === id); }
 

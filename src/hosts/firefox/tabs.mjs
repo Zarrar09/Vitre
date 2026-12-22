@@ -110,6 +110,7 @@ export class FirefoxTabs {
       notch: this.#notch(tab),
       split: tab.splitview?.splitViewId || 0,
       space: this.#spaces?.spaceOf(tab) ?? '',
+      written: url === 'about:blank' && !!browser.contentPrincipal?.isContentPrincipal,
       away: !!this.#spaces?.isAway(tab),
       beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
     };

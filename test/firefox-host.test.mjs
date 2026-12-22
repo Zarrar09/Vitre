@@ -359,7 +359,13 @@ test('full screen counts as maximized, and a page that fills the screen is told 
   off();
   assert.equal(observer.gone, true);
 
+  assert.equal(w.single, false);
+  marks.add('taskbartab');
+  assert.equal(w.single, true, 'a site on the taskbar is one page');
+  marks.delete('taskbartab');
+
   win.toolbar.visible = false;
+  assert.equal(w.single, true, 'and so is a popup');
   await w.fillScreen();
   assert.equal(win.fullScreen, false, 'a popup keeps the size its site asked for');
 });

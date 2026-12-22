@@ -10,8 +10,11 @@ import { showSiteIcon } from './site-icon.mjs';
 
 // How long Ctrl must stay down before the overlay appears.
 export const SHOW_DELAY = 150;
-// The most cards in the overlay at once. More tabs scroll through this window.
+// The most cards in the overlay at once, fewer where the window is narrow. More tabs scroll
+// through this window.
 export const VISIBLE = 7;
+const CARD = 102, AROUND = 82;   // a card with its gap, and what is beside them, in switcher.css
+export const cardsThatFit = width => Math.min(VISIBLE, Math.max(3, Math.floor((width - AROUND) / CARD)));
 
 // The stepping logic, kept free of the DOM so it can be tested on its own.
 // ids is the cycle order with the current tab first.
@@ -168,7 +171,7 @@ export class Switcher {
 
   // Keyed update of the visible cards.
   #render() {
-    const { start, ids } = this.#cycle.window();
+    const { start, ids } = this.#cycle.window(cardsThatFit(this.#win.innerWidth));
     const total = this.#cycle.ids.length;
     const seen = new Set();
     ids.forEach((id, i) => {

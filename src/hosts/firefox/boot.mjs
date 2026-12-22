@@ -11,6 +11,7 @@ import { TileBar } from './tile-bar.mjs';
 import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
+import { quietMenuBar } from './menu-bar.mjs';
 import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
@@ -69,7 +70,7 @@ function boot() {
     input: doc.getElementById('urlbar-input'),
     popupOpen: () => urlbar.hasAttribute('open'),
     busy: () => panelOpenFrom(urlbar),
-    leave: () => win.gBrowser.selectedBrowser.focus(),
+    leave: () => host.window.focusPage(),
   };
 
   // How Firefox writes the shortcut of one of its keys here, or ''.
@@ -108,6 +109,7 @@ function boot() {
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win);
+  quietMenuBar(win);
   wireLibrary(win, { history: () => win.vitre.library.open('history'), downloads: () => win.vitre.library.open('downloads') });
   if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar });
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
