@@ -45,7 +45,7 @@ export const PICTURES = {
 
   tabs: ({ get }) => LAUNCHERS[get('launcher.layout')](),
 
-  split: ({ get }) => h('span', { class: 'vt-st-pic-split', 'data-vt-theme': schemeOf(get) }, site(true), site(false)),
+  split: ({ get }) => h('span', { class: 'vt-st-pic-split', 'data-vt-theme': schemeOf(get), 'data-bar': get('layout.topBar') !== 'off' || null }, site(true), site(false)),
 
   // The first two shortcuts that are set, as keys to press.
   shortcuts: ({ get, platform }) => part('vt-st-pic-keys', ...['hotkeys.search', 'hotkeys.launcher', 'hotkeys.sidebar', 'hotkeys.settings']

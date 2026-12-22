@@ -24,6 +24,7 @@ body {
 .hx-title { margin-left: 8px; }
 .hx-body { position: relative; flex: 1; display: flex; min-height: 0; }
 .hx-content { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vitre[data-vt-topbar="always"] > .hx-content { margin-top: var(--vt-topbar-height); }
 .hx-urlbar {
   margin: 8px 12px; padding: 6px 14px; border-radius: 10px;
   background: rgba(255,255,255,.8); color: #333; font-size: 13px;

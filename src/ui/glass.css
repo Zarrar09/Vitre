@@ -237,6 +237,17 @@
   background: transparent; cursor: pointer;
 }
 .vt-icon-button:hover { background: var(--vt-hover); }
+/* Window buttons (window-buttons.mjs): bare glyphs that light up under the pointer, close in red. */
+.vt-winbtns { display: flex; align-items: center; gap: 2px; }
+.vitre .vt-winbtn {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--vt-radius-sm); background: transparent; opacity: 0.8; cursor: pointer;
+}
+.vitre .vt-winbtn:hover { opacity: 1; background: var(--vt-hover); }
+.vitre .vt-winclose:hover { background: rgb(196 43 28); color: #fff; text-shadow: none; }
+.vt-winbtn > .vt-svg { width: 14px; height: 14px; }
+/* Back, forward and reload stand in the row they are put in. */
+.vt-pagebtns { display: contents; }
 .vitre :focus-visible { outline: none; box-shadow: var(--vt-focus); }
 .vt-visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;

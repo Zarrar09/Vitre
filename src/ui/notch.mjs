@@ -198,7 +198,9 @@ export class SidebarDock {
     // The panel's own width, padding included, so the page starts clear of it.
     const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
     const gap = parseFloat(getComputedStyle(page).getPropertyValue('--vt-gap')) || 8;
-    const place = pagePlacement(this.#aside ? 'hidden' : this.#state, { shift: width + gap * 2, right: this.#right });
+    const shift = width + gap * 2;
+    const place = pagePlacement(this.#aside ? 'hidden' : this.#state, { shift, right: this.#right });
+    this.#root.style.setProperty('--vt-sidebar-room', `${shift}px`);   // for what goes beside it
     const before = animate && this.#motion.effective !== 'off' ? page.getBoundingClientRect() : null;
     // Measured first, so an open that interrupts a close starts from where the page is.
     for (const a of page.getAnimations?.() ?? []) a.cancel();

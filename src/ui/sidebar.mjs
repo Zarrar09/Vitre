@@ -14,11 +14,12 @@ import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
+import { pageButtons, windowButtons } from './window-buttons.mjs';
 
 const SPACES_IN_MENU = 2;    // more than these get a menu of their own
 
 export class Sidebar {
-  #model; #tabs; #settings; #motion; #nav; #window; #spaces; #shownSpace;
+  #model; #tabs; #settings; #motion; #spaces; #shownSpace;
   #rows = new Map();
   #glide;                // how the rows move when tabs come and go
   #unsubs = [];
@@ -36,19 +37,13 @@ export class Sidebar {
     this.#settings = settings;
     this.#motion = motion;
     this.#actions = actions;
-    this.#nav = nav;
-    this.#window = windowControls;
     this.#spaces = spaces;
     this.#shownSpace = spaces?.current;
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical' });
     const pill = (name, label, run, cls = 'vt-sb-pill') => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name));
-    if (nav) {
-      this.backBtn = pill('back', 'Back', () => nav.back());
-      this.forwardBtn = pill('forward', 'Forward', () => nav.forward());
-    }
-    if (windowControls) this.maximizeBtn = pill('maximize', 'Maximize', () => windowControls.toggleMaximize(), 'vt-sb-winbtn');
+    const shared = made => { if (made) this.#unsubs.push(made.off); return made?.el; };
     this.addressIcon = h('span', { class: 'vt-sb-address-icon', 'aria-hidden': 'true' });
     this.addressText = h('span', { class: 'vt-sb-address-text' });
     this.addressEl = actions.openAddressBar
@@ -85,12 +80,9 @@ export class Sidebar {
 
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
       h('div', { class: 'vt-sb-top' },
-        nav ? [this.backBtn, this.forwardBtn, pill('reload', 'Reload', () => nav.reload())] : null,
+        shared(nav && pageButtons(nav, 'vt-sb-pill')),
         h('span', { class: 'vt-sb-spacer' }),
-        windowControls ? h('div', { class: 'vt-sb-winbtns' },
-          pill('minimize', 'Minimize', () => windowControls.minimize(), 'vt-sb-winbtn'),
-          this.maximizeBtn,
-          pill('close', 'Close window', () => windowControls.close(), 'vt-sb-winbtn vt-sb-winclose')) : null),
+        shared(windowControls && windowButtons(windowControls))),
       this.addressRow,
       this.pinnedEl,
       h('div', { class: 'vt-sb-scroll' }, this.listEl,
@@ -120,29 +112,8 @@ export class Sidebar {
     this.#applyWidth();
     this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
-    if (nav) this.#unsubs.push(nav.on('change', () => this.#syncNav()));
-    if (windowControls) this.#unsubs.push(windowControls.on('change', () => this.#syncWindow()));
-    this.#syncNav();
-    this.#syncWindow();
     this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();
-  }
-
-  #syncNav() {
-    if (!this.#nav) return;
-    const { canGoBack, canGoForward } = this.#nav.state();
-    this.backBtn.disabled = !canGoBack;
-    this.forwardBtn.disabled = !canGoForward;
-  }
-
-  #syncWindow() {
-    if (!this.#window) return;
-    const max = !!this.#window.maximized;
-    const label = max ? 'Restore' : 'Maximize';
-    if (this.maximizeBtn.title === label) return;
-    this.maximizeBtn.title = label;
-    this.maximizeBtn.setAttribute('aria-label', label);
-    this.maximizeBtn.replaceChildren(icon(max ? 'restore' : 'maximize'));
   }
 
   // The address pill shows the active tab's site; the whole address is in the one bar.

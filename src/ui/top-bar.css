@@ -1,0 +1,69 @@
+/* The optional top bar (issue #51, top-bar.mjs): a strip of glass along the top of the window, and
+   a floating one beside an open sidebar or while it comes in from the edge. */
+.vitre, .vitre-tokens { --vt-topbar-height: 34px; }
+
+.vitre > .vt-topbar {
+  position: absolute; z-index: 17; inset: 0 0 auto; box-sizing: border-box;
+  height: var(--vt-topbar-height); padding: 0 8px; border-radius: 0; overflow: clip;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); gap: 12px;
+  container-type: inline-size; contain: layout paint style;
+  font-size: 12px; user-select: none;
+  /* It moves the window, as the sidebar does (sidebar.css). */
+  -moz-window-dragging: drag;
+}
+.vitre[data-vt-topbar="always"]:not([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-topbar { box-shadow: inset 0 -1px 0 var(--vt-separator); }
+.vitre[data-vt-topbar="auto"] > .vt-topbar,
+.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-topbar {
+  inset: var(--vt-gap) var(--vt-gap) auto; border-radius: var(--vt-radius);
+}
+.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-topbar { left: var(--vt-sidebar-room); }
+.vitre[data-vt-side="right"]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-topbar { left: var(--vt-gap); right: var(--vt-sidebar-room); }
+.vt-topbar button { -moz-window-dragging: no-drag; }
+
+.vt-bar-side { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.vt-bar-side[data-side="right"] { justify-content: flex-end; }
+
+.vitre .vt-bar-button { width: 26px; height: 26px; opacity: 0.85; }
+.vitre .vt-bar-button:hover { opacity: 1; }
+.vitre .vt-bar-button:disabled { opacity: 0.35; background: none; cursor: default; }
+.vt-bar-button > .vt-svg { width: 15px; height: 15px; }
+
+.vt-bar-spaces { display: flex; gap: 2px; }
+.vitre .vt-bar-space {
+  min-width: 22px; height: 22px; padding: 0 6px; border: 0; border-radius: var(--vt-radius-sm);
+  background: transparent; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.vitre .vt-bar-space:hover { background: var(--vt-hover); }
+.vitre .vt-bar-space[aria-pressed="true"] { background: var(--vt-accent); color: var(--vt-accent-contrast); }
+
+.vitre .vt-bar-title {
+  display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 46cqw; height: 26px; padding: 0 10px;
+  border: 0; border-radius: var(--vt-radius-sm); background: transparent; font-weight: 500; cursor: pointer;
+}
+.vitre .vt-bar-title:hover { background: var(--vt-hover); }
+.vt-bar-title > img { width: 14px; height: 14px; flex: none; }
+.vt-bar-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.vitre .vt-bar-text { padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vitre .vt-bar-count { height: 26px; border: 0; border-radius: var(--vt-radius-sm); background: transparent; cursor: pointer; }
+.vitre .vt-bar-count:hover { background: var(--vt-hover); }
+.vt-bar-text > b { font-weight: 600; }
+.vt-bar-date { margin-inline-end: 7px; color: var(--vt-text-dim); }
+
+/* The window's buttons are as high as the bar, and reach its end when they are last, so the
+   corner of the window closes it. */
+.vt-topbar .vt-winbtns { align-self: stretch; gap: 0; }
+.vt-topbar .vt-winbtns:last-child { margin-inline-end: -8px; }
+.vitre .vt-topbar .vt-winbtn { width: 38px; height: 100%; border-radius: 0; }
+
+/* An open sidebar leaves out what is on the bar beside it, where there is room for that. */
+@media (min-width: 640px) {
+  .vitre[data-vt-topbar="always"][data-vt-topbar-has~="window"] > .vt-sidebar .vt-winbtns,
+  .vitre[data-vt-topbar="always"][data-vt-topbar-has~="navigate"] > .vt-sidebar .vt-pagebtns,
+  .vitre[data-vt-topbar="always"][data-vt-topbar-has~="window"][data-vt-topbar-has~="navigate"] > .vt-sidebar .vt-sb-top { display: none; }
+}
+
+/* What there is no room for goes, the least needed first. */
+@container (max-width: 640px) { .vt-bar-date { display: none; } }
+@container (max-width: 520px) { .vitre :is(.vt-bar-text, .vt-bar-spaces) { display: none; } }
+@container (max-width: 320px) { .vitre .vt-bar-button { display: none; } }

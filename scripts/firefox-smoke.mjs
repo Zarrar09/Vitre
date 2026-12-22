@@ -877,9 +877,9 @@ async function main() {
       await sleep(300);
       const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
       const result = {
-        back: !!sb.backBtn && sb.backBtn.disabled === !win.gBrowser.canGoBack,
+        back: sb.el.querySelector('[title="Back"]')?.disabled === !win.gBrowser.canGoBack,
         address: sb.addressText?.textContent ?? '',
-        winbtns: sb.el.querySelectorAll('.vt-sb-winbtn').length,
+        winbtns: sb.el.querySelectorAll('.vt-winbtn').length,
         firefoxButtons: Math.round(box?.getBoundingClientRect().width ?? 0),
         bottom: sb.el.querySelectorAll('.vt-sb-bottom button').length,
       };
@@ -1507,6 +1507,50 @@ async function main() {
       }`,
       v => [v.went && v.during.size === '0 0 0 0' && v.during.seen === 0 && v.before === v.after && v.before !== '0 0 0 0' && v.state === 'docked' && v.seen > 0,
         `filled ${v.went}: page ${v.during.size} from the edges with ${v.during.seen} of Vitre's parts; before ${v.before}, after ${v.after}, ${v.seen} parts back`]);
+
+    // The top bar (issue #51): nothing of it while it is off, room for it above the page when it is
+    // always there, and over the page from the top edge when it hides.
+    await check('The top bar is only there when asked for, and shows what is chosen', `
+      const root = vitre.root, page = doc.getElementById('tabbrowser-tabbox');
+      const top = () => Math.round(page.getBoundingClientRect().top);
+      const has = selector => !!vitre.topBar?.el.querySelector(selector);
+      const result = { off: !vitre.topBar && !root.querySelector('.vt-topbar') && !('vtTopbar' in root.dataset), was: top() };
+      try {
+        vitre.settings.set('layout.topBar', 'always');
+        await sleep(200);
+        const bar = vitre.topBar.el;
+        result.room = top() > result.was && top() >= Math.round(bar.getBoundingClientRect().bottom);
+        result.title = bar.querySelector('.vt-bar-title').hidden === !!vitre.model.home();
+        result.count = parseInt(bar.querySelector('.vt-bar-count').textContent) === vitre.model.list().length;
+        result.first = has('.vt-winbtns') && !has('[title="Search"]');
+        vitre.settingsPage.open(); vitre.settingsPage.show('split');
+        await sleep(400);
+        const row = vitre.settingsPage.element.querySelector('.vt-st-barchips');
+        row.querySelector('[data-item="search"] input').click();
+        const chip = row.querySelector('[data-item="clock"]'), first = row.firstElementChild;
+        const at = el => { const r = el.getBoundingClientRect(); return { clientX: r.x + 4, clientY: r.y + r.height / 2 }; };
+        const point = (el, type, where) => el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, button: 0, buttons: 1, ...where }));
+        point(chip, 'pointerdown', at(chip));
+        point(first, 'pointermove', at(first));
+        point(first, 'pointerup', at(first));
+        result.shown = has('[title="Search"]');
+        result.dragged = vitre.settings.get('layout.topBarItems').startsWith('clock ') && row.firstElementChild === chip && has('[data-side="left"] > time');
+        await vitre.settingsPage.close();
+        vitre.settings.set('layout.topBar', 'auto hide');
+        result.away = bar.hidden && top() === result.was;
+        const move = y => page.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, clientX: 400, clientY: y }));
+        move(60); move(0);
+        result.reached = await until(() => !bar.hidden, 1000);
+        move(300);
+        result.left = await until(() => bar.hidden, 3000);
+      } finally {
+        await vitre.settingsPage.close();
+        for (const key of ['layout.topBar', 'layout.topBarItems']) vitre.settings.reset(key);
+      }
+      result.gone = !vitre.topBar && !root.querySelector('.vt-topbar') && !('vtTopbar' in root.dataset) && top() === result.was;
+      delete result.was;
+      return result;`,
+    v => { const not = Object.keys(v).filter(k => !v[k]); return [!not.length, not.length ? `not: ${not.join(', ')}` : 'made, filled, reordered by a drag, hidden and gone again']; });
 
     await check('The notch goes where it is dragged in the settings, and opens inside the window', `
       const { dock, settings, settingsPage } = vitre, notch = dock.notch, docked = dock.state === 'docked';
