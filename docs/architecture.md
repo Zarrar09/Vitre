@@ -40,7 +40,7 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 | `history` | optional: search visited pages, best first; read them by day, a part at a time, and remove them |
 | `spaces` | optional: separate sets of tabs: list, switch, add, rename, remove |
 
-`harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto `gBrowser` and `Services.prefs`.
+`harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto Firefox: it only puts the parts together, and each part of the contract is a file beside it (`tabs.mjs`, `bookmarks.mjs`, `downloads.mjs` and so on). `boot.mjs` starts it all in a window: it makes the host, mounts the interface, and gives what is left of Firefox's own window (its menus, find bar, dialogs and address bar) to small classes that fit it in.
 
 A split window is made of small parts: `src/core/tiles.mjs` has the rules (which tile goes where, what moving one does), `src/hosts/firefox/tiles.mjs` applies them on top of Firefox's split view, `tile-focus.mjs` makes the tile under the pointer the active one, `tile-bar.mjs` puts the address bar over it, and `src/ui/split-picker.mjs` asks which tab goes in.
 
@@ -53,16 +53,42 @@ Spaces, the separate sets of tabs, are made the same way: `src/core/spaces.mjs` 
 - **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads the entry module into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
 - **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load it. This is the release path.
 
+## How the code is written
+
+Vitre has no framework, so a few plain habits do that work. `test/structure.test.mjs` checks the first two.
+
+**Layers only look down.** `src/core` uses only itself, `src/ui` uses `core`, and a host uses `core` and the contract. When something in a host needs a thing from the interface, `boot.mjs` hands it over.
+
+**A file has one job**, says in its first lines what that is, and imports only what it uses.
+
+**Whatever changes says so (observer).** A source holds an `Emitter` (`src/core/emitter.mjs`) made with the names of its events, `new Emitter('change', 'list')`. `on()` returns the function that stops listening, and whoever listens calls it in `dispose()`. A name the source does not have throws at once. `Settings` has an event for each setting. Nothing polls.
+
+**Looks are objects, not branches (strategy).** Where one thing can show in several ways, each way is an object or class with the same few members, picked by name from a map:
+
+| To add | Write | And name it in |
+| --- | --- | --- |
+| a state of the notch | an object in `src/ui/island-states.mjs` | the rules in `src/core/island-state.mjs` |
+| a launcher look | a class with the members of `PanelLook` in `src/ui/launcher-list.mjs` | the map in `src/ui/launcher.mjs`, the setting in `src/core/schema.mjs` |
+| a widget for the notch | its card in `src/ui/notch-tools.mjs` | `WIDGETS` in `src/core/notch-tools.mjs`, a setting `notch.<name>` |
+| a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
+| something only the browser can do | an optional part of the contract in `src/core/host.mjs` | a file in `src/hosts/firefox`, and `host.mjs` there |
+
+**One front for many parts (facade).** The interface knows the browser only as the host, and the browser knows the interface only as what `mount()` returns.
+
+**The hard part is pure.** Rules, layouts and physics are functions in `src/core` that take values and return values, so they are tested without a page. A view asks them and draws the answer. What needs a real window is checked by `scripts/firefox-smoke.mjs` ([building.md](building.md)).
+
+**New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel`, `RowList`, `Menu` and the tiles of `site-icon.mjs`, so they match without trying.
+
 ## Memory budget
 
-Low RAM is the top priority. The browser engine dominates memory use, so most savings come from prefs (`engine/prefs/vitre.js`) and from unloading tabs (`src/core/unload.mjs`). The UI itself must stay negligible:
+Speed and security come first and memory right after them. The browser engine dominates memory use, so most savings come from prefs (`engine/prefs/vitre.js`) and from unloading tabs (`src/core/unload.mjs`). The UI itself must stay negligible:
 
 | Rule | Reason |
 | --- | --- |
 | No frameworks, no runtime dependencies | A framework costs more than the whole Vitre UI |
 | No polling loops | Idle CPU wakeups cost battery and keep pages warm |
 | Keyed DOM updates | Rebuilding lists churns memory and causes jank |
-| Animate only `transform` and `opacity` | Stays on the compositor, no layout or paint |
+| Animate only `transform` and `opacity` | Stays on the compositor, no layout or paint. The one exception is the notch, a small box that nothing else is laid out by, which springs its width and height |
 | Lazy surfaces | The settings page and the launcher DOM are created on first use |
 
 Targets (measured by `npm run bench:memory`, issue #39): the Vitre chrome adds under 5 MB over stock Firefox, and with default unloading a 20 tab session uses at least 30 percent less memory than stock Firefox ESR.
