@@ -99,8 +99,11 @@ function boot() {
       openBlocker: anchor => blocker?.open(anchor),
       // The sidebar stays while a panel of Firefox's hangs from it: the blocker's, the star's.
       panelOpenFrom,
-      newTab: ({ background = false } = {}) => {
+      // container: the id of the one it goes in, if any. Firefox then puts the cursor in the
+      // address bar, as for every new tab.
+      newTab: ({ background = false, container } = {}) => {
         if (background) return host.tabs.open({ background: true });
+        if (container) return win.openTrustedLinkIn(win.BROWSER_NEW_TAB_URL, 'tab', { userContextId: Number(container) });
         if (win.BrowserCommands?.openTab) win.BrowserCommands.openTab();
         else host.tabs.open({});
       },

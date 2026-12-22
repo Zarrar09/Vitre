@@ -146,9 +146,9 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // The pad to write and draw on (issue #112).
   vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
-  const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
+  const newTab = options => (actions.newTab ? actions.newTab(options) : host.tabs.open(options));
   const resetZoom = host.zoom ? () => host.zoom.reset() : null;
-  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
+  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, containers: host.containers ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),

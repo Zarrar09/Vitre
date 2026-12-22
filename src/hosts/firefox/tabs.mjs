@@ -27,7 +27,7 @@ const FROM_FIREFOX = {
 const NOTCH_KEY = 'vitre.notch';
 
 export class FirefoxTabs {
-  #win; #gBrowser; #tiles; #spaces; #picks;
+  #win; #gBrowser; #tiles; #spaces; #picks; #containers;
   #ids = new WeakMap();
   #seen = new WeakMap();
   #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
@@ -37,14 +37,16 @@ export class FirefoxTabs {
   #listeners = [];
 
   // tiles: FirefoxTiles, which places the pages of a split window. spaces: FirefoxSpaces.
-  // picks: FirefoxPicks, which knows the tabs that are picked together.
-  constructor(win, { tiles = null, spaces = null, picks = null } = {}) {
+  // picks: FirefoxPicks, which knows the tabs that are picked together. containers:
+  // FirefoxContainers, which knows the one a tab is in.
+  constructor(win, { tiles = null, spaces = null, picks = null, containers = null } = {}) {
     this.#win = win;
     this.#gBrowser = win.gBrowser;
     this.#tiles = tiles;
     this.#spaces = spaces;
     this.#picks = picks;
-    if (picks) this.#listeners.push(picks.on('change', () => this.#emit('move', null)));
+    this.#containers = containers;
+    for (const part of [picks, containers]) if (part) this.#listeners.push(part.on('change', () => this.#emit('move', null)));
     // Switching hides and shows many tabs, so the list is read once, after it.
     if (spaces) this.#listeners.push(spaces.on('change', () => this.#emit('activate', this.#gBrowser.selectedTab)));
     // Firefox would animate tabs coming and going in its own strip, which nobody sees here. Until
@@ -132,6 +134,7 @@ export class FirefoxTabs {
       space: this.#spaces?.spaceOf(tab) ?? '',
       written: url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
       away: !!this.#spaces?.isAway(tab),
+      container: this.#containers?.of(tab) ?? null,
       picked: !!this.#picks?.has(tab) && !tab.hidden,
       beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
     };
@@ -220,9 +223,9 @@ export class FirefoxTabs {
     return tab ? this.#info(tab) : null;
   }
 
-  open({ url = 'about:newtab', background = false, index, pinned = false } = {}) {
+  open({ url = 'about:newtab', background = false, index, pinned = false, container } = {}) {
     // Firefox calls the position tabIndex; an index option would be ignored.
-    const tab = this.#gBrowser.addTrustedTab(url, { tabIndex: index, inBackground: background, pinned });
+    const tab = this.#gBrowser.addTrustedTab(url, { tabIndex: index, inBackground: background, pinned, userContextId: container && Number(container) });
     if (!background) this.#gBrowser.selectedTab = tab;
     return this.#id(tab);
   }
@@ -273,6 +276,16 @@ export class FirefoxTabs {
     const copy = this.#gBrowser.duplicateTab(tab);
     if (!tab.pinned) this.#gBrowser.moveTabAfter(copy, tab.splitview ?? tab);
     return this.#id(copy);
+  }
+
+  // Next to the tab, and in front if that was.
+  openIn(id, container) {
+    const tab = this.#tab(id);
+    if (!tab) return null;
+    const copy = this.open({ url: this.#urlOf(tab), background: true, container });
+    if (!tab.pinned) this.#gBrowser.moveTabAfter(this.#tab(copy), tab.splitview ?? tab);
+    if (tab.selected) this.activate(copy);
+    return copy;
   }
 
   // A tab in a split takes the whole of it along.

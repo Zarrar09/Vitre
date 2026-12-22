@@ -3,6 +3,7 @@
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
+import { listPagesFrom } from './page-list.mjs';
 
 const button = (cls, glyph, label, run) => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(glyph));
 
@@ -23,14 +24,24 @@ export function windowButtons(window) {
   return { el, off: window.on('change', sync) };
 }
 
-// nav: the host's NavHost. cls: the class of each button.
-export function pageButtons(nav, cls) {
-  const back = button(cls, 'back', 'Back', () => nav.back()), forward = button(cls, 'forward', 'Forward', () => nav.forward());
+// A button for a page, which the middle button of the mouse opens in a new tab. run(e) gets the
+// click of either.
+export function pageButton(cls, glyph, label, run) {
+  const el = button(cls, glyph, label, run);
+  el.addEventListener('auxclick', e => { if (e.button === 1) run(e); });
+  return el;
+}
+
+// nav: the host's NavHost. cls: the class of each button. menu: opens a menu where they are, for
+// the list of the tab's pages (page-list.mjs).
+export function pageButtons(nav, cls, menu) {
+  const back = pageButton(cls, 'back', 'Back', e => nav.back(e)), forward = pageButton(cls, 'forward', 'Forward', e => nav.forward(e));
+  for (const el of [back, forward]) listPagesFrom(el, nav, menu);
   const sync = () => {
     const { canGoBack, canGoForward } = nav.state();
     back.disabled = !canGoBack;
     forward.disabled = !canGoForward;
   };
   sync();
-  return { el: h('div', { class: 'vt-pagebtns' }, back, forward, button(cls, 'reload', 'Reload', () => nav.reload())), off: nav.on('change', sync) };
+  return { el: h('div', { class: 'vt-pagebtns' }, back, forward, pageButton(cls, 'reload', 'Reload', e => nav.reload(e))), off: nav.on('change', sync) };
 }

@@ -96,7 +96,7 @@ test('mock navigation keeps a history per tab', () => {
   let changes = 0;
   host.nav.on('change', () => changes++);
   assert.deepEqual(host.nav.state(), { canGoBack: false, canGoForward: false });
-  host.nav.go('https://a.example/next');
+  host.nav.visit('https://a.example/next');
   assert.equal(host.tabs.get(a).url, 'https://a.example/next');
   assert.deepEqual(host.nav.state(), { canGoBack: true, canGoForward: false });
   host.nav.back();

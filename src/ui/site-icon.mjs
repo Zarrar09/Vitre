@@ -46,7 +46,22 @@ export function showSiteIcon(img, site) {
 export function iconTile(site) {
   const img = h('img', { alt: '', draggable: 'false' });
   showSiteIcon(img, site);
-  return h('span', { class: 'vt-tile' }, img);
+  const tile = h('span', { class: 'vt-tile' }, img);
+  showContainer(tile, site);
+  return tile;
+}
+
+// The container a tab is in, as a ring in its colour around the icon (issue #221). holder: the
+// element around the icon, which glass.css or the view itself puts the ring on.
+export function showContainer(holder, { container } = {}) {
+  if ((holder.dataset.container ?? '') === (container?.colour ?? '')) return;
+  if (container) {
+    holder.dataset.container = container.colour;
+    holder.style.setProperty('--vt-container', container.colour);
+  } else {
+    delete holder.dataset.container;
+    holder.style.removeProperty('--vt-container');
+  }
 }
 
 // The icons given to sites, by site, as given-icons.mjs has them. Those on screen follow.
