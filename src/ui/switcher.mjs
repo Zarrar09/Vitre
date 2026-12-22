@@ -4,7 +4,7 @@
 // to the tab used before the current one.
 
 import { switchOrder } from '../core/notch-tabs.mjs';
-import { h, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 
@@ -182,9 +182,7 @@ export class Switcher {
           h('span', { class: 'vt-sw-title' }));
         this.#cards.set(id, card);
       }
-      const src = tab.icon || letterIcon(tab);
-      const img = card.querySelector('img');
-      showSiteIcon(img, src);
+      showSiteIcon(card.querySelector('img'), tab);
       const title = tab.title || tab.url || 'New tab';
       card.lastChild.textContent = title;
       card.title = title;

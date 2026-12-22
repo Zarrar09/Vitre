@@ -11,6 +11,7 @@ img.vt-picture { display: block; object-fit: cover; }
 .vitre .vt-sb-profile[data-picture] { outline: 1.5px solid color-mix(in srgb, var(--vt-accent) 75%, transparent); outline-offset: 1.5px; }
 
 .vitre .vt-pic { display: flex; flex-direction: column; width: 296px; padding: 12px; gap: 10px; }
+.vt-pic-title { margin: 2px 6px -2px; font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vitre .vt-pic-search {
   height: 34px; padding: 0 12px; border: 0; border-radius: 99px; outline: none; box-sizing: border-box;
   background: var(--vt-hover); color: var(--vt-text); font: inherit; font-size: 13px;

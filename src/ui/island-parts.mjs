@@ -1,7 +1,8 @@
 // What the notch's states (island-states.mjs) and its open column (island-column.mjs) are drawn
 // with: the clock, the ring of a timer or a download, a playing tab and its meter.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { clockText } from '../core/notch-tools.mjs';
 import { iconTile } from './site-icon.mjs';
 
@@ -14,7 +15,7 @@ export function islandClock(ms) {
 
 // A playing tab's icon and what sits under it.
 export function playingTile(tab, under = meter()) {
-  const tile = iconTile(tab.icon || letterIcon(tab));
+  const tile = iconTile(tab);
   tile.dataset.shared = `playing:${tab.id}`;
   return [tile, under];
 }

@@ -4,10 +4,12 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
+import { h, flip, swallowClick } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
 import { Menu } from './menu.mjs';
+import { iconSiteOf } from '../core/given-icons.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
@@ -251,8 +253,7 @@ export class Sidebar {
   // unchanged writes would still invalidate style for the row.
   #patchRow(el, tab) {
     const img = el.querySelector('.vt-tab-icon');
-    const src = tab.icon || letterIcon(tab);
-    showSiteIcon(img, src);
+    showSiteIcon(img, tab);
     const text = tab.title || tab.url;
     const title = el.querySelector('.vt-tab-title');
     if (title.textContent !== text) title.textContent = text;
@@ -605,11 +606,13 @@ export class Sidebar {
     const tab = this.#model.get(row.dataset.id);
     if (!tab) return;
     const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
+    const site = iconSiteOf(tab.url);
     this.menu.open([
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
       this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
       ...this.#splitItems(tab),
       ...this.#spaceItems(tab, items => this.menu.open(items, x, y, { returnFocus, label: 'Move to a space' })),
+      site && this.#actions.chooseSiteIcon ? { label: 'Icon for this site\u2026', run: () => this.#actions.chooseSiteIcon(site, row) } : null,
       { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
       { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
       'separator',

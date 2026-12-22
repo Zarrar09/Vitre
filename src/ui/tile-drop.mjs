@@ -2,7 +2,7 @@
 // before it is let go, as a tiling desktop does. One of the places a tab can be dragged to, like
 // the bookmarks: target, showTarget, clearTarget and take are what the sidebar asks of each.
 
-import { h, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
 import { iconTile } from './site-icon.mjs';
 import { tileDrop } from '../core/tiles.mjs';
 
@@ -46,7 +46,7 @@ export class TileDrop {
     if (!this.#el) {
       this.#el = h('div', { class: 'vt-tile-drop', 'aria-hidden': 'true' },
         h('div', { class: 'vt-tile-drop-place' },
-          h('div', { class: 'vt-tile-drop-card' }, h('span', { class: 'vt-list-tile' }, iconTile(tab.icon || letterIcon(tab))), h('span', { class: 'vt-tile-drop-name', text: tab.title || tab.url }))));
+          h('div', { class: 'vt-tile-drop-card' }, h('span', { class: 'vt-list-tile' }, iconTile(tab)), h('span', { class: 'vt-tile-drop-name', text: tab.title || tab.url }))));
       this.#root.append(this.#el);
     }
     const root = this.#root.getBoundingClientRect();

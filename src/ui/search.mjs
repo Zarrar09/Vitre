@@ -3,7 +3,8 @@
 // keeps focus the whole time. The arrow keys move the highlight, which screen readers
 // follow through aria-activedescendant, Enter opens it and Escape closes the launcher.
 
-import { h, icon, letterIcon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { Sheet } from './sheet.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { shortAddress } from '../core/address.mjs';
@@ -130,7 +131,7 @@ export class SearchLauncher {
 
   #itemEl(item, i) {
     const img = h('img', { class: 'vt-sr-icon', alt: '', draggable: 'false' });
-    showSiteIcon(img, item.icon || letterIcon(item));
+    showSiteIcon(img, item);
     return h('div', {
       class: 'vt-sr-item', role: 'option', id: `${this.list.id}-${i}`, 'data-index': String(i), 'data-kind': item.kind,
       'aria-selected': 'false', title: `${item.title}\n${item.url}`,

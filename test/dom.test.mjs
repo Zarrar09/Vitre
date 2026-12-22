@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { letterIcon, pointerIn } from '../src/ui/dom.mjs';
+import { pointerIn } from '../src/ui/dom.mjs';
+import { letterIcon } from '../src/ui/letter-icon.mjs';
 
 const decode = src => decodeURIComponent(src.slice('data:image/svg+xml,'.length));
 

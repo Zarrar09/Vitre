@@ -16,7 +16,7 @@ import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
 import { QuestionPlace } from './questions.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
-import { iconUrl } from '../../ui/dom.mjs';
+import { iconUrl } from '../../ui/icon.mjs';
 
 const win = globalThis;
 const doc = win.document;

@@ -5,7 +5,9 @@
 const BACKGROUNDS = 'vitre-backgrounds', BACKGROUND_NAME = /^background-\d+\.(jpg|png|webp|avif)$/;
 const PICTURES = 'vitre-pictures', PICTURE_NAME = /^picture-\d+\.webp$/;
 const PICTURE_SIZE = 128;
-const MAX_PHOTO = 40 * 1024 * 1024;
+const MAX_PHOTO = 40 * 1024 * 1024, MAX_TEXT = 4 * 1024 * 1024;
+const SITE_ICON_SIZE = 64;
+const PHOTOS = '*.jpg; *.jpeg; *.png; *.webp; *.avif';
 const refuse = reason => Object.assign(new Error(reason), { reason });
 
 // Native save and open dialogs. A download link or file input in the browser chrome is not
@@ -15,22 +17,24 @@ export class FirefoxFiles {
 
   constructor(win) { this.#win = win; }
 
-  async #pick(mode, name) {
+  // mode: 'modeOpen', 'modeOpenMultiple' or 'modeSave'. filter: [its name, its patterns].
+  // Resolves to the paths, none when the dialog was cancelled.
+  async #ask(mode, title, filter, name = '') {
     const win = this.#win;
     const Ci = win.Ci ?? win.Components.interfaces;
     const Cc = win.Cc ?? win.Components.classes;
     const fp = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
-    const save = mode === 'save';
-    fp.init(win.browsingContext, save ? 'Save Vitre file' : 'Open Vitre file', save ? Ci.nsIFilePicker.modeSave : Ci.nsIFilePicker.modeOpen);
-    fp.appendFilter('JSON', '*.json');
+    fp.init(win.browsingContext, title, Ci.nsIFilePicker[mode]);
+    fp.appendFilter(...filter);
     if (name) fp.defaultString = name;
     const result = await new Promise(resolve => fp.open(resolve));
-    return result === Ci.nsIFilePicker.returnCancel ? null : fp.file.path;
+    if (result === Ci.nsIFilePicker.returnCancel) return [];
+    return mode === 'modeOpenMultiple' ? [...fp.files].map(file => file.path) : [fp.file.path];
   }
 
   // Resolves to true when written, false when the dialog was cancelled.
   async save(name, text) {
-    const path = await this.#pick('save', name);
+    const [path] = await this.#ask('modeSave', 'Save Vitre file', ['JSON', '*.json'], name);
     if (!path) return false;
     await this.#win.IOUtils.writeUTF8(path, text);
     return true;
@@ -38,22 +42,37 @@ export class FirefoxFiles {
 
   // Resolves to the file text, or null when the dialog was cancelled.
   async open() {
-    const path = await this.#pick('open');
+    const [path] = await this.#ask('modeOpen', 'Open Vitre file', ['JSON', '*.json']);
     return path ? this.#win.IOUtils.readUTF8(path) : null;
+  }
+
+  // SVG files for icons, or an icon pack. Resolves to [{ name, text }], none when cancelled.
+  async openIcons() {
+    const paths = await this.#ask('modeOpenMultiple', 'Choose SVG icons or an icon pack', ['Icons', '*.svg; *.json']);
+    return Promise.all(paths.map(async path => ({ name: this.#win.PathUtils.filename(path), text: await this.#text(path) })));
+  }
+
+  // The text of one SVG file, or null.
+  async openSvg() {
+    const [path] = await this.#ask('modeOpen', 'Choose an SVG icon', ['SVG', '*.svg']);
+    return path ? this.#text(path) : null;
+  }
+
+  async #text(path) {
+    const { IOUtils } = this.#win;
+    if ((await IOUtils.stat(path)).size > MAX_TEXT) throw refuse('That file is too large');
+    return IOUtils.readUTF8(path);
   }
 
   // Asks for a photo. Resolves to its { path, ext }, or null when the dialog was cancelled;
   // throws with a message to show when the file will not do.
   async #photo(title) {
+    const [path] = await this.#ask('modeOpen', title, ['Photos', PHOTOS]);
+    return path ? this.#photoAt(path) : null;
+  }
+
+  async #photoAt(path) {
     const win = this.#win;
-    const Ci = win.Ci ?? win.Components.interfaces;
-    const Cc = win.Cc ?? win.Components.classes;
-    const fp = Cc['@mozilla.org/filepicker;1'].createInstance(Ci.nsIFilePicker);
-    fp.init(win.browsingContext, title, Ci.nsIFilePicker.modeOpen);
-    fp.appendFilter('Photos', '*.jpg; *.jpeg; *.png; *.webp; *.avif');
-    const result = await new Promise(resolve => fp.open(resolve));
-    if (result === Ci.nsIFilePicker.returnCancel) return null;
-    const { path } = fp.file;
     const ext = path.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase().replace('jpeg', 'jpg');
     if (!ext) throw refuse('Use a JPEG, PNG, WebP or AVIF photo');
     if ((await win.IOUtils.stat(path)).size > MAX_PHOTO) throw refuse('That photo is over 40 MB');
@@ -91,15 +110,34 @@ export class FirefoxFiles {
   async pickPicture() {
     const photo = await this.#photo('Choose your picture');
     if (!photo) return null;
+    const small = await (await this.#square(photo, PICTURE_SIZE)).arrayBuffer(), win = this.#win;
+    return this.#keep(PICTURES, `picture-${Date.now()}.webp`, target => win.IOUtils.write(target, new win.Uint8Array(small)));
+  }
+
+  // An icon for a site (issue #59): { svg } with the text of an SVG, { photo } with the middle
+  // square of a photo, small and as an address, or null.
+  async pickSiteIcon() {
+    const [path] = await this.#ask('modeOpen', 'Choose an icon', ['Photos and SVG', `*.svg; ${PHOTOS}`]);
+    if (!path) return null;
+    if (/\.svg$/i.test(path)) return { svg: await this.#text(path) };
+    const blob = await this.#square(await this.#photoAt(path), SITE_ICON_SIZE), reader = new this.#win.FileReader();
+    return new Promise((resolve, reject) => {
+      reader.onload = () => resolve({ photo: reader.result });
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // The middle square of a photo as a small WebP.
+  async #square(photo, size) {
     const win = this.#win;
     const bitmap = await win.createImageBitmap(new win.Blob([await win.IOUtils.read(photo.path)])).catch(() => { throw refuse('That file could not be read as a photo'); });
     const { width, height } = bitmap, side = Math.min(width, height);
-    const canvas = new win.OffscreenCanvas(PICTURE_SIZE, PICTURE_SIZE), ctx = canvas.getContext('2d');
+    const canvas = new win.OffscreenCanvas(size, size), ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, PICTURE_SIZE, PICTURE_SIZE);
+    ctx.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
     bitmap.close();
-    const small = await (await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer();
-    return this.#keep(PICTURES, `picture-${Date.now()}.webp`, target => win.IOUtils.write(target, new win.Uint8Array(small)));
+    return canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
   }
 
   // The address of a photo pickPicture kept, or null for anything else.

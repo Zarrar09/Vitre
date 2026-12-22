@@ -8,8 +8,9 @@
 // another bookmark to make a folder of the two, onto the back button to take it out, and into
 // the sidebar's tab list to open it there.
 
-import { h, icon, flip, letterIcon, swallowClick } from './dom.mjs';
-import { showSiteIcon } from './site-icon.mjs';
+import { h, flip, swallowClick } from './dom.mjs';
+import { icon } from './icon.mjs';
+import { showSiteIcon, siteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
@@ -236,7 +237,7 @@ export class BookmarkPanel {
     setAttr(el, 'aria-label', name);
     if (el.lastElementChild.textContent !== name) el.lastElementChild.textContent = name;
     const shows = node.type === 'folder' ? this.#model?.pile(node.id) : [node];
-    mark.icons = shows?.map(n => n.icon || letterIcon(n.title ? { title: n.title } : n)) ?? null;
+    mark.sites = shows?.map(({ url, icon, title }) => ({ url, icon, name: title })) ?? null;
     if (mark.near) draw(mark);
     else this.#watch(mark);
   }
@@ -625,24 +626,24 @@ function makeMark(node) {
       // For the pointer; the keyboard has Delete, and both have the menu.
       node.type === 'bookmark' ? h('span', { class: 'vt-mark-x', title: 'Remove', 'aria-hidden': 'true' }, icon('close')) : null,
       h('span', { class: 'vt-mark-name' }));
-  return { el, node, icons: null, drawn: null, near: false };
+  return { el, node, sites: null, drawn: null, near: false };
 }
 
 // Puts a mark's icons on its tile: one for a site, the first few for a folder, or a folder sign
 // for one with no sites in it. Nothing while a folder is still being read.
 function draw(mark) {
-  if (!mark.icons) return;
-  const key = mark.icons.join('\n');
+  if (!mark.sites) return;
+  const key = mark.sites.map(siteIcon).join('\n');
   if (mark.drawn === key) return;
   mark.drawn = key;
   const tile = mark.el.firstElementChild;
-  tile.classList.toggle('vt-pile', mark.node.type === 'folder' && mark.icons.length > 0);
-  if (!mark.icons.length) { tile.replaceChildren(icon('folder')); return; }
+  tile.classList.toggle('vt-pile', mark.node.type === 'folder' && mark.sites.length > 0);
+  if (!mark.sites.length) { tile.replaceChildren(icon('folder')); return; }
   const old = tile.querySelectorAll('img');
-  const imgs = mark.icons.map((src, i) => old[i] ?? h('img', { class: 'vt-own-colours', alt: '', draggable: 'false' }));
+  const imgs = mark.sites.map((_, i) => old[i] ?? h('img', { class: 'vt-own-colours', alt: '', draggable: 'false' }));
   tile.replaceChildren(...imgs);
   // In the sites' own colours, as people know them: in one tone many are just a letter (issue #163).
-  imgs.forEach((img, i) => showSiteIcon(img, mark.icons[i]));
+  imgs.forEach((img, i) => showSiteIcon(img, mark.sites[i]));
 }
 
 function setAttr(el, name, value) {

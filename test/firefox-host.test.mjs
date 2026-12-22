@@ -389,12 +389,12 @@ test('navigation uses Firefox commands and reports when back or forward change',
 function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPEG', size = 1000, broken = false } = {}) {
   const files = new Map([['/profile/vitre-backgrounds/background-1.png', 1]]);
   const ops = [];
-  const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path } };
+  const fp = { init() {}, appendFilter() {}, open: cb => cb(cancel ? 1 : 0), file: { path }, files: [{ path }] };
   return {
     files, ops,
     Ci: { nsIFilePicker: { modeOpen: 0, returnOK: 0, returnCancel: 1 } },
     Cc: { '@mozilla.org/filepicker;1': { createInstance: () => fp } },
-    PathUtils: { profileDir: '/profile', join: (...p) => p.join('/'), toFileURI: p => `file://${p}` },
+    PathUtils: { profileDir: '/profile', filename: p => p.split(/[\\/]/).at(-1), join: (...p) => p.join('/'), toFileURI: p => `file://${p}` },
     IOUtils: {
       stat: async () => ({ size }),
       makeDirectory: async d => ops.push(['mkdir', d]),
@@ -402,9 +402,11 @@ function photoWindow({ cancel = false, path = 'C:\\Users\\me\\Pictures\\Lake.JPE
       getChildren: async () => [...files.keys()],
       remove: async p => { ops.push(['remove', p]); files.delete(p); },
       read: async () => new Uint8Array(4),
+      readUTF8: async p => `text of ${p}`,
       write: async (p, bytes) => files.set(p, bytes.length),
     },
     Blob, Uint8Array,
+    FileReader: class { async readAsDataURL(blob) { this.result = `data:image/webp;base64,${btoa(await blob.text())}`; this.onload(); } },
     createImageBitmap: async () => { if (broken) throw new Error('not an image'); return { width: 400, height: 300, close() {} }; },
     OffscreenCanvas: class {
       constructor(w, hgt) { ops.push(['canvas', w, hgt]); }
@@ -425,6 +427,21 @@ test('a profile photo is kept as a small square from its middle', async () => {
   for (const bad of ['', '🦊', '../picture-1.webp', 'picture-1.png']) assert.equal(files.pictureUrl(bad), null, bad);
   assert.equal(await new FirefoxFiles(photoWindow({ cancel: true })).pickPicture(), null);
   await assert.rejects(new FirefoxFiles(photoWindow({ broken: true })).pickPicture(), { reason: 'That file could not be read as a photo' });
+});
+
+test('icons come from SVG files or a pack, and one for a site from a photo too', async () => {
+  const path = 'C:\\icons\\search.svg';
+  const files = new FirefoxFiles(photoWindow({ path }));
+  assert.deepEqual(await files.openIcons(), [{ name: 'search.svg', text: `text of ${path}` }]);
+  assert.equal(await files.openSvg(), `text of ${path}`);
+  assert.deepEqual(await files.pickSiteIcon(), { svg: `text of ${path}` });
+  const win = photoWindow();
+  assert.deepEqual(await new FirefoxFiles(win).pickSiteIcon(), { photo: `data:image/webp;base64,${btoa('small')}` });
+  assert.deepEqual(win.ops.filter(([op]) => op === 'draw'), [['draw', 50, 0, 300, 300, 0, 0, 64, 64]]);
+  const cancelled = new FirefoxFiles(photoWindow({ cancel: true }));
+  assert.deepEqual([await cancelled.openIcons(), await cancelled.openSvg(), await cancelled.pickSiteIcon()], [[], null, null]);
+  await assert.rejects(new FirefoxFiles(photoWindow({ path, size: 5 * 1024 * 1024 })).openSvg(), { reason: 'That file is too large' });
+  await assert.rejects(new FirefoxFiles(photoWindow({ path: 'C:\\a.gif' })).pickSiteIcon(), { reason: 'Use a JPEG, PNG, WebP or AVIF photo' });
 });
 
 test('a background photo is copied into the profile and only the newest is kept', async () => {

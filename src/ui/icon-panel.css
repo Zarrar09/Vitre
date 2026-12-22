@@ -1,0 +1,32 @@
+/* The panel with Vitre's icons (issue #59, icon-panel.mjs) */
+.vitre .vt-ip { display: flex; flex-direction: column; gap: 12px; width: 356px; padding: 12px; }
+
+.vt-ip-packs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.vt-ip-pack { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.vt-ip-pack > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.vt-ip-examples {
+  display: grid; grid-template-columns: auto auto; place-content: center; gap: 9px 13px; align-self: stretch; height: 74px;
+  border-radius: var(--vt-radius); background: var(--vt-hover); transition: scale var(--vt-pop), box-shadow 160ms var(--vt-ease);
+}
+.vt-ip-pack:hover > .vt-ip-examples { scale: 1.03; }
+.vt-ip-pack:has(:checked) { color: var(--vt-accent-text); font-weight: 600; }
+.vt-ip-pack:has(:checked) > .vt-ip-examples { color: var(--vt-text); box-shadow: 0 0 0 2px var(--vt-accent); }
+.vt-ip-pack:has(:focus-visible) > .vt-ip-examples { box-shadow: var(--vt-focus); }
+.vt-ip-examples > .vt-svg { width: 20px; height: 20px; }
+
+.vt-ip-own { display: flex; flex-direction: column; gap: 8px; }
+.vt-ip-grid {
+  display: grid; grid-template-columns: repeat(10, 1fr); max-height: 142px; padding: 4px; border-radius: var(--vt-radius);
+  background: var(--vt-hover); overflow: hidden auto; scrollbar-width: none; mask: linear-gradient(#000 calc(100% - 22px), #0006);
+}
+.vitre .vt-ip-icon { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; transition: scale var(--vt-pop), background-color 120ms; }
+.vitre .vt-ip-icon:hover { background: var(--vt-raise); scale: 1.12; }
+.vitre .vt-ip-icon:active { scale: 0.92; }
+.vitre .vt-ip-icon.vt-on { color: var(--vt-accent-text); background: var(--vt-selected); }
+.vt-ip-foot { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.vt-ip-note { flex: 1; margin: 0 4px; font-size: 12px; line-height: 1.35; color: var(--vt-text-dim); }
+
+.vt-ip-heading { margin: 0 4px 6px; font-size: 12.5px; font-weight: 600; }
+.vt-ip-sites > .vt-list { max-height: 104px; margin: 0 -4px -4px; }
+.vt-ip:has(> .vt-ip-sites:not([hidden])) .vt-ip-grid { max-height: 108px; }
+.vitre[data-vt-motion="off"] :is(.vt-ip-icon, .vt-ip-examples) { transition: none; }

@@ -6,6 +6,7 @@ import { PICTURE } from './profile-picture.mjs';
 import { PET_NAMES } from './pet.mjs';
 import { CURSOR_NAMES, CURSOR_SIZES } from './cursors.mjs';
 import { COLOUR_SETTINGS } from './part-colours.mjs';
+import { PACKS } from './icon-packs.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -55,10 +56,12 @@ export const PAGES = [
 
 export const SCHEMA = {
   'appearance.theme': { type: 'enum', values: ['system', 'light', 'dark'], default: 'system', label: 'Theme' },
-  'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, parts: true, label: 'Accent colour', help: 'For what is chosen. The brush colours each part of the window.' },
+  'appearance.accent': { type: 'color', default: '#5e5ce6', none: true, panel: 'colours', label: 'Accent colour', help: 'For what is chosen. The brush colours each part of the window.' },
   // Those of each part, chosen in a panel that the accent's row opens (colour-panel.mjs).
   ...COLOUR_SETTINGS,
-  'appearance.siteIcons': { type: 'enum', values: ['clear', 'colour'], default: 'clear', label: 'Site icons', help: 'Clear draws every site in one tone, like clear icons on a phone. Colour keeps their own colours.' },
+  'appearance.siteIcons': { type: 'enum', values: ['clear', 'colour'], default: 'clear', panel: 'icons', label: 'Site icons', help: 'Clear draws every site in one tone. Colour keeps their own. The button has packs for Vitre\u2019s icons, and your own.' },
+  // Chosen in the panel that the row above opens (icon-panel.mjs).
+  'appearance.iconPack': { type: 'enum', values: Object.keys(PACKS), names: PACKS, default: 'outline', label: 'Icon pack' },
   'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
   // What Vitre paints behind its glass (issue #100). The window is never see-through.
   'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },

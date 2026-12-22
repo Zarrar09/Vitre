@@ -3,7 +3,8 @@
 // (library-views.mjs). It reads and draws a part at a time as it is scrolled, reads nothing
 // before it is opened and lets go of all of it when it closes.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { RowList } from './row-list.mjs';
 import { EndWatch } from './end-watch.mjs';

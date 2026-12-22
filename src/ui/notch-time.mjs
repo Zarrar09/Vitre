@@ -2,7 +2,8 @@
 // Each takes the NotchTools they belong to, which has the state, and returns { el, width,
 // update(now) }, where update redraws only what moves.
 
-import { h, icon } from './dom.mjs';
+import { h } from './dom.mjs';
+import { icon } from './icon.mjs';
 import { wheelPicker } from './wheel-picker.mjs';
 import {
   TIMER_OFF, STOPWATCH_OFF, timerView, timerStart, timerPause, timerResume, timerAdd,

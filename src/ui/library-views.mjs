@@ -10,8 +10,8 @@
 // ask: the answers to choose from before anything is done, as entries of a menu.
 //   start(), stop()        optional: it came on screen, and went off it
 
-import { icon, letterIcon } from './dom.mjs';
-import { iconTile } from './site-icon.mjs';
+import { icon } from './icon.mjs';
+import { iconTile, siteIcon } from './site-icon.mjs';
 import { shortAddress, siteOf } from '../core/address.mjs';
 import { clockText, dayStart } from '../core/days.mjs';
 import { fileIcon, downloadLine } from '../core/downloads.mjs';
@@ -43,9 +43,9 @@ function historyView({ history, now, open, copy, leave, clearMore }) {
     id: 'history', name: 'History', glyph: 'history', find: 'Search history', list,
     empty: history.kept ? 'Pages you visit show up here.' : 'This is a private window, which keeps no history.',
     row: item => {
-      const { url, time } = item, src = item.icon || letterIcon(item), short = shortAddress(url), name = item.title || short;
+      const { url, time } = item, short = shortAddress(url), name = item.title || short;
       return {
-        look: src, tile: () => iconTile(src), name, line: item.title ? short : siteOf(url), aside: clockText(time), title: `${name}\n${url}`,
+        look: siteIcon(item), tile: () => iconTile(item), name, line: item.title ? short : siteOf(url), aside: clockText(time), title: `${name}\n${url}`,
         run: () => { leave(); open(url); }, aux: () => open(url, { background: true }),
         actions: [{ icon: 'close', label: 'Remove from history', run: () => list.remove(item) }],
       };

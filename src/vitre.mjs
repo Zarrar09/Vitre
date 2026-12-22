@@ -23,7 +23,10 @@ import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
 import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
+import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
+import { IconPanel } from './ui/icon-panel.mjs';
+import { IconSet } from './ui/icon-set.mjs';
 import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
@@ -38,7 +41,7 @@ import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -119,9 +122,18 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const vitre = { host, root, content, settings, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
-  vitre.picturePicker = new PicturePicker({ settings, files: host.files ?? null, motion, root });
-  const choosePicture = anchor => vitre.picturePicker.toggle(anchor);
-  vitre.colourPanel = new ColourPanel({ settings, motion, root });
+  const files = host.files ?? null;
+  // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
+  // set up, so a private window has them too, but it writes down no site.
+  vitre.icons = new IconSet({ settings, prefs: host.prefs, store: host.documents?.('vitre-icons', { ofSettings: true }) ?? new MemoryDocuments(), doc: root.ownerDocument });
+  // The small panels to choose things in are made when they are first asked for.
+  const choose = (anchor, subject) => (vitre.picturePicker ??= new PicturePicker({ motion, root })).toggle(anchor, subject);
+  const choosePicture = anchor => choose(anchor, profilePicture({ settings, files }));
+  const chooseSiteIcon = host.isPrivate ? null : (site, anchor) => choose(anchor, sitePicture({ icons: vitre.icons, files, site }));
+  const panels = {
+    colours: { label: 'Colours of each part', icon: 'appearance', toggle: anchor => (vitre.colourPanel ??= new ColourPanel({ settings, motion, root })).toggle(anchor) },
+    icons: { label: 'Vitre\u2019s icons and your own', icon: 'image', toggle: anchor => (vitre.iconPanel ??= new IconPanel({ icons: vitre.icons, settings, files, motion, root })).toggle(anchor) },
+  };
   // History and downloads (issue #158), of what the host has.
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
@@ -132,7 +144,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       split: id => vitre.split?.open(id),
-      choosePicture, choosingPicture: () => vitre.picturePicker.isOpen, files: host.files ?? null,
+      choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
@@ -232,7 +244,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, chooseColours: anchor => vitre.colourPanel.toggle(anchor), openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors, panels });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
@@ -266,7 +278,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
-    vitre.colourPanel.dispose();
+    vitre.colourPanel?.dispose();
+    vitre.iconPanel?.dispose();
+    vitre.picturePicker?.dispose();
+    vitre.icons.dispose();
     vitre.cursors?.dispose();
     launcher.dispose();
     switcher.dispose();
@@ -292,6 +307,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     reducedQuery?.removeEventListener?.('change', backdrop);
     root.classList.remove('vitre');
   };
-  styled.then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
+  Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
   return vitre;
 }
