@@ -31,6 +31,7 @@ import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
 import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
+import { setSymbols } from './ui/site-icon.mjs';
 import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { Notice } from './ui/notice.mjs';
@@ -134,6 +135,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const files = host.files ?? null;
   // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
   // set up, so a private window has them too, but it writes down no site.
+  setSymbols(host.symbols);
   vitre.icons = new IconSet({ settings, prefs: host.prefs, store: host.documents?.('vitre-icons', { ofSettings: true }) ?? new MemoryDocuments(), doc: root.ownerDocument });
   // The small panels to choose things in are made when they are first asked for.
   const choose = (anchor, subject) => (vitre.picturePicker ??= new PicturePicker({ motion, root })).toggle(anchor, subject);

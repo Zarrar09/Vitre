@@ -656,7 +656,7 @@ async function main() {
     await check('Site icons: one tone in the tab list, or their own colours', `
       const bar = vitre.sidebar.el;
       const theme = vitre.settings.get('appearance.theme');
-      const read = () => [...bar.querySelectorAll('.vt-tab-icon')].map(i => { const s = win.getComputedStyle(i); return { on: s.maskImage.includes('data:image/png'), fits: s.backgroundColor === s.color, color: s.color }; });
+      const read = () => [...bar.querySelectorAll('.vt-tab-icon')].map(i => { const s = win.getComputedStyle(i); return { on: s.maskImage.includes('data:image/'), fits: s.backgroundColor === s.color, color: s.color }; });
       const seen = {};
       try {
         await until(() => read().length && read().every(i => i.on), 5000);
@@ -669,6 +669,20 @@ async function main() {
       }
       return { n: seen.light.length, clear: ['light', 'dark'].every(t => seen[t].length && seen[t].every(i => i.on && i.fits)), follows: seen.light[0]?.color !== seen.dark[0]?.color, colour: seen.colour.every(i => !i.on) };`,
     v => [v.n > 0 && v.clear && v.follows && v.colour, `${v.n} icons, in the text colour ${v.clear}, follow the theme ${v.follows}, own colours when asked ${v.colour}`]);
+
+    // The logo's light made a blur of the symbol worked out from its pixels (issue #286).
+    await check('A page of the browser has the logo as a drawing in one tone', `
+      const before = win.gBrowser.selectedTab, own = win.gBrowser.addTrustedTab('about:addons');
+      const icon = () => [...vitre.sidebar.el.querySelectorAll('.vt-tab-icon')].find(i => i.src?.startsWith('chrome://branding/'));
+      try {
+        win.gBrowser.selectedTab = own;
+        await until(() => icon()?.classList.contains('vt-glyph'), 5000);
+        return { drawn: !!icon() && win.getComputedStyle(icon()).maskImage.includes('data:image/svg+xml') };
+      } finally {
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(own);
+      }`,
+    v => [v.drawn, `its own drawing: ${v.drawn}`]);
 
     // A page that cannot be bookmarked hides the star and the shield, which used to stay there, on
     // top of the address (issue #137).

@@ -21,6 +21,7 @@ import { Marionette, portInUse } from './marionette.mjs';
 
 const ART = join(ENGINE, 'branding', 'art');
 const OUT = join(ENGINE, 'branding', 'vitre');
+const SMALL = 32;   // up to this many pixels the simpler drawing is used
 
 // The inside of an SVG document, for nesting it in another one.
 export function svgInner(svg) {
@@ -132,14 +133,16 @@ export function bmpFile(width, height, rgba) {
 
 // Every file this script writes, relative to engine/branding/vitre. Names and sizes follow
 // browser/branding/unofficial. macOS art (icns, dmg background) is left for later.
-export function plan(mark, privateMark) {
+// smallMark is the drawing for sizes up to SMALL pixels.
+export function plan(mark, privateMark, smallMark = mark) {
   const png = (file, svg, size) => ({ file, kind: 'png', svg, width: size, height: size });
+  const at = size => (size <= SMALL ? smallMark : mark);
   return [
-    ...[16, 22, 24, 32, 48, 64, 128, 256].map(s => png(`default${s}.png`, mark, s)),
-    ...['firefox.ico', 'firefox64.ico', 'document.ico'].map(file => ({ file, kind: 'ico', svg: mark, sizes: [16, 32, 48, 256] })),
-    ...['newtab.ico', 'newwindow.ico'].map(file => ({ file, kind: 'ico', svg: mark, sizes: [16, 32] })),
-    { file: 'pbmode.ico', kind: 'ico', svg: privateMark, sizes: [256] },
-    { file: 'setup.ico', kind: 'ico', svg: mark, sizes: [16, 32, 48, 256] },
+    ...[16, 22, 24, 32, 48, 64, 128, 256].map(s => png(`default${s}.png`, at(s), s)),
+    ...['firefox.ico', 'firefox64.ico', 'document.ico'].map(file => ({ file, kind: 'ico', svg: at, sizes: [16, 32, 48, 256] })),
+    ...['newtab.ico', 'newwindow.ico'].map(file => ({ file, kind: 'ico', svg: at, sizes: [16, 32] })),
+    { file: 'pbmode.ico', kind: 'ico', svg: () => privateMark, sizes: [256] },
+    { file: 'setup.ico', kind: 'ico', svg: at, sizes: [16, 32, 48, 256] },
     png('VisualElements_150.png', mark, 300),
     png('VisualElements_70.png', mark, 142),
     png('PrivateBrowsing_150.png', privateMark, 300),
@@ -212,6 +215,7 @@ async function main() {
   }
   const mark = readFileSync(join(ART, 'vitre.svg'), 'utf8');
   const privateMark = readFileSync(join(ART, 'vitre-private.svg'), 'utf8');
+  const smallMark = readFileSync(join(ART, 'vitre-small.svg'), 'utf8');
   const profile = mkdtempSync(join(tmpdir(), 'vitre-render-'));
   writeFileSync(join(profile, 'user.js'), `${QUIET_PREFS}\nuser_pref("marionette.port", ${port});\n`);
   const child = spawn(exe, launchArgs(profile, ['-marionette', '-remote-allow-system-access', '-headless']), { stdio: 'ignore', env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } });
@@ -226,7 +230,7 @@ async function main() {
       const r = await client.run(RASTERIZE, { args: [svg, w, h], timeout: 60000 });
       return { rgba: Buffer.from(r.rgba, 'base64'), png: Buffer.from(r.png, 'base64') };
     };
-    for (const item of plan(mark, privateMark)) {
+    for (const item of plan(mark, privateMark, smallMark)) {
       const file = join(OUT, item.file);
       mkdirSync(dirname(file), { recursive: true });
       if (item.kind === 'text') writeFileSync(file, item.text);
@@ -234,7 +238,7 @@ async function main() {
       else if (item.kind === 'bmp') writeFileSync(file, bmpFile(item.width, item.height, (await draw(item.svg, item.width, item.height)).rgba));
       else if (item.kind === 'ico') {
         const images = [];
-        for (const size of item.sizes) images.push({ size, ...(await draw(item.svg, size, size)) });
+        for (const size of item.sizes) images.push({ size, ...(await draw(item.svg(size), size, size)) });
         writeFileSync(file, icoFile(images));
       }
       console.log(`wrote ${item.file}`);

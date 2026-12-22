@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The Vitre mark for sizes up to 32 pixels: the tile fills the square, the notch is wider and
+       sits on whole pixels at 16 and 32, and there is no edge and no shadow to blur. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b3152"/>
+      <stop offset="1" stop-color="#10121f"/>
+    </linearGradient>
+    <clipPath id="glass"><rect width="256" height="256" rx="60"/></clipPath>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#tile)"/>
+  <g clip-path="url(#glass)">
+    <g filter="url(#soft)">
+      <path d="M40 128L310 -90V80Z" fill="#5b7dff"/>
+      <path d="M40 128L310 66V190Z" fill="#9a74ff"/>
+      <path d="M40 128L310 176V346Z" fill="#2fc7c2"/>
+    </g>
+  </g>
+  <rect x="48" y="48" width="48" height="160" rx="24" fill="#ffffff"/>
+</svg>

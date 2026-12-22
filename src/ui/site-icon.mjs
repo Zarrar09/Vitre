@@ -19,6 +19,7 @@ const KEEP = 200;
 const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at most
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const glyphs = new Map();    // icon address -> { src, tone } of the symbol, or null when it has none
+const symbols = new Map();   // the same, for icons that came with a one-tone drawing of their own
 const reading = new Map();   // icon address -> a promise of the same, while it is worked out
 const shown = new WeakMap();   // <img> -> the site it stands for
 let given = new Map();       // site -> address of the icon someone gave it
@@ -38,8 +39,14 @@ export function showSiteIcon(img, site) {
   if (img.getAttribute('src') === src) return;
   img.setAttribute('src', src);
   if (coloured.has(src)) { mark(img, undefined); return; }
-  mark(img, glyphs.get(src));
-  if (!glyphs.has(src)) read(src, img.ownerDocument).then(glyph => { if (img.getAttribute('src') === src) mark(img, glyph); });
+  const glyph = symbols.get(src) ?? glyphs.get(src);
+  mark(img, glyph);
+  if (glyph === undefined) read(src, img.ownerDocument).then(glyph => { if (img.getAttribute('src') === src) mark(img, glyph); });
+}
+
+// drawn: the one-tone drawings the host has for icons of its own, as address -> SVG text.
+export function setSymbols(drawn = new Map()) {
+  for (const [src, svg] of drawn) symbols.set(src, { src: svgSource(svg), tone: null });
 }
 
 // The icon on a clear glass tile.

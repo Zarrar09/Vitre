@@ -1,3 +1,5 @@
+<img src="engine/branding/art/vitre.svg" width="96" height="96" alt="The Vitre logo: a window of dark glass with a white notch that throws coloured light">
+
 # Vitre
 
 Vitre is a desktop browser made of glass, built on Firefox ESR. It has no tab bar: the page gets the whole window, and everything else comes when you want it.

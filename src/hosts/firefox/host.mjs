@@ -14,7 +14,7 @@ import { FirefoxExtensionAsks } from './extension-asks.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
 import { FirefoxFiles } from './files.mjs';
 import { FirefoxHistory } from './history.mjs';
-import { logoOf } from './icons.mjs';
+import { LOGO, LOGO_SYMBOL, logoOf } from './icons.mjs';
 import { FirefoxNav } from './nav.mjs';
 import { firefoxNotify } from './notify.mjs';
 import { FirefoxPicks } from './picks.mjs';
@@ -60,6 +60,7 @@ export function createFirefoxHost(win) {
     documents: (folder, { ofSettings = false } = {}) => (isPrivate && !ofSettings ? new MemoryDocuments() : new FirefoxDocuments(win, folder)),
     prefs,
     logo: logoOf(128),
+    symbols: new Map([[LOGO, LOGO_SYMBOL]]),
     release: firefoxRelease(win, prefs),
     // The pref and bookmark observers live in services that outlive the window. Left in
     // place they would keep a closed window, and all of Vitre in it, in memory.
