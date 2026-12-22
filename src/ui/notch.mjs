@@ -276,6 +276,7 @@ export class SidebarDock {
     this.#root.dataset.vtSidebar = state;
     this.#track(state === 'peek');
     this.notch.setAttribute('aria-expanded', String(shown));
+    this.notch.toggleAttribute('inert', shown);   // it is under the sidebar, also for the keys
     el.toggleAttribute('inert', !shown);
     el.setAttribute('aria-hidden', String(!shown));
 

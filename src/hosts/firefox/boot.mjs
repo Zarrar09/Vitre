@@ -58,6 +58,8 @@ function boot() {
   const hideTabStrip = () => { if (!toolbox.hasAttribute('tabs-hidden')) toolbox.setAttribute('tabs-hidden', 'true'); };
   hideTabStrip();
   new win.MutationObserver(hideTabStrip).observe(toolbox, { attributes: true, attributeFilter: ['tabs-hidden'] });
+  // Nor does the Tab key stop in it. With these left, it would turn back at the toolbar.
+  for (const stop of doc.querySelectorAll('#TabsToolbar toolbartabstop')) stop.remove();
 
   // Firefox's own urlbar, hidden until Ctrl+L, Alt+D, F6 or the top edge (issue #46).
   // Firefox already focuses it on those keys; the site info and permission panels count as
@@ -107,6 +109,8 @@ function boot() {
       },
     },
   });
+  // The notch is a button, but not one of the toolbar's: Tab goes on from it (issue #201).
+  win.vitre.dock?.notch.setAttribute('keyNav', 'false');
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win);
   quietMenuBar(win);

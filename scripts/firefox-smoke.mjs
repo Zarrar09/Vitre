@@ -1840,6 +1840,23 @@ async function main() {
     await check('F10 brings in Firefox\'s menu bar', menuBar, v => [v.shown && v.centred && !v.wide, `height ${v.height}, menus in its middle ${v.centred}, as wide as they are ${!v.wide}`]);
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
 
+    const pastNotch = 'Tab goes on from the notch, which is no stop under the open sidebar';
+    if (ours(pastNotch)) {
+      await client.run(`${PRELUDE} vitre.settings.set('sidebar.autoHide', true); await sleep(700); vitre.dock.notch.focus();`);
+      await keys([{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }]);
+    }
+    await check(pastNotch, `
+      await sleep(200);
+      const { notch } = vitre.dock, stuck = notch.matches(':focus'), on = doc.activeElement?.id || doc.activeElement?.localName;
+      vitre.settings.set('sidebar.autoHide', false);
+      await sleep(100);
+      const under = notch.inert;
+      vitre.settings.reset('sidebar.autoHide');
+      win.gBrowser.selectedBrowser.focus();
+      await sleep(700);
+      return { stuck, on, under, back: !notch.inert };`,
+    v => [!v.stuck && v.under && v.back, `then on ${v.on}, inert under the sidebar ${v.under}, back after it ${v.back}`]);
+
     // The release check itself is off in test profiles, so the notice is shown directly.
     const noticeShown = await check('Release notice shows', `
       vitre.notice.show({ version: '999.0.0', url: 'https://github.com/Zarrar09/Vitre/releases/tag/v999.0.0' });
