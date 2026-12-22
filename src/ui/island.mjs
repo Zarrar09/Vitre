@@ -217,10 +217,10 @@ export class NotchIsland {
     if (!item || !this.#tools || !this.#tabs.canSetVolume) return;
     e.preventDefault();
     const id = item.dataset.tab;
-    const v = this.#tools.setVolume(id, this.#tools.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05));
-    if (v == null) return;
-    item.style.setProperty('--vt-vol', String(v));
-    item.title = `Volume ${Math.round(v * 100)}%`;
+    const volume = this.#tools.setVolume(id, this.#tools.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05));
+    if (volume == null) return;
+    item.style.setProperty('--vt-vol', String(volume));
+    item.title = `Volume ${Math.round(volume * 100)}%`;
     item.classList.add('vt-vol-show');
     clearTimeout(item._volTimer);
     item._volTimer = setTimeout(() => item.classList.remove('vt-vol-show'), 900);
@@ -398,32 +398,32 @@ export class NotchIsland {
     const now = tools?.now() ?? Date.now();
     const activity = tools?.activity(now) ?? null;
     const tabs = this.#model.all(), widgets = tools?.widgets ?? [];
-    const s = islandState({
+    const state = islandState({
       tabs, download: this.#download, saved: this.#saved, mode: this.#settings.get('sidebar.notch'),
       hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
-    s.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
-    s.downloads = this.#downloads;
-    if (s.kind !== 'saved') this.#saved = false;   // it is for now or not at all
+    state.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
+    state.downloads = this.#downloads;
+    if (state.kind !== 'saved') this.#saved = false;   // it is for now or not at all
     // A running tool redraws when what it shows changes, and only then.
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
     if (wait) this.#tick = setTimeout(() => this.#redraw(), wait);
     // A minute that goes by is new text and nothing else: the clock may be on the move just then.
-    if (s.clock) tellTime(this.#body, s.clock);
-    const state = this.#states[s.kind];
-    this.#name(typeof state.title === 'function' ? state.title(s) : state.title);
-    const look = this.#card ? `card|${this.#card.name}` : `${s.kind}|${state.look?.(s) ?? ''}|${s.clock ? 'clock' : ''}`;
+    if (state.clock) tellTime(this.#body, state.clock);
+    const view = this.#states[state.kind];
+    this.#name(typeof view.title === 'function' ? view.title(state) : view.title);
+    const look = this.#card ? `card|${this.#card.name}` : `${state.kind}|${view.look?.(state) ?? ''}|${state.clock ? 'clock' : ''}`;
     if (look === this.#look) return;
     this.#look = look;
     const was = this.#notch.dataset.island;
-    this.#notch.dataset.island = this.#card ? 'card' : s.kind;
+    this.#notch.dataset.island = this.#card ? 'card' : state.kind;
     if (this.#card) return;
-    if (was !== s.kind || !this.#body) {
-      this.#show(s, was !== undefined);
-      if (s.kind === 'peek') this.#keepUnder(was); else this.#shift = 0;
+    if (was !== state.kind || !this.#body) {
+      this.#show(state, was !== undefined);
+      if (state.kind === 'peek') this.#keepUnder(was); else this.#shift = 0;
     }
-    else if (!state.update?.(this.#body, s)) this.#show(s, false);
+    else if (!view.update?.(this.#body, state)) this.#show(state, false);
     this.#fit({ from });
   }
 
@@ -442,14 +442,14 @@ export class NotchIsland {
 
   // A new body in place of the old one. arrive: what both have goes to its new place, and the
   // rest of its parts pop in.
-  #show(s, arrive) {
+  #show(state, arrive) {
     const old = this.#body;
     const places = sharedPlaces(old);
-    const body = h('div', { class: 'vt-island-body', 'data-kind': s.kind }, this.#states[s.kind].parts(s));
+    const body = h('div', { class: 'vt-island-body', 'data-kind': state.kind }, this.#states[state.kind].parts(state));
     this.#body = body;
     this.#notch.append(body);
     // Finishing a load: the fill runs to the end and fades, then the old body goes.
-    const fill = s.kind === 'rest' && old?.querySelector('.vt-island-fill');
+    const fill = state.kind === 'rest' && old?.querySelector('.vt-island-fill');
     if (fill) fill.classList.add('vt-island-fill-end'); else this.#fadeOut(old, this.#notch);
     if (arrive) popIn(others(body, travel(places, body, this.#motion, this.#springTo(body.offsetHeight))), this.#motion);
   }

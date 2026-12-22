@@ -24,8 +24,8 @@ export class FirefoxNav {
   home() { this.#win.BrowserCommands.home(); }
 
   state() {
-    const b = this.#win.gBrowser;
-    return { canGoBack: !!b?.canGoBack, canGoForward: !!b?.canGoForward };
+    const gBrowser = this.#win.gBrowser;
+    return { canGoBack: !!gBrowser?.canGoBack, canGoForward: !!gBrowser?.canGoForward };
   }
 
   on(type, fn) { return this.#events.on(type, fn); }

@@ -17,8 +17,8 @@ const DISMISSED = 'state.updateDismissed';
 
 // "v153.9.0-2" -> { parts: [153, 9, 0], revision: 2 }. Null for anything else.
 export function parseVersion(text) {
-  const m = /^v?(\d+(?:\.\d+){0,3})(?:esr)?(?:-(\d+))?$/.exec(String(text ?? '').trim());
-  return m ? { parts: m[1].split('.').map(Number), revision: Number(m[2] ?? 0) } : null;
+  const match = /^v?(\d+(?:\.\d+){0,3})(?:esr)?(?:-(\d+))?$/.exec(String(text ?? '').trim());
+  return match ? { parts: match[1].split('.').map(Number), revision: Number(match[2] ?? 0) } : null;
 }
 
 // True only when both parse and candidate is the later one.

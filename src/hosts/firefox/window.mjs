@@ -31,15 +31,15 @@ export class FirefoxWindow {
   // would close.
   minimize() { this.#win.minimize(); }
   toggleMaximize() {
-    const w = this.#win;
-    if (w.fullScreen) w.fullScreen = false;
-    else if (w.windowState === w.STATE_MAXIMIZED) w.restore();
-    else w.maximize();
+    const win = this.#win;
+    if (win.fullScreen) win.fullScreen = false;
+    else if (win.windowState === win.STATE_MAXIMIZED) win.restore();
+    else win.maximize();
   }
   close() {
-    const w = this.#win;
-    if (w.BrowserCommands?.tryToCloseWindow) w.BrowserCommands.tryToCloseWindow();
-    else w.close();
+    const win = this.#win;
+    if (win.BrowserCommands?.tryToCloseWindow) win.BrowserCommands.tryToCloseWindow();
+    else win.close();
   }
   get maximized() { return !!this.#win.fullScreen || this.#win.windowState === this.#win.STATE_MAXIMIZED; }
 

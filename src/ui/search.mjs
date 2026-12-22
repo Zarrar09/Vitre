@@ -132,9 +132,9 @@ export class SearchLauncher {
   }
 
   #say({ query, scope }) {
-    const n = this.#items.length;
+    const count = this.#items.length;
     if (!query && !scope) return HINT;
-    if (n) return `${n} ${n === 1 ? 'result' : 'results'}`;
+    if (count) return `${count} ${count === 1 ? 'result' : 'results'}`;
     return query ? 'No matches' : SCOPES[scope].ask;
   }
 

@@ -27,7 +27,7 @@ export class SpaceSwitcher {
     this.#shown = spaces.current;
     this.el = h('div', { class: 'vt-spaces', role: 'tablist', 'aria-label': 'Spaces' });
     this.#on(this.el, 'click', e => this.#onClick(e));
-    this.#on(this.el, 'dblclick', e => { const s = this.#spaceAt(e); if (s) this.rename(s.id); });
+    this.#on(this.el, 'dblclick', e => { const space = this.#spaceAt(e); if (space) this.rename(space.id); });
     this.#on(this.el, 'contextmenu', e => this.#onContextMenu(e));
     this.#on(area, 'wheel', e => this.#onWheel(e), { passive: false });
     this.#offs.push(spaces.on('change', () => this.#onChange()));

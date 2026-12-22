@@ -52,8 +52,8 @@ export class FloatingWindow {
     this.#el.hidden = false;
     this.#put(this.#place.get() ?? { ...this.#first, x: room.w - this.#first.w - 28, y: (room.h - this.#first.h) / 2 });
     this.#el.ownerDocument.defaultView.addEventListener('resize', this.#onResize);
-    const r = from?.getBoundingClientRect(), { x, y } = this.#box;
-    this.#el.style.transformOrigin = r ? `${Math.round(r.left + r.width / 2 - x)}px ${Math.round(r.top + r.height / 2 - y)}px` : '';
+    const box = from?.getBoundingClientRect(), { x, y } = this.#box;
+    this.#el.style.transformOrigin = box ? `${Math.round(box.left + box.width / 2 - x)}px ${Math.round(box.top + box.height / 2 - y)}px` : '';
     this.#motion.play(this.#el, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
   }
 

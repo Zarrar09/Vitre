@@ -247,16 +247,16 @@ export class FirefoxTabs {
   // keys use (issue #105).
   mediaAction(id, action) {
     const tab = this.#tab(id);
-    const c = tab?.linkedBrowser?.browsingContext?.mediaController;
+    const controller = tab?.linkedBrowser?.browsingContext?.mediaController;
     // Sound the media keys cannot reach, such as a game's Web Audio, is muted instead of
     // paused, and playing again unmutes it (issue #115).
     if (tab && action === 'play' && tab.muted) tab.toggleMuteAudio?.();
-    if (tab && action === 'pause' && !c?.isActive) {
+    if (tab && action === 'pause' && !controller?.isActive) {
       if (!tab.muted) tab.toggleMuteAudio?.();
       return;
     }
-    if (!c) return;
-    const run = { play: () => c.play(), pause: () => c.pause(), previous: () => c.prevTrack(), next: () => c.nextTrack() }[action];
+    if (!controller) return;
+    const run = { play: () => controller.play(), pause: () => controller.pause(), previous: () => controller.prevTrack(), next: () => controller.nextTrack() }[action];
     try { run?.(); } catch { /* the page stopped controlling its media */ }
   }
 
@@ -266,11 +266,11 @@ export class FirefoxTabs {
   // Firefox keeps the tab's sound mark for a few seconds more; null when nothing is controlled.
   mediaInfo(id) {
     try {
-      const c = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
-      if (!c) return null;
-      const playing = c.isActive ? c.isPlaying : null;
+      const controller = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+      if (!controller) return null;
+      const playing = controller.isActive ? controller.isPlaying : null;
       let m = null;
-      try { m = c.getMetadata(); } catch { /* no metadata while nothing is controlled */ }
+      try { m = controller.getMetadata(); } catch { /* no metadata while nothing is controlled */ }
       return { title: m?.title ?? '', artist: m?.artist ?? '', playing };
     } catch { return null; }
   }
@@ -283,9 +283,9 @@ export class FirefoxTabs {
 
   // Sets the volume of what the tab plays, 0 to 1, as the page's own slider would.
   setVolume(id, volume) {
-    const c = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
-    if (typeof c?.setVolume !== 'function') return false;
-    try { c.setVolume(Math.min(1, Math.max(0, volume))); return true; } catch { return false; }
+    const controller = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+    if (typeof controller?.setVolume !== 'function') return false;
+    try { controller.setVolume(Math.min(1, Math.max(0, volume))); return true; } catch { return false; }
   }
 
   // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An

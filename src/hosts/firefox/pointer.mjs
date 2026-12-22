@@ -38,9 +38,9 @@ export async function requestPointer(win) {
   if (!actor) return null;
   let timer;
   try {
-    const p = await Promise.race([actor.sendQuery('pointer'), new Promise(r => { timer = win.setTimeout(() => r(null), 60); })]);
-    if (!p) return null;
-    return toClient(p, { ratio: win.devicePixelRatio, innerScreenX: win.mozInnerScreenX, innerScreenY: win.mozInnerScreenY });
+    const point = await Promise.race([actor.sendQuery('pointer'), new Promise(r => { timer = win.setTimeout(() => r(null), 60); })]);
+    if (!point) return null;
+    return toClient(point, { ratio: win.devicePixelRatio, innerScreenX: win.mozInnerScreenX, innerScreenY: win.mozInnerScreenY });
   } catch {
     return null;
   } finally {

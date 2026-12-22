@@ -178,8 +178,8 @@ export class PadWindow {
   #openBelow(items) {
     this.sheet.endWriting();
     this.#menu ??= new Menu(this.#root);
-    const r = this.moreBtn.getBoundingClientRect();
-    this.#menu.open(items, r.right, r.bottom + 6, { returnFocus: this.moreBtn, label: 'Paper and more', before: true });
+    const box = this.moreBtn.getBoundingClientRect();
+    this.#menu.open(items, box.right, box.bottom + 6, { returnFocus: this.moreBtn, label: 'Paper and more', before: true });
   }
 
   #onKey(e) {

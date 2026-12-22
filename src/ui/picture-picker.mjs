@@ -84,21 +84,21 @@ export class PicturePicker {
   // any letter goes back to the field.
   #onKey(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    const items = [...this.gridEl.children], i = items.indexOf(e.target);
+    const items = [...this.gridEl.children], index = items.indexOf(e.target);
     let to = null;
     if (e.target === this.searchEl) {
       if (e.key === 'ArrowDown') to = items[0];
       else if (e.key === 'Enter' && this.searchEl.value.trim()) { if (items[0]) this.#choose(items[0].dataset.value); }
       else return;
-    } else if (i === -1) return;
-    else if (e.key === 'ArrowUp' && i < COLUMNS) to = this.searchEl;
+    } else if (index === -1) return;
+    else if (e.key === 'ArrowUp' && index < COLUMNS) to = this.searchEl;
     else if (e.key === 'Home') to = items[0];
     else if (e.key === 'End') to = items.at(-1);
     else if (e.key.length === 1 && e.key !== ' ') { this.searchEl.focus(); return; }   // and the letter goes in it
     else {
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS }[e.key];
       if (!step) return;
-      to = items[i + step];
+      to = items[index + step];
     }
     e.preventDefault();
     to?.focus();

@@ -17,8 +17,8 @@ export class FirefoxBookmarks {
     this.#places = PlacesUtils;
     this.#tabs = tabs;
     this.#transactions = transactions;
-    const b = PlacesUtils.bookmarks;
-    this.roots = { toolbar: b.toolbarGuid, menu: b.menuGuid, other: b.unfiledGuid };
+    const bookmarks = PlacesUtils.bookmarks;
+    this.roots = { toolbar: bookmarks.toolbarGuid, menu: bookmarks.menuGuid, other: bookmarks.unfiledGuid };
     this.#listener = events => {
       const folders = new Set(), removed = [], added = [];
       for (const e of events) {
@@ -39,9 +39,9 @@ export class FirefoxBookmarks {
   }
 
   #node(r) {
-    const b = this.#places.bookmarks;
+    const bookmarks = this.#places.bookmarks;
     const url = r.url ? String(r.url.href ?? r.url) : '';
-    const type = r.type === b.TYPE_FOLDER ? 'folder' : r.type === b.TYPE_SEPARATOR ? 'separator' : 'bookmark';
+    const type = r.type === bookmarks.TYPE_FOLDER ? 'folder' : r.type === bookmarks.TYPE_SEPARATOR ? 'separator' : 'bookmark';
     return { id: r.guid, parentId: r.parentGuid, index: r.index, type, title: r.title ?? '', url, icon: pageIcon(url), childCount: r.childCount ?? 0 };
   }
 
@@ -74,20 +74,20 @@ export class FirefoxBookmarks {
   }
 
   async get(id) {
-    const r = await this.#places.bookmarks.fetch(id);
-    return r ? this.#node(r) : null;
+    const row = await this.#places.bookmarks.fetch(id);
+    return row ? this.#node(row) : null;
   }
 
   async insert({ parentId, url, title = '', index }) {
-    const b = this.#places.bookmarks;
-    const r = await b.insert({ parentGuid: parentId, url, title, index: index ?? b.DEFAULT_INDEX });
-    return r.guid;
+    const bookmarks = this.#places.bookmarks;
+    const row = await bookmarks.insert({ parentGuid: parentId, url, title, index: index ?? bookmarks.DEFAULT_INDEX });
+    return row.guid;
   }
 
   async createFolder({ parentId, title = '', index }) {
-    const b = this.#places.bookmarks;
-    const r = await b.insert({ parentGuid: parentId, type: b.TYPE_FOLDER, title, index: index ?? b.DEFAULT_INDEX });
-    return r.guid;
+    const bookmarks = this.#places.bookmarks;
+    const row = await bookmarks.insert({ parentGuid: parentId, type: bookmarks.TYPE_FOLDER, title, index: index ?? bookmarks.DEFAULT_INDEX });
+    return row.guid;
   }
 
   async move(id, { parentId, index }) {

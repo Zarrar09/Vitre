@@ -43,9 +43,9 @@ function boot() {
   doc.documentElement.append(root);
 
   const place = () => {
-    const r = doc.getElementById('browser').getBoundingClientRect();
-    root.style.top = `${r.top}px`;
-    root.style.height = `${r.height}px`;
+    const box = doc.getElementById('browser').getBoundingClientRect();
+    root.style.top = `${box.top}px`;
+    root.style.height = `${box.height}px`;
   };
   place();
   new win.ResizeObserver(place).observe(doc.getElementById('browser'));

@@ -118,12 +118,12 @@ export class SplitPicker {
 
   #onKey(e) {
     e.stopPropagation();
-    const n = this.#rows.length;
+    const count = this.#rows.length;
     const run = {
       Escape: () => this.close(),
       Enter: () => { if (this.#rows[this.#at]) this.#pick(this.#rows[this.#at].id); },
-      ArrowDown: () => { if (n) this.#mark((this.#at + 1) % n); },
-      ArrowUp: () => { if (n) this.#mark((this.#at - 1 + n) % n); },
+      ArrowDown: () => { if (count) this.#mark((this.#at + 1) % count); },
+      ArrowUp: () => { if (count) this.#mark((this.#at - 1 + count) % count); },
       Tab: () => {},   // the list is reached with the arrows, so focus stays in the box
     }[e.key];
     if (!run) return;

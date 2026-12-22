@@ -120,8 +120,8 @@ export class SettingsPage {
 
   #stepNav(e) {
     e.preventDefault();
-    const i = this.navItems.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
-    const next = this.navItems[(i + this.navItems.length) % this.navItems.length];
+    const index = this.navItems.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+    const next = this.navItems[(index + this.navItems.length) % this.navItems.length];
     next.focus();
     this.show(next.dataset.page);
   }
@@ -179,14 +179,14 @@ export class SettingsPage {
   }
 
   #control(key, def, id) {
-    const s = this.#settings;
+    const settings = this.#settings;
     if (def.control === 'picture') {
       const el = h('button', { id, class: 'vt-st-picture', type: 'button', title: 'Choose your picture', onclick: () => this.#choosePicture?.(el) });
       return { el, update: v => el.replaceChildren(pictureEl(v, this.#files)) };
     }
     switch (def.type) {
       case 'boolean': {
-        const el = h('input', { id, type: 'checkbox', role: 'switch', class: 'vt-st-switch', onchange: e => s.set(key, e.target.checked) });
+        const el = h('input', { id, type: 'checkbox', role: 'switch', class: 'vt-st-switch', onchange: e => settings.set(key, e.target.checked) });
         return { el, update: v => { el.checked = v; } };
       }
       case 'number': {
@@ -194,35 +194,35 @@ export class SettingsPage {
           const name = `${id}-group`;
           const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label },
             ...def.stops.map(([v, label], i) => h('label', { class: 'vt-st-seg' },
-              h('input', { type: 'radio', name, value: String(v), id: i === 0 ? id : null, onchange: () => s.set(key, v) }),
+              h('input', { type: 'radio', name, value: String(v), id: i === 0 ? id : null, onchange: () => settings.set(key, v) }),
               h('span', { text: label }))));
           return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = Number(b.value) === v; } };
         }
         const out = h('output', { class: 'vt-st-value', for: id });
-        const input = h('input', { id, type: 'range', min: def.min, max: def.max, step: def.step ?? 1, oninput: e => s.set(key, Number(e.target.value)) });
+        const input = h('input', { id, type: 'range', min: def.min, max: def.max, step: def.step ?? 1, oninput: e => settings.set(key, Number(e.target.value)) });
         const el = h('div', { class: 'vt-st-range' }, input, out);
         return { el, update: v => { input.value = v; out.textContent = `${v}${def.unit ? ` ${def.unit}` : ''}`; } };
       }
       case 'enum': {
         // More than fits as a segmented control: a dropdown.
         if (def.values.length > 5) {
-          const select = h('select', { id, class: 'vt-st-select', onchange: e => s.set(key, e.target.value) },
+          const select = h('select', { id, class: 'vt-st-select', onchange: e => settings.set(key, e.target.value) },
             ...def.values.map(v => h('option', { value: v, text: def.names?.[v] ?? capital(v) })));
           return { el: select, update: v => { select.value = v; } };
         }
         const name = `${id}-group`;
         const buttons = def.values.map(v => h('label', { class: 'vt-st-seg' },
-          h('input', { type: 'radio', name, value: v, id: v === def.values[0] ? id : null, onchange: () => s.set(key, v) }),
+          h('input', { type: 'radio', name, value: v, id: v === def.values[0] ? id : null, onchange: () => settings.set(key, v) }),
           h('span', { text: def.names?.[v] ?? capital(v) })));
         const el = h('div', { class: 'vt-st-segmented', role: 'radiogroup', 'aria-label': def.label }, ...buttons);
         return { el, update: v => { for (const b of el.querySelectorAll('input')) b.checked = b.value === v; } };
       }
       case 'color': {
-        const input = h('input', { id, type: 'color', class: 'vt-st-color', oninput: e => s.set(key, e.target.value) });
+        const input = h('input', { id, type: 'color', class: 'vt-st-color', oninput: e => settings.set(key, e.target.value) });
         const choices = def.none ? SWATCHES : SWATCHES.filter(Boolean);
         const swatches = choices.map(c => h('button', {
           class: c ? 'vt-st-swatch' : 'vt-st-swatch vt-st-swatch-none', style: c ? { background: c } : null,
-          title: c || 'None', 'aria-label': c ? `Use ${c}` : 'No colour', 'data-value': c, onclick: () => s.set(key, c),
+          title: c || 'None', 'aria-label': c ? `Use ${c}` : 'No colour', 'data-value': c, onclick: () => settings.set(key, c),
         }));
         const el = h('div', { class: 'vt-st-colors' }, ...swatches, input);
         return { el, update: v => { if (v) input.value = v; for (const b of swatches) b.classList.toggle('vt-on', b.dataset.value === v); } };
@@ -230,7 +230,7 @@ export class SettingsPage {
       case 'hotkey':
         return this.#hotkeyControl(key, def, id);
       default: {
-        const el = h('input', { id, type: 'text', onchange: e => s.set(key, e.target.value) });
+        const el = h('input', { id, type: 'text', onchange: e => settings.set(key, e.target.value) });
         return { el, update: v => { el.value = v; } };
       }
     }
@@ -298,18 +298,18 @@ export class SettingsPage {
     const tab = on => h('span', { class: 'vt-st-pv-tab', 'data-on': on || null }, bar('vt-st-pv-icon'), bar('vt-st-pv-text'));
     this.previews = [];
     const cards = Object.entries(PRESETS).map(([name, p]) => {
-      const v = p.values;
-      const solid = v['appearance.transparency'] === 'reduced';
+      const values = p.values;
+      const solid = values['appearance.transparency'] === 'reduced';
       const preview = h('span', {
         class: 'vt-st-preview vitre-tokens', 'aria-hidden': 'true',
-        'data-vt-theme': v['appearance.theme'] === 'system' ? null : v['appearance.theme'],
-        'data-vt-transparency': v['appearance.transparency'],
-        'data-pv-glass': solid ? 'solid' : v['appearance.sidebarGlass'],
+        'data-vt-theme': values['appearance.theme'] === 'system' ? null : values['appearance.theme'],
+        'data-vt-transparency': values['appearance.transparency'],
+        'data-pv-glass': solid ? 'solid' : values['appearance.sidebarGlass'],
         style: {
           // The window's values, scaled to a window about a seventh of the size.
-          '--pv-r': `${Math.max(2, Math.round(v['appearance.radius'] / 3))}px`,
-          '--pv-blur': `${Math.round(v['appearance.blur'] / 7)}px`,
-          '--pv-opacity': String(v['appearance.opacity']),
+          '--pv-r': `${Math.max(2, Math.round(values['appearance.radius'] / 3))}px`,
+          '--pv-blur': `${Math.round(values['appearance.blur'] / 7)}px`,
+          '--pv-opacity': String(values['appearance.opacity']),
         },
       },
         h('span', { class: 'vt-st-pv-side' },
@@ -331,8 +331,8 @@ export class SettingsPage {
   // this theme, then a colour of your own and a photo. The colour tile is the native colour
   // input itself, under its swatch, so a click opens the picker directly.
   #backgroundRow() {
-    const s = this.#settings;
-    const use = kind => () => s.set('appearance.background', kind);
+    const settings = this.#settings;
+    const use = kind => () => settings.set('appearance.background', kind);
     const tile = (kind, label, swatch, onclick) => h('button', { class: 'vt-st-bg', type: 'button', 'data-bg': kind, 'aria-pressed': 'false', onclick },
       swatch, h('span', { class: 'vt-st-preset-name', text: label }));
     const tiles = BACKGROUNDS.map(([kind, label]) =>
@@ -340,7 +340,7 @@ export class SettingsPage {
     const colourInput = h('input', {
       type: 'color', class: 'vt-st-bg-input', 'aria-label': 'Background colour',
       onclick: use('colour'),
-      oninput: e => { s.set('appearance.backgroundColor', e.target.value); s.set('appearance.background', 'colour'); },
+      oninput: e => { settings.set('appearance.backgroundColor', e.target.value); settings.set('appearance.background', 'colour'); },
     });
     const colour = h('label', { class: 'vt-st-bg', 'data-bg': 'colour' },
       h('span', { class: 'vt-st-bg-swatch vt-st-bg-colour' }, colourInput), h('span', { class: 'vt-st-preset-name', text: 'Colour' }));
@@ -380,15 +380,15 @@ export class SettingsPage {
 
   // The photo tile uses the photo already chosen; once in use, a click picks another.
   async #pickPhoto() {
-    const s = this.#settings;
-    const has = !!this.#files.imageUrl?.(s.get('appearance.backgroundImage'));
-    if (has && s.get('appearance.background') !== 'photo') { s.set('appearance.background', 'photo'); return; }
+    const settings = this.#settings;
+    const has = !!this.#files.imageUrl?.(settings.get('appearance.backgroundImage'));
+    if (has && settings.get('appearance.background') !== 'photo') { settings.set('appearance.background', 'photo'); return; }
     this.bgNote.textContent = '';
     try {
       const name = await this.#files.pickImage();
       if (!name) return;
-      s.set('appearance.backgroundImage', name);
-      s.set('appearance.background', 'photo');
+      settings.set('appearance.backgroundImage', name);
+      settings.set('appearance.background', 'photo');
     } catch (e) {
       this.bgNote.textContent = e?.reason ?? 'Could not use that photo';
     }
@@ -396,16 +396,16 @@ export class SettingsPage {
 
   #syncBackground() {
     if (!this.bgTiles) return;
-    const s = this.#settings;
-    const url = this.#files?.imageUrl?.(s.get('appearance.backgroundImage')) ?? null;
-    let kind = s.get('appearance.background');
+    const settings = this.#settings;
+    const url = this.#files?.imageUrl?.(settings.get('appearance.backgroundImage')) ?? null;
+    let kind = settings.get('appearance.background');
     if (kind === 'photo' && !url) kind = 'vitre';
     for (const t of this.bgTiles) {
       const on = t.dataset.bg === kind;
       if (t.tagName === 'BUTTON') t.setAttribute('aria-pressed', String(on));
       else t.toggleAttribute('data-on', on);
       if (t.dataset.bg === 'colour') {
-        const v = s.get('appearance.backgroundColor');
+        const v = settings.get('appearance.backgroundColor');
         t.querySelector('.vt-st-bg-colour').style.background = v;
         t.querySelector('input').value = v;
       }
@@ -440,11 +440,11 @@ export class SettingsPage {
       return;
     }
     const doc = this.#root.ownerDocument;
-    const a = doc.createElementNS('http://www.w3.org/1999/xhtml', 'a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const link = doc.createElementNS('http://www.w3.org/1999/xhtml', 'a');
+    link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     this.status.textContent = message;
   }
 
@@ -452,17 +452,17 @@ export class SettingsPage {
     if (key.startsWith('appearance.')) this.#syncPresets();
     if (key.startsWith('appearance.background')) this.#syncBackground();
     if (key === 'appearance.accent') this.#controls.get('appearance.cursor')?.update();
-    const c = this.#controls.get(key);
-    if (!c) return;
-    c.update(this.#settings.get(key));
-    if (c.reset) c.reset.hidden = this.#settings.isDefault(key);
+    const control = this.#controls.get(key);
+    if (!control) return;
+    control.update(this.#settings.get(key));
+    if (control.reset) control.reset.hidden = this.#settings.isDefault(key);
     if (key.startsWith('hotkeys.')) for (const [k, o] of this.#controls) if (k !== key && k.startsWith('hotkeys.')) o.update(this.#settings.get(k));
   }
 
   #filter() {
-    const q = this.search.value.trim().toLowerCase();
-    this.body.toggleAttribute('data-searching', !!q);
-    if (!q) {
+    const query = this.search.value.trim().toLowerCase();
+    this.body.toggleAttribute('data-searching', !!query);
+    if (!query) {
       for (const row of this.body.querySelectorAll('[data-search]')) row.hidden = false;
       for (const el of this.body.querySelectorAll('.vt-st-group, .vt-st-grouphead')) el.hidden = false;
       for (const section of this.body.children) section.hidden = section.dataset.page !== this.#page;
@@ -475,7 +475,7 @@ export class SettingsPage {
       for (const group of section.querySelectorAll('.vt-st-group')) {
         let shown = 0;
         for (const row of group.querySelectorAll(':scope > [data-search]')) {
-          row.hidden = !row.dataset.search.includes(q);
+          row.hidden = !row.dataset.search.includes(query);
           if (!row.hidden) shown++;
         }
         group.hidden = !shown;

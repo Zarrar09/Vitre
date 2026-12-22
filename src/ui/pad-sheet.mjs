@@ -331,8 +331,8 @@ export class PadSheet {
 
   // The part of the sheet that shows in the window, for what is put on it.
   get inView() {
-    const r = this.el.getBoundingClientRect(), v = this.el.parentElement.getBoundingClientRect(), s = this.scale;
-    return { x: 0, r: SHEET.w, y: Math.max(0, (v.top - r.top) / s), b: Math.min(SHEET.h, (v.bottom - r.top) / s) };
+    const box = this.el.getBoundingClientRect(), rect = this.el.parentElement.getBoundingClientRect(), s = this.scale;
+    return { x: 0, r: SHEET.w, y: Math.max(0, (rect.top - box.top) / s), b: Math.min(SHEET.h, (rect.bottom - box.top) / s) };
   }
 
   dispose() { this.show(null); }

@@ -19,9 +19,9 @@ export class BarCover {
   }
 
   #cut() {
-    const { style } = this.#bar, box = this.#box, r = this.#bar.getBoundingClientRect();
-    const over = box && box.x < r.right && box.x + box.w > r.left && box.y < r.bottom && box.y + box.h > r.top;
-    if (over) style.setProperty('--vt-bar-cut', `path(evenodd, "M-200 -200H9999V9999H-200Z M${box.x - r.left} ${box.y - r.top}h${box.w}v${box.h}h${-box.w}Z")`);
+    const { style } = this.#bar, box = this.#box, rect = this.#bar.getBoundingClientRect();
+    const over = box && box.x < rect.right && box.x + box.w > rect.left && box.y < rect.bottom && box.y + box.h > rect.top;
+    if (over) style.setProperty('--vt-bar-cut', `path(evenodd, "M-200 -200H9999V9999H-200Z M${box.x - rect.left} ${box.y - rect.top}h${box.w}v${box.h}h${-box.w}Z")`);
     else style.removeProperty('--vt-bar-cut');
   }
 

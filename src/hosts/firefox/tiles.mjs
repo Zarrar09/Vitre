@@ -158,11 +158,11 @@ export class FirefoxTiles {
   }
 
   #size({ x, y }) {
-    const s = this.#box.style;
-    s.setProperty('--vt-tile-cols', gridTracks(x));
-    s.setProperty('--vt-tile-rows', gridTracks(y));
-    s.setProperty('--vt-tile-x', x);
-    s.setProperty('--vt-tile-y', y);
+    const style = this.#box.style;
+    style.setProperty('--vt-tile-cols', gridTracks(x));
+    style.setProperty('--vt-tile-rows', gridTracks(y));
+    style.setProperty('--vt-tile-x', x);
+    style.setProperty('--vt-tile-y', y);
     this.#gaps[0].setAttribute('aria-valuenow', Math.round(x * 100));
     this.#gaps[1].setAttribute('aria-valuenow', Math.round(y * 100));
     this.#win.dispatchEvent(new this.#win.Event(TILES_CHANGED));
@@ -193,8 +193,8 @@ export class FirefoxTiles {
       e.preventDefault();
       gap.setPointerCapture(e.pointerId);
       gap.dataset.dragging = '';
-      const r = this.#gBrowser.tabpanels.getBoundingClientRect();
-      drag = { layout: this.layoutOf(split()), from: axis === 'x' ? r.left : r.top, length: axis === 'x' ? r.width : r.height };
+      const box = this.#gBrowser.tabpanels.getBoundingClientRect();
+      drag = { layout: this.layoutOf(split()), from: axis === 'x' ? box.left : box.top, length: axis === 'x' ? box.width : box.height };
     });
     gap.addEventListener('pointermove', e => {
       if (!drag) return;

@@ -120,8 +120,8 @@ export class BookmarkTree {
 
   find(id) {
     for (const nodes of this.#loaded.values()) {
-      const n = nodes.find(x => x.id === id);
-      if (n) return n;
+      const node = nodes.find(x => x.id === id);
+      if (node) return node;
     }
     return null;
   }

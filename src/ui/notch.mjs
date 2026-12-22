@@ -118,9 +118,9 @@ export class SidebarDock {
   }
 
   #onPanel(x, y) {
-    const r = this.#sidebar.el.getBoundingClientRect();
-    const across = this.#right ? x >= r.left - AROUND_PX : x <= r.right + AROUND_PX;
-    return across && y >= r.top - AROUND_PX && y <= r.bottom + AROUND_PX;
+    const box = this.#sidebar.el.getBoundingClientRect();
+    const across = this.#right ? x >= box.left - AROUND_PX : x <= box.right + AROUND_PX;
+    return across && y >= box.top - AROUND_PX && y <= box.bottom + AROUND_PX;
   }
 
   #fromEdge(x) { return this.#right ? this.#root.ownerDocument.defaultView.innerWidth - 1 - x : x; }
@@ -129,8 +129,8 @@ export class SidebarDock {
   #besideNotch(y) {
     if (this.#settings.get('sidebar.notch') !== 'all') return false;
     if (this.island?.card) return true;
-    const r = this.notch.getBoundingClientRect();
-    return r.height > 0 && y >= r.top - NOTCH_REACH_PX && y <= r.bottom + NOTCH_REACH_PX;
+    const box = this.notch.getBoundingClientRect();
+    return box.height > 0 && y >= box.top - NOTCH_REACH_PX && y <= box.bottom + NOTCH_REACH_PX;
   }
 
   get #watchesEdge() { return this.#state === 'hidden' && !this.#aside && this.#settings.get('sidebar.revealOnEdge'); }

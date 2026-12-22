@@ -34,10 +34,10 @@ export function ring(progress, glyph, text) {
   svg.setAttribute('viewBox', '0 0 34 34');
   svg.setAttribute('class', progress === null ? 'vt-island-ring vt-island-spin' : 'vt-island-ring');
   const circle = (cls, dash) => {
-    const c = document.createElementNS(NS, 'circle');
-    for (const [k, v] of Object.entries({ cx: 17, cy: 17, r: 15, class: cls })) c.setAttribute(k, v);
-    if (dash) c.setAttribute('stroke-dasharray', dash);
-    return c;
+    const circle = document.createElementNS(NS, 'circle');
+    for (const [k, v] of Object.entries({ cx: 17, cy: 17, r: 15, class: cls })) circle.setAttribute(k, v);
+    if (dash) circle.setAttribute('stroke-dasharray', dash);
+    return circle;
   };
   svg.append(circle('vt-island-track'), circle('vt-island-arc', arc(progress ?? 0.25)));
   const out = [h('span', { class: 'vt-island-dial' }, svg, glyph)];

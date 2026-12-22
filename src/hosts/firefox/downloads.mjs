@@ -85,25 +85,25 @@ export class FirefoxDownloads {
   #find(id) { return this.#known.get(id)?.deref(); }
 
   // Firefox asks first when the file is a program, as from its own list.
-  open(id) { const d = this.#find(id); if (d?.succeeded) this.#common().openDownload(d, { openWhere: 'tab' }); }
+  open(id) { const download = this.#find(id); if (download?.succeeded) this.#common().openDownload(download, { openWhere: 'tab' }); }
 
   show(id) {
-    const d = this.#find(id);
-    if (!d) return;
+    const download = this.#find(id);
+    if (!download) return;
     const { FileUtils } = this.#win.ChromeUtils.importESModule('resource://gre/modules/FileUtils.sys.mjs');
-    this.#common().showDownloadedFile(new FileUtils.File(d.target.path));
+    this.#common().showDownloadedFile(new FileUtils.File(download.target.path));
   }
 
   cancel(id) {
-    const d = this.#find(id);
-    d?.cancel?.().then(() => d.removePartialData()).catch(() => {});
+    const download = this.#find(id);
+    download?.cancel?.().then(() => download.removePartialData()).catch(() => {});
   }
 
   retry(id) { this.#find(id)?.start?.().catch(() => {}); }   // a failure shows in the list
 
   async remove(id) {
-    const d = this.#find(id);
-    if (d) await this.#common().deleteDownload(d);
+    const download = this.#find(id);
+    if (download) await this.#common().deleteDownload(download);
   }
 
   // Firefox keeps a download in its list for the session, and in its history.
