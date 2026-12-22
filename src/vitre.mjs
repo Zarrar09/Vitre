@@ -152,6 +152,18 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
 
+  // A page that fills the screen, such as a video, has all of it (issue #189).
+  if (host.window) {
+    const fills = () => {
+      const on = !!host.window.pageFills;
+      root.toggleAttribute('data-vt-page-fills', on);
+      vitre.dock.stepAside(on);
+    };
+    unsubs.push(host.window.on('change', fills));
+    fills();
+    if (settings.get('layout.openFullScreen')) host.window.fillScreen?.();
+  }
+
   // The page in front was bookmarked: the sidebar shows it, or the notch while that is away.
   if (host.bookmarks) unsubs.push(host.bookmarks.on('change', ({ added = [] } = {}) => {
     if (!added.some(b => b.url === model.active()?.url)) return;
@@ -162,7 +174,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.launcher = launcher;
 
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
-  hotkeys.register('sidebar', 'hotkeys.sidebar', { onDown: () => vitre.dock.toggle() });
+  hotkeys.register('sidebar', 'hotkeys.sidebar', { when: () => !vitre.dock.aside, onDown: () => vitre.dock.toggle() });
   hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const t = model.active(); if (t) sidebar.unload(t.id); } });
   hotkeys.register('launcher', 'hotkeys.launcher', {
     onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),

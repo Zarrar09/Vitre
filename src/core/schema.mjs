@@ -37,9 +37,10 @@ export const PAGES = [
     { title: 'Spaces', keys: ['tabs.ctrlTabSpaces', 'hotkeys.nextSpace', 'hotkeys.previousSpace'] },
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
-  { id: 'split', label: 'Split', icon: 'split', groups: [
-    { keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
-    { title: 'Shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
+  { id: 'split', label: 'Window', icon: 'split', groups: [
+    { keys: ['layout.openFullScreen'] },
+    { title: 'Split window', keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
+    { title: 'Split window shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
@@ -78,6 +79,8 @@ export const SCHEMA = {
 
   'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Show', help: 'Auto hide brings it in with Ctrl+L or the top edge of the window.' },
   'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Position' },
+
+  'layout.openFullScreen': { type: 'boolean', default: false, label: 'Open full screen', help: 'New windows fill the whole screen, taskbar and all. F11 leaves it, and so do the window buttons at the top right corner.' },
 
   'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations' },
   'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },

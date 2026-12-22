@@ -358,6 +358,10 @@
 .vt-island-rule { width: 20px; height: 2px; border-radius: 1px; background: color-mix(in srgb, currentcolor 22%, transparent); flex: none; }
 .vt-island-widget > .vt-svg { width: 20px; height: 20px; }
 
+/* A page that fills the screen, such as a video, has nothing of ours over it (issue #189). What is
+   opened with a key still shows. */
+.vitre[data-vt-page-fills] > :is(.vt-sidebar, .vt-notch, .vt-island-card, .vt-pet, .vt-notice, .vt-undo, .vt-topstrip, .vt-cornerstrip) { display: none; }
+
 /* A widget's card, which the pill turns into, in the same glass. */
 .vt-notch[data-island="card"] { visibility: hidden; }
 .vt-island-card {
