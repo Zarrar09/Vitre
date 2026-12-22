@@ -6,6 +6,7 @@ import { icon } from './icon.mjs';
 import { iconTile } from './site-icon.mjs';
 import { listCard } from './list-card.mjs';
 import { fileIcon, downloadLine } from '../core/downloads.mjs';
+import { askWords } from '../core/extension-asks.mjs';
 
 const FILES = 6;
 
@@ -37,13 +38,23 @@ export function downloadsCard({ downloads, openAll, now, close, changed }) {
   return { el: card.el, width: card.width, update() {}, dispose() { open = false; off(); } };
 }
 
-// extensions: the host's ExtensionHost. openAll(): goes to the extensions page.
-export function extensionsCard({ extensions, openAll, close }) {
+// extensions: the host's ExtensionHost. asks: its ExtensionAskHost, or null: what one of them waits
+// for comes first (issue #279). openAll(): goes to the extensions page.
+export function extensionsCard({ extensions, asks = null, openAll, close, changed }) {
   const card = listCard({ name: 'Extensions', glyph: 'extensions', empty: 'Extensions you add show up here.',
     more: { label: 'Manage', title: 'Manage extensions', run: () => { close(); openAll(); } } });
-  card.set(extensions.list().map(x => ({
+  const tileOf = x => (x.icon ? iconTile({ icon: x.icon }) : icon('extensions'));
+  const waiting = () => (asks?.list ?? []).map(ask => {
+    const { name, line, button } = askWords(ask);
+    return {
+      id: ask.id, name, line, look: ask.icon, aside: button, state: 'asks', tile: () => tileOf(ask),
+      run: () => { close(); asks.answer(ask.id); },
+      actions: ask.kind === 'imported' ? [{ icon: 'close', label: 'Do not add', run: () => asks.refuse(ask.id) }] : [],
+    };
+  });
+  const installed = () => extensions.list().map(x => ({
     id: x.id, name: x.name, look: x.icon, badge: x.badge, state: x.enabled ? '' : 'off',
-    tile: () => (x.icon ? iconTile({ icon: x.icon }) : icon('extensions')),
+    tile: () => tileOf(x),
     title: x.enabled ? x.name : `${x.name} has nothing to do on this page`,
     // The card stays under a popup, which hangs from the row; anything else is done here.
     run: x.enabled ? row => { if (extensions.run(x.id, row) === 'popup') row.blur(); else close(); } : null,
@@ -51,6 +62,9 @@ export function extensionsCard({ extensions, openAll, close }) {
       x.hasPanel && { icon: 'sidePanel', label: 'Panel beside the page', run: () => { extensions.togglePanel(x.id); close(); } },
       x.hasOptions && { icon: 'gear', label: 'Options', run: () => { extensions.options(x.id); close(); } },
     ].filter(Boolean),
-  })));
-  return { el: card.el, width: card.width, update() {} };
+  }));
+  const draw = () => card.set([...waiting(), ...installed()]);
+  const off = asks?.on('change', () => { draw(); changed(); });
+  draw();
+  return { el: card.el, width: card.width, update() {}, dispose() { off?.(); } };
 }

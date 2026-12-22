@@ -105,7 +105,7 @@ export class Sidebar {
         nav ? pageButton('vt-sb-pill', 'home', 'Home', e => nav.home(e)) : null,
         this.bookmarksBtn,
         h('span', { class: 'vt-sb-spacer' }),
-        actions.openExtensions ? pill('extensions', 'Extensions', () => this.#actions.openExtensions()) : null,
+        actions.openExtensions ? pill('extensions', 'Extensions', e => this.#openExtensions(e.currentTarget), 'vt-sb-pill vt-sb-extensions') : null,
         this.menuBtn));
 
     if (spaces) {
@@ -227,6 +227,14 @@ export class Sidebar {
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
     ]), box.left, box.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
+  }
+
+  // Their page, or first what one of them waits for (issue #279).
+  #openExtensions(button) {
+    const asks = this.#actions.extensionAsks?.() ?? [];
+    if (!asks.length) { this.#actions.openExtensions(); return; }
+    const box = button.getBoundingClientRect();
+    this.#showMenu(grouped(asks, [{ label: 'Manage extensions', run: () => this.#actions.openExtensions() }]), box.left, box.top - 8, { returnFocus: button, label: 'Extensions', above: true });
   }
 
   // The picture on the profile button (issue #119).

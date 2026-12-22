@@ -10,6 +10,7 @@ import { FirefoxCursors } from './cursors.mjs';
 import { FirefoxDocuments } from './documents.mjs';
 import { FirefoxDownloads } from './downloads.mjs';
 import { FirefoxDroppedLinks } from './dropped-links.mjs';
+import { FirefoxExtensionAsks } from './extension-asks.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
 import { FirefoxFiles } from './files.mjs';
 import { FirefoxHistory } from './history.mjs';
@@ -38,6 +39,7 @@ export function createFirefoxHost(win) {
   const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
   const closedTabs = win.SessionStore ? new FirefoxClosedTabs(win, { isPrivate }) : undefined;
+  const extensionAsks = new FirefoxExtensionAsks(win);
   let downloads;
   try {
     downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate });
@@ -71,10 +73,12 @@ export function createFirefoxHost(win) {
       this.bookmarks?.dispose();
       downloads?.dispose();
       closedTabs?.dispose();
+      extensionAsks.dispose();
     },
     downloads,
     closedTabs,
     extensions: new FirefoxExtensions(win),
+    extensionAsks,
     files: new FirefoxFiles(win),
     cursors: FirefoxCursors.supportedBy(win) ? new FirefoxCursors(win) : undefined,
     now: () => Date.now(),

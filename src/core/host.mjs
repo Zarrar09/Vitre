@@ -176,6 +176,15 @@
 //   togglePanel(id)                         its panel beside the page. run() does this too for one
 //                                           that has no button
 //
+// ExtensionAskHost (optional, host.extensionAsks; issue #279)
+//   list: [{ id, kind, name, icon, count }]   what waits for a yes. kind: 'update' for one that asks for a
+//                                           new permission, 'added' for one from another program, or
+//                                           'imported' for all of those brought from another browser,
+//                                           which has a count in place of a name and an icon
+//   on('change', fn): unsubscribe           fn({ fresh }) with those that are new, to be said once
+//   answer(id)                              shows what is asked for, or adds those that were brought
+//   refuse(id)                              leaves out those that were brought
+//
 // SpaceHost (optional, host.spaces; issue #164)
 //   list: [{ id, name }], current: id
 //   switchTo(id), add(name): id | null, rename(id, name), remove(id)

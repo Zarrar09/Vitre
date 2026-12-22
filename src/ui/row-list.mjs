@@ -54,7 +54,7 @@ function createRow(id) {
     el,
     item: null,
     update(row) {
-      if (shown?.look !== row.look) tile.replaceChildren(row.tile());
+      if (!shown || shown.look !== row.look) tile.replaceChildren(row.tile());
       name.textContent = row.name;
       line.textContent = row.line ?? '';
       line.hidden = !row.line;
