@@ -161,6 +161,10 @@
 /* Switches that belong together, as chips. */
 .vt-st-chips { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
 .vt-st-chip { position: relative; }
+.vt-st-barchips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.vt-st-barchips > .vt-st-chip { touch-action: none; }
+.vt-st-barchips > [data-dragged] { z-index: 1; }
+.vt-st-barchips > [data-dragged] > span { box-shadow: var(--vt-focus), 0 4px 14px rgb(0 0 0 / 0.2); }
 .vt-st-chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .vt-st-chip > span {
   display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px 0 10px; border-radius: 99px; box-sizing: border-box;

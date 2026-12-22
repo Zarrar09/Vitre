@@ -39,9 +39,10 @@ import { PadWindow } from './ui/pad-window.mjs';
 import { keysToPage } from './ui/page-focus.mjs';
 import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
+import { TopBar } from './ui/top-bar.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -139,8 +140,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.library = new LibraryPanel({ views: library, motion, root });
   // The pad to write and draw on (issue #112).
   vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
+  const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
+  const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
-    windowControls: typeof host.window?.minimize === 'function' ? host.window : null, actions: {
+    windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       split: id => vitre.split?.open(id),
@@ -163,7 +166,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
-    actions: { newTab: () => (actions.newTab ? actions.newTab() : host.tabs.open({})), panelOpenFrom: actions.panelOpenFrom,
+    actions: { newTab, panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
@@ -270,8 +273,27 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const home = () => vitre.addressBar?.setHome(!!model.home());
   if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 
+  // The top bar (issue #51), made while it is on and no page has the screen to itself.
+  vitre.topBar = null;
+  const topBar = () => {
+    const show = vitre.dock.aside ? 'off' : settings.get('layout.topBar');
+    if (show === 'off') { vitre.topBar?.dispose(); vitre.topBar = null; return; }
+    vitre.topBar ??= new TopBar({ root, targets: [root, ...themeTargets], settings, motion, parts: {
+      model, nav: host.nav ?? null, spaces: host.spaces ?? null, window: windowControls, now: host.now ?? Date.now, actions: {
+        newTab, search: () => vitre.search.toggle(), launcher: () => launcher.open(),
+        openAddressBar: vitre.addressBar ? () => vitre.addressBar.show({ focus: true }) : null,
+        bookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
+      },
+    } });
+    vitre.topBar.place({ hides: show === 'auto hide' });
+  };
+  unsubs.push(settings.on('layout.topBar', topBar));
+  if (host.window) unsubs.push(host.window.on('change', topBar));
+  topBar();
+
   vitre.dispose = () => {
     for (const u of unsubs) u();
+    vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
     vitre.notice.dispose();

@@ -7,6 +7,7 @@ import { PET_NAMES } from './pet.mjs';
 import { CURSOR_NAMES, CURSOR_SIZES } from './cursors.mjs';
 import { COLOUR_SETTINGS } from './part-colours.mjs';
 import { PACKS } from './icon-packs.mjs';
+import { DEFAULT_ITEMS } from './top-bar.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -40,8 +41,9 @@ export const PAGES = [
     { title: 'Spaces', keys: ['tabs.ctrlTabSpaces', 'hotkeys.nextSpace', 'hotkeys.previousSpace'] },
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
-  { id: 'split', label: 'Window', icon: 'split', about: 'Full screen, split window', groups: [
+  { id: 'split', label: 'Window', icon: 'split', about: 'Top bar, split window', groups: [
     { keys: ['layout.openFullScreen'] },
+    { title: 'Top bar', topBar: true, keys: ['layout.topBar'] },
     { title: 'Split window', keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
     { title: 'Split window shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
   ] },
@@ -86,6 +88,9 @@ export const SCHEMA = {
 
   'layout.addressBar': { type: 'enum', values: ['auto hide', 'keyboard only', 'always'], default: 'auto hide', label: 'Show', help: 'Auto hide brings it in with Ctrl+L or the top edge of the window.' },
   'layout.addressBarPosition': { type: 'enum', values: ['top', 'centre', 'bottom'], default: 'top', label: 'Position' },
+
+  'layout.topBar': { type: 'enum', values: ['off', 'auto hide', 'always'], default: 'off', label: 'Show', help: 'A slim bar with the page title, a clock and buttons. Auto hide brings it in from the top edge.' },
+  'layout.topBarItems': { type: 'string', default: DEFAULT_ITEMS, pattern: /^[a-zA-Z -]*$/, maxLength: 200, hidden: true, label: 'What the top bar shows' },
 
   'layout.openFullScreen': { type: 'boolean', default: false, label: 'Open full screen', help: 'New windows fill the whole screen, taskbar and all. F11 leaves it, and so do the window buttons at the top right corner.' },
 

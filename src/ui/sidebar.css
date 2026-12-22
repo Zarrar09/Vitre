@@ -37,16 +37,6 @@
 .vt-sidebar { -moz-window-dragging: drag; }
 .vt-sidebar :is(button, input, textarea, select, a, [role="button"], [tabindex], .vt-tab, .vt-sb-pinned, .vt-sb-addressrow, .vt-menu) { -moz-window-dragging: no-drag; }
 
-/* Window buttons: bare glyphs that light up under the pointer, close in red. */
-.vt-sb-winbtns { display: flex; align-items: center; gap: 2px; }
-.vitre .vt-sb-winbtn {
-  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
-  border: 0; border-radius: var(--vt-radius-sm); background: transparent; opacity: 0.8; cursor: pointer;
-}
-.vitre .vt-sb-winbtn:hover { opacity: 1; background: var(--vt-hover); }
-.vitre .vt-sb-winclose:hover { background: rgb(196 43 28); color: #fff; text-shadow: none; }
-.vt-sb-winbtn > .vt-svg { width: 14px; height: 14px; }
-
 /* The address: the active site as a pill; pressing it opens the one bar. */
 .vitre .vt-sb-address {
   display: flex; align-items: center; gap: 8px; flex: none;

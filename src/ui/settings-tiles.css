@@ -80,6 +80,9 @@
 
 /* Two pages side by side, the one in use with the ring it has in the window. */
 .vt-st-pic-split { position: absolute; inset: 16px; display: flex; gap: 8px; }
+/* Under the top bar, when there is one. */
+.vt-st-pic-split[data-bar] { top: 28px; }
+.vt-st-pic-split[data-bar]::before { content: ""; position: absolute; inset: -15px 0 auto; height: 8px; border-radius: 4px; background: rgb(var(--vt-glass-rgb)); box-shadow: 0 0 0 0.5px var(--vt-separator), 0 2px 6px rgb(0 0 0 / 0.14); }
 .vt-st-pic-site {
   flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px; border-radius: var(--vt-radius-sm);
   background: var(--pv-page); box-shadow: 0 3px 10px rgb(0 0 0 / 0.14);

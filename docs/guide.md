@@ -116,6 +116,17 @@ Everything Firefox's address bar does still works there: suggestions, search, si
 
 A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
 
+## The top bar
+
+A slim bar along the top of the window, as a tiling desktop has. It is off until you turn it on under Window in settings, with **Top bar**:
+
+- **Always** keeps it there, and the page starts under it. While the sidebar is open the bar floats beside it, and the sidebar leaves out the buttons the bar already has.
+- **Auto hide** gives the page the whole window and brings the bar in over it when the pointer reaches the top edge.
+
+It can show your spaces by number, back, forward and reload, a new tab button, the page's title, search, bookmarks, how many tabs are open (press it for the tab launcher), the date and time, and the window buttons. In settings, press one of them to show it or take it off, and drag it to its place, or move it with the arrow keys: what comes before the title is on the left of it, the rest on the right. In a narrow window the bar leaves out what does not fit.
+
+Press the title to open the address bar in its place. The top edge belongs to the bar while it is on, so the address bar no longer comes in from there. Drag any empty part of the bar to move the window, and double click there to maximize it. A video or game that fills the screen hides the bar, and a site's own small window never has it.
+
 ## Several pages at once
 
 Press **Alt+S** and the window splits, as in a tiling desktop. The new tile asks what goes there: your open tabs are listed with the last one used first, and typing narrows them. **New tab** at the top starts an empty one. Up to four pages fit, and with all four in place Alt+S changes the page in the active tile. A right click on a tab in the sidebar offers **Open beside this page**, and so does one on a link in a page.
@@ -190,7 +201,7 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. They
 - **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), [Vitre's icons and your own](#icons), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, animations, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
-- **Window:** whether windows open full screen, whether the active tile of a split window follows the pointer, and the keys of a split window.
+- **Window:** whether windows open full screen, the [top bar](#the-top-bar) and what is on it, whether the active tile of a split window follows the pointer, and the keys of a split window.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 - **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
 

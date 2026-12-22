@@ -17,6 +17,7 @@ import { notchPicture } from './notch-picture.mjs';
 import { presetTiles } from './preset-tiles.mjs';
 import { settingsTiles } from './settings-tiles.mjs';
 import { Sheet } from './sheet.mjs';
+import { topBarChips } from './top-bar-chips.mjs';
 
 const SWATCHES = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
 
@@ -109,7 +110,8 @@ export class SettingsPage {
         else if (group.credits) rows = this.#creditRows();
         else if (group.chips) rows = [this.#chipsRow(group, schema)];
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
-        if (group.notchPicture) rows.unshift(this.#notchPicture());
+        if (group.notchPicture) rows.unshift(this.#ownRow(notchPicture));
+        if (group.topBar) rows.push(this.#ownRow(topBarChips));
         if (group.title) section.append(h('h4', { class: 'vt-st-grouphead', text: group.title }));
         section.append(h('div', { class: group.presets || group.background ? 'vt-st-group vt-st-group-bare' : 'vt-st-group' }, ...rows));
       }
@@ -371,9 +373,9 @@ export class SettingsPage {
       h('div', { class: 'vt-st-bgs vt-st-cursors', role: 'group', 'aria-label': 'Cursor' }, ...els));
   }
 
-  // The window's edge with the notch on it, to drag it to its place (issue #148).
-  #notchPicture() {
-    const { el, update, keys } = notchPicture(this.#settings);
+  // A row of a module of its own, which says what settings it shows.
+  #ownRow(make) {
+    const { el, update, keys } = make(this.#settings, this.#motion);
     for (const key of keys) this.#unsubs.push(this.#settings.on(key, update));
     return el;
   }

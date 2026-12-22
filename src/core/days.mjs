@@ -15,6 +15,7 @@ const weekday = format({ weekday: 'long' });
 const date = format({ weekday: 'long', day: 'numeric', month: 'long' });
 const dateAndYear = format({ day: 'numeric', month: 'long', year: 'numeric' });
 
+export const shortDate = format({ weekday: 'short', day: 'numeric', month: 'short' });
 export const clockText = format({ hour: 'numeric', minute: '2-digit' });
 
 // start: a day's midnight.
