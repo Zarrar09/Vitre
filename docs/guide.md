@@ -20,6 +20,7 @@ From the top:
 
 - **Back, forward and reload**, and on Windows the window buttons (minimize, maximize and close). While the sidebar is open these replace Firefox's own window buttons.
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
+- **The shield**, beside the address: how much uBlock Origin blocked on the page. It is built in and works from the start, in private windows too. Click the shield for its panel, where the large button turns it off for the site you are on, if something there does not work; then reload the page.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
 - At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the menu's button and the notch show a small mask.
