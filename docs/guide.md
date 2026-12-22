@@ -77,6 +77,7 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Time:** the hour over the minutes, at rest too.
 - **Loading:** the line fills as the current page loads.
 - **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick stays until you look at your downloads.
+- **Video:** a playing tab's controls have a button at the top right that takes its video out into a small window in front of the others, so you can watch on while you read something else. Press it again to put the video back in its page.
 - **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What was playing or downloading stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
 - **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
 - **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:

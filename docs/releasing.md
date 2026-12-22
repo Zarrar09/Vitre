@@ -9,8 +9,8 @@ Every published release reaches users through the release notice (see the user g
 1. **Engine.** `npm run engine:check`. If there is a newer ESR point release, move to it first, as [building.md](building.md#moving-to-a-new-esr) describes, through a pull request into `dev`. Security fixes are the main reason for a release, so do not wait for other work.
 2. **Version.** A new engine version: set `pref("vitre.revision", "0");` in `engine/prefs/vitre.js`. The same engine again: raise it by one. The build reads its own version from this pref, so the release notice stops showing once a user is on the release.
 3. **Main.** Merge `dev` into `main` through a pull request with green CI. Check out `main` and pull it.
-4. **Build.** With the signing certificate set up (below), `npm run engine:build -- --from import`. Use `--from fetch` after an engine move. The build log says whether it is signing.
-5. **Smoke test.** `node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin` passes every check.
+4. **Build.** With the signing certificate set up (below), `npm run engine:build -- --release --from import`. Use `--from fetch` after an engine move. The build log says whether it is signing.
+5. **Smoke test.** `node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre-release/dist/bin` passes every check.
 6. **Installer.** Install silently into a scratch folder, run the smoke test against that folder, and uninstall:
    ```
    vitre-<version>.en-US.win64.installer.exe /S /InstallDirectoryPath=<folder> /DesktopShortcut=false /StartMenuShortcut=false /TaskbarShortcut=false

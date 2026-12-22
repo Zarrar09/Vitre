@@ -1,0 +1,12 @@
+# What common adds for a build that people install (npm run engine:build -- --release). It is
+# optimised in two ways a build for development is not, because they take hours: across files when
+# they are linked, and by a recording of a run of the browser. For the recording mach builds twice,
+# with a short run without a window in between.
+#
+# Both leave out Rust: crossing over to it needs a Rust compiler of the same LLVM as clang, and the
+# one mach finds is often newer. Mozilla's own builds pair the two.
+
+ac_add_options --enable-lto
+ac_add_options MOZ_PGO=1
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-vitre-release

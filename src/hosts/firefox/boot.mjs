@@ -25,7 +25,7 @@ import { iconUrl } from '../../ui/icon.mjs';
 const win = globalThis;
 const doc = win.document;
 // Firefox's own parts: its window, then its menus and panels, its find bar, an extension's panel.
-const STYLES = ['firefox.css', 'popups.css', 'find-bar.css', 'side-panel.css'];
+const STYLES = ['firefox.css', 'popups.css', 'find-bar.css', 'message-bar.css', 'side-panel.css'];
 
 function boot() {
   registerPointerActor(win.ChromeUtils);

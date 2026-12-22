@@ -23,6 +23,7 @@ export class PadSheet {
   #pictures = new Map();    // src -> what can be drawn, of the page that shows
   #apart = new Set();       // items that are on the page but not drawn there: moving, or written in
   #inked = null;            // a stroke that is on the page's canvas already
+  #redrawn = false;         // the page was drawn again since the pen went down, without its stroke
   #writing = null;          // { item, area }
   #settle = 0;
   #density = 1;
@@ -82,7 +83,7 @@ export class PadSheet {
 
   // The stroke that was just drawn. onPage: its ink is on the page's canvas already.
   add(item, { onPage = false } = {}) {
-    this.#inked = onPage ? item : null;
+    this.#inked = onPage && !this.#redrawn ? item : null;
     this.#pad.add(item);
     this.#inked = null;
   }
@@ -95,6 +96,7 @@ export class PadSheet {
 
   repaint(part = WHOLE) {
     if (!this.#pad || !part || !this.canvases[0].width) return;
+    this.#redrawn = true;
     // Whole pixels, or the edge of the part would show.
     const n = this.#density, room = { x: Math.floor(part.x * n) / n, y: Math.floor(part.y * n) / n, r: Math.ceil(part.r * n) / n, b: Math.ceil(part.b * n) / n };
     paint(this.page, this.#apart.size ? this.#pad.items.filter(i => !this.#apart.has(i)) : this.#pad.items, { colours: this.colours, pictures: this.#pictures, part: room });
@@ -118,14 +120,14 @@ export class PadSheet {
     return canvas;
   }
 
-  #onChange({ before, after, part, page, paper }) {
+  #onChange({ before, after, part, page, first, paper }) {
     if (paper || page) this.el.dataset.paper = this.#pad.paper;
-    if (page) {
+    if (page && !first) {
       this.#stop();
       this.#dropWriting();
       this.choose([]);
-      this.repaint();
     }
+    if (page) this.repaint();
     if (after) {
       this.choose(this.chosen.filter(i => after.includes(i)));
       const more = after.length === before.length + 1 && before.every((item, i) => item === after[i]) ? after.at(-1) : null;
@@ -198,6 +200,7 @@ export class PadSheet {
     this.el.focus({ preventScroll: true });
     this.el.setPointerCapture(e.pointerId);
     this.#held = { tool: e.button === PEN_ERASER ? this.#tools.eraser : this.#tool, id: e.pointerId, box: this.el.getBoundingClientRect() };
+    this.#redrawn = false;
     this.#held.tool.down(this.#at(e));
   }
 

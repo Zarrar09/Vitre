@@ -67,6 +67,8 @@ export const ICONS = {
   pause: 'pause_20_filled',
   previous: 'previous_20_filled',
   next: 'next_20_filled',
+  videoOut: 'picture_in_picture_enter_20_regular',
+  videoBack: 'picture_in_picture_exit_20_regular',
   reset: 'arrow_reset_20_regular',
   apps: 'apps_add_in_20_regular',
   shield: 'shield_20_regular',

@@ -53,10 +53,31 @@ function note(text) {
 
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
-// Its receipt opens a blank tab and fills it, as shops do.
-const RECEIPT = '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>';
+const PAGES = {
+  // Opens a blank tab and fills it, as shops do.
+  '/receipt': '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>',
+  // Records a second of its own drawing with a tone, and plays that over and over.
+  '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
+    const pen = drawing.getContext('2d');
+    let step = 0;
+    setInterval(() => { pen.fillStyle = 'hsl(' + (step += 5) + ' 60% 45%)'; pen.fillRect(0, 0, 480, 270); }, 40);
+    const sound = new AudioContext(), tone = new OscillatorNode(sound), quiet = new GainNode(sound, { gain: 0.01 }), out = sound.createMediaStreamDestination();
+    tone.connect(quiet).connect(out);
+    tone.start();
+    const stream = drawing.captureStream(25), parts = [];
+    stream.addTrack(out.stream.getAudioTracks()[0]);
+    const recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => parts.push(e.data);
+    recorder.onstop = () => {
+      film.src = URL.createObjectURL(new Blob(parts, { type: 'video/webm' }));
+      film.play().then(() => { document.title = 'Playing'; }, e => { document.title = 'Failed: ' + e.message; });
+    };
+    recorder.start();
+    setTimeout(() => recorder.stop(), 1200);
+  </script>`,
+};
 const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' })
-  .end(req.url === '/receipt' ? RECEIPT : '<!doctype html><title>Vitre smoke page</title><p>Hello'));
+  .end(PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'));
 await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
 pages.unref();
 const site = `http://127.0.0.1:${pages.address().port}/`;
@@ -1018,7 +1039,7 @@ async function main() {
       const spot = mark('Vitre smoke folder').getBoundingClientRect();
       mark('Vitre smoke folder').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: spot.left + 10, clientY: spot.top + 10 }));
       const item = await until(() => doc.querySelector('#vitre-root .vt-menu .vt-menu-item'), 2000);
-      await until(() => !item.closest('.vt-menu').getAnimations().length, 2000);
+      await until(() => ![panel.el, item.closest('.vt-menu')].some(el => el.getAnimations().length), 5000);
       const at = item.getBoundingClientRect();
       result.menu = item.contains(doc.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2));
       win.vitre.sidebar.menu.close();
@@ -1073,6 +1094,78 @@ async function main() {
       } finally { gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
       return result;`,
       v => [v.floats && v.options === 4 && v.pressed && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, closed ${v.closed}`]);
+
+    // Firefox has these in its toolbar, over the page's heading and in its own colours (issue #229).
+    await check('A message about the page is a small card at its top edge', `
+      const { gBrowser } = win, { settings } = win.vitre, before = gBrowser.selectedTab, result = {};
+      const was = { popups: Services.prefs.getBoolPref('dom.disable_open_during_load'), bar: settings.get('layout.addressBar'), theme: settings.get('appearance.theme') };
+      Services.prefs.setBoolPref('dom.disable_open_during_load', true);
+      const height = before.linkedBrowser.clientHeight;
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('data:text/html,<title>Popups</title><script>open("about:blank")</scr' + 'ipt>');
+      const message = () => gBrowser.getNotificationBox(tab.linkedBrowser).currentNotification;
+      const inFront = () => { const r = message().getBoundingClientRect(); return message().contains(doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+      try {
+        result.told = !!await until(message, 8000);
+        await until(() => message().getBoundingClientRect().height > 20, 3000);
+        const card = message().getBoundingClientRect(), page = gBrowser.tabpanels.getBoundingClientRect();
+        result.small = card.width < 660 && card.height < 60 && Math.abs(card.left + card.width / 2 - page.left - page.width / 2) < 4;
+        result.kept = tab.linkedBrowser.clientHeight === height;
+        for (const bar of ['auto hide', 'always']) {
+          settings.set('layout.addressBar', bar);
+          result[bar] = !!await until(inFront, 2000);
+        }
+        const text = {};
+        for (const theme of ['light', 'dark']) {
+          settings.set('appearance.theme', theme);
+          await sleep(50);
+          text[theme] = [message(), doc.getElementById('PanelUI-menu-button')].map(el => win.getComputedStyle(el).color);
+        }
+        result.themed = text.light[0] !== text.dark[0] && text.light[1] !== text.dark[1];
+        message().close();
+        result.closed = !!await until(() => !message(), 3000);
+      } finally {
+        Services.prefs.setBoolPref('dom.disable_open_during_load', was.popups);
+        settings.set('layout.addressBar', was.bar);
+        settings.set('appearance.theme', was.theme);
+        gBrowser.selectedTab = before;
+        gBrowser.removeTab(tab, { animate: false });
+      }
+      return result;`,
+      v => [v.told && v.small && v.kept && v['auto hide'] && v.always && v.themed && v.closed,
+        `told ${v.told}, small and in the middle ${v.small}, the page keeps its size ${v.kept}, in front ${v['auto hide']}, also with the address bar there ${v.always}, it and the toolbar in the theme's colours ${v.themed}, closed ${v.closed}`]);
+
+    // The way it is wanted: from another tab, with the film going on behind (issue #230).
+    await check('A video that plays goes out into a small window from the notch, and back', `
+      const { gBrowser } = win, { model, host, island } = win.vitre, before = gBrowser.selectedTab, result = {};
+      const prefs = { 'media.videocontrols.picture-in-picture.video-toggle.min-video-secs': 0, 'media.autoplay.default': 0 };
+      const small = () => [...Services.wm.getEnumerator('Toolkit:PictureInPicture')].filter(w => !w.closed).length;
+      const button = () => island.cardEl.querySelector('[data-tool="video"]');
+      for (const [name, value] of Object.entries(prefs)) Services.prefs.setIntPref(name, value);
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}film');
+      try {
+        await until(() => /^(Playing|Failed)/.test(tab.label), 12000);
+        result.plays = tab.label;
+        const { id } = model.active();
+        await until(() => host.tabs.videoPlace(id) === 'page', 5000);
+        gBrowser.selectedTab = before;
+        await until(() => !gBrowser._switcher && !tab.linkedBrowser.docShellIsActive, 5000);
+        island.openCard('media', undefined, { tab: id });
+        result.offered = !!await until(() => button() && !button().hidden, 3000);
+        button().click();
+        result.out = !!await until(() => small() === 1 && host.tabs.videoPlace(id) === 'window', 8000);
+        result.awake = tab.linkedBrowser.docShellIsActive && !(await host.tabs.discard(id));
+        await until(() => /back/.test(button().title), 3000);
+        button().click();
+        result.back = !!await until(() => small() === 0 && host.tabs.videoPlace(id) === 'page', 8000);
+        result.goesOn = host.tabs.mediaInfo(id)?.playing;
+      } finally {
+        island.closeCard();
+        for (const name of Object.keys(prefs)) Services.prefs.clearUserPref(name);
+        gBrowser.selectedTab = before;
+        gBrowser.removeTab(tab, { animate: false });
+      }
+      return result;`,
+      v => [v.offered && v.out && v.awake && v.back && v.goesOn, `${v.plays}, offered ${v.offered}, out ${v.out}, its tab stays awake ${v.awake}, back ${v.back}, and plays on ${v.goesOn}`]);
 
     await check('The page menu puts a link beside the page and words into Notes', `
       const { gBrowser } = win, before = gBrowser.selectedTab, menu = doc.getElementById('contentAreaContextMenu'), result = {};

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs, staleResources, MOZILLA_STUB } from '../scripts/build-engine.mjs';
+import { objdir } from '../scripts/engine-lib.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
   assert.deepEqual(stepsToRun({}, 'win32'), STEPS);
@@ -23,6 +24,8 @@ test('build options default to the usual MozillaBuild folder', () => {
   assert.deepEqual(o.steps, STEPS);
   assert.match(o.mozillabuild.replaceAll('\\', '/'), /mozilla-build$/);
   assert.throws(() => buildOptions(['--fast'], 'win32'), /--fast/);
+  assert.equal(o.release, false);
+  assert.equal(buildOptions(['--release'], 'win32').release, true);
 });
 
 test('mach runs through MozillaBuild bash on Windows with the platform mozconfig', () => {
@@ -34,6 +37,15 @@ test('mach runs through MozillaBuild bash on Windows with the platform mozconfig
   assert.equal(c.env.MSYS2_PATH_TYPE, 'inherit');
   assert.equal(c.env.CHERE_INVOKING, '1');
   assert.equal(c.env.PATH, 'x');
+});
+
+test('a build for people to install has its own options and folder', () => {
+  assert.equal(machCommand(['build'], { platform: 'linux', env: {} }).env.VITRE_RELEASE, undefined);
+  assert.equal(machCommand(['build'], { platform: 'linux', env: {}, release: true }).env.VITRE_RELEASE, '1');
+  assert.notEqual(objdir({ release: true }), objdir());
+  const mozconfig = name => readFileSync(new URL(`../engine/mozconfigs/${name}`, import.meta.url), 'utf8');
+  assert.match(mozconfig('common'), new RegExp(`MOZ_OBJDIR=@TOPSRCDIR@/${objdir()}\\n`));
+  assert.match(mozconfig('release'), new RegExp(`MOZ_OBJDIR=@TOPSRCDIR@/${objdir({ release: true })}\\n`));
 });
 
 test('mach arguments with spaces or quotes are quoted for bash', () => {

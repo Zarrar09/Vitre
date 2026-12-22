@@ -27,7 +27,7 @@ const FROM_FIREFOX = {
 const NOTCH_KEY = 'vitre.notch';
 
 export class FirefoxTabs {
-  #win; #gBrowser; #tiles; #spaces; #picks; #containers;
+  #win; #gBrowser; #tiles; #spaces; #picks; #containers; #video;
   #ids = new WeakMap();
   #seen = new WeakMap();
   #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
@@ -38,14 +38,15 @@ export class FirefoxTabs {
 
   // tiles: FirefoxTiles, which places the pages of a split window. spaces: FirefoxSpaces.
   // picks: FirefoxPicks, which knows the tabs that are picked together. containers:
-  // FirefoxContainers, which knows the one a tab is in.
-  constructor(win, { tiles = null, spaces = null, picks = null, containers = null } = {}) {
+  // FirefoxContainers, which knows the one a tab is in. video: VideoWindow, for a page's video.
+  constructor(win, { tiles = null, spaces = null, picks = null, containers = null, video = null } = {}) {
     this.#win = win;
     this.#gBrowser = win.gBrowser;
     this.#tiles = tiles;
     this.#spaces = spaces;
     this.#picks = picks;
     this.#containers = containers;
+    this.#video = video;
     for (const part of [picks, containers]) if (part) this.#listeners.push(part.on('change', () => this.#emit('move', null)));
     // Switching hides and shows many tabs, so the list is read once, after it.
     if (spaces) this.#listeners.push(spaces.on('change', () => this.#emit('activate', this.#gBrowser.selectedTab)));
@@ -357,6 +358,9 @@ export class FirefoxTabs {
     try { controller.setVolume(Math.min(1, Math.max(0, volume))); return true; } catch { return false; }
   }
 
+  videoPlace(id) { return this.#video?.placeOf(this.#tab(id)?.linkedBrowser) ?? null; }
+  moveVideo(id) { this.#video?.move(this.#tab(id)?.linkedBrowser); }
+
   // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An
   // unloaded tab has no page to draw, and a page the thumbnail actor does not cover is skipped.
   async preview(id, canvas) {
@@ -397,7 +401,8 @@ export class FirefoxTabs {
   // some delay, and a tab unloaded before that comes back blank. Report what happened.
   async discard(id) {
     const unloaded = tab => tab.hasAttribute('pending') || tab.hasAttribute('discarded');
-    const free = () => { const tab = this.#tab(id); return tab && !tab.selected && !unloaded(tab) && !this.#awaitsPage(tab) ? tab : null; };
+    const watched = tab => this.#video?.placeOf(tab.linkedBrowser) === 'window';
+    const free = () => { const tab = this.#tab(id); return tab && !tab.selected && !unloaded(tab) && !this.#awaitsPage(tab) && !watched(tab) ? tab : null; };
     if (!free()) return false;
     await this.#gBrowser.prepareDiscardBrowser(free());
     const tab = free();   // it may have been opened or closed meanwhile

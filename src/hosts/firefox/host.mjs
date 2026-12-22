@@ -24,6 +24,7 @@ import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
 import { FirefoxTiles } from './tiles.mjs';
 import { FirefoxWindow } from './window.mjs';
+import { VideoWindow } from './video-window.mjs';
 import { FirefoxZoom } from './zoom.mjs';
 
 export function createFirefoxHost(win) {
@@ -31,7 +32,7 @@ export function createFirefoxHost(win) {
   const prefs = new FirefoxPrefs(win.Services);
   const spaces = new FirefoxSpaces(win);
   const containers = FirefoxContainers.supportedBy(win) ? new FirefoxContainers(win) : undefined;
-  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces, picks: new FirefoxPicks(win), containers });
+  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces, picks: new FirefoxPicks(win), containers, video: new VideoWindow(win) });
   const nav = new FirefoxNav(win);
   const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
