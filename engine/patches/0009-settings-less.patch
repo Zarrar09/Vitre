@@ -1,0 +1,54 @@
+Firefox's settings page without what does nothing in Vitre (issue #243). The list, and the reasons,
+are in src/hosts/firefox/settings-less.mjs. Hiding them by a stylesheet would leave them to the
+page's own search, which then shows a title with nothing under it.
+
+--- a/browser/components/preferences/config/SettingGroupManager.mjs
++++ b/browser/components/preferences/config/SettingGroupManager.mjs
+@@ -3,6 +3,8 @@
+  * You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ /** @import {SettingGroupConfig} from "chrome://browser/content/preferences/widgets/setting-group.mjs" */
++
++import { lessOfGroup } from "chrome://browser/content/vitre/hosts/firefox/settings-less.mjs";
+ 
+ export const SettingGroupManager = {
+   /** @type {Map<string, SettingGroupConfig>} */
+@@ -26,7 +28,7 @@
+     if (this._data.has(id)) {
+       throw new Error(`Setting group "${id}" already registered`);
+     }
+-    this._data.set(id, config);
++    this._data.set(id, lessOfGroup(config));
+   },
+ 
+   /**
+--- a/browser/components/preferences/config/SettingPaneManager.mjs
++++ b/browser/components/preferences/config/SettingPaneManager.mjs
+@@ -3,6 +3,11 @@
+  * You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ /** @import {SettingPaneConfig, SettingPaneFullConfig, SettingPaneId, SettingPane} from "chrome://browser/content/preferences/widgets/setting-pane.mjs" */
++
++import {
++  isPageLeftOut,
++  lessOfPage,
++} from "chrome://browser/content/vitre/hosts/firefox/settings-less.mjs";
+ 
+ const XPCOMUtils = ChromeUtils.importESModule(
+   "resource://gre/modules/XPCOMUtils.sys.mjs"
+@@ -80,7 +85,14 @@
+     if (this._data.has(id)) {
+       throw new Error(`Setting pane "${id}" already registered`);
+     }
+-    let fullConfig = { ...config, id };
++    if (isPageLeftOut(id)) {
++      let view = friendlyPrefCategoryNameToInternalName(id);
++      document
++        .querySelector(`#categories moz-page-nav-button[view="${view}"]`)
++        ?.remove();
++      return;
++    }
++    let fullConfig = { ...lessOfPage(config), id };
+     this._data.set(id, fullConfig);
+     if (!fullConfig.groupIds.length) {
+       // If we don't have groupIds then we're just registering the l10nId.

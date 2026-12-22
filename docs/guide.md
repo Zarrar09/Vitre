@@ -241,7 +241,7 @@ To give a site an icon of your own, right click its tab and choose **Icon for th
 
 ### Firefox's own pages
 
-**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window, page info (`Ctrl+I`), the bookmarks library and the pages for a site that cannot be reached follow your theme, accent, background and corners.
+**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window, page info (`Ctrl+I`), the bookmarks library and the pages for a site that cannot be reached follow your theme, accent, background and corners. What would do nothing in Vitre is not in them: Firefox's tab bar, sidebar and themes, and the data it can send to Mozilla, which is off.
 
 To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**. You choose the browser and what to take from it.
 

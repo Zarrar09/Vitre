@@ -13,7 +13,7 @@
 //
 // With --built, <dir> holds a Vitre build instead. The UI and prefs are part of the build,
 // so nothing is installed, and an extra check makes sure the build carries Vitre branding.
-import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
 import { Marionette, portInUse } from './marionette.mjs';
 import { smokeOptions, vitreErrors } from './firefox-ci.mjs';
+import { LEFT_OUT } from '../src/hosts/firefox/settings-less.mjs';
 
 let opts;
 try {
@@ -90,6 +91,12 @@ const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 't
 await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
 pages.unref();
 const site = `http://127.0.0.1:${pages.address().port}/`;
+
+// What Vitre leaves out of Firefox's settings page, as selectors.
+const LEFT_OUT_THERE = [
+  ...LEFT_OUT.groups.map(id => `setting-group[groupid="${id}"]`),
+  ...LEFT_OUT.settings.map(id => `#setting-control-${id}`),
+];
 
 // Runs in the browser before every check. Waits for the first browser window.
 const PRELUDE = `
@@ -2111,6 +2118,67 @@ async function main() {
         for (const t of [page, site]) b.removeTab(t, { animate: false });
       }`,
       v => [v.dark && v.light && v.told === 1 && v.tools === 'light' && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, the developer tools are ${v.tools}, a website's empty frame reads "${v.frame}"`]);
+
+    // Only Vitre's build leaves them out (it takes a patch). Any other Firefox tells whether it still
+    // calls them so, and a new one that does not is noticed (issue #243).
+    await check('Firefox\'s settings leave out what does nothing in Vitre, and the rest can be searched', `
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:preferences'), page = () => tab.linkedBrowser.contentWindow;
+      const found = name => page().document.querySelector(name), seen = e => !!e?.getClientRects().length;
+      const search = async words => {
+        const input = page().gSearchResultsPane.searchInput, done = new Promise(r => page().addEventListener('PreferencesSearchCompleted', r, { once: true }));
+        input.value = words;
+        input.dispatchEvent(new (page().Event)('input', { bubbles: true }));
+        await Promise.race([done, sleep(4000)]);
+        return seen(found('#no-results-message')) ? 'nothing' : 'something';
+      };
+      try {
+        b.selectedTab = tab;
+        await until(() => page()?.gSearchResultsPane?.searchInput?.updateComplete, 8000);
+        // First of all, as only pages that were open before could be found once.
+        const searched = {};
+        for (const words of ['cookies', 'zoom', 'vertical tabs', 'firefox labs']) searched[words] = await search(words);
+        const there = new Set(), names = ${JSON.stringify(LEFT_OUT_THERE)};
+        const ways = ['#category-experimental', '#category-about-firefox', '#helpButton'].filter(name => seen(found(name)));
+        for (const button of page().document.querySelectorAll('moz-page-nav-button[view]')) {
+          await page().gotoPref(button.getAttribute('view')).catch(() => {});     // without the patch some are for a home page Vitre has not
+          await sleep(150);
+          for (const name of names) if (${!!opts.built} ? seen(found(name)) : found(name)) there.add(name);
+        }
+        return { names, there: [...there], ways, found: searched };
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => {
+        const wrong = opts.built ? v.there : v.names.filter(name => !v.there.includes(name));
+        const found = Object.entries(v.found).map(([words, what]) => `"${words}" ${what}`).join(', ');
+        return [v.names.length > 10 && !wrong.length && (!opts.built || (!v.ways.length && found === '"cookies" something, "zoom" something, "vertical tabs" nothing, "firefox labs" nothing')),
+          `${v.names.length} left out, ${opts.built ? 'still seen' : 'not called that'}: ${wrong.join(', ') || 'none'}, ways to pages that are left out: ${v.ways.join(', ') || 'none'}, a search finds for ${found}`];
+      });
+
+    await check('A theme made for Firefox changes nothing in Vitre, and can be found again', `
+      const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      const put = async id => (await AddonManager.getAddonByID(id + '@mozilla.org')).enable();
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:addons'), way = () => tab.linkedBrowser.contentDocument?.querySelector('#category-theme');
+      const shown = () => way().getClientRects().length > 0, dark = () => win.matchMedia('(prefers-color-scheme: dark)').matches;
+      try {
+        b.selectedTab = tab;
+        await until(way, 8000);
+        const atFirst = shown(), was = dark(), changed = [];
+        let found = true;
+        for (const look of ['light', 'dark']) {
+          await put('firefox-compact-' + look);
+          await sleep(300);
+          if (dark() !== was) changed.push(look);
+          found &&= shown();
+        }
+        return { atFirst, changed, found };
+      } finally {
+        await put('default-theme');
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [!v.atFirst && !v.changed.length && v.found, `themes that changed it: ${v.changed.join(', ') || 'none'}, the list of themes is there without one: ${v.atFirst}, with one: ${v.found}`]);
 
     // Words in a site's colours need the site's colours behind them (issue #239).
     await check('What a form opens is in the accent, and a site\'s own list keeps its colours', `

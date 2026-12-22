@@ -1,0 +1,14 @@
+/* What Firefox's own pages have that Vitre leaves out (own-pages.mjs), because it does nothing here
+   or is Mozilla's word where people take it for Vitre's. What is inside of its settings page is left
+   out by settings-less.mjs. */
+
+/* The mascot and drawings. Vitre is not Firefox. */
+img:is([src^="chrome://global/skin/illustrations/"], [src$="/cpm-fox-illustration.svg"], [src$="/fox-ai.svg"]) { display: none !important; }
+
+/* The ways to Mozilla's help, from the settings, from a search in them that finds nothing, and from the extensions. */
+:is(#helpButton, #need-help, moz-page-nav-button[support-page="addons-help"]) { display: none !important; }
+
+/* Themes made for Firefox do nothing to Vitre (own-pages.mjs). Someone who put one in all the same finds it there. */
+@media -moz-pref("extensions.activeThemeID", "default-theme@mozilla.org") {
+  #category-theme { display: none !important; }
+}

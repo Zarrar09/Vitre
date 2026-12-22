@@ -85,10 +85,13 @@ pref("browser.newtabpage.enabled", false);
 pref("browser.privateWindowSeparation.enabled", false);
 pref("browser.newtab.preload", false);
 pref("browser.startup.homepage", "about:blank");
-// Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar.
-pref("sidebar.revamp", false);
-pref("sidebar.verticalTabs", false);
+// Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar, and leave an empty column
+// beside it. Locked, so that neither a synced nor an imported profile turns them on (issue #243).
+pref("sidebar.revamp", false, locked);
+pref("sidebar.verticalTabs", false, locked);
 pref("browser.tabs.firefox-view", false);
+// Nor names for the groups of its tab bar, from a language model it would download (issue #243).
+pref("browser.tabs.groups.smart.enabled", false);
 // Allow userChrome style overrides for users who customise beyond Vitre settings.
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
