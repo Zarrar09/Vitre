@@ -117,6 +117,12 @@ pref("browser.settings-redesign.promo.dismissed", true);
 pref("browser.preferences.moreFromMozilla", false);
 // Nor offers of its mail service in email fields (issue #214).
 pref("signon.firefoxRelay.feature", "disabled");
+// Nor on the page that counts blocked trackers (issue #250): a "Vitre for phones", which are Firefox's
+// apps, the password service, which has a page of its own here, and in some countries a VPN.
+pref("browser.contentblocking.report.show_mobile_app", false);
+pref("browser.contentblocking.report.lockwise.enabled", false);
+pref("browser.contentblocking.report.hide_vpn_banner", true);
+pref("browser.vpn_promo.enabled", false);
 // The extensions page has the user's extensions, without suggestions fetched from Mozilla each time.
 pref("extensions.getAddons.showPane", false);
 pref("extensions.htmlaboutaddons.recommendations.enabled", false);
