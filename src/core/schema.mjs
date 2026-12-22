@@ -1,6 +1,7 @@
 // Every Vitre setting. The settings page is generated from this table,
 // so a new entry here gets a control with no extra code.
 
+import { BACKGROUNDS } from './backgrounds.mjs';
 import { GAP, PLACE } from './notch-place.mjs';
 import { PICTURE } from './profile-picture.mjs';
 import { PET_NAMES } from './pet.mjs';
@@ -69,7 +70,7 @@ export const SCHEMA = {
   'appearance.iconPack': { type: 'enum', values: Object.keys(PACKS), names: PACKS, default: 'outline', label: 'Icon pack' },
   'appearance.sidebarGlass': { type: 'enum', values: ['clear', 'frosted'], default: 'clear', label: 'Glass', help: 'Clear shows the background sharp. Frosted blurs it.' },
   // What Vitre paints behind its glass (issue #100). The window is never see-through.
-  'appearance.background': { type: 'enum', values: ['vitre', 'aurora', 'dusk', 'tide', 'colour', 'photo'], default: 'vitre', label: 'Background' },
+  'appearance.background': { type: 'enum', values: BACKGROUNDS, default: 'vitre', label: 'Background' },
   'appearance.backgroundColor': { type: 'color', default: '#44506b', label: 'Background colour' },
   // The photo's file name in the profile, never a path or an address, so nothing is loaded
   // from elsewhere (FirefoxFiles.pickImage copies the photo in).

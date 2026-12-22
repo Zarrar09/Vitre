@@ -1,6 +1,7 @@
 // Colours of their own for the parts of the window (issue #60): what can be set, what follows
 // from it, and whether the text can still be read. A part with none follows the theme.
 
+import { isPicture } from './backgrounds.mjs';
 import { contrast, over, rgbOf } from './colour.mjs';
 
 export const PARTS = { sidebar: 'Sidebar', notch: 'Notch', windows: 'Windows' };
@@ -32,15 +33,15 @@ export function partColours(settings, part) {
 const toneFor = text => (text === LIGHT_TEXT ? 'dark' : 'light');
 
 // Whether a part is light or dark with the theme's own glass: the theme's tone, but for the
-// tint, which the sidebar and the notch follow, and the notch's smoked glass over a photo.
+// tint, which the sidebar and the notch follow, and the notch's smoked glass over a picture.
 export function themeTone(settings, part, themeIsDark) {
-  const tint = settings.get('appearance.tint');
+  const tint = settings.get('appearance.tint'), behind = settings.get('appearance.background');
   if (part !== 'windows' && tint !== 'none') return tint;
-  if (part === 'notch' && ['photo', 'colour'].includes(settings.get('appearance.background'))) return 'dark';
+  if (part === 'notch' && (isPicture(behind) || behind === 'colour')) return 'dark';
   return themeIsDark ? 'dark' : 'light';
 }
 
-// Whether text of the user's own is hard to read where it is hardest: over a photo that can be
+// Whether text of the user's own is hard to read where it is hardest: over a picture that can be
 // black in one place and white in another.
 export function hardToRead(settings, part, themeIsDark) {
   const text = settings.get(colourSetting(part, 'text')), glass = settings.get(colourSetting(part, 'glass'));
@@ -53,7 +54,7 @@ export function hardToRead(settings, part, themeIsDark) {
 
 function behindGlass(settings, themeIsDark) {
   const kind = settings.get('appearance.background');
-  if (kind === 'photo') return [[0, 0, 0], [255, 255, 255]];
+  if (isPicture(kind)) return [[0, 0, 0], [255, 255, 255]];
   if (kind === 'colour') return [rgbOf(settings.get('appearance.backgroundColor'))];
   return [THEME_BEHIND[themeIsDark ? 'dark' : 'light']];
 }

@@ -315,7 +315,7 @@ export class SettingsPage {
     const { els, note, update } = backgroundTiles({ settings: this.#settings, files: this.#files });
     this.#backgrounds = update;
     update();
-    return h('div', { class: 'vt-st-bgrow', 'data-search': 'background wallpaper photo picture image colour color vitre aurora dusk tide' },
+    return h('div', { class: 'vt-st-bgrow', 'data-search': 'background wallpaper photo picture image colour color vitre aurora dusk tide mist mountains' },
       h('div', { class: 'vt-st-bgs', role: 'group', 'aria-label': 'Background' }, ...els), note);
   }
 
