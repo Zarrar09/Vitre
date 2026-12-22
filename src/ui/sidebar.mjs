@@ -205,14 +205,14 @@ export class Sidebar {
   // What has no button of its own, there being no toolbar: Vitre's windows and the host's own, then
   // Vitre's settings and the browser's.
   #openMainMenu() {
-    const r = this.menuBtn.getBoundingClientRect();
+    const box = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
     this.menu.open([
       ...(this.#actions.windowsMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
-    ], r.left, r.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
+    ], box.left, box.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
   }
 
   // The picture on the profile button (issue #119).
@@ -310,13 +310,13 @@ export class Sidebar {
     const row = this.#rowFrom(e.target);
     if (!row || e.target !== row) return;
     const ids = this.#model.list().map(t => t.id);
-    const i = ids.indexOf(row.dataset.id);
+    const index = ids.indexOf(row.dataset.id);
     const tab = this.#model.get(row.dataset.id);
-    const step = d => ids[Math.min(ids.length - 1, Math.max(0, i + d))];
+    const step = d => ids[Math.min(ids.length - 1, Math.max(0, index + d))];
     let handled = true;
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-      const r = row.getBoundingClientRect();
-      this.#openMenu(row, r.left + 24, r.top + r.height / 2, row);
+      const box = row.getBoundingClientRect();
+      this.#openMenu(row, box.left + 24, box.top + box.height / 2, row);
     } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       this.moveBy(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
       requestAnimationFrame(() => this.#focusRow(row.dataset.id));
@@ -327,7 +327,7 @@ export class Sidebar {
       case 'End': this.#focusRow(ids.at(-1)); break;
       case 'Enter': case ' ': this.#tabs.activate(row.dataset.id); break;
       case 'Delete': case 'Backspace': {
-        const next = ids[i + 1] ?? ids[i - 1];
+        const next = ids[index + 1] ?? ids[index - 1];
         this.#tabs.close(row.dataset.id);
         if (next) this.#focusRow(next);
         break;
@@ -347,9 +347,9 @@ export class Sidebar {
     const tab = this.#model.get(id);
     if (!tab) return;
     const section = this.#model.list().filter(t => t.pinned === tab.pinned);
-    const j = section.findIndex(t => t.id === id) + delta;
-    if (j < 0 || j >= section.length) return;
-    this.#tabs.move(id, this.#model.indexOf(section[j].id));
+    const index = section.findIndex(t => t.id === id) + delta;
+    if (index < 0 || index >= section.length) return;
+    this.#tabs.move(id, this.#model.indexOf(section[index].id));
   }
 
   #update({ added, removed, changed, moved }) {
@@ -453,9 +453,9 @@ export class Sidebar {
     const autoScroll = () => {
       frame = 0;
       if (!drag || drag.target?.place) return;
-      const r = scroller.getBoundingClientRect();
+      const box = scroller.getBoundingClientRect();
       const edge = 40;
-      const push = y < r.top + edge ? y - (r.top + edge) : y > r.bottom - edge ? y - (r.bottom - edge) : 0;
+      const push = y < box.top + edge ? y - (box.top + edge) : y > box.bottom - edge ? y - (box.bottom - edge) : 0;
       if (!push) return;
       const before = scroller.scrollTop;
       scroller.scrollTop += Math.max(-18, Math.min(18, Math.round(push / 3)));
@@ -526,10 +526,10 @@ export class Sidebar {
     const rows = [...container.children].filter(r => r !== dragged && r.dataset.id);
     let index = rows.length, before = null;
     for (let i = 0; i < rows.length; i++) {
-      const r = rows[i].getBoundingClientRect();
+      const box = rows[i].getBoundingClientRect();
       const hit = overPinned
-        ? (y < r.top || (y <= r.bottom && x < r.left + r.width / 2))
-        : y < r.top + r.height / 2;
+        ? (y < box.top || (y <= box.bottom && x < box.left + box.width / 2))
+        : y < box.top + box.height / 2;
       if (hit) { index = i; before = rows[i]; break; }
     }
     return { pinned: overPinned, index, before, after: before ? null : rows.at(-1) ?? null, container };
@@ -545,17 +545,17 @@ export class Sidebar {
     ind.hidden = false;
     ind.classList.toggle('vt-vertical', t.pinned);
     if (!ref) {
-      const r = t.container.getBoundingClientRect();
-      Object.assign(ind.style, { left: `${r.left - host.left}px`, top: `${r.top - host.top}px`, width: t.pinned ? '' : `${r.width}px`, height: '' });
+      const box = t.container.getBoundingClientRect();
+      Object.assign(ind.style, { left: `${box.left - host.left}px`, top: `${box.top - host.top}px`, width: t.pinned ? '' : `${box.width}px`, height: '' });
       return;
     }
-    const r = ref.getBoundingClientRect();
+    const rect = ref.getBoundingClientRect();
     if (t.pinned) {
-      const x = (t.before ? r.left - 3 : r.right + 3) - host.left;
-      Object.assign(ind.style, { left: `${x - 1}px`, top: `${r.top - host.top}px`, height: `${r.height}px`, width: '' });
+      const x = (t.before ? rect.left - 3 : rect.right + 3) - host.left;
+      Object.assign(ind.style, { left: `${x - 1}px`, top: `${rect.top - host.top}px`, height: `${rect.height}px`, width: '' });
     } else {
-      const y = (t.before ? r.top - 1 : r.bottom + 1) - host.top;
-      Object.assign(ind.style, { left: `${r.left - host.left}px`, top: `${y - 1}px`, width: `${r.width}px`, height: '' });
+      const y = (t.before ? rect.top - 1 : rect.bottom + 1) - host.top;
+      Object.assign(ind.style, { left: `${rect.left - host.left}px`, top: `${y - 1}px`, width: `${rect.width}px`, height: '' });
     }
   }
 

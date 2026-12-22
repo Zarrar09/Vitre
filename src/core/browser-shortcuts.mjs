@@ -58,17 +58,17 @@ const BY_PLATFORM = {
 const cache = new Map();
 
 function table(platform) {
-  let t = cache.get(platform);
-  if (!t) {
-    t = new Map();
-    for (const [combo, label] of Object.entries({ ...COMMON, ...BY_PLATFORM[platform] })) t.set(normalize(combo, platform), label);
-    cache.set(platform, t);
+  let cached = cache.get(platform);
+  if (!cached) {
+    cached = new Map();
+    for (const [combo, label] of Object.entries({ ...COMMON, ...BY_PLATFORM[platform] })) cached.set(normalize(combo, platform), label);
+    cache.set(platform, cached);
   }
-  return t;
+  return cached;
 }
 
 // What Firefox does with this combo on this platform, or null.
 export function browserShortcutFor(combo, platform = 'linux') {
-  const n = normalize(combo, platform);
-  return n ? table(platform).get(n) ?? null : null;
+  const normal = normalize(combo, platform);
+  return normal ? table(platform).get(normal) ?? null : null;
 }

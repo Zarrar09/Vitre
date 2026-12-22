@@ -137,8 +137,8 @@ export class Launcher {
   // Hotkey pressed while open: move to the next tab, like a window switcher.
   advance(delta = 1) {
     if (!this.#ready) { if (this.isOpen) this.#pendingAdvance += delta; return; }
-    const n = this.#shown.length;
-    if (n) this.#highlight((this.#index + delta + n) % n);
+    const count = this.#shown.length;
+    if (count) this.#highlight((this.#index + delta + count) % count);
   }
 
   pick(index = this.#index) {
@@ -265,12 +265,12 @@ export class Launcher {
       return el;
     });
     for (const el of old.values()) el.remove();
-    const n = this.#items.length;
-    this.#el.toggleAttribute('data-empty', !n);
+    const count = this.#items.length;
+    this.#el.toggleAttribute('data-empty', !count);
     this.#parts.count.textContent = String(found.length);
     this.#parts.none.textContent = this.#query ? `No tabs match \u201c${this.#query}\u201d` : 'No tabs';
     this.#look.place(this.#items, { origin: this.origin, viewport: this.viewport, opening });
-    this.#index = Math.max(0, Math.min(this.#index, n - 1));
+    this.#index = Math.max(0, Math.min(this.#index, count - 1));
     this.#highlight(this.#index, { force: true });
   }
 
@@ -338,7 +338,7 @@ export class Launcher {
 
   #onKey(e) {
     const { input } = this.#parts;
-    const n = this.#items.length;
+    const count = this.#items.length;
     this.#look.wheeling = false;
     // Keys that also edit text only act on tabs when they would do nothing in the field.
     const caretAtEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
@@ -348,7 +348,7 @@ export class Launcher {
       Tab: () => this.advance(e.shiftKey ? -1 : 1),
       Delete: caretAtEnd && (() => this.closeTab(this.#index)),
       Home: !input.value && (() => this.#highlight(0)),
-      End: !input.value && (() => this.#highlight(n - 1)),
+      End: !input.value && (() => this.#highlight(count - 1)),
     }[e.key] || this.#numberKey(e.key) || this.#arrowKey(e.key);
     if (!act) return;
     e.preventDefault();
@@ -408,7 +408,7 @@ function setMarked(el, text, indices) {
   let buf = '', inMark = false;
   const flush = () => {
     if (!buf) return;
-    if (inMark) { const m = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark'); m.textContent = buf; parts.push(m); }
+    if (inMark) { const mark = doc.createElementNS('http://www.w3.org/1999/xhtml', 'mark'); mark.textContent = buf; parts.push(mark); }
     else parts.push(doc.createTextNode(buf));
     buf = '';
   };

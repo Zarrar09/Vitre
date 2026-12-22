@@ -17,7 +17,7 @@ export class TabModel {
   #byId = new Map();
   #order = [];
   #mru = [];
-  #events = new Emitter();
+  #events = new Emitter('change');
   #unsubs = [];
 
   constructor(tabHost) {

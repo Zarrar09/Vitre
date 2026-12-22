@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BookmarkFolders, dropSpot } from '../src/core/bookmark-folders.mjs';
 import { MockBookmarks, MockTabs } from '../src/core/host.mjs';
-import { FirefoxBookmarks } from '../src/hosts/firefox/host.mjs';
+import { FirefoxBookmarks } from '../src/hosts/firefox/bookmarks.mjs';
 
 const site = (title, url = `https://${title.toLowerCase()}.test/`) => ({ title, url });
 

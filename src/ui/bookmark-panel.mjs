@@ -350,8 +350,8 @@ export class BookmarkPanel {
     if (!mark) return;
     e.preventDefault();
     const { node, el } = mark;
-    const r = el.getBoundingClientRect();
-    const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left + 8, r.bottom];
+    const box = el.getBoundingClientRect();
+    const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [box.left + 8, box.bottom];
     const items = node.type === 'folder' ? [
       { label: 'Open folder', run: () => this.#enter(node, { focus: true }) },
       { label: 'Open all in tabs', disabled: !this.#model.pile(node.id)?.length, run: () => this.#openAll(node) },
@@ -388,16 +388,16 @@ export class BookmarkPanel {
     const mark = this.#markFrom(e.target);
     if (!mark || e.altKey || e.metaKey) return;
     const { node } = mark;
-    const list = this.#list(), i = list.indexOf(mark);
+    const list = this.#list(), index = list.indexOf(mark);
     const columns = this.#win.getComputedStyle(this.gridEl).gridTemplateColumns.split(' ').length;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.key];
     if (e.ctrlKey) {
       // Ctrl with Left or Right carries the bookmark along.
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || this.#found) return;
-      const past = list[i + step];
-      if (past && !node.root && !past.node.root) this.#model.move(node.id, (step < 0 ? past : list[i + 2])?.node.id ?? null);
-    } else if (e.key === 'ArrowUp' && i < columns) this.searchEl.focus();
-    else if (step) (list[i + step] ?? (e.key === 'ArrowDown' ? list.at(-1) : null))?.el.focus();
+      const past = list[index + step];
+      if (past && !node.root && !past.node.root) this.#model.move(node.id, (step < 0 ? past : list[index + 2])?.node.id ?? null);
+    } else if (e.key === 'ArrowUp' && index < columns) this.searchEl.focus();
+    else if (step) (list[index + step] ?? (e.key === 'ArrowDown' ? list.at(-1) : null))?.el.focus();
     else if (e.key === 'Home') list[0].el.focus();
     else if (e.key === 'End') list.at(-1).el.focus();
     else if (e.key === 'Backspace') this.#goBack();
@@ -412,8 +412,8 @@ export class BookmarkPanel {
 
   #inside(el, x, y, by = 0) {
     if (el.hidden) return false;
-    const r = el.getBoundingClientRect();
-    return x >= r.left - by && x <= r.right + by && y >= r.top - by && y <= r.bottom + by;
+    const box = el.getBoundingClientRect();
+    return x >= box.left - by && x <= box.right + by && y >= box.top - by && y <= box.bottom + by;
   }
 
   // Where x, y falls in the open panel, or null outside it. Either onto something, which is the
@@ -473,8 +473,8 @@ export class BookmarkPanel {
     const scroll = () => {
       frame = 0;
       if (!ghost || !this.#inside(this.el, x, y)) return;
-      const r = this.gridEl.getBoundingClientRect(), was = this.gridEl.scrollTop;
-      const push = y < r.top + 18 ? -5 : y > r.bottom - 18 ? 5 : 0;
+      const box = this.gridEl.getBoundingClientRect(), was = this.gridEl.scrollTop;
+      const push = y < box.top + 18 ? -5 : y > box.bottom - 18 ? 5 : 0;
       if (!push) return;
       this.gridEl.scrollTop += push;
       if (this.gridEl.scrollTop === was) return;

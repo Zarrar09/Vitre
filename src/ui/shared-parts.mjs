@@ -8,8 +8,8 @@
 const parts = body => new Map([...body?.querySelectorAll('[data-shared]') ?? []].map(el => [el.dataset.shared, el]));
 
 function placeOf(el, body) {
-  const a = el.getBoundingClientRect(), b = body.getBoundingClientRect();
-  return { x: a.left + a.width / 2 - b.left - b.width / 2, y: a.top + a.height / 2 - b.top - b.height / 2, size: a.height };
+  const box = el.getBoundingClientRect(), rect = body.getBoundingClientRect();
+  return { x: box.left + box.width / 2 - rect.left - rect.width / 2, y: box.top + box.height / 2 - rect.top - rect.height / 2, size: box.height };
 }
 
 // Where the shared parts of a body are now, also halfway through a move of their own.
@@ -39,4 +39,12 @@ export function others(body, moving) {
   const holds = el => moving.some(part => el.contains(part));
   return [...body.children].filter(el => !moving.includes(el))
     .flatMap(el => (holds(el) ? [...el.children].filter(child => !holds(child)) : [el]));
+}
+
+// Small parts arrive from the middle outward, just behind the shape that uncovers them.
+export function popIn(parts, motion) {
+  const mid = (parts.length - 1) / 2;
+  parts.forEach((el, i) => motion?.animate(el,
+    [{ opacity: 0, scale: '0.5', filter: 'blur(5px)' }, { opacity: 1, scale: '1', filter: 'blur(0)' }],
+    { spring: 'pop', delay: 30 + Math.abs(i - mid) * 20, fill: 'backwards' }));
 }

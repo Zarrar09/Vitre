@@ -3,7 +3,6 @@
 // the page, and chosen words into Notes. Which rows Firefox shows is still up to Firefox, and
 // each of these goes with one of them. The look is in popups.css.
 
-import { iconUrl } from '../../ui/dom.mjs';
 import { formatCombo } from '../../core/hotkeys.mjs';
 
 // Firefox's rows, by id, and the icon each one gets.
@@ -19,11 +18,13 @@ const ICONS = {
 };
 
 export class PageMenu {
-  #win; #tabs; #vitre; #menu; #rows;
+  #win; #tabs; #vitre; #menu; #rows; #iconUrl;
 
-  // vitre: the mounted interface, for its split picker, notes and shortcuts.
-  constructor({ win, vitre }) {
+  // vitre: the mounted interface, for its split picker, notes and shortcuts. iconUrl(name): one
+  // of its icons as a CSS image.
+  constructor({ win, vitre, iconUrl }) {
     this.#win = win;
+    this.#iconUrl = iconUrl;
     this.#vitre = vitre;
     this.#tabs = vitre.host.tabs;
     this.#menu = win.document.getElementById('contentAreaContextMenu');
@@ -58,13 +59,13 @@ export class PageMenu {
     const doc = this.#win.document;
     for (const [id, icon] of Object.entries(ICONS)) {
       const row = doc.getElementById(id);
-      if (row) row.style.setProperty('--vt-menu-icon', iconUrl(icon));
+      if (row) row.style.setProperty('--vt-menu-icon', this.#iconUrl(icon));
     }
-    doc.getElementById('context-bookmarkpage')?.style.setProperty('--vt-menu-icon-on', iconUrl('starFilled'));
+    doc.getElementById('context-bookmarkpage')?.style.setProperty('--vt-menu-icon-on', this.#iconUrl('starFilled'));
     return this.#ownRows.map(row => {
       const el = doc.createXULElement('menuitem');
       el.setAttribute('label', row.label);
-      el.style.setProperty('--vt-menu-icon', iconUrl(row.icon));
+      el.style.setProperty('--vt-menu-icon', this.#iconUrl(row.icon));
       if (row.command) el.setAttribute('command', row.command);
       else el.addEventListener('command', () => row.run(this.#win.gContextMenu));
       doc.getElementById(row.after).after(el);

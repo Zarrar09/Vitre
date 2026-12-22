@@ -24,7 +24,7 @@ const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squa
 export class PadWindow {
   #root; #motion; #prefs; #store; #settings; #mac;
   #id = Math.random().toString(36).slice(2);
-  #events = new Emitter();
+  #events = new Emitter('place');
   #pad = null;
   #window = null;
   #returnTo = null;
@@ -178,8 +178,8 @@ export class PadWindow {
   #openBelow(items) {
     this.sheet.endWriting();
     this.#menu ??= new Menu(this.#root);
-    const r = this.moreBtn.getBoundingClientRect();
-    this.#menu.open(items, r.right, r.bottom + 6, { returnFocus: this.moreBtn, label: 'Paper and more', before: true });
+    const box = this.moreBtn.getBoundingClientRect();
+    this.#menu.open(items, box.right, box.bottom + 6, { returnFocus: this.moreBtn, label: 'Paper and more', before: true });
   }
 
   #onKey(e) {

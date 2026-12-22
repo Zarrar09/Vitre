@@ -24,10 +24,10 @@ function ring() {
   svg.setAttribute('class', 'vt-dial-ring');
   svg.setAttribute('aria-hidden', 'true');
   const [, arc] = ['vt-dial-track', 'vt-dial-arc'].map(cls => {
-    const c = document.createElementNS(SVG, 'circle');
-    for (const [k, v] of Object.entries({ class: cls, cx: 90, cy: 90, r: 84, pathLength: 1 })) c.setAttribute(k, v);
-    svg.append(c);
-    return c;
+    const circle = document.createElementNS(SVG, 'circle');
+    for (const [k, v] of Object.entries({ class: cls, cx: 90, cy: 90, r: 84, pathLength: 1 })) circle.setAttribute(k, v);
+    svg.append(circle);
+    return circle;
   });
   return { el: svg, set(part) { arc.style.strokeDasharray = `${Math.max(0, Math.min(1, part))} 1`; } };
 }
@@ -66,18 +66,18 @@ export function timerCard(tools) {
   const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   let shown = '';
   const update = (now = now0()) => {
-    const t = tools.timer;
-    const v = timerView(t, now);
-    if (v.status !== 'off') {
-      big.textContent = clockText(v.remaining, { ceil: true });
-      big.classList.toggle('vt-long', v.remaining >= 60 * MINUTE);
-      sub.textContent = v.status === 'running' ? `Ends ${clock.format(t.end)}` : v.status === 'paused' ? 'Paused' : `${lengthText(v.length)} is up`;
-      dial.set(v.length ? v.remaining / v.length : 0);
+    const timer = tools.timer;
+    const view = timerView(timer, now);
+    if (view.status !== 'off') {
+      big.textContent = clockText(view.remaining, { ceil: true });
+      big.classList.toggle('vt-long', view.remaining >= 60 * MINUTE);
+      sub.textContent = view.status === 'running' ? `Ends ${clock.format(timer.end)}` : view.status === 'paused' ? 'Paused' : `${lengthText(view.length)} is up`;
+      dial.set(view.length ? view.remaining / view.length : 0);
     }
-    if (shown === v.status) return;
-    shown = v.status;
-    body.replaceChildren(...(views[v.status]?.() ?? [running]));
-    controls.replaceChildren(...buttons[v.status]());
+    if (shown === view.status) return;
+    shown = view.status;
+    body.replaceChildren(...(views[view.status]?.() ?? [running]));
+    controls.replaceChildren(...buttons[view.status]());
   };
   update();
   return { el, width: WIDTH, update };
@@ -89,13 +89,13 @@ export function stopwatchCard(tools) {
   const el = card('stopwatch', 'timer', 'Stopwatch', h('div', { class: 'vt-tool-face' }, big), controls);
   let shown = '';
   const update = (now = tools.now()) => {
-    const v = stopwatchView(tools.watch, now);
-    big.textContent = clockText(v.elapsed);
-    if (shown === v.status) return;
-    shown = v.status;
+    const view = stopwatchView(tools.watch, now);
+    big.textContent = clockText(view.elapsed);
+    if (shown === view.status) return;
+    shown = view.status;
     const reset = button('Reset', () => { tools.watch = STOPWATCH_OFF; });
-    if (v.status === 'running') controls.replaceChildren(reset, button('Pause', () => { tools.watch = stopwatchPause(tools.watch, tools.now()); }, 'vt-tool-primary'));
-    else controls.replaceChildren(...(v.status === 'paused' ? [reset] : []), button(v.status === 'paused' ? 'Resume' : 'Start', () => { tools.watch = stopwatchStart(tools.watch, tools.now()); }, 'vt-tool-primary'));
+    if (view.status === 'running') controls.replaceChildren(reset, button('Pause', () => { tools.watch = stopwatchPause(tools.watch, tools.now()); }, 'vt-tool-primary'));
+    else controls.replaceChildren(...(view.status === 'paused' ? [reset] : []), button(view.status === 'paused' ? 'Resume' : 'Start', () => { tools.watch = stopwatchStart(tools.watch, tools.now()); }, 'vt-tool-primary'));
   };
   update();
   return { el, width: WIDTH, update };

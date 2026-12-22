@@ -61,8 +61,8 @@ export function shortAddress(url) {
   if (isHomePage(url)) return 'Home';
   if (browserPage(url)) return 'Vitre';
   try {
-    const u = new URL(url);
-    if (!/^https?:$/.test(u.protocol)) return url;
-    return u.hostname.replace(/^www\./, '') + (u.pathname === '/' ? '' : u.pathname);
+    const address = new URL(url);
+    if (!/^https?:$/.test(address.protocol)) return url;
+    return address.hostname.replace(/^www\./, '') + (address.pathname === '/' ? '' : address.pathname);
   } catch { return url; }
 }

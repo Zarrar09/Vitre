@@ -17,7 +17,7 @@ export class PadKit extends Emitter {
   #prefs; #kept;
 
   constructor({ prefs }) {
-    super();
+    super('change');
     this.#prefs = prefs;
     this.#kept = { ...FIRST, ...prefs.get(KIT_KEY, null) };
     if (!TOOLS.includes(this.#kept.tool)) this.#kept.tool = FIRST.tool;

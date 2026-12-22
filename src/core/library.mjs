@@ -19,7 +19,7 @@ class LibraryList extends Emitter {
   ended = false;
 
   constructor({ now }) {
-    super();
+    super('change');
     this.now = now;
   }
 

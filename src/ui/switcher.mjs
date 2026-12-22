@@ -26,8 +26,8 @@ export class TabCycle {
 
   // Moves one step forward (1) or back (-1), wrapping at both ends.
   step(dir = 1) {
-    const n = this.#ids.length;
-    if (n) this.#index = (((this.#index + dir) % n) + n) % n;
+    const count = this.#ids.length;
+    if (count) this.#index = (((this.#index + dir) % count) + count) % count;
     return this.current;
   }
 
@@ -35,15 +35,15 @@ export class TabCycle {
   update(ids) {
     const keep = this.current;
     this.#ids = [...ids];
-    const i = keep == null ? -1 : this.#ids.indexOf(keep);
-    this.#index = i >= 0 ? i : Math.min(this.#index, Math.max(0, this.#ids.length - 1));
+    const index = keep == null ? -1 : this.#ids.indexOf(keep);
+    this.#index = index >= 0 ? index : Math.min(this.#index, Math.max(0, this.#ids.length - 1));
   }
 
   // The slice of ids to show, at most size long, with the highlight inside it.
   window(size = VISIBLE) {
-    const n = this.#ids.length;
-    if (n <= size) return { start: 0, ids: this.#ids };
-    const start = Math.min(Math.max(0, this.#index - Math.floor(size / 2)), n - size);
+    const count = this.#ids.length;
+    if (count <= size) return { start: 0, ids: this.#ids };
+    const start = Math.min(Math.max(0, this.#index - Math.floor(size / 2)), count - size);
     return { start, ids: this.#ids.slice(start, start + size) };
   }
 }
@@ -79,8 +79,8 @@ export class Switcher {
 
   // The tabs of this space, or of all of them (issue #164). Notch tabs are always among them.
   #ids() {
-    const m = this.#model;
-    return switchOrder(this.#settings.get('tabs.ctrlTabSpaces') === 'all' ? m.allMru() : m.mru(), m.all());
+    const model = this.#model;
+    return switchOrder(this.#settings.get('tabs.ctrlTabSpaces') === 'all' ? model.allMru() : model.mru(), model.all());
   }
 
   // One press of the shortcut. The first press starts a cycle, later ones step it.

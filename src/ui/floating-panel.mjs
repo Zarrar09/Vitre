@@ -37,8 +37,8 @@ export class FloatingPanel {
   show(from = null) {
     const el = this.#el;
     el.hidden = false;
-    const r = from?.getBoundingClientRect(), box = el.getBoundingClientRect();
-    el.style.transformOrigin = r ? `${Math.round(r.left + r.width / 2 - box.left)}px ${Math.round(r.top + r.height / 2 - box.top)}px` : '';
+    const rect = from?.getBoundingClientRect(), box = el.getBoundingClientRect();
+    el.style.transformOrigin = rect ? `${Math.round(rect.left + rect.width / 2 - box.left)}px ${Math.round(rect.top + rect.height / 2 - box.top)}px` : '';
     this.#motion.animate(el, [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
   }
 

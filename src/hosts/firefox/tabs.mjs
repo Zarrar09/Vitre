@@ -1,0 +1,343 @@
+// The tabs of a window, on top of gBrowser: the host contract's TabHost (src/core/host.mjs).
+
+import { Emitter } from '../../core/emitter.mjs';
+import { isHomePage, browserPage } from '../../core/address.mjs';
+import { TAB_EVENTS } from '../../core/host.mjs';
+import { LOGO, sharpIcon } from './icons.mjs';
+
+// Firefox's tab events, and what each is in the contract.
+const FROM_FIREFOX = {
+  TabOpen: 'open',
+  TabClose: 'close',
+  TabSelect: 'activate',
+  TabMove: 'move',
+  TabPinned: 'update',
+  TabUnpinned: 'update',
+  TabAttrModified: 'update',
+  TabBrowserDiscarded: 'update',
+  TabBrowserInserted: 'update',
+  // A restored tab gets its saved values, its notch pin among them, just before this.
+  SSTabRestoring: 'update',
+};
+
+// Where a tab's notch pin is kept: a SessionStore value saves it with the session, so it
+// comes back after a restart (issue #115).
+const NOTCH_KEY = 'vitre.notch';
+
+export class FirefoxTabs {
+  #win; #gBrowser; #tiles; #spaces;
+  #ids = new WeakMap();
+  #seen = new WeakMap();
+  #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
+  #byId = new Map();
+  #seq = 0;
+  #events = new Emitter(...TAB_EVENTS);
+  #listeners = [];
+
+  // tiles: FirefoxTiles, which places the pages of a split window. spaces: FirefoxSpaces.
+  constructor(win, { tiles = null, spaces = null } = {}) {
+    this.#win = win;
+    this.#gBrowser = win.gBrowser;
+    this.#tiles = tiles;
+    this.#spaces = spaces;
+    // Switching hides and shows many tabs, so the list is read once, after it.
+    if (spaces) this.#listeners.push(spaces.on('change', () => this.#emit('activate', this.#gBrowser.selectedTab)));
+    const container = this.#gBrowser.tabContainer;
+    for (const [type, mapped] of Object.entries(FROM_FIREFOX)) {
+      const fn = e => { if (mapped === 'open') this.#opens(e.target); this.#emit(mapped, e.target); };
+      container.addEventListener(type, fn);
+      this.#listeners.push(() => container.removeEventListener(type, fn));
+    }
+    // Splitting moves tabs without a tab event for each, so the whole list is read again.
+    for (const type of ['SplitViewCreated', 'SplitViewTabChange', 'SplitViewRemoved']) {
+      const fn = () => this.#emit('move', null);
+      container.addEventListener(type, fn);
+      this.#listeners.push(() => container.removeEventListener(type, fn));
+    }
+    // URL changes do not fire a tab event; a tabs progress listener catches them.
+    const progress = {
+      onLocationChange: (browser, webProgress) => {
+        if (webProgress && webProgress.isTopLevel === false) return;
+        const tab = this.#gBrowser.getTabForBrowser(browser);
+        if (tab) this.#emit('update', tab);
+      },
+    };
+    this.#gBrowser.addTabsProgressListener(progress);
+    this.#listeners.push(() => this.#gBrowser.removeTabsProgressListener(progress));
+  }
+
+  get tiles() { return this.#tiles; }
+
+  #id(tab) {
+    let id = this.#ids.get(tab);
+    if (!id) {
+      id = `f${++this.#seq}`;
+      this.#ids.set(tab, id);
+      this.#seen.set(tab, Date.now());
+      this.#byId.set(id, new WeakRef(tab));
+    }
+    return id;
+  }
+
+  #tab(id) {
+    const tab = this.#byId.get(id)?.deref();
+    return tab && !tab.closing && tab.isConnected ? tab : null;
+  }
+
+  #info(tab) {
+    const browser = tab.linkedBrowser;
+    const url = browser?.currentURI?.spec ?? '';
+    const own = browserPage(url);
+    return {
+      id: this.#id(tab),
+      url,
+      title: own?.title ?? tab.label,
+      // Firefox gives about:newtab its logo but the first tab's blank page none, so home
+      // tabs go without, and every new tab looks the same (issue #109).
+      // The browser's own pages carry Vitre's logo (issue #157).
+      icon: isHomePage(url) ? '' : own ? LOGO : sharpIcon(tab.image || ''),
+      pinned: tab.pinned,
+      active: tab.selected,
+      discarded: tab.hasAttribute('pending') || tab.hasAttribute('discarded'),
+      // Firefox marks a tab busy from the start of a page load to its end and fires
+      // TabAttrModified both times, so the model sees the load end.
+      loading: !tab.hasAttribute('pending') && (tab.hasAttribute('busy') || this.#opening.has(tab) || this.#awaitsPage(tab)),
+      audible: !!tab.soundPlaying,
+      muted: !!tab.muted,
+      sharing: tab.hasAttribute('sharing'),
+      hasFormInput: this.#hasFormInput(tab, browser),
+      lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
+      notch: this.#notch(tab),
+      split: tab.splitview?.splitViewId || 0,
+      space: this.#spaces?.spaceOf(tab) ?? '',
+      away: !!this.#spaces?.isAway(tab),
+      beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
+    };
+  }
+
+  // Firefox tells of a new tab just before it starts loading its page (issue #144), so a tab
+  // counts as loading until the code that opened it is done and the tab can be asked.
+  #opens(tab) {
+    this.#opening.add(tab);
+    queueMicrotask(() => {
+      this.#opening.delete(tab);
+      if (!tab.closing && tab.isConnected) this.#emit('update', tab);
+    });
+  }
+
+  // Whether a tab behind the others has yet to get its first page. Until that arrives its
+  // address is only in the address bar, and unloading the tab would lose it.
+  #awaitsPage(tab) {
+    const browser = tab.linkedBrowser;
+    return !tab.selected && !!browser?.userTypedValue && browser.currentURI?.spec === 'about:blank';
+  }
+
+  #notch(tab) {
+    try { return Number(this.#win.SessionStore?.getCustomTabValue(tab, NOTCH_KEY)) || 0; } catch { return 0; }
+  }
+
+  // Pins a tab to the notch, or takes it off.
+  setNotch(id, on) {
+    const tab = this.#tab(id);
+    const store = this.#win.SessionStore;
+    if (!tab || !store || (this.#notch(tab) > 0) === on) return;
+    if (on) store.setCustomTabValue(tab, NOTCH_KEY, String(Date.now()));
+    else store.deleteCustomTabValue(tab, NOTCH_KEY);
+    this.#emit('update', tab);
+  }
+
+  moveToSpace(id, space) { const tab = this.#tab(id); if (tab) this.#spaces?.take(tab, space); }
+
+  // Several pages at once (issue #49, tiles.mjs). Puts a tab, or a new one, beside another, and
+  // gives the id of the one that went there, which for a pinned tab is a copy of it.
+  split(id, otherId = null) {
+    const tab = this.#unpinned(this.#tab(id));
+    const other = otherId ? this.#unpinned(this.#tab(otherId)) : this.#gBrowser.addTrustedTab('about:newtab', { inBackground: true });
+    if (!tab || !other) return null;
+    this.#tiles.add(tab, other);
+    return this.#id(other);
+  }
+
+  leaveSplit(id) { const tab = this.#tab(id); if (tab) this.#tiles.leave(tab); }
+
+  endSplit(id) { const tab = this.#tab(id); if (tab) this.#tiles.end(tab); }
+
+  moveTile(id, direction) { const tab = this.#tab(id); if (tab) this.#tiles.move(tab, direction); }
+
+  splitOf(id) {
+    const split = this.#tab(id)?.splitview;
+    return { ids: split ? split.tabs.map(t => this.#id(t)) : [id], layout: this.#tiles.layoutOf(split), most: this.#tiles.most };
+  }
+
+  // Firefox takes no pinned tab into a split, so its page opens again in a tab of its own.
+  #unpinned(tab) {
+    return tab?.pinned ? this.#gBrowser.duplicateTab(tab, true, { inBackground: true }) : tab;
+  }
+
+  // A tab opened in the background and never selected reports lastAccessed 0, which would
+  // make it look idle since 1970 and get it unloaded at once. Count from when Vitre first
+  // saw the tab instead.
+  #lastAccessed(tab) {
+    return Math.max(tab.lastAccessed || 0, this.#seen.get(tab) ?? 0);
+  }
+
+  // An unloaded tab has no page, and Firefox's getter throws for it instead of saying false.
+  #hasFormInput(tab, browser) {
+    if (!browser || tab.hasAttribute('pending')) return false;
+    try {
+      return !!browser.hasBeforeUnload;
+    } catch {
+      return false;
+    }
+  }
+
+  #listed(tab) { return !tab.closing && !tab.hidden; }
+
+  #emit(type, tab) {
+    if (type === 'close') this.#byId.delete(this.#ids.get(tab));
+    if (this.#spaces?.busy) return;
+    this.#events.emit(type, tab ? this.#info(tab) : null);
+  }
+
+  list() {
+    return [...this.#gBrowser.tabs].filter(t => this.#listed(t) || (!t.closing && this.#spaces?.isAway(t))).map(t => this.#info(t));
+  }
+
+  get(id) {
+    const tab = this.#tab(id);
+    return tab ? this.#info(tab) : null;
+  }
+
+  open({ url = 'about:newtab', background = false, index, pinned = false } = {}) {
+    // Firefox calls the position tabIndex; an index option would be ignored.
+    const tab = this.#gBrowser.addTrustedTab(url, { tabIndex: index, inBackground: background, pinned });
+    if (!background) this.#gBrowser.selectedTab = tab;
+    return this.#id(tab);
+  }
+
+  load(id, url) {
+    const tab = this.#tab(id);
+    if (!tab) return null;
+    const triggeringPrincipal = tab.ownerDocument.defaultView.Services.scriptSecurityManager.getSystemPrincipal();
+    tab.linkedBrowser.fixupAndLoadURIString(url, { triggeringPrincipal });
+    return id;
+  }
+
+  close(id) {
+    const tab = this.#tab(id);
+    if (tab) this.#gBrowser.removeTab(tab, { animate: false });
+  }
+
+  activate(id) {
+    const tab = this.#tab(id);
+    if (tab) this.#gBrowser.selectedTab = tab;
+  }
+
+  // Pauses the tab's media through Firefox's media controller, as the media keys do, so it
+  // can be played again from the page; mutes where there is no controller.
+  pauseMedia(id) {
+    const tab = this.#tab(id);
+    if (!tab) return;
+    const controller = tab.linkedBrowser?.browsingContext?.mediaController;
+    if (controller?.pause) controller.pause();
+    else if (!tab.muted) tab.toggleMuteAudio?.();
+  }
+
+  // Play, pause, previous or next for the tab's media, through the controller the media
+  // keys use (issue #105).
+  mediaAction(id, action) {
+    const tab = this.#tab(id);
+    const controller = tab?.linkedBrowser?.browsingContext?.mediaController;
+    // Sound the media keys cannot reach, such as a game's Web Audio, is muted instead of
+    // paused, and playing again unmutes it (issue #115).
+    if (tab && action === 'play' && tab.muted) tab.toggleMuteAudio?.();
+    if (tab && action === 'pause' && !controller?.isActive) {
+      if (!tab.muted) tab.toggleMuteAudio?.();
+      return;
+    }
+    if (!controller) return;
+    const run = { play: () => controller.play(), pause: () => controller.pause(), previous: () => controller.prevTrack(), next: () => controller.nextTrack() }[action];
+    try { run?.(); } catch { /* the page stopped controlling its media */ }
+  }
+
+  // What the page says is playing (its Media Session), or null. The artwork is left out:
+  // drawing a page's remote image in the browser's own interface would load it from there.
+  // playing is the controller's own state, which changes the moment the media pauses, where
+  // Firefox keeps the tab's sound mark for a few seconds more; null when nothing is controlled.
+  mediaInfo(id) {
+    try {
+      const controller = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+      if (!controller) return null;
+      const playing = controller.isActive ? controller.isPlaying : null;
+      let m = null;
+      try { m = controller.getMetadata(); } catch { /* no metadata while nothing is controlled */ }
+      return { title: m?.title ?? '', artist: m?.artist ?? '', playing };
+    } catch { return null; }
+  }
+
+  // Whether this Firefox lets the interface set a tab's volume (engine patch 0002). Without
+  // it the notch leaves its volume out.
+  get canSetVolume() {
+    return typeof this.#win.MediaController?.prototype?.setVolume === 'function';
+  }
+
+  // Sets the volume of what the tab plays, 0 to 1, as the page's own slider would.
+  setVolume(id, volume) {
+    const controller = this.#tab(id)?.linkedBrowser?.browsingContext?.mediaController;
+    if (typeof controller?.setVolume !== 'function') return false;
+    try { controller.setVolume(Math.min(1, Math.max(0, volume))); return true; } catch { return false; }
+  }
+
+  // A picture of the tab's page, the way Firefox's own tab hover preview takes one. An
+  // unloaded tab has no page to draw, and a page the thumbnail actor does not cover is skipped.
+  async preview(id, canvas) {
+    const tab = this.#tab(id);
+    const browser = tab?.linkedBrowser;
+    if (!browser || tab.hasAttribute('pending') || !browser.browsingContext?.currentWindowGlobal) return false;
+    try {
+      await this.#win.PageThumbs.captureTabPreviewThumbnail(browser, canvas);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // index counts listed tabs only, as list() does. Firefox counts hidden tabs too, so the
+  // index is turned into a position in gBrowser.tabs next to the listed tab it refers to.
+  move(id, index) {
+    const tab = this.#tab(id);
+    if (!tab) return;
+    const all = [...this.#gBrowser.tabs];
+    const rest = all.filter(t => t !== tab);
+    const listed = rest.filter(t => this.#listed(t));
+    if (!listed.length) return;
+    const i = Math.max(0, index);
+    const at = i < listed.length ? rest.indexOf(listed[i]) : rest.indexOf(listed.at(-1)) + 1;
+    if (all.indexOf(tab) === at) return;
+    this.#gBrowser.moveTabTo(tab, { tabIndex: at });
+  }
+
+  pin(id, pinned) {
+    const tab = this.#tab(id);
+    if (!tab) return;
+    if (pinned) this.#gBrowser.pinTab(tab); else this.#gBrowser.unpinTab(tab);
+  }
+
+  // Firefox refuses some tabs (about: pages, tabs with an unload prompt), and one that has yet
+  // to get its page is refused here. The tab's state is saved first: Firefox collects it with
+  // some delay, and a tab unloaded before that comes back blank. Report what happened.
+  async discard(id) {
+    const unloaded = tab => tab.hasAttribute('pending') || tab.hasAttribute('discarded');
+    const free = () => { const tab = this.#tab(id); return tab && !tab.selected && !unloaded(tab) && !this.#awaitsPage(tab) ? tab : null; };
+    if (!free()) return false;
+    await this.#gBrowser.prepareDiscardBrowser(free());
+    const tab = free();   // it may have been opened or closed meanwhile
+    if (!tab) return false;
+    this.#gBrowser.discardBrowser(tab);
+    return unloaded(tab);
+  }
+
+  on(type, fn) { return this.#events.on(type, fn); }
+
+  dispose() { for (const off of this.#listeners) off(); this.#tiles?.dispose(); }
+}

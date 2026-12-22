@@ -209,14 +209,14 @@ export class LibraryPanel {
     e.preventDefault();
     const item = this.#itemAt(e.target);
     if (!item) return;
-    const row = e.target.closest('.vt-list-row').firstElementChild, r = row.getBoundingClientRect();
+    const row = e.target.closest('.vt-list-row').firstElementChild, box = row.getBoundingClientRect();
     const byKey = !e.clientX && !e.clientY;
-    this.#openMenu(this.#view.menu(item), byKey ? r.left + 40 : e.clientX, byKey ? r.bottom : e.clientY, row);
+    this.#openMenu(this.#view.menu(item), byKey ? box.left + 40 : e.clientX, byKey ? box.bottom : e.clientY, row);
   }
 
   #openBelow(button, items) {
-    const r = button.getBoundingClientRect();
-    this.#openMenu(items.map(it => (it.ask ? { ...it, run: () => this.#openBelow(button, it.ask) } : it)), r.right, r.bottom + 6, button, { before: true });
+    const box = button.getBoundingClientRect();
+    this.#openMenu(items.map(it => (it.ask ? { ...it, run: () => this.#openBelow(button, it.ask) } : it)), box.right, box.bottom + 6, button, { before: true });
   }
 
   #openMenu(items, x, y, returnFocus, options) {

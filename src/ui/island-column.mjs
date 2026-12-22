@@ -1,0 +1,95 @@
+// The notch open: a column of the tabs pinned to it, what plays and the chosen widgets. It is one
+// of the notch's states, with the same parts as the others (island-states.mjs).
+
+import { h, icon, letterIcon } from './dom.mjs';
+import { formatCombo } from '../core/hotkeys.mjs';
+import { iconTile } from './site-icon.mjs';
+import { popIn } from './shared-parts.mjs';
+import { clockPart, markDownloads, meter, playingTile } from './island-parts.mjs';
+
+export class IslandColumn {
+  #settings; #tools; #motion; #canPin; #hasBookmarks;
+  #drawn = new WeakMap();   // an item's element -> { key, look }: what it is, and what it depends on
+
+  title = 'Pinned tabs';
+
+  // tools: a NotchTools, or null for no widgets.
+  constructor({ settings, tools, motion, canPin, hasBookmarks }) {
+    this.#settings = settings;
+    this.#tools = tools;
+    this.#motion = motion;
+    this.#canPin = canPin;
+    this.#hasBookmarks = hasBookmarks;
+  }
+
+  look(s) {
+    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
+    return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.playing)}|${s.widgets.join(',')}`;
+  }
+
+  // Sections (issue #115): tabs pinned to the notch with a slot for the current one, + and
+  // bookmarks, then what plays, then the widgets. A playing tab opens its controls; any other
+  // goes to it.
+  parts(s) {
+    const items = [];
+    const add = (key, look, el) => { this.#drawn.set(el, { key, look }); items.push(el); };
+    const rule = name => add(`rule:${name}`, '', h('span', { class: 'vt-island-rule', 'aria-hidden': 'true' }));
+    for (const t of s.pinned) {
+      const title = t.audible ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
+      const on = t.id === s.activeId;
+      const src = t.icon || letterIcon(t);
+      add(`tab:${t.id}`, [on, t.audible, title, src].join('|'), h('span', {
+        class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
+      }, iconTile(src), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
+    }
+    if (s.pinnable && this.#canPin) {
+      // An empty place for the tab in front; with nothing pinned yet it says what it is for.
+      const first = !s.pinned.length;
+      const combo = formatCombo(this.#settings.get('hotkeys.notchPin'));
+      add('slot', [s.pinnable.id, first].join('|'), h('span', { class: 'vt-island-slot', 'data-act': 'pin', 'data-tab': s.pinnable.id, title: `Pin this tab here${combo ? ` (${combo})` : ''}` },
+        h('span', { class: 'vt-island-place' }, icon('pin')), first ? h('span', { class: 'vt-island-hint', text: 'Pin tab' }) : null));
+    }
+    if (items.length) rule('pins');
+    add('new', '', h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
+    if (this.#hasBookmarks) add('bookmarks', '', h('span', { class: 'vt-island-new', 'data-act': 'bookmarks', title: 'Bookmarks' }, icon('bookmark')));
+    if (s.playing.length) rule('playing');
+    for (const t of s.playing) {
+      const on = t.audible && !t.muted;
+      const title = `${t.title || 'A tab'}: play, pause, skip`;
+      add(`now:${t.id}`, [on, t.icon || t.url, title].join('|'), h('span', { class: on ? 'vt-island-now' : 'vt-island-now vt-paused', 'data-act': 'media', 'data-tab': t.id, title },
+        ...playingTile(t, on ? meter() : h('span', { class: 'vt-island-paused' }, icon('pause')))));
+    }
+    if (s.widgets.length && this.#tools) {
+      rule('widgets');
+      // The clock is the time itself, at the foot, in place of an icon.
+      const face = s.widgets.includes('clock') ? s.clock : null;
+      for (const w of s.widgets) if (w !== 'clock') add(`widget:${w}`, '', h('span', { class: 'vt-island-widget', 'data-act': 'widget', 'data-widget': w, title: this.#tools.label(w) }, icon(this.#tools.iconFor(w))));
+      if (face) add('widget:clock', '', h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockPart(face)));
+      const downloads = items.find(el => el.dataset.widget === 'downloads');
+      if (downloads) markDownloads(downloads, s.downloads);
+    }
+    return items;
+  }
+
+  // After a change in the tabs: what is the same stays the same element, what moved glides to its
+  // new place and only what is new pops in.
+  update(body, s) {
+    const old = new Map([...body.children].map(el => [this.#drawn.get(el)?.key, { el, top: el.offsetTop }]));
+    const fresh = [];
+    const next = this.parts(s).map(el => {
+      const { key, look } = this.#drawn.get(el), was = old.get(key);
+      if (!was) { fresh.push(el); return el; }
+      return this.#drawn.get(was.el).look === look ? was.el : el;
+    });
+    const tall = body.offsetHeight;
+    body.replaceChildren(...next);
+    const shift = (body.offsetHeight - tall) / 2;
+    for (const el of next) {
+      const was = old.get(this.#drawn.get(el).key);
+      const by = was ? was.top + shift - el.offsetTop : 0;
+      if (Math.abs(by) > 1) this.#motion?.animate(el, [{ translate: `0px ${by}px` }, { translate: '0px 0px' }], { spring: 'island' });
+    }
+    popIn(fresh, this.#motion);
+    return true;
+  }
+}

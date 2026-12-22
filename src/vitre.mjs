@@ -175,7 +175,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
 
   const hotkeys = new Hotkeys({ settings, platform: host.platform });
   hotkeys.register('sidebar', 'hotkeys.sidebar', { when: () => !vitre.dock.aside, onDown: () => vitre.dock.toggle() });
-  hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const t = model.active(); if (t) sidebar.unload(t.id); } });
+  hotkeys.register('unloadTab', 'hotkeys.unloadTab', { onDown: () => { const tab = model.active(); if (tab) sidebar.unload(tab.id); } });
   hotkeys.register('launcher', 'hotkeys.launcher', {
     onDown: () => (launcher.isOpen ? launcher.advance(1) : launcher.open()),
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
@@ -198,7 +198,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   }
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.
-  hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const t = model.active(); if (t) host.tabs.setNotch(t.id, !(t.notch > 0)); } });
+  hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const tab = model.active(); if (tab) host.tabs.setNotch(tab.id, !(tab.notch > 0)); } });
   for (let n = 1; n <= NOTCH_KEYS; n++) {
     hotkeys.register(`notchTab${n}`, null, {
       combo: `Alt+${n}`,
@@ -249,8 +249,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
   // still loading its first page passes through about:blank, which is not home.
   const home = () => {
-    const t = model.active();
-    vitre.addressBar?.setHome(!!t && isHomePage(t.url) && !t.loading);
+    const tab = model.active();
+    vitre.addressBar?.setHome(!!tab && isHomePage(tab.url) && !tab.loading);
   };
   if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 

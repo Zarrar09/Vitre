@@ -35,8 +35,8 @@ export class TileBar {
     this.#root.toggleAttribute('data-vt-split', shown);
     if (!shown) return;
     const panel = this.#win.document.getElementById(this.#win.gBrowser.selectedTab.linkedPanel);
-    const r = panel.getBoundingClientRect();
-    const values = { left: r.left, top: r.top, width: r.width, height: r.height, below: this.#win.innerHeight - r.bottom };
+    const box = panel.getBoundingClientRect();
+    const values = { left: box.left, top: box.top, width: box.width, height: box.height, below: this.#win.innerHeight - box.bottom };
     for (const side of SIDES) this.#root.style.setProperty(`--vt-tile-${side}`, `${Math.round(values[side])}px`);
   };
 

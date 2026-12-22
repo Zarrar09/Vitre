@@ -185,9 +185,9 @@ export class MemoryPrefs {
     this.prefix = prefix;
     if (storage) {
       for (let i = 0; i < storage.length; i++) {
-        const k = storage.key(i);
-        if (k?.startsWith(prefix)) {
-          try { this.#values.set(k.slice(prefix.length), JSON.parse(storage.getItem(k))); } catch { /* ignore bad entry */ }
+        const key = storage.key(i);
+        if (key?.startsWith(prefix)) {
+          try { this.#values.set(key.slice(prefix.length), JSON.parse(storage.getItem(key))); } catch { /* ignore bad entry */ }
         }
       }
     }
@@ -219,7 +219,7 @@ let nextId = 1;
 // In memory TabHost used by the harness and the tests.
 export class MockTabs {
   #tabs = [];
-  #events = new Emitter();
+  #events = new Emitter(...TAB_EVENTS);
   #now;
 
   constructor({ now = () => Date.now() } = {}) {
@@ -229,8 +229,8 @@ export class MockTabs {
   list() { return this.#tabs.map(t => ({ ...t })); }
 
   get(id) {
-    const t = this.#tabs.find(x => x.id === id);
-    return t ? { ...t } : null;
+    const tab = this.#tabs.find(x => x.id === id);
+    return tab ? { ...tab } : null;
   }
 
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
@@ -257,9 +257,9 @@ export class MockTabs {
   }
 
   close(id) {
-    const i = this.#tabs.findIndex(t => t.id === id);
-    if (i === -1) return;
-    const [tab] = this.#tabs.splice(i, 1);
+    const index = this.#tabs.findIndex(t => t.id === id);
+    if (index === -1) return;
+    const [tab] = this.#tabs.splice(index, 1);
     this.#events.emit('close', { id });
     if (tab.active && this.#tabs.length) {
       const next = [...this.#tabs].sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
@@ -340,7 +340,7 @@ let nextBookmark = 1;
 // In memory BookmarkHost. Holds a tree of plain objects; seed() fills it with sample data.
 export class MockBookmarks {
   #items = new Map();
-  #events = new Emitter();
+  #events = new Emitter('change');
   #tabs;
   roots = { toolbar: 'toolbar', menu: 'menu', other: 'other' };
 
@@ -522,7 +522,7 @@ function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).
 // go(url) loads an address in the active tab, as following a link would.
 export class MockNav {
   #tabs; #home;
-  #events = new Emitter();
+  #events = new Emitter('change');
   #stacks = new Map();
 
   constructor(tabs, { home = 'about:home' } = {}) {
@@ -535,21 +535,21 @@ export class MockNav {
   go(url) {
     const tab = this.#active();
     if (!tab) return;
-    const s = this.#stack(tab);
-    s.urls.splice(s.at + 1, Infinity, url);
-    s.at++;
-    this.#show(tab, s);
+    const stack = this.#stack(tab);
+    stack.urls.splice(stack.at + 1, Infinity, url);
+    stack.at++;
+    this.#show(tab, stack);
   }
 
   back() { this.#step(-1); }
   forward() { this.#step(1); }
-  reload() { this.#events.emit('reload'); }
+  reload() { /* there is no page here to load */ }
   home() { this.go(this.#home); }
 
   state() {
     const tab = this.#active();
-    const s = tab ? this.#stack(tab) : null;
-    return { canGoBack: !!s && s.at > 0, canGoForward: !!s && s.at < s.urls.length - 1 };
+    const stack = tab ? this.#stack(tab) : null;
+    return { canGoBack: !!stack && stack.at > 0, canGoForward: !!stack && stack.at < stack.urls.length - 1 };
   }
 
   on(type, fn) { return this.#events.on(type, fn); }
@@ -557,19 +557,19 @@ export class MockNav {
   #active() { return this.#tabs.list().find(t => t.active) ?? null; }
 
   #stack(tab) {
-    let s = this.#stacks.get(tab.id);
-    if (!s) this.#stacks.set(tab.id, (s = { urls: [tab.url], at: 0 }));
-    return s;
+    let stack = this.#stacks.get(tab.id);
+    if (!stack) this.#stacks.set(tab.id, (stack = { urls: [tab.url], at: 0 }));
+    return stack;
   }
 
   #step(by) {
     const tab = this.#active();
     if (!tab) return;
-    const s = this.#stack(tab);
-    const at = s.at + by;
-    if (at < 0 || at >= s.urls.length) return;
-    s.at = at;
-    this.#show(tab, s);
+    const stack = this.#stack(tab);
+    const at = stack.at + by;
+    if (at < 0 || at >= stack.urls.length) return;
+    stack.at = at;
+    this.#show(tab, stack);
   }
 
   #show(tab, s) {

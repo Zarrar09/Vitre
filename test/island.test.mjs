@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { islandState, islandClock } from '../src/ui/island.mjs';
+import { islandState, tabsThatFit } from '../src/core/island-state.mjs';
+import { islandClock } from '../src/ui/island-parts.mjs';
+import { ISLAND_STATES } from '../src/ui/island-states.mjs';
 
 const tab = (id, fields = {}) => ({ id, url: `https://${id}.example/`, title: id, icon: '', pinned: false, active: false, loading: false, audible: false, ...fields });
 
@@ -92,4 +94,22 @@ test('a finished timer stays in view under the pointer, so a click can dismiss i
   const tabs = [tab('a', { active: true, audible: true })];
   const s = islandState({ tabs, hovered: true, activity: { kind: 'alarm', length: 60000 }, download: { active: 1, progress: 0.2, done: false } });
   assert.deepEqual(s, { kind: 'alarm', length: 60000 });
+});
+
+test('every state has a look of its own (issue #113)', () => {
+  const active = tab('a', { active: true });
+  const kinds = [
+    islandState({ tabs: [active] }), islandState({ tabs: [tab('a', { active: true, loading: true })] }),
+    islandState({ tabs: [tab('a', { audible: true })] }), islandState({ tabs: [active], download: { active: 1, progress: 0.5 } }),
+    islandState({ tabs: [active], fresh: true }), islandState({ tabs: [active], saved: true }),
+    ...['alarm', 'timer', 'stopwatch'].map(kind => islandState({ tabs: [active], activity: { kind, remaining: 1000, elapsed: 1000, length: 2000 } })),
+  ].map(s => s.kind);
+  assert.deepEqual(kinds.toSorted(), Object.keys(ISLAND_STATES).toSorted(), 'and none that no rule leads to');
+  for (const state of Object.values(ISLAND_STATES)) assert.ok(state.parts && state.title);
+});
+
+test('the open column has as many tabs as fit beside its widgets', () => {
+  assert.equal(tabsThatFit(1000, 0), 12, 'no more than are easy to look through');
+  assert.equal(tabsThatFit(700, 5), 5);
+  assert.equal(tabsThatFit(300, 5), 3, 'and never fewer than three');
 });

@@ -42,9 +42,9 @@ export const timerStart = (ms, now) => ({ end: now + ms, left: 0, length: ms });
 export const timerPause = (t, now) => (t.end > 0 ? { end: 0, left: Math.max(0, t.end - now), length: t.length } : t);
 export const timerResume = (t, now) => (t.left > 0 ? { end: now + t.left, left: 0, length: t.length } : t);
 export const timerAdd = (t, ms, now) => {
-  const v = timerView(t, now);
-  if (v.status === 'running') return { ...t, end: t.end + ms, length: t.length + ms };
-  if (v.status === 'paused') return { ...t, left: t.left + ms, length: t.length + ms };
+  const view = timerView(t, now);
+  if (view.status === 'running') return { ...t, end: t.end + ms, length: t.length + ms };
+  if (view.status === 'paused') return { ...t, left: t.left + ms, length: t.length + ms };
   return timerStart(ms, now);
 };
 export const TIMER_OFF = Object.freeze({ end: 0, left: 0, length: 0 });
