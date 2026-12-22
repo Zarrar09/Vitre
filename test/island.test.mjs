@@ -24,8 +24,9 @@ test('a download shows its progress, then a tick, ahead of sound', () => {
   assert.deepEqual(islandState({ tabs, download: { active: 1, progress: 0.64, done: false } }), { kind: 'download', progress: 0.64 });
   assert.equal(islandState({ tabs, fresh: true }).fresh, true, 'a finished file shows beside the sound');
   assert.equal(islandState({ tabs: [tab('a', { active: true })], fresh: true }).kind, 'done', 'and by itself until it is looked at');
-  assert.equal(islandState({ tabs, saved: true }).kind, 'saved', 'a page just bookmarked');
-  assert.equal(islandState({ tabs, saved: true, hovered: true }).kind, 'peek', 'but not over the open column');
+  assert.equal(islandState({ tabs, note: { kind: 'saved' } }).kind, 'saved', 'a page just bookmarked');
+  assert.equal(islandState({ tabs, note: { kind: 'saved' }, hovered: true }).kind, 'peek', 'but not over the open column');
+  assert.deepEqual(islandState({ tabs, note: { kind: 'zoom', percent: 120 }, hovered: true }), { kind: 'zoom', percent: 120 }, 'a zoom stays, to be clicked (issue #216)');
   assert.equal(islandState({ tabs, download: { active: 0, progress: null, done: false } }).kind, 'playing');
 });
 
@@ -101,7 +102,7 @@ test('every state has a look of its own (issue #113)', () => {
   const kinds = [
     islandState({ tabs: [active] }), islandState({ tabs: [tab('a', { active: true, loading: true })] }),
     islandState({ tabs: [tab('a', { audible: true })] }), islandState({ tabs: [active], download: { active: 1, progress: 0.5 } }),
-    islandState({ tabs: [active], fresh: true }), islandState({ tabs: [active], saved: true }),
+    islandState({ tabs: [active], fresh: true }), ...['saved', 'zoom'].map(kind => islandState({ tabs: [active], note: { kind } })),
     ...['alarm', 'timer', 'stopwatch'].map(kind => islandState({ tabs: [active], activity: { kind, remaining: 1000, elapsed: 1000, length: 2000 } })),
   ].map(s => s.kind);
   assert.deepEqual(kinds.toSorted(), Object.keys(ISLAND_STATES).toSorted(), 'and none that no rule leads to');

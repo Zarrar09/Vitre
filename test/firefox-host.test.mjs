@@ -5,6 +5,7 @@ import { FirefoxTabs } from '../src/hosts/firefox/tabs.mjs';
 import { FirefoxPrefs } from '../src/hosts/firefox/prefs.mjs';
 import { FirefoxWindow } from '../src/hosts/firefox/window.mjs';
 import { FirefoxNav } from '../src/hosts/firefox/nav.mjs';
+import { FirefoxZoom } from '../src/hosts/firefox/zoom.mjs';
 import { FirefoxFiles } from '../src/hosts/firefox/files.mjs';
 import { FirefoxDownloads } from '../src/hosts/firefox/downloads.mjs';
 import { firefoxRelease } from '../src/hosts/firefox/release.mjs';
@@ -526,4 +527,38 @@ test('a tab that was not loaded since the start has the address of its page', ()
   assert.equal(tabs.get(waiting).url, 'https://b.example/');
   assert.notEqual(tabs.get(waiting).icon, '');
   assert.equal(tabs.get(home).url, 'about:blank');
+});
+
+test('a zoom somebody makes is told apart from one that comes with the page (issue #216)', async () => {
+  const page = url => ({ zoom: 1, currentURI: { spec: url } });
+  const shop = page('https://shop.example/'), news = page('https://news.example/');
+  const win = new EventTarget(), observers = [];
+  Object.assign(win, {
+    gBrowser: { selectedBrowser: shop }, ZoomManager: { getZoomForBrowser: b => b.zoom },
+    Services: { obs: { addObserver: fn => observers.push(fn), removeObserver: fn => observers.splice(observers.indexOf(fn), 1) } },
+  });
+  const zoom = new FirefoxZoom(win, { usual: async () => 1 }), seen = [];
+  zoom.on('change', ({ byHand }) => seen.push([zoom.state().percent, zoom.state().zoomed, byHand]));
+  const set = async (browser, to) => { browser.zoom = to; win.dispatchEvent(new Event('FullZoomChange')); await new Promise(setImmediate); };
+  const applied = async browser => { for (const fn of observers) fn(browser); await new Promise(setImmediate); };
+
+  await set(shop, 1.2);          // Firefox remembered it for this site
+  await applied(shop);
+  await set(shop, 1.3);          // Ctrl and +
+  await set(shop, 1);
+  assert.deepEqual(seen.splice(0), [[120, true, false], [130, true, true], [100, false, true]]);
+
+  news.zoom = 1.5;               // the other tab, which was zoomed before
+  win.gBrowser.selectedBrowser = news;
+  await applied(news);
+  news.currentURI = { spec: 'https://news.example/today' };
+  await set(news, 1.1);          // another page in it: not applied yet
+  assert.deepEqual(seen.splice(0), [[150, true, false], [110, true, false]]);
+
+  news.currentURI = { spec: 'about:blank' };
+  await applied(news);
+  await set(news, 2);
+  assert.deepEqual(seen, [[100, false, false]], 'nothing to zoom on the start page');
+  zoom.dispose();
+  assert.equal(observers.length, 0);
 });

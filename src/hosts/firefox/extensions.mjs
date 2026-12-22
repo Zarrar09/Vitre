@@ -24,10 +24,13 @@ function parent(win) {
   return win.ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs').ExtensionParent;
 }
 
-function actionOf(win, id) {
+// kind: 'browserAction' for its button, 'sidebarAction' for its panel beside the page.
+function partOf(win, id, kind) {
   const extension = win.WebExtensionPolicy?.getByID(id)?.extension;
-  return extension ? parent(win).apiManager.global.browserActionFor?.(extension) ?? null : null;
+  return extension ? parent(win).apiManager.global[`${kind}For`]?.(extension) ?? null : null;
 }
+const actionOf = (win, id) => partOf(win, id, 'browserAction');
+const panelOf = (win, id) => partOf(win, id, 'sidebarAction');
 
 export class FirefoxExtensions {
   #win;
@@ -47,16 +50,20 @@ export class FirefoxExtensions {
         badge: now?.badgeText ? String(now.badgeText) : '',
         enabled: !action || action.isShownForTab(tab),
         hasOptions: !!extension.optionsPageProperties,
+        hasPanel: !!panelOf(win, id),
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   run(id, anchor) {
     if (actionOf(this.#win, id)) return openAction(this.#win, id, anchor);
+    if (panelOf(this.#win, id)) { this.togglePanel(id); return 'ran'; }
     // Without a button there is nothing to press: its own page says what it does.
     this.#win.BrowserAddonUI?.openAddonsMgr(`addons://detail/${encodeURIComponent(id)}`);
     return 'ran';
   }
+
+  togglePanel(id) { panelOf(this.#win, id)?.toggle(this.#win); }
 
   options(id) {
     const extension = this.#win.WebExtensionPolicy?.getByID(id)?.extension;

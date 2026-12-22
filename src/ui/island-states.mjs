@@ -20,6 +20,8 @@ const timeText = text => h('span', { class: 'vt-island-time', text });
 const setTime = (body, text) => { body.querySelector('.vt-island-time').textContent = text; };
 
 const partLeft = s => (s.length ? s.remaining / s.length : 0);
+// Shows what is there for a moment for as long again.
+const again = el => { for (const a of el.getAnimations?.() ?? []) a.currentTime = 0; };
 const elapsed = s => { const { value, unit } = compactTime(s.elapsed); return `${value}${unit}`; };
 
 const DOWNLOADS = '[data-widget="downloads"]';
@@ -61,6 +63,16 @@ export const ISLAND_STATES = {
   saved: {
     title: 'Bookmarked',
     parts: () => [span('vt-island-tick', icon('starFilled'))],
+  },
+  zoom: {
+    title: s => `The page is at ${s.percent}%. Click for the usual size.`,
+    look: s => s.percent,
+    parts: s => [span('vt-island-zoom', icon('zoom'), h('span', { class: 'vt-island-part', text: `${s.percent}%` }))],
+    update(body, s) {
+      body.querySelector('.vt-island-part').textContent = `${s.percent}%`;
+      again(body.querySelector('.vt-island-zoom'));
+      return true;
+    },
   },
   alarm: {
     title: 'Time is up. Click to dismiss.',

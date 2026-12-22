@@ -52,17 +52,21 @@ export class Sidebar {
     // A star at the end of the pill bookmarks the page, as in every browser (issue #104), and
     // takes the bookmark away again. A right click on it changes the name or the folder.
     this.starBtn = this.addressEl && actions.bookmarkPage
-      ? h('button', { class: 'vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#star() }, icon('star'))
+      ? h('button', { class: 'vt-sb-address-btn vt-sb-star', type: 'button', title: 'Bookmark this page', 'aria-label': 'Bookmark this page', 'aria-pressed': 'false', onclick: () => this.#star() }, icon('star'))
       : null;
     // A shield before it: what the content blocker stopped on the page, and its panel
     // (issue #106). It shows once the host says a blocker runs (setBlocked).
     this.shieldCount = h('b', { class: 'vt-sb-shield-count' });
     this.shieldBtn = this.addressEl && actions.openBlocker
-      ? h('button', { class: 'vt-sb-shield', type: 'button', hidden: true, onclick: () => this.#actions.openBlocker(this.shieldBtn) }, icon('shield'), this.shieldCount)
+      ? h('button', { class: 'vt-sb-address-btn vt-sb-shield', type: 'button', hidden: true, onclick: () => this.#actions.openBlocker(this.shieldBtn) }, icon('shield'), this.shieldCount)
       : null;
-    this.addressRow = this.starBtn || this.shieldBtn
-      ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.shieldBtn, this.starBtn)
-      : this.addressEl;
+    // How far the page is zoomed, while it is, and a press goes back (issue #216).
+    this.zoomBtn = this.addressEl && actions.resetZoom
+      ? h('button', { class: 'vt-sb-address-btn vt-sb-zoom', type: 'button', hidden: true, onclick: () => this.#actions.resetZoom() })
+      : null;
+    this.addressRow = this.addressEl
+      ? h('div', { class: 'vt-sb-addressrow' }, this.addressEl, this.zoomBtn, this.shieldBtn, this.starBtn)
+      : null;
     // The bookmarks open over the page (issue #117).
     this.bookmarksBtn = bookmarks ? pill('bookmark', 'Bookmarks', () => this.bookmarks.toggle({ from: this.bookmarksBtn })) : null;
     this.bookmarks = bookmarks ? new BookmarkPanel({ host: bookmarks, button: this.bookmarksBtn, settings, motion, hooks: {
@@ -154,6 +158,16 @@ export class Sidebar {
     btn.toggleAttribute('data-count', on);
     const label = count ? `Blocked on this page: ${count}. Open the blocker` : 'Nothing blocked on this page. Open the blocker';
     if (btn.title !== label) { btn.title = label; btn.setAttribute('aria-label', label); }
+  }
+
+  // How far the page is zoomed: { percent, zoomed }, from the host.
+  setZoom({ percent, zoomed }) {
+    const btn = this.zoomBtn;
+    if (!btn) return;
+    btn.hidden = !zoomed;
+    btn.textContent = `${percent}%`;
+    btn.title = `The page is at ${percent}%. Back to the usual size`;
+    btn.setAttribute('aria-label', btn.title);
   }
 
   // The current page was just bookmarked: the star bounces, and the button it went behind.

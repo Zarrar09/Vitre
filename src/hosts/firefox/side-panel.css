@@ -1,0 +1,36 @@
+/* An extension's panel beside the page (side-panel.mjs, issue #217): a card of the same glass as
+   Vitre's sidebar, on the other side of the window. What is in it is the extension's own. */
+:root[vitre] #sidebar-box {
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-cover)));
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg) !important;
+  background-attachment: fixed !important;
+  color: var(--vt-text) !important;
+  font-family: var(--vt-font);
+}
+/* Firefox takes it away while a page fills the screen, and nothing around it may be left then. */
+:root[vitre]:not([inDOMFullscreen]) #sidebar-box {
+  margin: var(--vt-gap);
+  border-radius: var(--vt-radius);
+  overflow: clip;
+  box-shadow: 0 0 0 1px var(--vt-glass-rim-low), 0 10px 30px rgb(0 0 0 / 0.2);
+}
+/* Under the top bar, which floats with a gap of its own while the sidebar is open. */
+:root[vitre][data-vt-topbar="always"]:not([inDOMFullscreen]) #sidebar-box { margin-top: calc(var(--vt-topbar-height) + var(--vt-gap)); }
+:root[vitre][data-vt-topbar="always"][data-vt-sidebar="docked"]:not([inDOMFullscreen]) #sidebar-box { margin-top: calc(var(--vt-topbar-height) + var(--vt-gap) * 2); }
+
+/* The window's buttons come in at the top right corner, so the one that closes it is at the left. */
+:root[vitre] #sidebar-header {
+  gap: 4px; padding: 6px 8px;
+  border-bottom: 1px solid var(--vt-separator);
+  font-size: 13px; font-weight: 600;
+}
+:root[vitre] #sidebar-close { order: -1; }
+:root[vitre] #sidebar-header :is(#sidebar-close, #sidebar-switcher-target) { border-radius: var(--vt-radius-sm); }
+:root[vitre] #sidebar-header :is(#sidebar-close, #sidebar-switcher-target):hover { background: var(--vt-hover); }
+
+/* The gap beside it is what it is made wider with. */
+:root[vitre] #sidebar-splitter { width: var(--vt-gap); margin-inline: calc(-1 * var(--vt-gap)) 0; border: 0; background: none; }
+:root[vitre] #sidebar-box[sidebar-positionend] + #sidebar-splitter { margin-inline: 0 calc(-1 * var(--vt-gap)); }
+
+/* Vitre has bookmarks and history of its own, and the side is the one that is free. */
+:root[vitre] #sidebarMenu-popup > :is(#sidebar-switcher-bookmarks, #sidebar-switcher-history, #sidebar-switcher-tabs, #sidebar-extensions-separator, #sidebar-reverse-position) { display: none; }

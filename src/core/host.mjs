@@ -35,6 +35,7 @@
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
 //
 // CursorHost
@@ -69,6 +70,12 @@
 //   back(), forward(), reload(), home()
 //   state(): { canGoBack, canGoForward }    for the active tab
 //   on('change', fn): unsubscribe           when state() may have changed
+//
+// ZoomHost
+//   state(): { percent, zoomed }            zoomed: whether that is not the usual size
+//   reset()                                 back to the usual size
+//   on('change', fn): unsubscribe           fn({ byHand }): the person zoomed, and it did not just
+//                                           come with the page or the tab
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
@@ -133,11 +140,13 @@
 //   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
 //
 // ExtensionHost (optional, host.extensions)
-//   list(): [{ id, name, icon, badge, enabled, hasOptions }]   those allowed in this window, as
+//   list(): [{ id, name, icon, badge, enabled, hasOptions, hasPanel }]   those allowed in this window, as
 //                                           they are for the tab in front
 //   run(id, anchor): 'popup' | 'ran' | ''   what the extension's own button does; a popup hangs
 //                                           from anchor
 //   options(id)
+//   togglePanel(id)                         its panel beside the page. run() does this too for one
+//                                           that has no button
 //
 // SpaceHost (optional, host.spaces; issue #164)
 //   list: [{ id, name }], current: id

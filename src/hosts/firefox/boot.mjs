@@ -18,13 +18,14 @@ import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
 import { PanelPlace } from './panel-place.mjs';
+import { SidePanel } from './side-panel.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 import { iconUrl } from '../../ui/icon.mjs';
 
 const win = globalThis;
 const doc = win.document;
-// Firefox's own parts: its window, then its menus and panels, then its find bar.
-const STYLES = ['firefox.css', 'popups.css', 'find-bar.css'];
+// Firefox's own parts: its window, then its menus and panels, its find bar, an extension's panel.
+const STYLES = ['firefox.css', 'popups.css', 'find-bar.css', 'side-panel.css'];
 
 function boot() {
   registerPointerActor(win.ChromeUtils);
@@ -140,6 +141,7 @@ function boot() {
     new FindBarOptions({ win }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
     new PanelPlace({ win, root }),
+    new SidePanel({ win, settings: win.vitre.settings }),
     new Dialogs({ win, covered: on => (on ? win.vitre.hotkeys.suspend() : win.vitre.hotkeys.resume()) }),
     new OwnPages({ win }),
     new TileBar({ win, tiles }),
