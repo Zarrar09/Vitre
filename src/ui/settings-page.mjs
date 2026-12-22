@@ -18,9 +18,8 @@ import { presetTiles } from './preset-tiles.mjs';
 import { settingControl } from './setting-controls.mjs';
 import { settingsTiles } from './settings-tiles.mjs';
 import { Sheet } from './sheet.mjs';
+import { keepTabIn } from './tab-loop.mjs';
 import { topBarChips } from './top-bar-chips.mjs';
-
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
 
 // A row with buttons that do something, where others have a setting.
 const doing = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
@@ -98,9 +97,9 @@ export class SettingsPage {
       h('div', { class: 'vt-st-backdrop', onclick: () => this.close() }), panel);
     this.panel = panel;
     this.#sheet = new Sheet({ el: this.#el, panel, motion: this.#motion, from: 'translateY(2%) scale(0.97)' });
+    keepTabIn(panel);
     this.#el.addEventListener('keydown', e => {
-      if (e.key === 'Tab') this.#trapFocus(e);
-      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
     });
 
     const schema = this.#settings.schema;
@@ -439,16 +438,6 @@ export class SettingsPage {
     this.status.textContent = applied.length
       ? `Imported ${applied.length} setting${applied.length === 1 ? '' : 's'}${rejected.length ? `, skipped ${rejected.length}` : ''}`
       : `That file is not a Vitre ${mode === 'theme' ? 'theme' : 'settings file'}`;
-  }
-
-  // The panel is modal: Tab and Shift+Tab cycle inside it.
-  #trapFocus(e) {
-    const items = [...this.panel.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
-    if (!items.length) return;
-    const first = items[0], last = items.at(-1);
-    const active = this.#root.ownerDocument.activeElement;
-    if (e.shiftKey && (active === first || !this.panel.contains(active))) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && (active === last || !this.panel.contains(active))) { e.preventDefault(); first.focus(); }
   }
 
   #resetAll() {

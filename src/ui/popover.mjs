@@ -1,9 +1,11 @@
 // A small glass panel that grows out of what opened it and belongs to it. It goes when a press
 // lands elsewhere, on Escape, and when focus moves out, and gives focus back to where it was.
+// Tab stays inside.
 // What is inside is up to the owner.
 
 import { behindDialog } from './dom.mjs';
 import { Leaving } from './leaving.mjs';
+import { keepTabIn } from './tab-loop.mjs';
 
 const EDGE = 8;   // pixels kept free at the edges of the window
 const GAP = 10;   // between the panel and what it was opened from
@@ -21,6 +23,7 @@ export class Popover {
     el.setAttribute('role', 'dialog');
     el.tabIndex = -1;
     el.hidden = true;
+    keepTabIn(el);
     // It stays beside what opened it when what is inside grows.
     const Observer = el.ownerDocument.defaultView?.ResizeObserver;
     this.#size = Observer ? new Observer(() => { if (this.isOpen) this.#place(); }) : null;

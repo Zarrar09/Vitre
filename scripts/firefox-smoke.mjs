@@ -739,6 +739,53 @@ async function main() {
       return { count, without };`,
     v => [v.count > 80 && !v.without.length, `${v.count} controls, ${v.without.length ? `${v.without.length} without: ${v.without.slice(0, 6).join(', ')}` : 'all with a line'}`]);
 
+    // Tab goes round in a window over the page (issue #266), with real presses: the browser moves
+    // the focus between the ends.
+    await check('Tab goes round in the settings, their panels, History and the notch\'s cards', `
+      const keys = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
+      keys.beginInputTransactionForTests(win);
+      const shift = new win.KeyboardEvent('', { key: 'Shift', code: 'ShiftLeft', keyCode: 16 }), tab = new win.KeyboardEvent('', { key: 'Tab', code: 'Tab', keyCode: 9 });
+      const left = [], page = vitre.settingsPage, had = win.document.activeElement;
+      // Round once and a little more, each way.
+      const round = async (name, el) => {
+        for (const back of [false, true]) {
+          (el.querySelector('input:not([type="radio"]), button') ?? el).focus();
+          if (back) keys.keydown(shift);
+          const seen = new Set();
+          let steps = 0;
+          for (; steps < 70 && el.contains(win.document.activeElement); steps++) {
+            if (seen.has(win.document.activeElement) && steps > seen.size + 1) break;
+            seen.add(win.document.activeElement);
+            keys.keydown(tab); keys.keyup(tab);
+          }
+          if (back) keys.keyup(shift);
+          if (!el.contains(win.document.activeElement) || !el.checkVisibility()) left.push(name + (back ? ' back' : '') + ' after ' + steps);
+        }
+      };
+      try {
+        page.open('appearance');
+        await sleep(300);
+        await round('settings', page.panel);
+        const button = [...page.panel.querySelectorAll('button')].find(b => b.title === 'Colours of each part');
+        button.focus(); button.click();
+        await sleep(300);
+        await round('colours', vitre.root.querySelector('.vt-cp'));
+        page.close();
+        await sleep(100);
+        vitre.library.open('history');
+        await sleep(300);
+        await round('history', vitre.root.querySelector('.vt-library'));
+        vitre.library.close();
+        vitre.island.openCard('timer');
+        await sleep(400);
+        await round('timer', vitre.root.querySelector('.vt-island-card'));
+      } finally {
+        page.close(); vitre.library.close(); vitre.island.closeCard();
+        had?.focus?.();
+      }
+      return { left };`,
+    v => [!v.left.length, v.left.length ? 'left ' + v.left.join(', ') : 'four windows, both ways, and the focus stayed in each']);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).

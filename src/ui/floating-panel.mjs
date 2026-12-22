@@ -1,9 +1,10 @@
 // What every panel that floats over the page does (bookmarks, issue #117; the library, #158): it
 // grows out of what it was asked for from, goes away on Escape, on a press outside it and when
-// the focus moves on, and gives the focus back to where it was.
+// the focus moves on, and gives the focus back to where it was. Tab stays inside.
 
 import { behindDialog } from './dom.mjs';
 import { Leaving } from './leaving.mjs';
+import { keepTabIn } from './tab-loop.mjs';
 
 export class FloatingPanel {
   #el; #motion; #hooks; #leaving;
@@ -22,6 +23,7 @@ export class FloatingPanel {
     this.#motion = motion;
     this.#hooks = hooks;
     this.#leaving = new Leaving(el, motion);
+    keepTabIn(el);
   }
 
   get isOpen() { return this.#open; }
