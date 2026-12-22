@@ -8,6 +8,14 @@ img:is([src^="chrome://global/skin/illustrations/"], [src$="/cpm-fox-illustratio
 /* The ways to Mozilla's help, from the settings, from a search in them that finds nothing, and from the extensions. */
 :is(#helpButton, #need-help, moz-page-nav-button[support-page="addons-help"]) { display: none !important; }
 
+/* Keys for what Vitre has not, its sidebar, bookmarks toolbar and split view, and a word that the page for them is new. */
+:is([data-id="viewBookmarksToolbarKb"], [data-id="key_addTabSplitView"], [data-id="key_separateTabSplitView"], #cautionMessage),
+#table > tbody:has([data-id="toggleSidebarKb"]) { display: none !important; }
+
+/* This one comes without a key. Putting that back is what Clear does, and Firefox would first ask about
+   the others that have none, as if they had the same. */
+[data-id="key_duplicateTab"] .reset { display: none !important; }
+
 /* Themes made for Firefox do nothing to Vitre (own-pages.mjs). Someone who put one in all the same finds it there. */
 @media -moz-pref("extensions.activeThemeID", "default-theme@mozilla.org") {
   #category-theme { display: none !important; }

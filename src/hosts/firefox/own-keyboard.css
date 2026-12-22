@@ -1,0 +1,76 @@
+/* The page for the browser's own shortcuts, about:keyboard (own-pages.mjs, issue #254), which the
+   Shortcuts page of Vitre's settings leads to and which works as that does: press the keys of a row
+   to change them. Firefox has a table there without a layout. */
+
+body {
+  box-sizing: border-box !important;
+  max-width: 760px !important;
+  margin: 0 auto !important;
+  padding: 40px 32px 64px !important;
+  font-size: 14px !important;
+}
+
+/* The field to search in. */
+body > div:has(> #search) { display: flex !important; align-items: center !important; gap: 12px !important; }
+#search {
+  appearance: none !important;
+  flex: 1 !important;
+  min-height: 38px !important;
+  padding-inline: 16px !important;
+  border: 0 !important;
+  border-radius: var(--vt-radius-pill) !important;
+  background: var(--vt-hover) !important;
+  color: var(--vt-text) !important;
+  font: inherit !important;
+}
+
+/* A group: its name, and a card of rows. */
+#table, tbody:not([hidden]) { display: block !important; }
+tr.category { display: block !important; }
+tr.category h1 { margin: 28px 0 8px !important; font-size: 13px !important; font-weight: 600 !important; color: var(--vt-text-dim) !important; }
+tr.key:not([hidden]) {
+  display: grid !important;
+  grid-template: "name clear reset keys" 48px / 1fr auto auto 168px !important;
+  align-items: center !important;
+  column-gap: 4px !important;
+  padding-inline: 16px 10px !important;
+  background: var(--vt-group) !important;
+  border-top: 1px solid var(--vt-separator) !important;
+}
+tr.key:nth-child(1 of .key:not([hidden])) { border-top: 0 !important; border-radius: var(--vt-radius) var(--vt-radius) 0 0 !important; }
+tr.key:nth-last-child(1 of .key:not([hidden])) { border-end-start-radius: var(--vt-radius) !important; border-end-end-radius: var(--vt-radius) !important; }
+tr.key > :is(th, td) { padding: 0 !important; }
+tr.key > th { grid-area: name !important; font-weight: 400 !important; }
+tr.key > td:nth-child(4) { grid-area: clear !important; }
+tr.key > td:nth-child(5) { grid-area: reset !important; }
+
+/* The keys, and the button that changes them, which lies over them and lights them up. */
+tr.key > :is(td:nth-child(2), td:nth-child(3)) { grid-area: keys !important; height: 32px !important; }
+tr.key > td:nth-child(2) { font-size: 13px !important; line-height: 32px !important; text-align: center !important; pointer-events: none !important; z-index: 1 !important; }
+tr.key.editing > td:nth-child(2) { visibility: hidden !important; }
+.change, .new {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 32px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border-radius: var(--vt-radius-sm) !important;
+}
+.change { font-weight: 400 !important; color: var(--vt-text-dim) !important; }
+.assigned .change { color: transparent !important; }
+.new { text-align: center !important; }
+.newLabel > span { position: absolute !important; clip-path: inset(50%) !important; }
+
+/* What clears a row or puts it back shows with the row. */
+.clear, .reset {
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 5px 10px !important;
+  background: none !important;
+  color: var(--vt-text-dim) !important;
+  font-weight: 400 !important;
+}
+:is(.clear, .reset):hover { background: var(--vt-hover) !important; color: var(--vt-text) !important; }
+tr.key:not(:hover, :focus-within) .clear { opacity: 0 !important; }
+
+#resetAll { margin: 28px 0 0 !important; }

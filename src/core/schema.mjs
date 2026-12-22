@@ -49,6 +49,7 @@ export const PAGES = [
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', about: 'Every key, and your own', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
+    { browserKeys: true },
   ] },
   { id: 'about', label: 'About', icon: 'info', about: 'Updates, import, reset', groups: [
     { keys: ['updates.check'] },
