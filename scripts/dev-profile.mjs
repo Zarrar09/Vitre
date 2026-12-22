@@ -24,9 +24,10 @@ export function removeLoader(firefoxDir) {
   rmSync(join(firefoxDir, 'defaults', 'pref', 'config-prefs.js'), { force: true });
 }
 
-// Vitre's engine prefs as user prefs, for a profile used with stock Firefox.
+// Vitre's engine prefs as user prefs, for a profile used with stock Firefox. A user's own value
+// goes over what Firefox sets by itself, so there is nothing to lock.
 export function vitreUserPrefs() {
-  return readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').replace(/^pref\(/gm, 'user_pref(');
+  return readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').replace(/^pref\((.*?)(?:, locked)?\);/gm, 'user_pref($1);');
 }
 
 // Copies the UI into <profile>/chrome/vitre/src and maps chrome://vitre/ to it.

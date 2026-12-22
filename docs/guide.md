@@ -123,6 +123,8 @@ The address bar comes in over the top of the page when you want it:
 
 Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. Under Layout in settings, **Address bar** set to Always keeps a toolbar that is always visible instead, and Keyboard only leaves out the top edge so only the keys bring the bar in. **Address bar position** can bring it in at the centre or the bottom of the window instead of the top; at the bottom, the suggestions open upward and the edge to rest the pointer on is the bottom one.
 
+Pressed while it is empty, it lists the sites you visit most. There are no adverts and no trending searches in it, in any country.
+
 ### Home
 
 A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.

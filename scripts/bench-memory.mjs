@@ -172,10 +172,11 @@ export function vitreRan(prefsJs) {
 
 export function median(xs) { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; }
 
-// [{ name, value }] for every pref("name", value) or user_pref("name", value) line of a prefs file.
+// [{ name, value }] for every pref("name", value) or user_pref("name", value) line of a prefs file,
+// locked ones too.
 export function parsePrefs(text) {
   const out = [];
-  for (const m of text.matchAll(/^\s*(?:user_)?pref\(\s*("(?:[^"\\]|\\.)*")\s*,\s*(.+?)\s*\)\s*;/gm)) {
+  for (const m of text.matchAll(/^\s*(?:user_)?pref\(\s*("(?:[^"\\]|\\.)*")\s*,\s*(.+?)\s*(?:,\s*locked\s*)?\)\s*;/gm)) {
     out.push({ name: JSON.parse(m[1]), value: JSON.parse(m[2]) });
   }
   return out;

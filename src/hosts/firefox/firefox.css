@@ -345,6 +345,9 @@
   pointer-events: none;
 }
 
+/* These lead to Mozilla: its help and feedback for Firefox, not for Vitre, and its services (issue #214). */
+:root[vitre] :is(#menu_openFirefoxView, #menu_openHelp, #help_reportBrokenSite, #feedbackPage, #helpSwitchDevice) { display: none !important; }
+
 /* Firefox's menu bar, which F10 brings in (menu-bar.mjs): a strip of the same glass, as wide as
    its menus, over the page or above the toolbar. The window's buttons are where they always are. */
 :root[vitre] #toolbar-menubar:not([inactive]) {

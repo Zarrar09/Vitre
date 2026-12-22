@@ -2052,6 +2052,28 @@ async function main() {
     v => [v.sidebar && v.menu && v.clear.every(Boolean) && v.whole,
       `sidebar ${v.sidebar}, menu ${v.menu}, bar beside a sidebar that stays: left ${v.clear[0]}, right ${v.clear[1]}, whole again ${v.whole}`]);
 
+    // Firefox writes these as defaults once it knows the country (issue #214).
+    await check('No adverts and no trends in the address bar, and the About box is ours', `
+      const load = file => { for (const from of ['moz-src:///browser/components/urlbar/', 'resource:///modules/']) try { return ChromeUtils.importESModule(from + file); } catch {} throw new Error('no ' + file); };
+      const { UrlbarPrefs } = load('UrlbarPrefs.sys.mjs'), defaults = Services.prefs.getDefaultBranch('browser.urlbar.');
+      const adverts = ['quicksuggest.enabled', 'suggest.quicksuggest.all', 'suggest.quicksuggest.sponsored'];
+      for (const name of adverts) defaults.setBoolPref(name, true);
+      const on = [...adverts, 'trending.featureGate', 'groupLabels.enabled'].filter(name => UrlbarPrefs.get(name));
+      const { AboutNewTab } = ChromeUtils.importESModule('resource:///modules/AboutNewTab.sys.mjs');
+      const given = (AboutNewTab.getTopSites() ?? []).filter(site => site?.isDefault || site?.sponsored_position).map(site => site.url);
+      win.openAboutDialog();
+      const about = await until(() => vitre.settingsPage.isOpen && vitre.settingsPage.element.querySelector('.vt-st-version, [data-page="about"]'), 4000);
+      await vitre.settingsPage.close();
+      // Only an open menu has a look to ask for.
+      const help = doc.getElementById('menu_HelpPopup'), seen = el => win.getComputedStyle(el).display !== 'none';
+      doc.getElementById('helpMenu').openMenu(true);
+      await until(() => help.state === 'open' && seen(doc.getElementById('aboutName')), 4000);
+      const entries = help.state === 'open' ? ['menu_openHelp', 'help_reportBrokenSite', 'feedbackPage', 'helpSwitchDevice'].filter(id => doc.getElementById(id) && seen(doc.getElementById(id))) : ['menu shut'];
+      help.hidePopup();
+      return { on, given, about: !!about, entries };`,
+    v => [!v.on.length && !v.given.length && v.about && !v.entries.length,
+      `on: ${v.on.join(', ') || 'none'}, sites given: ${v.given.length}, about ${v.about}, menu entries left: ${v.entries.join(', ') || 'none'}`]);
+
     await check('A popup shows its address and leaves the rest of Vitre out', `
       const opened = win.openDialog('chrome://browser/content/browser.xhtml', '_blank', 'chrome,dialog=no,resizable,location,width=480,height=420', '${site}');
       try {

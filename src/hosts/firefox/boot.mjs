@@ -109,7 +109,7 @@ function boot() {
   win.vitre.dock?.notch.setAttribute('keyNav', 'false');
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win);
-  quietMenuBar(win);
+  quietMenuBar(win, { about: () => win.vitre.settingsPage.open('about') });
   wireLibrary(win, { history: () => win.vitre.library.open('history'), downloads: () => win.vitre.library.open('downloads') });
   if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar });
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
