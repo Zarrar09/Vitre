@@ -97,6 +97,18 @@
 }
 .vt-st-row:not([hidden]) ~ .vt-st-row { border-top: 0.5px solid var(--vt-separator); }
 .vt-st-text { min-width: 0; }
+/* A row about something to do has its icon first, and a tick once it is done (start-rows.mjs). */
+.vt-st-rowicon {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--vt-tile); box-shadow: var(--vt-tile-rim);
+}
+.vt-st-rowicon > .vt-svg { width: 18px; height: 18px; }
+.vt-st-rowicon + .vt-st-text { flex: 1; }
+.vt-st-done {
+  display: grid; place-items: center; flex: none; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--vt-accent); color: var(--vt-accent-contrast);
+}
+.vt-st-done > .vt-svg { width: 13px; height: 13px; }
 .vt-st-label { font-size: 13.5px; }
 .vt-st-help { font-size: 12px; line-height: 1.35; color: var(--vt-text-dim); margin-top: 1px; }
 .vt-st-control { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -113,7 +125,7 @@
 .vt-st-switch {
   appearance: none; flex: none; width: 40px; height: 24px; margin: 0;
   border-radius: max(var(--vt-radius-pill), 4px);
-  background: var(--vt-raise); position: relative; cursor: pointer;
+  background: var(--vt-track); position: relative; cursor: pointer;
   transition: background-color 180ms;
 }
 .vt-st-switch::after {
@@ -128,13 +140,13 @@
 /* Slider: a thin track filled in the accent, a white knob. */
 .vt-st-range { display: flex; align-items: center; gap: 10px; }
 .vt-st-range input { appearance: none; width: 160px; height: 20px; margin: 0; background: transparent; cursor: pointer; }
-.vt-st-range input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--vt-raise); }
+.vt-st-range input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--vt-track); }
 .vt-st-range input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--vt-accent); }
 .vt-st-range input::-moz-range-thumb {
   width: 18px; height: 18px; border: 0; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.08);
 }
-.vt-st-range input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--vt-raise); }
+.vt-st-range input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--vt-track); }
 .vt-st-range input::-webkit-slider-thumb {
   appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);

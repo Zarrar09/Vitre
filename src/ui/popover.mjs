@@ -2,6 +2,7 @@
 // lands elsewhere, on Escape, and when focus moves out, and gives focus back to where it was.
 // What is inside is up to the owner.
 
+import { behindDialog } from './dom.mjs';
 import { Leaving } from './leaving.mjs';
 
 const EDGE = 8;   // pixels kept free at the edges of the window
@@ -25,7 +26,7 @@ export class Popover {
     this.#size = Observer ? new Observer(() => { if (this.isOpen) this.#place(); }) : null;
     this.onOutside = e => { if (!el.contains(e.target) && !this.#anchor?.contains(e.target)) this.close({ restore: false }); };
     this.onKey = e => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || behindDialog(this.el)) return;
       e.preventDefault();
       e.stopPropagation();
       this.close();

@@ -119,6 +119,9 @@
 :root[vitre] .previewStack { background: linear-gradient(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.22)), linear-gradient(rgb(var(--vt-glass-rgb)), rgb(var(--vt-glass-rgb))); color: var(--vt-text); }
 :root[vitre] .dialogStack .dialogOverlay:has(> .vt-dialog-box:not([sizeto])) { justify-content: center; padding-bottom: 12vh; }
 :root[vitre] .dialogStack .dialogOverlay > .vt-dialog-box:not([sizeto]) { margin-top: 0; }
+/* One over the whole window is in the same place. Firefox hangs it from the toolbar, so it had it at the very top. */
+:root[vitre] #window-modal-dialog { inset-block: 0 12vh; margin-block: auto; }
+:root[vitre] #window-modal-dialog > .dialogOverlay > .vt-dialog-box { margin-top: 0; }
 
 @media (forced-colors) {
   :root[vitre] :is(.dialogBox.vt-dialog-box, #statuspanel-label) { --vt-glass-tint: Canvas; box-shadow: 0 0 0 1px CanvasText; }

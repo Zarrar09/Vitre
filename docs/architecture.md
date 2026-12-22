@@ -73,6 +73,8 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a launcher look | a class with the members of `PanelLook` in `src/ui/launcher-list.mjs` | the map in `src/ui/launcher.mjs`, the setting in `src/core/schema.mjs` |
 | a widget for the notch | its card in `src/ui/notch-tools.mjs` | `WIDGETS` in `src/core/notch-tools.mjs`, a setting `notch.<name>` |
 | a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
+| a kind of control for one | a function in `src/ui/setting-controls.mjs` | `CONTROLS` there, by the setting's type |
+| a step of the welcome | an object in `src/ui/welcome-steps.mjs` | the list at its top |
 | a page of settings | an entry of `PAGES` in `src/core/schema.mjs` | its tile's picture in `src/ui/settings-pictures.mjs` |
 | an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
 | something a picture is chosen for | a subject in `src/ui/picture-subjects.mjs` for the one picker | whoever opens the picker |
@@ -94,7 +96,7 @@ Speed and security come first and memory right after them. The browser engine do
 | No polling loops | Idle CPU wakeups cost battery and keep pages warm |
 | Keyed DOM updates | Rebuilding lists churns memory and causes jank |
 | Animate only `transform` and `opacity` | Stays on the compositor, no layout or paint. The one exception is the notch, a small box that nothing else is laid out by, which springs its width and height |
-| Lazy surfaces | The settings page and the launcher DOM are created on first use |
+| Lazy surfaces | The settings page and the launcher DOM are created on first use. The welcome is shown once, so its code and styles are only loaded then |
 
 Targets (measured by `npm run bench:memory`, issue #39): the Vitre chrome adds under 5 MB over stock Firefox, and with default unloading a 20 tab session uses at least 30 percent less memory than stock Firefox ESR.
 

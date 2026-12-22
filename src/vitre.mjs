@@ -21,6 +21,7 @@ import { NOTCH_KEYS, notchTabs } from './core/notch-tabs.mjs';
 import { Launcher } from './ui/launcher.mjs';
 import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
+import { startRows } from './ui/start-rows.mjs';
 import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
 import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
@@ -43,11 +44,13 @@ import { TopBar } from './ui/top-bar.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
+const WELCOME_STYLES = ['ui/welcome.css'];
+const WELCOMED_KEY = 'state.welcomed';
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
-export function loadStyles(doc = document, base = import.meta.url) {
+export function loadStyles(doc = document, base = import.meta.url, paths = STYLES) {
   const added = [];
-  for (const path of STYLES) {
+  for (const path of paths) {
     const href = new URL(path, base).href;
     if (doc.querySelector(`link[data-vitre="${path}"]`)) continue;
     const link = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
@@ -139,7 +142,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
   // The pad to write and draw on (issue #112).
-  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
+  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform,
+    onPlace: box => actions.windowPlaced?.('pad', box) });
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
   const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
@@ -249,8 +253,28 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }), importFromBrowser: actions.importFromBrowser, cursors: !!host.cursors, panels, build: { logo: host.logo, version: host.release?.version } });
+  // The welcome (issue #205) is loaded when it is wanted, and gone again once it is closed.
+  let disposed = false;
+  vitre.welcome = null;
+  const startParts = { startup: host.startup ?? null, importFromBrowser: actions.importFromBrowser ?? null };
+  const openWelcome = async () => {
+    const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, import.meta.url, WELCOME_STYLES)]);
+    if (disposed) return;
+    vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
+      parts: { ...startParts, settings, platform: host.platform, addressBar: addressBar?.bar, cheer: () => vitre.pet.cheer() },
+      onPlace: box => actions.windowPlaced?.('welcome', box),
+      onClose: () => {
+        vitre.welcome?.dispose();
+        vitre.welcome = null;
+        if (model.home()) vitre.addressBar?.show({ focus: true });      // ready to type, as at any start
+      } });
+    vitre.welcome.open();
+  };
+
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
+    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, panels, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
+
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
 
@@ -291,8 +315,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   if (host.window) unsubs.push(host.window.on('change', topBar));
   topBar();
 
+  // Once, on the first start of a new profile.
+  if (host.startup?.first && !host.isPrivate && !host.window?.single && !host.prefs.get(WELCOMED_KEY, false)) {
+    host.prefs.set(WELCOMED_KEY, true);
+    styled.then(openWelcome);
+  }
+
   vitre.dispose = () => {
+    disposed = true;
     for (const u of unsubs) u();
+    vitre.welcome?.dispose();
     vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();

@@ -18,9 +18,10 @@ export class FloatingWindow {
 
   // el: the window, already in the root and hidden. head: what it is moved by.
   // min, first: { w, h }, its smallest size and the one it has at first, at the right.
+  // sizable: whether it can be sized from its edges.
   // place: { get(), set(box) }, where it was left.
   // onMove(box | null): told where it is, and that it is gone.
-  constructor({ el, head, motion, min, first, place, onMove = () => {} }) {
+  constructor({ el, head, motion, min, first, sizable = true, place, onMove = () => {} }) {
     this.#el = el;
     this.#motion = motion;
     this.#min = min;
@@ -29,7 +30,7 @@ export class FloatingWindow {
     this.#onMove = onMove;
     this.#leaving = new Leaving(el, motion);
     el.classList.add('vt-window', 'vt-glass');
-    el.append(...EDGES.map(edge => h('div', { class: 'vt-window-edge', 'data-edge': edge })));
+    if (sizable) el.append(...EDGES.map(edge => h('div', { class: 'vt-window-edge', 'data-edge': edge })));
     head.classList.add('vt-window-head');
     el.addEventListener('pointerdown', e => {
       const { edge } = e.target.dataset;

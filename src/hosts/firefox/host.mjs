@@ -17,6 +17,7 @@ import { requestPointer } from './pointer.mjs';
 import { FirefoxPrefs } from './prefs.mjs';
 import { firefoxRelease } from './release.mjs';
 import { FirefoxSpaces } from './spaces.mjs';
+import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
 import { FirefoxTiles } from './tiles.mjs';
 import { FirefoxWindow } from './window.mjs';
@@ -65,5 +66,6 @@ export function createFirefoxHost(win) {
     pointer: () => requestPointer(win),
     notify: note => firefoxNotify(win, note),
     window: new FirefoxWindow(win),
+    startup: new FirefoxStartup(win),
   };
 }

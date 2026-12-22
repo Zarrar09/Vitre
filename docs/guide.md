@@ -2,6 +2,16 @@
 
 Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to you through the tab launcher.
 
+## The first start
+
+On its first start Vitre shows a card at the side of the window. The window behind it works the whole time.
+
+1. **Make it yours:** a look, an accent colour, and whether the tabs tuck away or stay. The window changes as you press.
+2. **Bring your things:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
+3. **Three moves:** the sidebar, the launcher and the address bar, with their keys. Each gets a tick when you have done it.
+
+**Skip** or Escape closes it for good. **About** in Vitre settings has the second step as rows, and **Show** next to **Welcome** opens the card again.
+
 ## The sidebar
 
 ![The sidebar docked open](images/sidebar.jpg)
@@ -203,7 +213,7 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. They
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Window:** whether windows open full screen, the [top bar](#the-top-bar) and what is on it, whether the active tile of a split window follows the pointer, and the keys of a split window.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
-- **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
+- **About:** release notices, [the first steps](#the-first-start), settings and theme files to move your settings between machines or share the look, and resetting everything.
 
 Fine tuning, such as the glass blur and opacity, the sidebar's hide delay and the launcher's geometry, is set by the presets rather than shown as controls. It still travels in a settings file.
 
@@ -221,7 +231,7 @@ To give a site an icon of your own, right click its tab and choose **Icon for th
 
 **Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window and the pages for a site that cannot be reached follow your theme, accent, background and corners.
 
-To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**.
+To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**. You choose the browser and what to take from it.
 
 Websites are told whether you picked light or dark, and the ones with a dark version follow. To have websites the other way round, choose it in Browser settings under **Appearance**.
 

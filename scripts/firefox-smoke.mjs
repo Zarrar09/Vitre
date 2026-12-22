@@ -1148,6 +1148,71 @@ async function main() {
         v.offered ? `${v.tiles} looks, ${v.files} files, a Windows cursor ${v.cursor}, back to the system's ${v.back}` : `not offered here, ${v.tiles} tiles shown`]);
 
     // Everyday things to do with a tab (issue #204), as they are pressed in its menu.
+    await check('The welcome opens from the settings, sees each move that is made, and is gone once it is done', `
+      const { startup } = vitre.host, card = () => doc.querySelector('.vt-welcome');
+      const press = text => { const b = [...card().querySelectorAll('button')].find(el => el.textContent === text); if (!b) throw new Error('no ' + text); b.click(); };
+      const result = {}, hides = vitre.settings.get('sidebar.autoHide'), reopens = startup.reopens;
+      // Never for real: that is a setting of the computer.
+      let asked = 0;
+      startup.makeDefault = async () => { asked++; return true; };
+      try {
+        vitre.settingsPage.open('about');
+        [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
+        await until(() => vitre.welcome?.isOpen, 5000);
+        result.look = card().querySelector('.vt-st-preset[aria-pressed="true"]')?.dataset.preset;
+        card().querySelectorAll('.vt-wl-choice input')[1].click();
+        result.stays = !vitre.settings.get('sidebar.autoHide') && vitre.dock.state === 'docked';
+        card().querySelectorAll('.vt-wl-choice input')[0].click();
+        press('Continue');
+        await until(() => !card().querySelector('.vt-st-btn')?.disabled, 3000);
+        press('Make default');
+        result.isDefault = await until(() => /is your default browser/.test(card().textContent), 3000) && asked === 1;
+        card().querySelector('.vt-st-switch').click();
+        result.reopens = startup.reopens !== reopens;
+        press('Continue');
+        const ticks = () => [...card().querySelectorAll('.vt-wl-tick')].map(el => el.hasAttribute('data-on') ? 1 : 0).join('');
+        result.ticks = [ticks()];
+        vitre.dock.toggle(); await until(() => ticks() === '100', 2000); result.ticks.push(ticks()); vitre.dock.toggle();
+        await vitre.launcher.open(); await until(() => ticks() === '110', 2000); result.ticks.push(ticks()); vitre.launcher.close();
+        doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'l', code: 'KeyL', ctrlKey: true, bubbles: true })); await until(() => ticks() === '111', 2000); result.ticks.push(ticks());
+        press('Done');
+        result.gone = await until(() => !vitre.welcome && !card(), 5000);
+      } finally {
+        delete startup.makeDefault;
+        startup.setReopens(reopens);
+        vitre.settings.set('sidebar.autoHide', hides);
+        await vitre.welcome?.close();
+        await vitre.settingsPage.close();
+      }
+      return result;`,
+      v => [!!v.look && v.stays && v.isDefault && v.reopens && v.ticks.join() === '000,100,110,111' && v.gone, `look ${v.look}, sidebar ${v.stays}, default ${v.isDefault}, last tabs ${v.reopens}, moves ${v.ticks.join(' ')}, gone ${v.gone}`]);
+
+    await check('Keys go to a dialog over the window, not to what is behind it, and it is in the middle', `
+      const key = (el, init) => el.dispatchEvent(new win.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      const result = {};
+      vitre.settingsPage.open('about');
+      try {
+        win.vitre.settingsPage.element.querySelectorAll('.vt-st-rowicon + .vt-st-text + .vt-st-control > .vt-st-btn')[0].click();
+        const box = await until(() => win.gDialogBox.isOpen && doc.querySelector('#window-modal-dialog .vt-dialog-box'), 10000);
+        const frame = box.querySelector('.dialogFrame');
+        await until(() => box.getBoundingClientRect().height > 100, 10000);
+        const r = box.getBoundingClientRect();
+        Object.assign(result, { left: Math.round(r.left), right: Math.round(win.innerWidth - r.right), top: Math.round(r.top) });
+        key(frame, { key: ' ', code: 'Space', altKey: true });
+        await sleep(200);
+        result.launcher = vitre.launcher.isOpen;
+        key(frame, { key: 'Escape', code: 'Escape', keyCode: 27 });
+        result.closed = await until(() => !win.gDialogBox.isOpen, 3000);
+        result.settings = vitre.settingsPage.isOpen;
+      } finally {
+        win.gDialogBox.dialog?.close();
+        await until(() => !win.gDialogBox.isOpen, 5000);
+        await vitre.settingsPage.close();
+      }
+      result.after = await until(() => !vitre.hotkeys.suspended, 2000);
+      return result;`,
+      v => [v.closed && v.settings && !v.launcher && Math.abs(v.left - v.right) < 3 && v.top > 60 && v.after, `Escape closes it ${v.closed} and not the settings ${v.settings}, launcher opened ${v.launcher}, ${v.left} px left, ${v.right} px right, ${v.top} px above, shortcuts back ${v.after}`]);
+
     await check('The tab menu copies, mutes and closes tabs, and moves one to a new window', `
       const { host, model, sidebar } = win.vitre, tabs = host.tabs, before = model.list().map(t => t.id);
       const page = n => 'data:text/html,<title>Menu ' + n + '</title>' + n;
@@ -2033,7 +2098,7 @@ async function afterACrash() {
 
 // A new profile as a person has it, started twice (issue #207).
 async function firstStarts() {
-  const quiet = 'A new user sees no prompt of Firefox\'s on the first start or the second, and can open the last tabs';
+  const quiet = 'A new user sees the welcome once and no prompt of Firefox\'s, and can open the last tabs on the second start';
   const mine = ours(quiet);
   turn++;
   if (!mine) return;
@@ -2049,22 +2114,30 @@ async function firstStarts() {
     const { ASRouter } = ChromeUtils.importESModule('resource:///modules/asrouter/ASRouter.sys.mjs');
     const seen = [doc.querySelector('#window-modal-dialog')?.open && 'the dialog ' + (win.gDialogBox?.dialog?._frame?.contentWindow?.location.href ?? 'of Firefox'), ...[...doc.querySelectorAll('notification-message')].map(n => n.getAttribute('value')),
       ASRouter.state?.messages?.length && ASRouter.state.messages.length + ' messages'].filter(Boolean).join(', ');
-    const { host, sidebar, model } = vitre;`;
+    const { host, sidebar, model } = vitre, welcome = !!vitre.welcome?.isOpen;`;
   await startFirefox('', { quiet: false });
   const first = await client.run(`${PRELUDE}${SEEN}
+    win.OpenBrowserWindow();
+    const other = await until(() => [...Services.wm.getEnumerator('navigator:browser')].find(w => w !== win && w.vitre?.settingsPage), 10000);
+    await sleep(1500);
+    const again = !!other.vitre.welcome;
+    other.close();
+    const { SessionStore } = ChromeUtils.importESModule('resource:///modules/sessionstore/SessionStore.sys.mjs');
+    await until(() => SessionStore.getClosedWindowCount() > 0, 5000);
+    // Opened after that: a window closed right before quitting counts as open for Firefox.
     win.gBrowser.addTrustedTab('${site}last');
     await until(() => model.list().some(t => t.url.endsWith('/last') && !t.loading), 8000);
-    return seen;`, { timeout: 60000 });
+    return { seen, welcome, again };`, { timeout: 60000 });
   await stopFirefox();
   await startFirefox('', { quiet: false });
   await always(quiet, `${SEEN}
     const last = () => model.list().some(t => t.url.endsWith('/last'));
-    const result = { seen, before: last() };
+    const result = { seen, welcome, before: last() };
     sidebar.menuBtn.click();
     [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(el => el.textContent === 'Open the tabs from last time')?.click();
     result.after = await until(last, 8000);
     return result;`,
-  v => [!first && !v.seen && !v.before && v.after, `first start: ${first || 'nothing'}; second: ${v.seen || 'nothing'}; the last tab is ${v.after ? 'back when asked for' : 'gone'}`], 60000);
+  v => [first.welcome && !first.again && !v.welcome && !first.seen && !v.seen && !v.before && v.after, `the welcome: ${first.welcome}, in a second window ${first.again}, at the next start ${v.welcome}; others on the first start: ${first.seen || 'nothing'}; on the second: ${v.seen || 'nothing'}; the last tab is ${v.after ? 'back when asked for' : 'gone'}`], 60000);
 }
 
 let crashed = null;
