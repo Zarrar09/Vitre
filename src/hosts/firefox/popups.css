@@ -47,6 +47,17 @@
   > menuitem[disabled] { color: inherit; opacity: 0.6; }
 }
 
+/* What a form offers: what was typed before, passwords, a site's own suggestions (issue #238).
+   Rows of a menu, and at least as wide as one; what Firefox makes wider stays wider. */
+:where(:root[vitre]) #PopupAutoComplete::part(content) { min-width: 180px; }
+:root[vitre] #PopupAutoComplete > richlistbox {
+  padding: 6px;
+  font-size: 13px;
+  > richlistitem { border-radius: var(--vt-radius-sm); padding-inline: 8px; color: var(--vt-text); }
+  > richlistitem > .ac-title { font: inherit; }
+  > richlistitem[originaltype~="datalist-first"] { border-top-color: var(--vt-separator); }
+}
+
 /* The page's menu (page-menu.mjs): Vitre's icons in the text colour, and room for one in front
    of every row, so all the words start at one line. */
 :root[vitre] #contentAreaContextMenu > :is(menu, menuitem) > .menu-icon { display: revert; }
