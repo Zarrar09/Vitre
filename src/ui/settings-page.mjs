@@ -68,7 +68,7 @@ export class SettingsPage {
     this.importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: e => this.#importFile(e) });
     this.status = h('div', { class: 'vt-st-status', role: 'status', 'aria-live': 'polite' });
     this.navItems = this.#pages.map(p => h('button', {
-      class: 'vt-st-navitem', type: 'button', 'data-page': p.id, onclick: () => this.show(p.id),
+      class: 'vt-st-navitem', type: 'button', 'data-page': p.id, title: p.label, onclick: () => this.show(p.id),
     }, icon(p.icon), h('span', { text: p.label })));
     this.back = h('button', { class: 'vt-st-brand', type: 'button', onclick: () => this.home() }, icon('back'), h('span', { text: 'Settings' }));
     this.header = h('header', { class: 'vt-st-header' }, this.title);
@@ -468,13 +468,14 @@ export class SettingsPage {
 
   // Applies a settings or theme file and reports what happened in the status line.
   importText(text, mode = null) {
+    let applied = [], rejected = [];
     try {
       const data = JSON.parse(text);
-      const { applied, rejected } = mode === 'theme' ? importTheme(this.#settings, data) : this.#settings.import(data);
-      this.status.textContent = `Imported ${applied.length} setting${applied.length === 1 ? '' : 's'}${rejected.length ? `, skipped ${rejected.length}` : ''}`;
-    } catch {
-      this.status.textContent = mode === 'theme' ? 'That file is not a Vitre theme' : 'That file is not a Vitre settings file';
-    }
+      ({ applied, rejected } = mode === 'theme' ? importTheme(this.#settings, data) : this.#settings.import(data));
+    } catch { /* nothing in it to use */ }
+    this.status.textContent = applied.length
+      ? `Imported ${applied.length} setting${applied.length === 1 ? '' : 's'}${rejected.length ? `, skipped ${rejected.length}` : ''}`
+      : `That file is not a Vitre ${mode === 'theme' ? 'theme' : 'settings file'}`;
   }
 
   // The panel is modal: Tab and Shift+Tab cycle inside it.

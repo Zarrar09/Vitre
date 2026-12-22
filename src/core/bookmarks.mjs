@@ -5,7 +5,8 @@
 //
 // Host changes name the folders whose children changed. Only folders that are loaded
 // are fetched again, batched so a burst of changes (an import, a sync) costs one fetch
-// per folder. One 'change' event follows each batch.
+// per folder, and one at a time: what changes during a fetch is fetched once more after it.
+// One 'change' event follows each batch.
 
 import { Emitter } from './emitter.mjs';
 
@@ -21,6 +22,7 @@ export class BookmarkTree {
   #pending = new Map();     // folder id -> promise of that fetch
   #expanded = new Set();
   #stale = new Set();
+  #again = new Set();       // folders that changed while they were being read
   #flush = null;
   #gen = 0;
   #events = new Emitter('change');
@@ -44,6 +46,7 @@ export class BookmarkTree {
     this.#loaded.clear();
     this.#loading.clear();
     this.#pending.clear();
+    this.#again.clear();
     this.#expanded.clear();
     this.#events.emit('change', {});
     return this.#load(id);
@@ -67,14 +70,22 @@ export class BookmarkTree {
       if (this.#loading.get(id) !== gen) return;
       this.#loading.delete(id);
       this.#pending.delete(id);
+      const again = this.#again.delete(id);
       if (!this.#wanted(id)) return;
       this.#loaded.set(id, nodes.map(n => Object.freeze({ ...n })));
       // A folder that is gone or no longer a folder cannot stay open.
       for (const e of this.#expanded) if (!this.#reachable(e)) this.#expanded.delete(e);
       this.#events.emit('change', { folders: [id] });
+      if (again) return this.#load(id);
     });
     this.#pending.set(id, p);
     return p;
+  }
+
+  #reload(id) {
+    if (!this.#loading.has(id)) return this.#load(id);
+    this.#again.add(id);
+    return this.#pending.get(id);
   }
 
   // Under the toolbar folder, the bookmarks menu and other bookmarks follow as folders when
@@ -111,7 +122,7 @@ export class BookmarkTree {
       this.#flush = null;
       const ids = [...this.#stale];
       this.#stale.clear();
-      return Promise.all(ids.filter(id => this.#wanted(id)).map(id => this.#load(id)));
+      return Promise.all(ids.filter(id => this.#wanted(id)).map(id => this.#reload(id)));
     });
   }
 

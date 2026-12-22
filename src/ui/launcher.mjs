@@ -185,13 +185,13 @@ export class Launcher {
     const spot = h('div', { class: 'vt-ln-spot', 'aria-hidden': 'true' });
     const stage = h('div', { class: 'vt-ln-stage', id: 'vt-ln-items', role: 'listbox', 'aria-label': 'Tabs' }, spot);
     // The middle of the dial: what is typed, the chosen tab and a new one.
-    const typed = h('span', { class: 'vt-ln-typed' }), title = h('span', { class: 'vt-ln-title' }), host = h('span', { class: 'vt-ln-where' });
+    const typed = h('span', { class: 'vt-ln-typed', dir: 'auto' }), title = h('span', { class: 'vt-ln-title', dir: 'auto' }), host = h('span', { class: 'vt-ln-where' });
     const plus = h('button', { class: 'vt-ln-new', type: 'button', tabindex: '-1', title: 'New tab (Shift for background)', 'aria-label': 'New tab' }, icon('plus'));
     const count = h('span', { class: 'vt-ln-count' });
     const none = h('div', { class: 'vt-ln-none', role: 'status' });
     const panel = h('div', { class: 'vt-ln-panel vt-glass' },
       h('label', { class: 'vt-ln-head' }, icon('search'), input, count), h('div', { class: 'vt-ln-middle' }, typed, title, host, plus), stage, none);
-    const name = h('span', { class: 'vt-ln-name vt-glass' });
+    const name = h('span', { class: 'vt-ln-name vt-glass', dir: 'auto' });
     const below = h('div', { class: 'vt-ln-below', 'aria-hidden': 'true' }, name);
     this.#parts = { panel, stage, spot, input, count, typed, title, host, none, below, name };
     this.input = input;
@@ -290,7 +290,7 @@ export class Launcher {
     const el = h('div', { class: 'vt-ln-item', role: 'option', id: `vt-ln-${tab.id}`, 'data-id': tab.id },
       h('span', { class: 'vt-ln-page', 'aria-hidden': 'true' }, h('img', { class: 'vt-ln-page-icon', alt: '', draggable: 'false' })),
       h('span', { class: 'vt-tile' }, h('img', { class: 'vt-ln-icon', alt: '', draggable: 'false' })),
-      h('span', { class: 'vt-ln-text' }, h('span', { class: 'vt-ln-label' }), h('span', { class: 'vt-ln-host' })),
+      h('span', { class: 'vt-ln-text' }, h('span', { class: 'vt-ln-label', dir: 'auto' }), h('span', { class: 'vt-ln-host' })),
       h('button', { class: 'vt-ln-close', type: 'button', tabindex: '-1', 'aria-label': 'Close tab', title: 'Close tab' }, icon('close')));
     this.#parts.stage.append(el);
     return el;

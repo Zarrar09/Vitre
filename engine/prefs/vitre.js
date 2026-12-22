@@ -107,6 +107,10 @@ pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);
 
+// Alt begins most of Vitre's shortcuts, so pressing it alone does not bring Firefox's menu bar in
+// over the page (issue #201). F10 does.
+pref("ui.key.menuAccessKeyFocuses", false);
+
 // After F11 the address bar and the window buttons come in at the top edge as they do in a window
 // (issue #87). Firefox would slide its whole toolbar away, and the buttons with it.
 pref("browser.fullscreen.autohide", false);

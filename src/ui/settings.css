@@ -79,6 +79,22 @@
   display: flex; align-items: center; justify-content: space-between; gap: 18px;
   box-sizing: border-box; min-height: 48px; padding: 8px 12px 8px 16px;
 }
+/* In a narrow window a control goes under the words it is for where there is no room beside them,
+   and in a narrower one the list of pages is only its icons. */
+@media (max-width: 900px) {
+  .vt-st-row { flex-wrap: wrap; row-gap: 8px; }
+  .vt-st-row > .vt-st-text { flex: 1 1 190px; }
+  .vt-st-row > .vt-st-control { margin-inline-start: auto; }
+}
+@media (max-width: 680px) {
+  .vitre .vt-st-panel:not([data-home]) { grid-template-columns: 56px minmax(0, 1fr); }
+  .vt-st-panel:not([data-home]) > .vt-st-nav { padding: 18px 8px 12px; }
+  .vt-st-panel:not([data-home]) > .vt-st-nav :is(.vt-st-searchwrap, .vt-st-navitem > span, .vt-st-brand > span) { display: none; }
+  .vitre .vt-st-brand:not(:disabled) { margin: 0 0 8px; padding: 8px 11px; }
+  .vitre .vt-st-navitem { padding: 0; justify-content: center; }
+  .vt-st-header { padding-inline: 18px 56px; }
+  .vt-st-body { padding: 0 14px 14px; }
+}
 .vt-st-row:not([hidden]) ~ .vt-st-row { border-top: 0.5px solid var(--vt-separator); }
 .vt-st-text { min-width: 0; }
 .vt-st-label { font-size: 13.5px; }

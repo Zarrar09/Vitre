@@ -58,6 +58,8 @@
 //   fillScreen(): Promise                   optional: takes the window full screen as soon as it is
 //                                           up, unless it is a site's popup
 //   pageFills: boolean                      whether a page has the screen to itself, such as a video
+//   focusPage()                             optional: hands the keys to the page
+//   single: boolean                         a window for one page, without tabs, such as a popup
 //   on('change', fn): unsubscribe           after any of these changes
 //
 // NavHost
@@ -135,12 +137,14 @@
 //   on('change', fn): unsubscribe           after any of it changed
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, away }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away }
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
 //   true while that space is not on screen.
 //   split is the number of the split the tab is in, or 0; beside is true while the tab is on
 //   screen next to the active one.
 //   loading is true while the tab's page is still loading.
+//   written is true for a blank page that belongs to the page that opened it, which puts its own
+//   content there: a receipt to print. It is no start page, though its address is one.
 //   notch is when the tab was pinned to the notch, 0 when it is not.
 //
 // BookmarkHost

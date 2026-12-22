@@ -4,6 +4,7 @@ import { Emitter } from '../../core/emitter.mjs';
 import { isHomePage, browserPage } from '../../core/address.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
+import { pageSays } from './tab-page.mjs';
 
 // Firefox's tab events, and what each is in the contract.
 const FROM_FIREFOX = {
@@ -84,9 +85,17 @@ export class FirefoxTabs {
     return tab && !tab.closing && tab.isConnected ? tab : null;
   }
 
+  // A tab that was not loaded since the browser started has its page's address in the saved
+  // session only: Firefox itself calls it about:blank until then.
+  #urlOf(tab) {
+    const url = tab.linkedBrowser?.currentURI?.spec ?? '';
+    if (url !== 'about:blank' || !tab.hasAttribute('pending')) return url;
+    return this.#win.SessionStore?.getLazyTabValue(tab, 'url') || url;
+  }
+
   #info(tab) {
     const browser = tab.linkedBrowser;
-    const url = browser?.currentURI?.spec ?? '';
+    const url = this.#urlOf(tab);
     const own = browserPage(url);
     return {
       id: this.#id(tab),
@@ -105,11 +114,12 @@ export class FirefoxTabs {
       audible: !!tab.soundPlaying,
       muted: !!tab.muted,
       sharing: tab.hasAttribute('sharing'),
-      hasFormInput: this.#hasFormInput(tab, browser),
+      hasFormInput: pageSays(tab, page => page.hasBeforeUnload),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
       notch: this.#notch(tab),
       split: tab.splitview?.splitViewId || 0,
       space: this.#spaces?.spaceOf(tab) ?? '',
+      written: url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
       away: !!this.#spaces?.isAway(tab),
       beside: !tab.selected && !!tab.splitview && tab.splitview === this.#gBrowser.selectedTab?.splitview,
     };
@@ -179,16 +189,6 @@ export class FirefoxTabs {
   // saw the tab instead.
   #lastAccessed(tab) {
     return Math.max(tab.lastAccessed || 0, this.#seen.get(tab) ?? 0);
-  }
-
-  // An unloaded tab has no page, and Firefox's getter throws for it instead of saying false.
-  #hasFormInput(tab, browser) {
-    if (!browser || tab.hasAttribute('pending')) return false;
-    try {
-      return !!browser.hasBeforeUnload;
-    } catch {
-      return false;
-    }
   }
 
   #listed(tab) { return !tab.closing && !tab.hidden; }

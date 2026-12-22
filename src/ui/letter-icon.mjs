@@ -7,18 +7,19 @@ import { svgText } from '../core/svg-icon.mjs';
 
 const KEEP = 500;
 const letters = new Map();   // name -> address of its picture
-const home = { glyph: null, src: '' };
+const tiles = new Map();     // name of the icon -> { glyph, src }
 
 const escaped = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const address = svg => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 const plate = (fill, inside) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="${fill}"/>${inside}</svg>`;
 const lettering = text => `<text x="8" y="11.5" font-family="system-ui, sans-serif" font-size="${text.length > 1 ? 7.5 : 9.5}" font-weight="600" text-anchor="middle" fill="#fff">${escaped(text)}</text>`;
 
-// A start page is Vitre's home, which is a search: a neutral tile with the search glyph.
-function homeTile() {
-  const glyph = drawingOf('search');
-  if (home.glyph !== glyph) Object.assign(home, { glyph, src: address(plate('#8e8e93', svgText(glyph, { x: 3, y: 3, width: 10, height: 10, fill: '#fff', color: '#fff' }))) });
-  return home.src;
+// A neutral tile with one of Vitre's own icons. A start page is Vitre's home, which is a search.
+// The icon may change while Vitre runs (issue #59), and the tile with it.
+function tileOf(name) {
+  const glyph = drawingOf(name);
+  if (tiles.get(name)?.glyph !== glyph) tiles.set(name, { glyph, src: address(plate('#8e8e93', svgText(glyph, { x: 3, y: 3, width: 10, height: 10, fill: '#fff', color: '#fff' }))) });
+  return tiles.get(name).src;
 }
 
 function colourOf(name) {
@@ -28,8 +29,8 @@ function colourOf(name) {
 }
 
 // site: { url, title, name }; name is what someone calls it themselves, as they do a bookmark.
-export function letterIcon({ url, title, name: called }) {
-  if (!called && url !== undefined && isHomePage(url)) return homeTile();
+export function letterIcon({ url, title, name: called, written = false }) {
+  if (!called && !written && url !== undefined && isHomePage(url)) return tileOf('search');
   let name = called || title || '', word = name;
   if (!called) {
     try {
@@ -38,7 +39,9 @@ export function letterIcon({ url, title, name: called }) {
       if (host && !(host.includes('xn--') && name)) { name = host; word = siteName(host); }
     } catch { /* not a URL with a host */ }
   }
-  return remembered(name, () => plate(colourOf(name), lettering((word.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase())));
+  const letter = word.match(/[\p{L}\p{N}]/u)?.[0];
+  // Only emoji or signs: a page somewhere, and nothing to call it by.
+  return letter ? remembered(name, () => plate(colourOf(name), lettering(letter.toUpperCase()))) : tileOf('globe');
 }
 
 // Initials someone picked for a site.

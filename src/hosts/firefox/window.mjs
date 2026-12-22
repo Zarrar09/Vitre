@@ -43,10 +43,16 @@ export class FirefoxWindow {
   }
   get maximized() { return !!this.#win.fullScreen || this.#win.windowState === this.#win.STATE_MAXIMIZED; }
 
+  // Hands the keys to the page.
+  focusPage() { this.#win.gBrowser.selectedBrowser.focus(); }
+
+  // A site's popup, or a site put on the taskbar as an app: one page, and tabs open elsewhere.
+  get single() { return this.#win.toolbar?.visible === false || !!this.#win.document?.documentElement.hasAttribute('taskbartab'); }
+
   // A site's popup has the size the site asked for, and keeps it. A window that is not on the
   // screen yet cannot fill it, so a new one waits until Firefox has it up.
   async fillScreen() {
-    if (!this.#win.toolbar?.visible) return;
+    if (this.single) return;
     await this.#win.delayedStartupPromise;
     if (!this.#win.closed) this.#win.fullScreen = true;
   }

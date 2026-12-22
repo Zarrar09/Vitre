@@ -12,6 +12,7 @@ import { Menu } from './menu.mjs';
 import { iconSiteOf } from '../core/given-icons.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
+import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
 
 const SPACES_IN_MENU = 2;    // more than these get a menu of their own
@@ -19,6 +20,7 @@ const SPACES_IN_MENU = 2;    // more than these get a menu of their own
 export class Sidebar {
   #model; #tabs; #settings; #motion; #nav; #window; #spaces; #shownSpace;
   #rows = new Map();
+  #glide;                // how the rows move when tabs come and go
   #unsubs = [];
   #actions;
   #web = false;          // the current page is a web page, where the shield shows
@@ -113,6 +115,7 @@ export class Sidebar {
     this.el.addEventListener('contextmenu', e => this.#onContextMenu(e));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
+    this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id]', motion });
 
     this.#applyWidth();
     this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
@@ -242,7 +245,7 @@ export class Sidebar {
   #createRow(tab) {
     const el = h('div', { class: 'vt-tab', role: 'tab', 'data-id': tab.id, tabindex: '-1' },
       h('img', { class: 'vt-tab-icon', alt: '', draggable: 'false' }),
-      h('span', { class: 'vt-tab-title' }),
+      h('span', { class: 'vt-tab-title', dir: 'auto' }),
       h('span', { class: 'vt-tab-state', 'aria-hidden': 'true' }),
       h('button', { class: 'vt-tab-close', tabindex: '-1', 'aria-label': 'Close tab', title: 'Close tab' }, icon('close')));
     this.#patchRow(el, tab);
@@ -295,7 +298,7 @@ export class Sidebar {
   #syncTabStops() {
     const focused = this.#rowFrom(this.el.ownerDocument.activeElement ?? null);
     const stop = focused?.dataset.id ?? this.#model.active()?.id ?? this.#model.list()[0]?.id;
-    for (const [id, row] of this.#rows) row.tabIndex = id === stop ? 0 : -1;
+    for (const [id, row] of this.#rows) setAttr(row, 'tabindex', id === stop ? '0' : '-1');
   }
 
   #focusRow(id) {
@@ -373,8 +376,7 @@ export class Sidebar {
       return;
     }
 
-    const doFlip = flip(this.listEl, this.#motion);
-    const doFlipPinned = flip(this.pinnedEl, this.#motion);
+    if (elsewhere) this.#glide.drop(); else this.#glide.hold();
     // If the focused row goes away, focus moves to the row that takes its place.
     const doc = this.el.ownerDocument;
     let refocus = -1;
@@ -398,13 +400,7 @@ export class Sidebar {
       const next = ids[Math.min(refocus, ids.length - 1)];
       if (next) this.#focusRow(next);
     }
-    if (elsewhere) return;
-    doFlip();
-    doFlipPinned();
-    for (const id of added) {
-      const row = this.#rows.get(id);
-      if (row) this.#motion.animate(row, [{ opacity: 0, transform: 'translateX(-12px) scale(0.96)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
-    }
+    if (!elsewhere) for (const id of added) this.#glide.arrive(this.#rows.get(id));
   }
 
   #rowFrom(target) {

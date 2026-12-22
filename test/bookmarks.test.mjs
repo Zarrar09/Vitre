@@ -155,3 +155,22 @@ test('the bookmark button opens the toolbar folder', () => {
   assert.equal(SCHEMA['sidebar.bookmarksFolder'].default, 'toolbar');
   assert.deepEqual(SCHEMA['sidebar.bookmarksFolder'].values, ['toolbar', 'menu', 'other']);
 });
+
+test('a folder that keeps changing is read one at a time, and once more at the end', async () => {
+  const { host } = setup();
+  const tree = new BookmarkTree(host, { root: 'menu' });
+  await tree.ready();
+  const waiting = [], children = host.children.bind(host);
+  let reads = 0;
+  host.children = id => { reads++; return new Promise(done => waiting.push(() => done(children(id)))); };
+  const settle = () => new Promise(done => setTimeout(done, 0));
+  for (let i = 0; i < 50; i++) { host.add({ parentId: host.roots.menu, title: `Page ${i}`, url: `https://p${i}.test/` }); await settle(); }
+  assert.equal(reads, 1, 'the first read is not done yet');
+  waiting.shift()();
+  await settle();
+  assert.equal(reads, 2);
+  waiting.shift()();
+  await tree.ready();
+  assert.equal(reads, 2);
+  assert.equal(tree.children(tree.rootId).length, 50);
+});

@@ -2,11 +2,12 @@
 // grows out of what it was asked for from, goes away on Escape, on a press outside it and when
 // the focus moves on, and gives the focus back to where it was.
 
+import { Leaving } from './leaving.mjs';
+
 export class FloatingPanel {
-  #el; #motion; #hooks;
+  #el; #motion; #hooks; #leaving;
   #open = false;
   #returnTo = null;        // what had the focus before
-  #leaving = null;         // the animation of it going away
   #onPress = e => { if (!this.#holds(e.target)) this.#hooks.close(); };
   #onKey = e => { if (e.key === 'Escape') this.#hooks.escape(e); };
 
@@ -19,6 +20,7 @@ export class FloatingPanel {
     this.#el = el;
     this.#motion = motion;
     this.#hooks = hooks;
+    this.#leaving = new Leaving(el, motion);
   }
 
   get isOpen() { return this.#open; }
@@ -26,7 +28,7 @@ export class FloatingPanel {
 
   // From when it is asked for, which may be before there is something to show.
   open() {
-    this.#leaving?.cancel();
+    this.#leaving.stop();
     this.#gone();
     this.#open = true;
     this.#returnTo = this.#focused;
@@ -51,14 +53,10 @@ export class FloatingPanel {
       if (this.#el.contains(this.#focused)) this.#focused.blur();
     }
     this.#returnTo = null;
-    this.#leaving = this.#el.hidden ? null : this.#motion.play(this.#el,
-      [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.9)' }], { spring: 'snappy', speed: 1.8 });
-    if (this.#leaving) this.#leaving.finished.then(() => this.#gone(), () => {});
-    else this.#gone();
+    this.#leaving.start(() => this.#gone());
   }
 
   #gone() {
-    this.#leaving = null;
     this.#el.hidden = true;
     this.#hooks.gone?.();
   }
@@ -74,6 +72,6 @@ export class FloatingPanel {
 
   dispose() {
     if (this.#open) this.#listen('removeEventListener');
-    this.#leaving?.cancel();
+    this.#leaving.stop();
   }
 }

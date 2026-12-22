@@ -31,7 +31,7 @@ class El extends EventTarget {
   select() {}
 }
 
-function setup({ mode, popup = false, busy = false } = {}) {
+function setup({ mode, popup = false, busy = false, always = false } = {}) {
   const doc = { activeElement: null, createElementNS: () => new El(doc) };
   const input = new El(doc);
   const bar = new El(doc, [input]);
@@ -41,7 +41,7 @@ function setup({ mode, popup = false, busy = false } = {}) {
   const settings = new Settings(new MemoryPrefs(), SCHEMA, { version: 1 });
   if (mode) settings.set('layout.addressBar', mode);
   const state = { popup, busy, left: 0 };
-  const ab = new AddressBar({ settings, root, target, bar, input, popupOpen: () => state.popup, busy: () => state.busy, leave: () => { state.left++; input.blur(); } });
+  const ab = new AddressBar({ settings, root, target, bar, input, always, popupOpen: () => state.popup, busy: () => state.busy, leave: () => { state.left++; input.blur(); } });
   return { doc, input, bar, root, target, settings, state, ab };
 }
 
@@ -129,6 +129,15 @@ test('always visible keeps the old bar and never hides it', async () => {
   settings.set('layout.addressBar', 'auto hide');
   assert.equal(target.dataset.vtAddressbar, 'auto');
   assert.equal(target.dataset.vtUrlbar, 'shown', 'focused when switched, so it stays in');
+});
+
+test('a popup always has its address, whatever the setting', () => {
+  const { target, ab, settings } = setup({ mode: 'auto hide', always: true });
+  assert.equal(target.dataset.vtAddressbar, 'always');
+  settings.set('layout.addressBar', 'always');
+  settings.set('layout.addressBar', 'auto hide');
+  assert.equal(target.dataset.vtAddressbar, 'always');
+  assert.equal(ab.shown, true);
 });
 
 test('dispose removes the strip and the marks', () => {

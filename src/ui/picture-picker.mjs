@@ -23,7 +23,7 @@ export class PicturePicker {
   #subject = null;   // what the picture is for (picture-subjects.mjs)
 
   constructor({ motion, root }) {
-    this.titleEl = h('p', { class: 'vt-pic-title' });
+    this.titleEl = h('p', { class: 'vt-pic-title', dir: 'auto' });
     this.searchEl = h('input', { class: 'vt-pic-search', type: 'text', placeholder: 'Find an emoji, or type initials', 'aria-label': 'Find an emoji, or type initials', spellcheck: 'false', autocomplete: 'off', oninput: () => this.#render() });
     this.gridEl = h('div', { class: 'vt-pic-grid', role: 'group', 'aria-label': 'Pictures' });
     this.noteEl = h('p', { class: 'vt-pic-note', role: 'status', hidden: true });

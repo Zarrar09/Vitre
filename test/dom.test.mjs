@@ -13,7 +13,9 @@ test('letter icons use the host, are stable, and escape markup', () => {
   const home = decode(letterIcon({ url: 'about:newtab', title: 'New Tab' }));
   assert.ok(!home.includes('<text') && home.includes('<path'), 'a start page is home: the search glyph, not a letter');
   assert.equal(letterIcon({ url: 'about:blank', title: 'x' }), letterIcon({ url: 'about:home', title: 'y' }));
-  assert.match(decode(letterIcon({ url: 'about:robots', title: '&&' })), />\?<\/text>/);
+  const nameless = letterIcon({ url: 'data:text/html,x', title: '&&' });
+  assert.ok(!decode(nameless).includes('<text') && nameless !== letterIcon({ url: 'about:blank' }), 'without a letter: a globe, not a question mark');
+  assert.match(decode(letterIcon({ url: 'about:blank', title: 'Receipt', written: true })), />R<\/text>/, 'a blank page another page filled is not home');
   assert.match(decode(letterIcon({ url: 'https://école.fr/', title: 'École' })), />É<\/text>/);
 });
 

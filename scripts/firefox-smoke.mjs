@@ -53,7 +53,10 @@ function note(text) {
 
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
-const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Vitre smoke page</title><p>Hello'));
+// Its receipt opens a blank tab and fills it, as shops do.
+const RECEIPT = '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>';
+const pages = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' })
+  .end(req.url === '/receipt' ? RECEIPT : '<!doctype html><title>Vitre smoke page</title><p>Hello'));
 await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
 pages.unref();
 const site = `http://127.0.0.1:${pages.address().port}/`;
@@ -135,9 +138,45 @@ function descendants(pid) {
   }
 }
 
+// Starts Firefox with the profile and waits until it answers. prefs: lines for user.js that
+// come after the ones here, and so win.
+async function startFirefox(prefs = '') {
+  writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
+${QUIET_PREFS}
+user_pref("marionette.port", ${opts.port});
+user_pref("app.update.auto", false);
+user_pref("app.update.disabledForTesting", true);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("datareporting.healthreport.uploadEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("devtools.console.stdout.chrome", true);
+user_pref("browser.dom.window.dump.enabled", true);
+${prefs}
+`);
+  const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
+  exited = false;
+  child = spawn(exe, launchArgs(profile, extra), {
+    stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
+    // Its own process group elsewhere, so the whole group can be stopped.
+    detached: process.platform !== 'win32',
+    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
+  });
+  child.once('exit', () => { exited = true; });
+  child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
+
+  client = await Marionette.connectRetry(opts.port, { timeout: 120000, alive: () => !exited && !timedOut });
+  await client.newSession({ 'moz:accessibilityChecks': false });
+  await client.setContext('chrome');
+}
+
 // Stops the Firefox this script started, and everything it started, by process id only.
-async function stopFirefox() {
+// crash: without a word first, as when the power goes.
+async function stopFirefox({ crash = false } = {}) {
   if (!child) return;
+  if (client && crash) {
+    await client.close().catch(() => {});
+    client = null;
+  }
   if (client) {
     // A clean quit first, so Firefox does not report a crash next time. Best effort.
     await Promise.race([client.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(10000)]);
@@ -184,33 +223,9 @@ async function main() {
     installLoader(opts.firefox);
     installUi(profile);
   }
-  writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
-${QUIET_PREFS}
-user_pref("marionette.port", ${opts.port});
-user_pref("app.update.auto", false);
-user_pref("app.update.disabledForTesting", true);
-user_pref("browser.sessionstore.resume_from_crash", false);
-user_pref("datareporting.healthreport.uploadEnabled", false);
-user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
-user_pref("devtools.console.stdout.chrome", true);
-user_pref("browser.dom.window.dump.enabled", true);
-`);
-
   logFd = opts.shots ? openSync(join(opts.shots, 'firefox.log'), 'w') : null;
-  const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
   console.log(`Starting ${exe}${opts.headless ? ' headless' : ''}, Marionette on port ${opts.port}`);
-  child = spawn(exe, launchArgs(profile, extra), {
-    stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
-    // Its own process group elsewhere, so the whole group can be stopped.
-    detached: process.platform !== 'win32',
-    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
-  });
-  child.once('exit', () => { exited = true; });
-  child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
-
-  client = await Marionette.connectRetry(opts.port, { timeout: 120000, alive: () => !exited && !timedOut });
-  await client.newSession({ 'moz:accessibilityChecks': false });
-  await client.setContext('chrome');
+  await startFirefox();
   await client.send('WebDriver:SetWindowRect', { width: 1280, height: 800 }).catch(() => {});
 
   const mounted = await always('Vitre mounted', `
@@ -1287,6 +1302,23 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.marks === 'bookmark Quince and glass' && v.sign === 'bookmarks' && v.tabs === '' && v.plain,
         `* finds "${v.marks}" under the sign ${v.sign}, % finds "${v.tabs}", no sign goes back to the tabs ${v.plain}`]);
 
+    // "The latest news from Pakistan and the weather today in full", in Urdu (issue #201).
+    await check('A long title that reads from right to left is cut at its end, not at its beginning', `
+      const b = win.gBrowser, before = b.selectedTab, title = 'پاکستان کی تازہ ترین خبریں اور آج کے موسم کی مکمل تفصیلات';
+      const tab = b.addTrustedTab('data:text/html;charset=utf-8,' + encodeURIComponent('<title>' + title + '</title>'));
+      try {
+        await until(() => vitre.model.list().some(t => t.title === title), 5000);
+        await sleep(100);
+        const el = [...vitre.sidebar.listEl.querySelectorAll('.vt-tab-title')].find(x => x.textContent === title);
+        const { left, right } = el.getBoundingClientRect();
+        const shows = at => { const r = doc.createRange(); r.setStart(el.firstChild, at); r.setEnd(el.firstChild, at + 1); const c = r.getBoundingClientRect(); return c.left >= left - 1 && c.right <= right + 1; };
+        return { first: shows(0), last: shows(title.length - 1), way: win.getComputedStyle(el).direction };
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab);
+      }`,
+      v => [v.first && !v.last && v.way === 'rtl', JSON.stringify(v)]);
+
     // Several pages at once, moved and closed again (issue #49): four, or the two a Firefox
     // without Vitre's engine patches can hold.
     await check('A split window holds its tiles, moves them and closes down to one page', `
@@ -1641,12 +1673,17 @@ user_pref("browser.dom.window.dump.enabled", true);
       const back = spaces.current === first && names() === 'In one' && b.selectedTab === before;
       b.selectedTab = c;
       const followed = spaces.current === second;
+      const away = add('three');
+      await until(() => names() === 'In two, In three', 4000);
+      b.discardBrowser(away, true);
+      const unloaded = away.hasAttribute('pending');
+      const tabs = b.tabs.length;
       spaces.remove(second);
-      const joined = names(), left = spaces.list.length;
+      const joined = names(), left = spaces.list.length, gone = tabs - b.tabs.length;
       b.selectedTab = before;
-      for (const tab of [...b.tabs]) if (tab === a || tab === c || (tab !== before && tab.label === start && tab.isEmpty)) b.removeTab(tab);
-      return { there, page, back, followed, joined, left };`,
-      v => [v.there === 'In two' && v.page && v.back && v.followed && v.joined === 'In one, In two' && v.left === 1, JSON.stringify(v)]);
+      for (const tab of [...b.tabs]) if (tab === a || tab === c || tab === away || (tab !== before && tab.label === start && tab.isEmpty)) b.removeTab(tab);
+      return { there, page, back, followed, unloaded, joined, left, gone };`,
+      v => [v.there === 'In two' && v.page && v.back && v.followed && v.unloaded && v.joined === 'In one, In two, In three' && v.left === 1 && v.gone === 1, JSON.stringify(v)]);
 
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();
@@ -1703,6 +1740,127 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
     }
 
+    // Awkward places (issue #201): a small window, a site's popup, a page made by another page, and
+    // windows that open over each other.
+    await check('A small window holds the settings, the switcher and the open notch', `
+      const size = [win.outerWidth, win.outerHeight];
+      const added = [1, 2, 3, 4, 5, 6, 7, 8].map(n => win.gBrowser.addTrustedTab('data:text/html,<title>Small ' + n + '</title>', { inBackground: true }));
+      const box = el => el.getBoundingClientRect();
+      const inside = el => { const r = box(el); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= win.innerWidth + 1 && r.bottom <= win.innerHeight + 1; };
+      try {
+        win.resizeTo(500, 420);
+        await until(() => win.innerWidth <= 510, 3000);
+        const width = win.innerWidth;
+        vitre.settingsPage.open('notch');
+        await sleep(400);
+        const rows = [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].filter(r => box(r).height > 0);
+        const under = rows.filter(row => {
+          const text = row.querySelector('.vt-st-text'), control = row.querySelector('.vt-st-control');
+          if (!text || !control) return false;
+          const a = box(text), b = box(control);
+          return a.width < 100 || (a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1);
+        }).length;
+        await vitre.settingsPage.close();
+        vitre.switcher.press(false);
+        await sleep(500);
+        const cards = [...doc.querySelectorAll('.vt-switcher .vt-sw-card')];
+        const switcher = cards.length >= 3 && cards.every(inside);
+        vitre.switcher.cancel();
+        for (const t of vitre.model.list().slice(0, 5)) vitre.host.tabs.setNotch(t.id, true);
+        vitre.island.reach(true);
+        await sleep(700);
+        const column = vitre.dock.notch.getBoundingClientRect().height > 150 && inside(vitre.dock.notch);
+        vitre.island.reach(false);
+        return { width, rows: rows.length, under, cards: cards.length, switcher, column };
+      } finally {
+        for (const t of vitre.model.all()) if (t.notch) vitre.host.tabs.setNotch(t.id, false);
+        for (const t of added) win.gBrowser.removeTab(t, { animate: false });
+        win.resizeTo(...size);
+        await sleep(300);
+      }`,
+    v => [v.width <= 510 && v.rows > 4 && !v.under && v.switcher && v.column,
+      `${v.width} px wide: ${v.under} of ${v.rows} settings under their control, ${v.cards} cards ${v.switcher ? 'inside' : 'outside'}, notch ${v.column ? 'inside' : 'outside'}`]);
+
+    await check('A popup shows its address and leaves the rest of Vitre out', `
+      const opened = win.openDialog('chrome://browser/content/browser.xhtml', '_blank', 'chrome,dialog=no,resizable,location,width=480,height=420', '${site}');
+      try {
+        await until(() => opened.vitre?.model && opened.gBrowser?.currentURI.spec === '${site}', 10000);
+        await sleep(400);
+        const d = opened.document, seen = el => !!el && opened.getComputedStyle(el).display !== 'none' && opened.getComputedStyle(el).visibility !== 'hidden';
+        const bar = d.getElementById('urlbar').getBoundingClientRect();
+        return { single: opened.vitre.host.window.single, bar: bar.height > 0 && bar.top >= 0 && opened.getComputedStyle(d.getElementById('urlbar')).opacity === '1',
+          page: Math.round(opened.gBrowser.selectedBrowser.getBoundingClientRect().top), notch: seen(d.querySelector('.vt-notch')), aside: opened.vitre.dock.aside };
+      } finally { opened.close(); win.focus(); }`,
+    v => [v.single && v.bar && v.page > 20 && !v.notch && v.aside, `one page ${v.single}, address ${v.bar}, page from ${v.page} px, notch ${v.notch}, sidebar aside ${v.aside}`]);
+
+    await check('A blank tab a site writes into is a page, and an empty one is home', `
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const home = () => doc.documentElement.hasAttribute('data-vt-home');
+      const count = gb.tabs.length;
+      Services.prefs.setBoolPref('dom.disable_open_during_load', false);
+      gb.selectedTab = gb.addTrustedTab('${site}receipt');
+      try {
+        await until(() => gb.tabs.length === count + 2 && gb.selectedTab.label === 'Receipt' && vitre.model.active()?.title === 'Receipt', 8000);
+        const active = vitre.model.active(), written = { url: active.url, mark: active.written, home: home() };
+        const empty = gb.addTrustedTab('about:blank');
+        gb.selectedTab = empty;
+        await until(home, 4000);
+        const plain = { mark: !!vitre.model.active()?.written, home: home() };
+        return { written, plain };
+      } finally {
+        Services.prefs.clearUserPref('dom.disable_open_during_load');
+        gb.selectedTab = before;
+        while (gb.tabs.length > count) gb.removeTab(gb.tabs[gb.tabs.length - 1], { animate: false });
+      }`,
+    v => [v.written.url === 'about:blank' && v.written.mark && !v.written.home && !v.plain.mark && v.plain.home, `written ${JSON.stringify(v.written)}, empty ${JSON.stringify(v.plain)}`]);
+
+    await check('Keys go to the page when windows opened over each other are closed', `
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const tab = gb.addTrustedTab('data:text/html,<title>Keys</title>');
+      try {
+        gb.selectedTab = tab;
+        await sleep(300);
+        gb.selectedBrowser.focus();
+        vitre.launcher.open();
+        await sleep(300);
+        const field = doc.activeElement?.className ?? '';
+        vitre.split.open(vitre.model.active().id);
+        await sleep(200);
+        const asked = !!doc.querySelector('.vt-split:not([hidden])');
+        await vitre.launcher.close();
+        doc.querySelector('.vt-split .vt-marks-search').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(300);
+        return { field, asked, focus: doc.activeElement === gb.selectedBrowser, on: doc.activeElement?.localName };
+      } finally { gb.selectedTab = before; gb.removeTab(tab, { animate: false }); }`,
+    v => [v.field.includes('vt-ln') && v.asked && v.focus, `launcher field ${v.field}, picker ${v.asked}, then on ${v.on}`]);
+
+    // Alt begins most shortcuts, so it leaves the menu bar where it is. F10 is there for it.
+    const menuBar = `await sleep(400); const m = doc.getElementById('toolbar-menubar'), r = m.getBoundingClientRect();
+      const item = doc.getElementById('file-menu').getBoundingClientRect();
+      return { shown: r.height > 0, height: Math.round(r.height), centred: Math.abs((r.top + r.bottom) - (item.top + item.bottom)) <= 3, wide: r.width > win.innerWidth / 2 };`;
+    if (ours('Alt leaves Firefox\'s menu bar away')) for (const list of [['\uE00A'], ['\uE00A', 'f']]) await keys([...list.map(value => ({ type: 'keyDown', value })), ...list.toReversed().map(value => ({ type: 'keyUp', value }))]);
+    await check('Alt leaves Firefox\'s menu bar away', menuBar, v => [!v.shown, `height ${v.height}`]);
+    if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE03A' }, { type: 'keyUp', value: '\uE03A' }]);
+    await check('F10 brings in Firefox\'s menu bar', menuBar, v => [v.shown && v.centred && !v.wide, `height ${v.height}, menus in its middle ${v.centred}, as wide as they are ${!v.wide}`]);
+    if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+
+    const pastNotch = 'Tab goes on from the notch, which is no stop under the open sidebar';
+    if (ours(pastNotch)) {
+      await client.run(`${PRELUDE} vitre.settings.set('sidebar.autoHide', true); await sleep(700); vitre.dock.notch.focus();`);
+      await keys([{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }]);
+    }
+    await check(pastNotch, `
+      await sleep(200);
+      const { notch } = vitre.dock, stuck = notch.matches(':focus'), on = doc.activeElement?.id || doc.activeElement?.localName;
+      vitre.settings.set('sidebar.autoHide', false);
+      await sleep(100);
+      const under = notch.inert;
+      vitre.settings.reset('sidebar.autoHide');
+      win.gBrowser.selectedBrowser.focus();
+      await sleep(700);
+      return { stuck, on, under, back: !notch.inert };`,
+    v => [!v.stuck && v.under && v.back, `then on ${v.on}, inert under the sidebar ${v.under}, back after it ${v.back}`]);
+
     // The release check itself is off in test profiles, so the notice is shown directly.
     const noticeShown = await check('Release notice shows', `
       vitre.notice.show({ version: '999.0.0', url: 'https://github.com/Zarrar09/Vitre/releases/tag/v999.0.0' });
@@ -1756,6 +1914,29 @@ user_pref("browser.dom.window.dump.enabled", true);
     return [ours.length === 0, `${ours.length} from Vitre, ${list.length - ours.length} other errors`];
   });
   if (opts.shots) writeFileSync(join(opts.shots, 'console-errors.json'), JSON.stringify(errors, null, 2) + '\n');
+
+  // The last one, as it takes the browser away under the others' feet (issue #201).
+  const comesBack = 'Every tab, pin and space is back after the browser was stopped in the middle';
+  if (!ours(comesBack)) return;
+  done++;
+  const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');`;
+  const before = await client.run(`${PRELUDE}${SHOWN}
+    const store = name => ChromeUtils.importESModule('resource:///modules/sessionstore/' + name + '.sys.mjs')[name];
+    const b = win.gBrowser, open = n => b.addTrustedTab('${site}kept' + n);
+    b.pinTab(open(1)); open(2);
+    vitre.host.spaces.add('Kept');
+    open(3); b.selectedTab = open(4);
+    await until(() => shown() === '1 pinned, 2 away, 3, 4' && [...b.tabs].every(t => !t.hasAttribute('busy')), 10000);
+    // Firefox does both every fifteen seconds.
+    await store('TabStateFlusher').flushWindow(win);
+    await store('SessionSaver').run();
+    return shown();`);
+  await stopFirefox({ crash: true });
+  await startFirefox('user_pref("browser.sessionstore.resume_from_crash", true);');
+  await always(comesBack, `${SHOWN}
+    await until(() => win.vitre && vitre.model && shown() === '${before}', 15000);
+    return { back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
+  v => [before === '1 pinned, 2 away, 3, 4' && v.back === before && v.space.endsWith('Kept'), `open before it: ${before}; after it: ${v.back}; spaces ${v.space}`], 60000);
 }
 
 let crashed = null;

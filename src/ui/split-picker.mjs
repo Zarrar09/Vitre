@@ -96,7 +96,7 @@ export class SplitPicker {
       h('button', { type: 'button', class: 'vt-list-main', role: 'option', tabindex: '-1', onclick: () => this.#pick(id) },
         h('span', { class: 'vt-list-tile' }, tile),
         h('span', { class: 'vt-list-text' },
-          h('span', { class: 'vt-list-name', text: name }),
+          h('span', { class: 'vt-list-name', dir: 'auto', text: name }),
           site ? h('span', { class: 'vt-list-line', text: site }) : null)));
     el.addEventListener('pointermove', () => this.#mark(this.#rows.findIndex(r => r.el === el)));
     return { el, id };
