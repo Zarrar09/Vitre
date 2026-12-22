@@ -249,7 +249,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors, panels, build: { logo: host.logo, version: host.release?.version } });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }), importFromBrowser: actions.importFromBrowser, cursors: !!host.cursors, panels, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;

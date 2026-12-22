@@ -8,15 +8,15 @@ import { h, flip, swallowClick } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
-import { Menu } from './menu.mjs';
+import { grouped, Menu } from './menu.mjs';
 import { iconSiteOf } from '../core/given-icons.mjs';
 import { BookmarkPanel } from './bookmark-panel.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
+import { tabMenu } from './tab-menu.mjs';
 import { pageButtons, windowButtons } from './window-buttons.mjs';
 
-const SPACES_IN_MENU = 2;    // more than these get a menu of their own
 
 export class Sidebar {
   #model; #tabs; #settings; #motion; #spaces; #shownSpace;
@@ -178,17 +178,17 @@ export class Sidebar {
     this.starBtn.setAttribute('aria-label', label);
   }
 
-  // What has no button of its own, there being no toolbar: Vitre's windows and the host's own, then
-  // Vitre's settings and the browser's.
+  // What has no button of its own, there being no toolbar: the host's windows, then places to look
+  // things up, what to do with the page, and the settings.
   #openMainMenu() {
     const box = this.menuBtn.getBoundingClientRect();
     this.menu ??= new Menu(this.el.parentElement);
-    this.menu.open([
-      ...(this.#actions.windowsMenu?.() ?? []), ...(this.#actions.hostMenu?.() ?? []), 'separator',
+    const host = this.#actions.hostMenu?.();
+    this.menu.open(grouped(host?.open, [...(this.#actions.windowsMenu?.() ?? []), ...(host?.places ?? [])], host?.page, [
       { label: 'Vitre settings', run: () => this.#actions.openSettings?.() },
       this.#actions.choosePicture ? { label: 'Change picture', run: () => this.#actions.choosePicture(this.menuBtn) } : null,
       this.#actions.openBrowserSettings ? { label: 'Browser settings', run: () => this.#actions.openBrowserSettings() } : null,
-    ], box.left, box.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
+    ]), box.left, box.top - 8, { returnFocus: this.menuBtn, label: 'Vitre menu', above: true });
   }
 
   // The picture on the profile button (issue #119).
@@ -572,41 +572,16 @@ export class Sidebar {
     this.menu ??= new Menu(this.el.parentElement);
     const tab = this.#model.get(row.dataset.id);
     if (!tab) return;
-    const others = this.#model.list().filter(t => t.id !== tab.id && !t.discarded && !t.active);
+    const open = (items, label) => this.menu.open(items, x, y, { returnFocus, label });
     const site = iconSiteOf(tab.url);
-    this.menu.open([
-      { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => this.#tabs.pin(tab.id, !tab.pinned) },
-      this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
-      ...this.#splitItems(tab),
-      ...this.#spaceItems(tab, items => this.menu.open(items, x, y, { returnFocus, label: 'Move to a space' })),
-      site && this.#actions.chooseSiteIcon ? { label: 'Icon for this site\u2026', run: () => this.#actions.chooseSiteIcon(site, row) } : null,
-      { label: 'Unload tab', disabled: tab.discarded, run: () => this.unload(tab.id) },
-      { label: 'Unload other tabs', disabled: !others.length, run: () => this.unloadOthers(tab.id) },
-      'separator',
-      { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
-    ], x, y, { returnFocus, label: `Actions for ${tab.title || tab.url}` });
-  }
-
-  #splitItems(tab) {
-    const tabs = this.#tabs;
-    if (!tabs.split) return [];
-    if (tab.split) {
-      return [
-        { label: 'Take out of the split', run: () => tabs.leaveSplit(tab.id) },
-        tabs.splitOf(tab.id).ids.length > 2 ? { label: 'End the split', run: () => tabs.endSplit(tab.id) } : null,
-      ];
-    }
-    const front = this.#model.active();
-    if (!front || front.id === tab.id) return [{ label: 'Split with\u2026', run: () => this.#actions.split?.(tab.id) }];
-    return [{ label: 'Open beside this page', run: () => tabs.split(front.id, tab.id) }];
-  }
-
-  // again(items): opens the menu once more in the same place, with these.
-  #spaceItems(tab, again) {
-    if (!this.#spaces || tab.pinned) return [];
-    const others = this.#spaces.list.filter(s => s.id !== tab.space).map(s => ({ name: s.name, run: () => this.#tabs.moveToSpace(tab.id, s.id) }));
-    if (others.length <= SPACES_IN_MENU) return others.map(({ name, run }) => ({ label: `Move to ${name}`, run }));
-    return [{ label: 'Move to a space\u2026', run: () => again(others.map(({ name, run }) => ({ label: name, run }))) }];
+    open(grouped(...tabMenu(tab, {
+      model: this.#model, tabs: this.#tabs, spaces: this.#spaces, more: open,
+      actions: {
+        splitWith: id => this.#actions.split?.(id),
+        giveIcon: site && this.#actions.chooseSiteIcon ? () => this.#actions.chooseSiteIcon(site, row) : null,
+        unload: id => this.unload(id), unloadOthers: id => this.unloadOthers(id),
+      },
+    })), `Actions for ${tab.title || tab.url}`);
   }
 
   // Unloads a tab. The active tab cannot be unloaded, so switch to the previous one first.

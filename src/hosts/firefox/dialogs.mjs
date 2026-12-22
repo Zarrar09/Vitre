@@ -5,7 +5,7 @@
 
 const LOADED = 'subdialog-loaded';                  // told with the dialog's window
 const SHEETS = ['../../ui/glass.css', '../../ui/contrast.css', './dialogs.css'];
-const WITHOUT = /^chrome:\/\/global\/content\/print/; // the print window is a page of its own
+const WITHOUT = /^chrome:\/\/global\/content\/print/; // the print window is one of Firefox's pages (own-pages.mjs)
 
 export class Dialogs {
   #doc; #services;

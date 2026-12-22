@@ -3,6 +3,13 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 
+// Lists of items as one, with a line between those that have any. Where there is no item there
+// can be null, undefined or false.
+export function grouped(...lists) {
+  return lists.map(list => (list ?? []).filter(Boolean)).filter(list => list.length)
+    .flatMap((list, i) => (i ? ['separator', ...list] : list));
+}
+
 export class Menu {
   #el;
   #returnFocus = null;

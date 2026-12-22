@@ -75,4 +75,4 @@
 }
 
 /* Firefox's mascot. Vitre is not Firefox. */
-img[src^="chrome://global/skin/illustrations/kit-"] { display: none !important; }
+img:is([src^="chrome://global/skin/illustrations/kit-"], [src$="/cpm-fox-illustration.svg"]) { display: none !important; }

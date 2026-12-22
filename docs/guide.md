@@ -12,13 +12,13 @@ From the top:
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with your downloads, your history, the last tab you closed, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with new windows, the last tab you closed, your history, downloads, notes and passwords, printing, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
 
 Every button works from the keyboard and has a name for screen readers.
 
 - **Click** a tab to switch to it. **Middle click** or the close button closes it.
 - **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag.
-- **Right click** a tab, or focus it and press the Menu key or Shift+F10, to pin it, unload it, unload every other tab, or close it.
+- **Right click** a tab, or focus it and press the Menu key or Shift+F10, to reload it, copy it, mute it while it plays, pin it, move it to a new window or another space, unload it, or close it or every other tab. Pinned tabs stay when you close the others.
 - Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
 
@@ -219,7 +219,9 @@ To give a site an icon of your own, right click its tab and choose **Icon for th
 
 ### Firefox's own pages
 
-**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page and the pages for a site that cannot be reached follow your theme, accent, background and corners.
+**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window and the pages for a site that cannot be reached follow your theme, accent, background and corners.
+
+To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**.
 
 Websites are told whether you picked light or dark, and the ones with a dark version follow. To have websites the other way round, choose it in Browser settings under **Appearance**.
 

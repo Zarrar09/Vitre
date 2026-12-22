@@ -71,6 +71,10 @@
 //   list(): TabInfo[]                       in display order, pinned first
 //   open({ url, background, index, pinned }): id
 //   close(id)
+//   closeOthers(id)                         optional: every other tab on the list that is not pinned
+//   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
+//   setMuted(id, on)                        optional
+//   moveToWindow(id)                        optional: to a window of its own, with all of its split
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
@@ -276,6 +280,17 @@ export class MockTabs {
       const next = [...this.#tabs].sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
       this.activate(next.id);
     }
+  }
+
+  closeOthers(id) { for (const t of [...this.#tabs]) if (t.id !== id && !t.pinned) this.close(t.id); }
+  reload() { /* there is no page here to load */ }
+  setMuted(id, muted) { this.patch(id, { muted }); }
+
+  duplicate(id) {
+    const index = this.#tabs.findIndex(t => t.id === id);
+    if (index === -1) return null;
+    const { url, title, icon } = this.#tabs[index];
+    return this.open({ url, title, icon, background: true, index: index + 1 });
   }
 
   activate(id) {
