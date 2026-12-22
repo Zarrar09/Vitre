@@ -2024,8 +2024,7 @@ async function main() {
         win.gBrowser.selectedTab = tab;
         win.resizeTo(900, 640);
         await until(() => win.innerWidth <= 910 && doc.documentElement.hasAttribute('data-vt-home'), 5000);
-        vitre.dock.peek({ focus: true });
-        doc.getElementById('urlbar-input').focus();
+        vitre.dock.peek({ focus: true });   // and there the focus stays: the sidebar goes when it leaves
         const sidebar = await until(() => inFront(vitre.sidebar.el), 4000);
         vitre.sidebar.menuBtn.click();
         const menu = await until(() => inFront(vitre.sidebar.menu.element), 4000);
