@@ -4,16 +4,27 @@
 // Bookmarks and history come from the host and arrive a little later; a newer query makes
 // the answers for older ones stale, and those are dropped. A page shows once: an open tab
 // hides its bookmark and history entries, and a bookmark hides its history entry.
+//
+// A sign in front keeps to one group, with the signs Firefox's address bar has for it:
+// * bookmarks, % open tabs, ^ history. There each page shows, open or not.
 
 import { rankTabs } from './fuzzy.mjs';
 
 export const SEARCH_GROUPS = [['tabs', 'Open tabs'], ['bookmarks', 'Bookmarks'], ['history', 'History']];
+
+const SCOPES = { '*': 'bookmarks', '%': 'tabs', '^': 'history' };
 
 const SAFE_URL = /^(https?|file|ftp|about|moz-extension):/i;
 
 // Compares pages without their fragment and a trailing slash.
 export function pageKey(url) {
   return String(url ?? '').replace(/#.*$/, '').replace(/\/$/, '');
+}
+
+// What was typed, as the group to keep to, or null for all of them, and the words to find.
+export function readQuery(text) {
+  const typed = String(text ?? '').trim(), scope = SCOPES[typed[0]] ?? null;
+  return { scope, query: scope ? typed.slice(1).trim() : typed };
 }
 
 export class Search {
@@ -34,34 +45,38 @@ export class Search {
   get sources() { return { bookmarks: !!this.#bookmarks?.search, history: !!this.#history?.search }; }
 
   // Calls onResults at once with the open tabs, then once more when bookmarks and history
-  // are in. Results: { query, tabs, bookmarks, history, pending }, each item
+  // are in. Results: { query, scope, tabs, bookmarks, history, pending }, each item
   // { kind, id, title, url, icon, indices } where indices mark the matched title letters.
   query(text, onResults) {
     const gen = ++this.#gen;
     clearTimeout(this.#timer);
     this.#timer = null;
-    const query = String(text ?? '').trim();
-    const ranked = rankTabs(query, this.#model.allMru());
-    const tabs = ranked.slice(0, query ? this.#limit : this.#limit * 2).map(({ tab, titleIndices }) => ({
+    const { scope, query } = readQuery(text);
+    const wants = group => !scope || scope === group;
+    // One group has the room of two.
+    const limit = scope || !query ? this.#limit * 2 : this.#limit;
+    const ranked = wants('tabs') ? rankTabs(query, this.#model.allMru()) : [];
+    const tabs = ranked.slice(0, limit).map(({ tab, titleIndices }) => ({
       kind: 'tab', id: tab.id, title: tab.title || tab.url, url: tab.url, icon: tab.icon, indices: titleIndices,
     }));
-    const asks = query && (this.sources.bookmarks || this.sources.history);
-    onResults({ query, tabs, bookmarks: [], history: [], pending: !!asks });
+    const askBookmarks = this.sources.bookmarks && wants('bookmarks'), askHistory = this.sources.history && wants('history');
+    const asks = query && (askBookmarks || askHistory);
+    onResults({ query, scope, tabs, bookmarks: [], history: [], pending: !!asks });
     if (!asks) return;
 
     this.#timer = setTimeout(async () => {
       this.#timer = null;
       const ask = (source, fn) => (source ? fn().catch(() => []) : Promise.resolve([]));
       const [marks, visits] = await Promise.all([
-        ask(this.sources.bookmarks, () => this.#bookmarks.search(query, this.#limit * 2)),
-        ask(this.sources.history, () => this.#history.search(query, this.#limit * 2)),
+        ask(askBookmarks, () => this.#bookmarks.search(query, this.#limit * 2)),
+        ask(askHistory, () => this.#history.search(query, this.#limit * 2)),
       ]);
       if (gen !== this.#gen) return;
-      const seen = new Set(this.#model.all().map(t => pageKey(t.url)));
+      const seen = new Set(scope ? [] : this.#model.all().map(t => pageKey(t.url)));
       const keep = (list, kind) => {
         const out = [];
         for (const item of list) {
-          if (out.length >= this.#limit) break;
+          if (out.length >= limit) break;
           const key = pageKey(item.url);
           if (!SAFE_URL.test(item.url ?? '') || seen.has(key)) continue;
           seen.add(key);
@@ -71,7 +86,7 @@ export class Search {
       };
       const bookmarks = keep(marks, 'bookmark');
       const history = keep(visits, 'history');
-      onResults({ query, tabs, bookmarks, history, pending: false });
+      onResults({ query, scope, tabs, bookmarks, history, pending: false });
     }, this.#delay);
   }
 

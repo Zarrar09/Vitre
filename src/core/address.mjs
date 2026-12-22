@@ -45,6 +45,16 @@ export function siteOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 
+// The word a site goes by: wikipedia for en.wikipedia.org, bbc for www.bbc.co.uk. A good guess
+// without the list of all public suffixes; a number or a single name, such as localhost, is itself.
+const SHARED_SUFFIX = /^(ac|co|com|edu|gob|gov|go|ne|net|nhs|or|org)$/;
+export function siteName(host) {
+  const labels = String(host ?? '').split('.').filter(Boolean);
+  if (labels.length < 2 || /^\d+$/.test(labels.at(-1)) || host.includes(':')) return host ?? '';
+  const suffix = labels.length > 2 && labels.at(-1).length === 2 && SHARED_SUFFIX.test(labels.at(-2)) ? 2 : 1;
+  return labels.at(-1 - suffix);
+}
+
 // A page's address in a line under its name: the site and path, and no address at all for
 // Vitre's home, whose own one means nothing to anybody.
 export function shortAddress(url) {
