@@ -21,6 +21,8 @@ import { notchSections } from '../core/notch-tabs.mjs';
 import { formatCombo } from '../core/hotkeys.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
+import { others, sharedPlaces, travel } from './shared-parts.mjs';
+import { keepInside } from '../core/notch-place.mjs';
 import { iconTile } from './site-icon.mjs';
 
 const MAX_PEEK = 12;      // tabs in the hover column
@@ -33,6 +35,7 @@ const CARD_WIDTH = 260;   // a widget's card that says no other, and the space a
 const CARD_PADDING = 16;
 const PLAYING = '[data-act="media"]';
 const EDGE = 8;           // the column stays this far inside the window
+const PET_ROOM = 32;      // and leaves this much more above it for the pet
 
 // What the island shows. Pure, so it is tested on its own.
 // fresh: a file finished downloading and was not looked at yet.
@@ -100,7 +103,10 @@ export class NotchIsland {
     this.#cardShape = new SpringBox(this.cardEl, motion);
     this.#unsubs.push(model.on('change', () => this.#redraw()));
     this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
-    for (const key of ['sidebar.notchSize', 'notch.thickness']) this.#unsubs.push(settings.on(key, () => this.#fit()));
+    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.place', 'notch.pet']) this.#unsubs.push(settings.on(key, () => this.#fit()));
+    const win = notch.ownerDocument.defaultView, onResize = () => this.#fit();
+    win?.addEventListener?.('resize', onResize);
+    this.#unsubs.push(() => win?.removeEventListener?.('resize', onResize));
     if (downloads) this.#unsubs.push(downloads.on('change', d => {
       this.#download = d;
       if (d.done && this.#card?.name !== 'downloads') this.#fresh = true;
@@ -288,6 +294,7 @@ export class NotchIsland {
     const top = Math.min(Math.max(8, from.top + from.height / 2 - tall / 2), win.innerHeight - tall - 8);
     this.cardEl.style.top = `${Math.round(top - base)}px`;
     this.#cardFrom = { middle: from.top + from.height / 2, top };
+    this.#alignCard(top - base + tall / 2);
     this.#cardShape.reset();
     this.#cardShape.to({ width, height: tall, y: 0 }, was.width ? { from: { width: was.width, height: was.height, y: was.top - top } } : {});
     this.#fadeOut(before, this.cardEl);
@@ -326,6 +333,12 @@ export class NotchIsland {
     const tall = this.#cardHeight();
     const to = Math.min(Math.max(8, middle - tall / 2), this.cardEl.ownerDocument.defaultView.innerHeight - tall - 8);
     this.#cardShape.to({ height: tall, y: to - top });
+    this.#alignCard(to - (this.cardEl.offsetParent?.getBoundingClientRect().top ?? 0) + tall / 2);
+  }
+
+  // The background a card draws inside itself lies where the window's is (sidebar.css).
+  #alignCard(middle) {
+    this.cardEl.style.setProperty('--vt-shift', `calc(${Math.round(middle)}px - var(--vt-notch-at))`);
   }
 
   #cardHeight() { return Math.ceil(this.#card.view.el.offsetHeight) + CARD_PADDING * 2; }
@@ -415,11 +428,10 @@ export class NotchIsland {
     const item = find && this.#body.querySelector(find);
     this.#shift = 0;
     if (!item) return;
-    const tall = this.#body.offsetHeight, half = this.#notch.offsetParent.offsetHeight / 2;
+    const tall = this.#body.offsetHeight;
     const middle = item.offsetTop + Math.min(item.offsetHeight, 34) / 2 - tall / 2;
     const base = this.#notch.offsetParent.getBoundingClientRect().top;
-    const room = Math.max(0, half - tall / 2 - EDGE);
-    this.#shift = Math.round(Math.max(-room, Math.min(room, this.#pointerY - base - half - middle)));
+    this.#shift = this.#pointerY - base - this.#notch.offsetTop - middle;
     this.#dwellOn(item);
   }
 
@@ -472,16 +484,18 @@ export class NotchIsland {
     this.#fit({ from });
   }
 
-  // A new body in place of the old one. arrive: its parts pop in.
+  // A new body in place of the old one. arrive: what both have goes to its new place, and the
+  // rest of its parts pop in.
   #show(s, arrive) {
     const old = this.#body;
+    const places = sharedPlaces(old);
     const body = h('div', { class: 'vt-island-body', 'data-kind': s.kind }, this.#content(s));
     this.#body = body;
     this.#notch.append(body);
     // Finishing a load: the fill runs to the end and fades, then the old body goes.
     const fill = s.kind === 'rest' && old?.querySelector('.vt-island-fill');
     if (fill) fill.classList.add('vt-island-fill-end'); else this.#fadeOut(old, this.#notch);
-    if (arrive) this.#popIn([...body.children]);
+    if (arrive) this.#popIn(others(body, travel(places, body, this.#motion, this.#springTo(body.offsetHeight))));
   }
 
   // The open column after a change in the tabs: what is the same stays the same element, what
@@ -533,15 +547,21 @@ export class NotchIsland {
     this.#fit();
   }
 
+  // Growing has a little bounce, folding has none.
+  #springTo(height, from = this.#shape.now('height')?.value ?? 0) { return height >= from ? 'island' : 'islandFold'; }
+
   // Springs the pill to the size of what it shows.
   #fit({ from = {} } = {}) {
     const body = this.#body;
     if (!body) return;
     const width = body.offsetWidth, height = body.offsetHeight;
     if (!width) return;
-    const now = from.height ?? this.#shape.now('height')?.value ?? 0;
-    this.#notch.style.setProperty('--vt-shift', `${this.#shift}px`);
-    this.#shape.to({ width, height, y: this.#shift }, { from, spring: height >= now ? 'island' : 'islandFold' });
+    const shift = keepInside(this.#shift, {
+      at: this.#notch.offsetTop, tall: height, room: this.#notch.offsetParent?.offsetHeight ?? height,
+      top: EDGE + (this.#settings.get('notch.pet') === 'none' ? 0 : PET_ROOM), bottom: EDGE,
+    });
+    this.#notch.style.setProperty('--vt-shift', `${shift}px`);
+    this.#shape.to({ width, height, y: shift }, { from, spring: this.#springTo(height, from.height) });
   }
 
   // Tabs stay in the playing section from their first sound until their page changes or they
@@ -698,7 +718,9 @@ export function islandClock(ms) {
 
 // A playing tab's icon and what sits under it.
 function playingTile(tab, under = meter()) {
-  return [iconTile(tab.icon || letterIcon(tab)), under];
+  const tile = iconTile(tab.icon || letterIcon(tab));
+  tile.dataset.shared = `playing:${tab.id}`;
+  return [tile, under];
 }
 
 function meter() {
@@ -729,7 +751,7 @@ function ring(progress, glyph, text) {
 
 // The time, hours over minutes.
 function clockEl(face) {
-  return face && h('span', { class: 'vt-island-clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
+  return face && h('span', { class: 'vt-island-clock', 'data-shared': 'clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
 }
 
 // A download as a phone shows one: a blue ring around how much is done, then a green one

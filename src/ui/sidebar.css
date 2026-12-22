@@ -163,12 +163,14 @@
    tone on a clear tile (issue #135). The pill's size is sprung by script; the body inside is
    laid out at its final size, in the middle, and the pill clips it. */
 .vitre {
+  /* How far in from the edge and how far down it: notch.mjs sets both from the settings. */
   --vt-notch-gap: 10px;
+  --vt-notch-at: 50vh;
   /* SPRINGS.pop from core/motion.mjs, for small things that answer the pointer. */
   --vt-pop: 480ms linear(0, 0.341, 0.774, 1.017, 1.08, 1.059, 1.023, 1.001, 0.994, 0.998, 1);
 }
 .vt-notch {
-  position: absolute; left: var(--vt-notch-gap); top: 50%;
+  position: absolute; left: var(--vt-notch-gap); top: var(--vt-notch-at);
   width: 16px; height: 80px; padding: 0; overflow: hidden; contain: layout paint style;
   border: 0; border-radius: 25px;
   background-color: #000; color: var(--vt-text);
@@ -192,7 +194,7 @@
    veil that keeps the symbols readable. */
 .vitre:is([data-vt-bg="photo"], [data-vt-bg="colour"], [data-vt-tint]) > :is(.vt-notch, .vt-island-card) { --vt-sheet-veil: rgb(var(--vt-glass-rgb) / 0.65); }
 .vitre > :is(.vt-notch, .vt-island-card)::after {
-  content: ""; position: absolute; z-index: -1; left: calc(-1 * var(--vt-notch-gap)); top: calc(50% - var(--vt-shift, 0px)); translate: 0 -50%;
+  content: ""; position: absolute; z-index: -1; left: calc(-1 * var(--vt-notch-gap)); top: calc(50% - var(--vt-shift, 0px) - var(--vt-notch-at) + 50vh); translate: 0 -50%;
   width: 100vw; height: 100vh; pointer-events: none;
   background: linear-gradient(var(--vt-sheet), var(--vt-sheet)), linear-gradient(var(--vt-sheet-veil), var(--vt-sheet-veil)), var(--vt-bg);
   transition: opacity 240ms var(--vt-ease);
@@ -270,12 +272,15 @@
 .vt-island-track { opacity: 0.2; }
 .vitre .vt-island-arc { stroke: var(--vt-accent-text); stroke-linecap: round; transition: stroke-dasharray 900ms linear; }
 
-/* The time, hours over minutes. At rest the pill is as wide as its digits. */
+/* The time, hours over minutes. At rest the pill is as wide as its digits. These are the pill's
+   sizes with it, also for the picture of it in the settings. */
+.vt-notch, .vt-st-notch { --vt-rest-wide: 32px; --vt-rest-tall: 104px; }
+:is(.vt-notch, .vt-st-notch)[data-size="medium"] { --vt-rest-wide: 34px; --vt-rest-tall: 124px; }
+:is(.vt-notch, .vt-st-notch)[data-size="large"] { --vt-rest-wide: 36px; --vt-rest-tall: 148px; }
 .vt-island-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-.vt-notch > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(32px * var(--vt-notch-thick, 1)); height: 104px; justify-content: flex-end; padding-bottom: 13px; }
-.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(34px * var(--vt-notch-thick, 1)); height: 124px; }
-.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(36px * var(--vt-notch-thick, 1)); height: 148px; }
-.vt-notch:is([data-island="rest"], [data-island="loading"]) { color: #fff; }
+.vt-notch[data-size] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(var(--vt-rest-wide) * var(--vt-notch-thick, 1)); height: var(--vt-rest-tall); justify-content: flex-end; padding-bottom: 13px; }
+/* The colour is the body's and not the pill's, so that what leaves keeps its own (issue #148). */
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { color: #fff; }
 .vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 64px); }
 .vt-island-body[data-kind="rest"] > .vt-island-lens { top: 9px; }
 .vt-island-clockbtn { display: grid; place-items: center; width: 40px; padding: 5px 0 4px; border-radius: 11px; flex: none; transition: scale var(--vt-pop), background-color 120ms; }

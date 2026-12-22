@@ -94,7 +94,7 @@ export class SidebarDock {
     });
 
     this.#unsubs.push(settings.on('sidebar.autoHide', () => this.#fromSettings(true)));
-    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.roundness']) this.#unsubs.push(settings.on(key, () => this.#applyNotchShape()));
+    for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.roundness', 'notch.place', 'notch.gap']) this.#unsubs.push(settings.on(key, () => this.#applyNotchShape()));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyOffset()));
     this.#unsubs.push(settings.on('sidebar.side', () => this.#applySide()));
     this.#applyNotchShape();
@@ -159,6 +159,8 @@ export class SidebarDock {
   // notch-cards.css works the notch's sizes out from these (issue #148).
   #applyNotchShape() {
     this.notch.dataset.size = this.#settings.get('sidebar.notchSize');
+    this.#root.style.setProperty('--vt-notch-at', `${this.#settings.get('notch.place')}vh`);
+    this.#root.style.setProperty('--vt-notch-gap', `${this.#settings.get('notch.gap')}px`);
     for (const [name, key] of [['--vt-notch-thick', 'notch.thickness'], ['--vt-notch-round', 'notch.roundness']]) this.#root.style.setProperty(name, String(this.#settings.get(key) / 100));
   }
 

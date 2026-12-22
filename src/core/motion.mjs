@@ -63,7 +63,8 @@ export function springEasing(spring) {
   return hit;
 }
 
-const MOVEMENT = new Set(['transform', 'translate', 'scale', 'rotate', 'offsetDistance']);
+// A box that grows moves too: what is in it would be in its place before the box is around it.
+const MOVEMENT = new Set(['transform', 'translate', 'scale', 'rotate', 'offsetDistance', 'width', 'height']);
 
 export class Motion {
   #mode = 'full';

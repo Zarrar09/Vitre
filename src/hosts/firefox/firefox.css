@@ -50,6 +50,8 @@
     --urlbarView-highlight-color: var(--vt-user-accent-contrast);
   }
   :root[vitre][data-vt-accent] #urlbar-input { caret-color: var(--vt-user-accent); }
+  /* The addresses in its suggestions, else in Firefox's own blue. */
+  :root[vitre] #urlbar { --link-color: var(--vt-accent-text); }
 }
 
 /* The page as a card while the sidebar is open (src/ui/notch.mjs). The dock sets the margin
