@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { importInto, replaceBlock, setNsisDefines, INSTALLER_BRANDING } from '../scripts/import.mjs';
 import { ENGINE } from '../scripts/engine-lib.mjs';
 
@@ -13,8 +14,7 @@ import { patchedFiles } from './patched-files.mjs';
 
 const addons = fakeAddons();
 
-function fakeEngine() {
-  const dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'));
+function fakeEngine(dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'))) {
   const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
   w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
@@ -75,6 +75,22 @@ test('import copies UI, patches browser files and is idempotent', () => {
   assert.ok(!nsi.includes('Mozilla Developer Preview'));
   // The unofficial branding is left as it was.
   assert.equal(readFileSync(join(dir, 'browser/branding/unofficial/branding.nsi'), 'utf8'), NSI);
+});
+
+test('patches go into a tree that a repository around it ignores, and it gets none of its own', () => {
+  const around = mkdtempSync(join(tmpdir(), 'vitre-around-'));
+  spawnSync('git', ['init', '-q'], { cwd: around });
+  writeFileSync(join(around, '.gitignore'), 'src/\n');
+  mkdirSync(join(around, 'src'));
+  const dir = fakeEngine(join(around, 'src')), said = [];
+  const { patches } = importInto(dir, { addons, log: line => said.push(line) });
+  assert.ok(patches > 0);
+  assert.equal(said.filter(line => line.startsWith('patch: ')).length, patches);
+  const [[path, text]] = patchedFiles();
+  assert.notEqual(readFileSync(join(dir, path), 'utf8'), text, 'the file is really patched');
+  importInto(dir, { addons, log: line => said.push(line) });
+  assert.equal(said.filter(line => line.endsWith('already applied')).length, patches);
+  assert.ok(!existsSync(join(dir, '.git')), "Mozilla's build would ask it for the date of a commit");
 });
 
 test('setNsisDefines changes only the named defines and refuses missing ones', () => {

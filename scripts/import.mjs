@@ -6,7 +6,7 @@
 //
 // Then build:  MOZCONFIG=vitre-mozconfigs/<windows|macos|linux> ./mach build
 import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
@@ -128,15 +128,16 @@ export function importInto(engine, { log = console.log, addons } = {}) {
   writeFileSync(distribution, replaceBlock(readFileSync(distribution, 'utf8'), `FINAL_TARGET_FILES.distribution.extensions += [\n${listed}]`));
   log(`add-ons: ${addons.map(a => `${a.name} ${a.version}`).join(', ') || 'none'} into browser/app/distribution/extensions`);
 
-  // 7. Patches, in name order. A nested git repo lets git apply work inside the ignored tree.
+  // 7. Patches, in name order. Git must not see Vitre's own repository around the tree, which
+  //    ignores it, or it would leave the patches out. The tree gets none of its own either:
+  //    Mozilla's build would ask that one for the date of a commit (issue #228).
   const patches = existsSync(join(ENGINE, 'patches')) ? readdirSync(join(ENGINE, 'patches')).filter(f => f.endsWith('.patch')).sort() : [];
   if (patches.length) {
-    if (!existsSync(join(engine, '.git'))) spawnSync('git', ['init', '-q'], { cwd: engine });
+    const git = (...args) => spawnSync('git', args, { cwd: engine, encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(resolve(engine)) } });
     for (const p of patches) {
       const file = join(ENGINE, 'patches', p);
-      const check = spawnSync('git', ['apply', '--reverse', '--check', file], { cwd: engine });
-      if (check.status === 0) { log(`patch: ${p} already applied`); continue; }
-      const r = spawnSync('git', ['apply', file], { cwd: engine, encoding: 'utf8' });
+      if (git('apply', '--reverse', '--check', file).status === 0) { log(`patch: ${p} already applied`); continue; }
+      const r = git('apply', file);
       if (r.status !== 0) throw new Error(`Patch ${p} failed:\n${r.stderr}`);
       log(`patch: ${p}`);
     }
