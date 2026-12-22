@@ -219,7 +219,7 @@ let nextId = 1;
 // In memory TabHost used by the harness and the tests.
 export class MockTabs {
   #tabs = [];
-  #events = new Emitter();
+  #events = new Emitter(...TAB_EVENTS);
   #now;
 
   constructor({ now = () => Date.now() } = {}) {
@@ -340,7 +340,7 @@ let nextBookmark = 1;
 // In memory BookmarkHost. Holds a tree of plain objects; seed() fills it with sample data.
 export class MockBookmarks {
   #items = new Map();
-  #events = new Emitter();
+  #events = new Emitter('change');
   #tabs;
   roots = { toolbar: 'toolbar', menu: 'menu', other: 'other' };
 
@@ -522,7 +522,7 @@ function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).
 // go(url) loads an address in the active tab, as following a link would.
 export class MockNav {
   #tabs; #home;
-  #events = new Emitter();
+  #events = new Emitter('change');
   #stacks = new Map();
 
   constructor(tabs, { home = 'about:home' } = {}) {
@@ -543,7 +543,7 @@ export class MockNav {
 
   back() { this.#step(-1); }
   forward() { this.#step(1); }
-  reload() { this.#events.emit('reload'); }
+  reload() { /* there is no page here to load */ }
   home() { this.go(this.#home); }
 
   state() {

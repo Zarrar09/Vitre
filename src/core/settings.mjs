@@ -139,7 +139,10 @@ export class Settings {
   }
 
   // fn(value) for one key, or fn({ key, value }) for '*'.
-  on(key, fn) { return this.#events.on(key, fn); }
+  on(key, fn) {
+    if (key !== '*') this.def(key);
+    return this.#events.on(key, fn);
+  }
 
   dispose() { for (const u of this.#unsubs) u(); }
 }

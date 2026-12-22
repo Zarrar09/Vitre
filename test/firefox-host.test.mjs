@@ -1,7 +1,14 @@
 // Exercises the Firefox host against a small fake of gBrowser and Services.prefs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FirefoxTabs, FirefoxPrefs, FirefoxWindow, FirefoxNav, FirefoxFiles, FirefoxDownloads, firefoxRelease, sharpIcon } from '../src/hosts/firefox/host.mjs';
+import { FirefoxTabs } from '../src/hosts/firefox/tabs.mjs';
+import { FirefoxPrefs } from '../src/hosts/firefox/prefs.mjs';
+import { FirefoxWindow } from '../src/hosts/firefox/window.mjs';
+import { FirefoxNav } from '../src/hosts/firefox/nav.mjs';
+import { FirefoxFiles } from '../src/hosts/firefox/files.mjs';
+import { FirefoxDownloads } from '../src/hosts/firefox/downloads.mjs';
+import { firefoxRelease } from '../src/hosts/firefox/release.mjs';
+import { sharpIcon } from '../src/hosts/firefox/icons.mjs';
 import { RELEASES_API } from '../src/core/updates.mjs';
 import { toClient } from '../src/hosts/firefox/pointer.mjs';
 import { TabModel } from '../src/core/tabs.mjs';

@@ -23,7 +23,7 @@ export class BookmarkFolders {
   #host; #tree;
   #piles = new Map();        // folder id -> the bookmarks on its pile
   #path = [];                // the open folders, from the one in the root inward
-  #events = new Emitter();
+  #events = new Emitter('change');
   #offs;
 
   constructor(host, { root = 'toolbar' } = {}) {

@@ -16,7 +16,7 @@ const HOME = 'about:newtab';
 export class FirefoxSpaces {
   #win; #gBrowser; #store;
   #state = firstSpaces();
-  #events = new Emitter();
+  #events = new Emitter('change');
   #offs = [];
   #busy = false;
 

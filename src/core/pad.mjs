@@ -26,7 +26,7 @@ export class Pad extends Emitter {
 
   // first(): the items a new pad begins with.
   constructor({ store, makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), first = () => [] }) {
-    super();
+    super('change');
     this.#store = store;
     this.#makeId = makeId;
     this.#first = first;

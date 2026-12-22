@@ -23,7 +23,7 @@ export const WIDGET_ICONS = { downloads: 'download', extensions: 'extensions', t
 
 export class NotchTools {
   #prefs; #settings; #model; #tabs; #now; #notify; #lists;
-  #events = new Emitter();
+  #events = new Emitter('change');
   #unsubs = [];
   #alarm = 0;
   #media = null;     // id of the tab that played sound last

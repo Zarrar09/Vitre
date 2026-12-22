@@ -4,6 +4,7 @@ import { createFirefoxHost } from './host.mjs';
 import { registerPointerActor } from './pointer.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
+import { wireBookmarkStar } from './bookmark-star.mjs';
 import { WindowControls } from './window-controls.mjs';
 import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
@@ -15,6 +16,7 @@ import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
 import { QuestionPlace } from './questions.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
+import { iconUrl } from '../../ui/dom.mjs';
 
 const win = globalThis;
 const doc = win.document;
@@ -105,7 +107,7 @@ function boot() {
     },
   });
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
-  wireBookmarkStar(win, doc);
+  wireBookmarkStar(win);
   wireLibrary(win, { history: () => win.vitre.library.open('history'), downloads: () => win.vitre.library.open('downloads') });
   if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar });
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
@@ -125,16 +127,20 @@ function boot() {
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   const barCover = new BarCover({ win, bar: urlbar });
   win.vitre.pad.onPlace(box => barCover.cover(box));
-  const parts = [new FindBarOptions({ win }), new PageMenu({ win, vitre: win.vitre }), new QuestionPlace({ win, root }), new Dialogs({ win }), new OwnPages({ win })];
-  const tileBar = new TileBar({ win, tiles: host.tabs.tiles });
-  const tileFocus = new TileFocus({ win, tiles: host.tabs.tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') });
+  const { tiles } = host.tabs;
+  const parts = [
+    blocker, controls, barCover,
+    new FindBarOptions({ win }),
+    new PageMenu({ win, vitre: win.vitre, iconUrl }),
+    new QuestionPlace({ win, root }),
+    new Dialogs({ win }),
+    new OwnPages({ win }),
+    new TileBar({ win, tiles }),
+    new TileFocus({ win, tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') }),
+  ];
+  // What was made last goes first, and the host last of all.
   win.addEventListener('unload', () => {
-    blocker?.dispose();
-    tileFocus.dispose();
-    tileBar.dispose();
-    for (const part of parts) part.dispose();
-    controls?.dispose();
-    barCover.dispose();
+    for (const part of parts.reverse()) part?.dispose();
     win.vitre?.dispose();
     host.dispose();
     win.vitre = null;
@@ -146,26 +152,3 @@ function boot() {
 
 if (doc.readyState === 'complete') boot();
 else win.addEventListener('load', boot, { once: true });
-
-// Firefox's star sits in the address bar, which Vitre keeps out of sight on pages. The
-// sidebar's star stands in for it (issue #104): it follows Firefox's starred state, and
-// Firefox's bookmark panel (Ctrl+D or the star) opens from it while the sidebar shows.
-function wireBookmarkStar(win, doc) {
-  const ui = win.BookmarkingUI;
-  const ffStar = doc.getElementById('star-button');
-  const sidebar = win.vitre?.sidebar;
-  if (!ui || !ffStar || !sidebar?.starBtn) return;
-  const sync = () => sidebar.setStarred(ffStar.hasAttribute('starred'));
-  new win.MutationObserver(sync).observe(ffStar, { attributes: true, attributeFilter: ['starred'] });
-  sync();
-  const original = Object.getOwnPropertyDescriptor(ui, 'anchor');
-  if (!original?.get || !original.configurable) return;
-  Object.defineProperty(ui, 'anchor', {
-    configurable: true,
-    get() {
-      const star = sidebar.starBtn;
-      const shown = win.vitre.dock?.state !== 'hidden' && !star.hidden && star.getClientRects().length;
-      return shown ? star : original.get.call(this);
-    },
-  });
-}

@@ -23,7 +23,7 @@ export class BookmarkTree {
   #stale = new Set();
   #flush = null;
   #gen = 0;
-  #events = new Emitter();
+  #events = new Emitter('change');
   #off;
 
   // host: a BookmarkHost (src/core/host.mjs). root: one of BOOKMARK_ROOTS.

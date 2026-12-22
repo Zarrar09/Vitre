@@ -24,7 +24,7 @@ const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squa
 export class PadWindow {
   #root; #motion; #prefs; #store; #settings; #mac;
   #id = Math.random().toString(36).slice(2);
-  #events = new Emitter();
+  #events = new Emitter('place');
   #pad = null;
   #window = null;
   #returnTo = null;
