@@ -252,6 +252,8 @@ How many trackers were blocked, by day and by kind, is under **Privacy** there: 
 
 To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**. You choose the browser and what to take from it.
 
+**From Firefox** come your bookmarks with their folders and icons, the history of the last 180 days, saved passwords and what you typed in forms. It can stay open meanwhile, and nothing in it changes. What Vitre has already is not added a second time. If Firefox asks you for a **primary password**, the passwords stay behind, because only you can open them: in Firefox, open **Passwords**, choose **Export passwords** from the menu there, and pick that file in the same dialog with **Passwords from CSV file**. Delete the file afterwards, as anyone can read it. If **Saved passwords** is missing from the list without a primary password, start Firefox once in a recent version, and it is there the next time.
+
 Websites are told whether you picked light or dark, and the ones with a dark version follow. To have websites the other way round, choose it in Browser settings under **Appearance**.
 
 ### Your cursor

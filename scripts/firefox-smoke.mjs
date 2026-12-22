@@ -196,6 +196,7 @@ user_pref("datareporting.healthreport.uploadEnabled", false);
 user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
 user_pref("devtools.console.stdout.chrome", true);
 user_pref("browser.dom.window.dump.enabled", true);
+user_pref("vitre.import.firefoxFolder", ${JSON.stringify(join(profile, 'another-firefox'))});
 ${prefs}
 `);
   const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
@@ -1534,6 +1535,86 @@ async function main() {
       result.after = await until(() => !vitre.hotkeys.suspended, 2000);
       return result;`,
       v => [v.closed && v.settings && !v.launcher && Math.abs(v.left - v.right) < 3 && v.top > 60 && v.after, `Escape closes it ${v.closed} and not the settings ${v.settings}, launcher opened ${v.launcher}, ${v.left} px left, ${v.right} px right, ${v.top} px above, shortcuts back ${v.after}`]);
+
+    // A small Firefox made up here, where the one of this computer would be looked for. Its bookmarks
+    // are still in the file beside the store, as they are while Firefox is open.
+    const madeFirefox = `
+      const { Sqlite } = ChromeUtils.importESModule('resource://gre/modules/Sqlite.sys.mjs');
+      const lock = ${readFileSync(new URL('../test/fixtures/firefox-logins.json', import.meta.url), 'utf8')};
+      const bytes = base64 => Uint8Array.from(win.atob(base64), c => c.charCodeAt(0));
+      const folder = Services.prefs.getStringPref('vitre.import.firefoxFolder'), at = PathUtils.join(folder, 'Profiles', 'ab.default');
+      const store = async (name, ...lines) => {
+        const db = await Sqlite.openConnection({ path: PathUtils.join(at, name) });
+        for (const [sql, values] of lines) await db.execute(sql, values);
+        return db;
+      };
+      await IOUtils.makeDirectory(at, { createAncestors: true });
+      await IOUtils.writeUTF8(PathUtils.join(folder, 'profiles.ini'), '[Profile0]\\nName=default\\nIsRelative=1\\nPath=Profiles/ab.default\\n');
+      const [name, password] = Object.values(lock.values), now = Date.now() * 1000;
+      await IOUtils.writeJSON(PathUtils.join(at, 'logins.json'), { logins: [{ hostname: 'https://shop.example', formSubmitURL: 'https://shop.example', httpRealm: null, usernameField: '', passwordField: '', encryptedUsername: name, encryptedPassword: password }] });
+      await (await store('key4.db', ['CREATE TABLE metaData (id, item1, item2)'], ['CREATE TABLE nssPrivate (a11, a100, a102)'],
+        ["INSERT INTO metaData VALUES ('password', :a, NULL)", { a: bytes(lock.salt) }],
+        ['INSERT INTO nssPrivate VALUES (:a, :b, :c)', { a: bytes(lock.key.locked), b: Uint8Array.of(0, 0, 0, 31), c: bytes(lock.key.id) }])).close();
+      await (await store('formhistory.sqlite', ['CREATE TABLE moz_formhistory (fieldname, value, timesUsed, firstUsed, lastUsed)'], ["INSERT INTO moz_formhistory VALUES ('city', 'Lahore', 3, " + now + ', ' + now + ')'])).close();
+      const open = await store('places.sqlite', ['PRAGMA journal_mode = WAL'],
+        ['CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url, title, hidden)'], ['CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type, fk, parent, position, title, dateAdded, guid)'], ['CREATE TABLE moz_historyvisits (place_id, visit_date, visit_type)'],
+        ["INSERT INTO moz_places VALUES (1, 'https://garden.example/', 'Garden', 0), (2, 'https://bread.example/', 'Bread', 0)"],
+        ["INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 0, '', 0, 'root________'), (3, 2, NULL, 1, 1, 'toolbar', 0, 'toolbar_____'), (10, 2, NULL, 3, 0, 'Kitchen', 0, 'aaaaaaaaaaaa'), (11, 1, 2, 10, 0, 'Bread', " + now + ", 'bbbbbbbbbbbb')"],
+        ['INSERT INTO moz_historyvisits VALUES (1, ' + (now - 1000) + ', 1), (1, ' + (now - 5000000) + ', 2)']);`;
+
+    await check('Bookmarks, history, passwords and form entries come over from Firefox while it is open, and only once', `
+      ${madeFirefox}
+      const { OtherFirefoxMigrator } = ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/hosts/firefox/OtherFirefoxMigrator.sys.mjs');
+      const { PlacesUtils } = ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs'), { FormHistory } = ChromeUtils.importESModule('resource://gre/modules/FormHistory.sys.mjs');
+      const result = {}, bread = async () => { const found = []; await PlacesUtils.bookmarks.fetch({ url: 'https://bread.example/' }, b => found.push(b)); return found; };
+      const logins = () => Services.logins.searchLoginsAsync({ origin: 'https://shop.example' });
+      try {
+        for (let round = 0; round < 2; round++) for (const { migrate } of await new OtherFirefoxMigrator().getResources(null)) result.done = await new Promise(migrate) && result.done !== false;
+        const marks = await bread(), parent = marks.length ? await PlacesUtils.bookmarks.fetch(marks[0].parentGuid) : null;
+        const page = await PlacesUtils.history.fetch('https://garden.example/', { includeVisits: true });
+        Object.assign(result, {
+          marks: marks.length, where: parent?.title + ' in ' + parent?.parentGuid, page: page?.title + ', ' + page?.visits.length + ' visits',
+          logins: (await logins()).map(l => l.username + ': ' + l.password).join(), entries: (await FormHistory.search(['value', 'timesUsed'], { fieldname: 'city' })).map(e => e.value + ' ' + e.timesUsed).join(),
+          left: (await IOUtils.getChildren(PathUtils.profileDir)).filter(p => PathUtils.filename(p).startsWith('import')).length,
+        });
+        if (parent) await PlacesUtils.bookmarks.remove(parent.guid);
+      } finally {
+        for (const l of await logins()) await Services.logins.removeLoginAsync(l);
+        await FormHistory.update([{ op: 'remove', fieldname: 'city' }]);
+        await PlacesUtils.history.remove(['https://garden.example/', 'https://bread.example/']);
+        await open.close();
+        await IOUtils.remove(folder, { recursive: true });
+      }
+      return result;`,
+      v => [v.done && v.marks === 1 && v.where === 'Kitchen in toolbar_____' && v.page === 'Garden, 2 visits' && v.logins === 'robin: correct horse' && v.entries === 'Lahore 3' && v.left === 0,
+        `all done ${v.done}, ${v.marks} bookmark in ${v.where}, ${v.page}, ${v.logins}, ${v.entries}, copies left ${v.left}`]);
+
+    if (opts.built) await check('The import dialog lists that Firefox, and grows with what it shows', `
+      ${madeFirefox}
+      const result = {};
+      try {
+        vitre.settingsPage.open('about');
+        [...vitre.settingsPage.element.querySelectorAll('.vt-st-btn')].find(b => b.textContent.startsWith('Import')).click();
+        const frame = await until(() => win.gDialogBox.dialog?.frameContentWindow?.document.querySelector('migration-wizard')?.ownerDocument.defaultView, 10000);
+        const root = frame.document.querySelector('migration-wizard').openOrClosedShadowRoot;
+        const row = await until(() => root.querySelector('panel-item[key="firefox"]'), 20000);
+        row.click();
+        const whole = () => frame.document.scrollingElement.scrollHeight <= frame.innerHeight + 1;
+        const height = () => win.gDialogBox.dialog._box.getBoundingClientRect().height;
+        await until(() => height() > 150 && whole(), 5000);
+        const before = height();
+        root.querySelector('details').open = true;
+        result.grown = await until(() => height() > before + 80 && whole(), 3000);
+        Object.assign(result, { before, after: height(), name: row.displayName, kinds: [...row.resourceTypes].sort().join() });
+      } finally {
+        win.gDialogBox.dialog?.close();
+        await until(() => !win.gDialogBox.isOpen, 5000);
+        await vitre.settingsPage.close();
+        await open.close();
+        await IOUtils.remove(folder, { recursive: true });
+      }
+      return result;`,
+      v => [v.grown && v.name === 'Firefox' && v.kinds === 'BOOKMARKS,FORMDATA,HISTORY,PASSWORDS', `${v.name}: ${v.kinds}; ${Math.round(v.before)} px, then ${Math.round(v.after)}`]);
 
     await check('A link dragged to the edge brings the sidebar out, and opens where it is let go', `
       const { dock, sidebar, model, host } = vitre, before = model.list().map(t => t.id);
