@@ -11,6 +11,7 @@ import { PRESETS, applyPreset, currentPreset, exportTheme, importTheme } from '.
 import { CREDITS } from '../core/credits.mjs';
 import { cursorTiles } from './cursor-tiles.mjs';
 import { notchPicture } from './notch-picture.mjs';
+import { Sheet } from './sheet.mjs';
 
 // Vitre's own backgrounds, in glass.css as --vt-bg-<name>.
 const BACKGROUNDS = [['vitre', 'Vitre'], ['aurora', 'Aurora'], ['dusk', 'Dusk'], ['tide', 'Tide']];
@@ -22,18 +23,18 @@ const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidd
 const capital = v => v[0].toUpperCase() + v.slice(1);
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #openUrl; #cursors;
+  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #chooseColours; #openUrl; #cursors;
   #el = null;
   #controls = new Map();
   #unsubs = [];
-  #restoreFocus = null;
+  #sheet = null;
   #page = null;
 
   // pages: PAGES from schema.mjs. files: optional host file dialogs ({ save(name, text),
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
   // cursors: whether the host can change the cursor; without that it is not offered.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, openUrl = null, cursors = false }) {
+  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, chooseColours = null, openUrl = null, cursors = false }) {
     this.#settings = settings;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
@@ -41,9 +42,9 @@ export class SettingsPage {
     this.#root = root;
     this.#files = files;
     this.#choosePicture = choosePicture;
+    this.#chooseColours = chooseColours;
     this.#openUrl = openUrl;
     this.#cursors = cursors;
-    this.isOpen = false;
   }
 
   get element() { return this.#el; }
@@ -73,6 +74,7 @@ export class SettingsPage {
     this.#el = h('div', { class: 'vt-settings', hidden: true },
       h('div', { class: 'vt-st-backdrop', onclick: () => this.close() }), panel);
     this.panel = panel;
+    this.#sheet = new Sheet({ el: this.#el, panel, motion: this.#motion, from: 'translateY(2%) scale(0.97)' });
     this.#el.addEventListener('keydown', e => {
       if (e.key === 'Tab') this.#trapFocus(e);
       else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
@@ -224,7 +226,9 @@ export class SettingsPage {
           class: c ? 'vt-st-swatch' : 'vt-st-swatch vt-st-swatch-none', style: c ? { background: c } : null,
           title: c || 'None', 'aria-label': c ? `Use ${c}` : 'No colour', 'data-value': c, onclick: () => settings.set(key, c),
         }));
-        const el = h('div', { class: 'vt-st-colors' }, ...swatches, input);
+        const parts = def.parts && this.#chooseColours
+          ? h('button', { class: 'vt-icon-button vt-st-parts', type: 'button', title: 'Colours of each part', 'aria-label': 'Colours of each part', 'aria-haspopup': 'dialog', onclick: () => this.#chooseColours(parts) }, icon('appearance')) : null;
+        const el = h('div', { class: 'vt-st-colors' }, ...swatches, input, parts);
         return { el, update: v => { if (v) input.value = v; for (const b of swatches) b.classList.toggle('vt-on', b.dataset.value === v); } };
       }
       case 'hotkey':
@@ -545,15 +549,11 @@ export class SettingsPage {
     if (!this.#el) this.#build();
     if (page) this.show(page);
     if (this.isOpen) return;
-    this.isOpen = true;
-    this.#restoreFocus = this.#root.ownerDocument.activeElement;
     // Escape closes settings wherever the focus went, such as to the page after a click
     // that re-rendered the control that had it.
     this.#root.ownerDocument.addEventListener('keydown', this.#onEscape, true);
-    this.#el.hidden = false;
     this.status.textContent = '';
-    this.#motion.animate(this.panel, [{ opacity: 0, transform: 'translateY(2%) scale(0.97)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
-    this.search.focus();
+    this.#sheet.open(this.search);
   }
 
   #onEscape = e => {
@@ -563,15 +563,13 @@ export class SettingsPage {
     this.close();
   };
 
+  get isOpen() { return !!this.#sheet?.isOpen; }
+
+  // Resolves once it is off the screen.
   async close() {
     if (!this.isOpen) return;
-    this.isOpen = false;
     this.#root.ownerDocument.removeEventListener('keydown', this.#onEscape, true);
-    await this.#motion.animate(this.panel, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
-    if (this.isOpen) return;
-    this.panel.getAnimations?.().forEach(a => a.cancel());
-    this.#el.hidden = true;
-    this.#restoreFocus?.focus?.();
+    await this.#sheet.close();
   }
 
   toggle() { return this.isOpen ? this.close() : this.open(); }

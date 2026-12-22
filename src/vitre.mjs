@@ -23,6 +23,8 @@ import { UnloadScheduler } from './core/unload.mjs';
 import { SettingsPage } from './ui/settings-page.mjs';
 import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
+import { ColourPanel } from './ui/colour-panel.mjs';
+import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateNotice } from './ui/update-notice.mjs';
 import { Switcher } from './ui/switcher.mjs';
@@ -36,7 +38,7 @@ import { AddressBar } from './ui/addressbar.mjs';
 import { isHomePage } from './core/address.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
 
 // Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
 export function loadStyles(doc = document, base = import.meta.url) {
@@ -84,6 +86,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       transparency: settings.get('appearance.transparency'),
       tint: settings.get('appearance.tint'),
       icons: settings.get('appearance.siteIcons'),
+      parts: Object.fromEntries(Object.keys(PARTS).map(part => [part, partColours(settings, part)])),
       background: {
         kind: settings.get('appearance.background'),
         color: settings.get('appearance.backgroundColor'),
@@ -118,6 +121,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
   vitre.picturePicker = new PicturePicker({ settings, files: host.files ?? null, motion, root });
   const choosePicture = anchor => vitre.picturePicker.toggle(anchor);
+  vitre.colourPanel = new ColourPanel({ settings, motion, root });
   // History and downloads (issue #158), of what the host has.
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
@@ -228,7 +232,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors });
+  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files: host.files ?? null, choosePicture, chooseColours: anchor => vitre.colourPanel.toggle(anchor), openUrl: url => host.tabs.open({ url }), cursors: !!host.cursors });
   vitre.openSettings = () => vitre.settingsPage.open();
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
@@ -262,6 +266,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
+    vitre.colourPanel.dispose();
     vitre.cursors?.dispose();
     launcher.dispose();
     switcher.dispose();

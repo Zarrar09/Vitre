@@ -3,7 +3,6 @@
    for. Sizes that the layouts work with are in launcher-dial.mjs, launcher-list.mjs and
    launcher-cards.mjs too. */
 .vt-launcher { position: absolute; inset: 0; z-index: 50; }
-.vt-launcher.vt-closing, .vt-launcher.vt-closing * { pointer-events: none !important; }
 .vt-ln-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.1); }
 .vt-launcher.vt-closing .vt-ln-backdrop { opacity: 0; transition: opacity 160ms; }
 

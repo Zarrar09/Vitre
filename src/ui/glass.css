@@ -67,8 +67,9 @@
 /* The accent family (issue #110). The colour picked in settings arrives as --vt-user-accent
    (theme.mjs). With none, the accent is the text colour and Vitre stays in greys. A custom
    property is resolved where it is declared, so the family is worked out again wherever the
-   text colour changes: the root, the window, and the sidebar and notch in each glass mode. */
-.vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card) {
+   text colour changes: the root, the window, the sidebar and notch in each glass mode, and any
+   panel, as the windows can have colours of their own (part-colours.css). */
+.vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card), .vitre .vt-glass {
   --vt-accent: var(--vt-user-accent, var(--vt-text));
   --vt-accent-contrast: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
   /* As text on glass: the accent drawn toward the text colour, so it is lighter on dark glass
@@ -222,6 +223,9 @@
 /* What is hidden stays hidden, whatever display its own style asks for. A setting's reset
    button keeps its place in the row instead (settings.css). */
 .vitre [hidden]:not(.vt-st-reset) { display: none !important; }
+
+/* What is on its way out takes no presses: they are for what is under it (sheet.mjs, launcher.mjs). */
+.vitre > .vt-closing, .vitre > .vt-closing * { pointer-events: none !important; }
 
 /* Shared controls */
 .vitre button { font: inherit; color: inherit; }
