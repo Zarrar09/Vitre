@@ -2068,15 +2068,15 @@ async function main() {
         const dark = await until(() => look() === 'dark #ff2d55', 8000);
         settings.set('appearance.theme', 'light'); settings.set('appearance.accent', '#30d158');
         const light = await until(() => look() === 'light #30d158', 4000);
-        const told = Services.prefs.getIntPref('browser.theme.content-theme');
+        const told = Services.prefs.getIntPref('browser.theme.content-theme'), tools = Services.appinfo.chromeColorSchemeIsDark ? 'dark' : 'light';
         const frame = await readFrame();
-        return { dark: !!dark, light: !!light, now: look(), told, frame };
+        return { dark: !!dark, light: !!light, now: look(), told, tools, frame };
       } finally {
         for (const [k, value] of was) settings.set(k, value);
         b.selectedTab = before;
         for (const t of [page, site]) b.removeTab(t, { animate: false });
       }`,
-      v => [v.dark && v.light && v.told === 1 && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, a website's empty frame reads "${v.frame}"`]);
+      v => [v.dark && v.light && v.told === 1 && v.tools === 'light' && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, the developer tools are ${v.tools}, a website's empty frame reads "${v.frame}"`]);
 
     // The two that are windows, not pages, and follow a change while they are open (issue #219).
     await check('Page info and the bookmarks library follow the theme and the accent', `

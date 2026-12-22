@@ -21,7 +21,9 @@ const TOKENS = ['--vt-font', '--vt-window', '--vt-bg', '--vt-glass-rgb', '--vt-g
   '--vt-hover', '--vt-selected', '--vt-raise', '--vt-group', '--vt-separator', '--vt-accent', '--vt-accent-contrast',
   '--vt-accent-text', '--vt-accent-soft', '--vt-radius', '--vt-radius-lg', '--vt-radius-sm', '--vt-radius-pill'];
 
-const THEME_PREF = 'browser.theme.content-theme';
+// For pages, and for what goes by the theme of Firefox's toolbar: the developer tools and the page
+// that shows JSON (issue #234).
+const THEME_PREFS = ['browser.theme.content-theme', 'browser.theme.toolbar-theme'];
 const THEMES = { dark: 0, light: 1 };               // anything else follows the computer
 const SYSTEM = 2;
 const SETTLE_MS = 120;                              // a slider being dragged is one change
@@ -53,7 +55,7 @@ export class OwnPages {
     this.#observer.observe(this.#root, { attributes: true, attributeFilter: ['style', 'data-vt-theme', 'data-vt-bg', 'data-vt-transparency'] });
     this.#dark = win.matchMedia('(prefers-color-scheme: dark)');
     this.#dark.addEventListener('change', this.#changed);
-    // Firefox sets the pref for its own theme whenever a window opens.
+    // Firefox sets the prefs for its own theme whenever a window opens.
     win.addEventListener('windowlwthemeupdate', this.#tellTheme);
     this.#tellTheme();
     const read = file => win.fetch(new URL(file, import.meta.url)).then(r => r.text());
@@ -65,7 +67,7 @@ export class OwnPages {
   #tellTheme = () => {
     const theme = THEMES[this.#root.getAttribute('data-vt-theme')] ?? SYSTEM;
     const { prefs } = this.#win.Services;
-    if (prefs.getIntPref(THEME_PREF, SYSTEM) !== theme) prefs.setIntPref(THEME_PREF, theme);
+    for (const pref of THEME_PREFS) if (prefs.getIntPref(pref, SYSTEM) !== theme) prefs.setIntPref(pref, theme);
   };
 
   #changed = () => {
