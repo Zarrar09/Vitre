@@ -4,6 +4,7 @@
 // follow through aria-activedescendant, Enter opens it and Escape closes the launcher.
 
 import { h, icon, letterIcon } from './dom.mjs';
+import { Sheet } from './sheet.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
@@ -20,8 +21,7 @@ let launchers = 0;
 
 export class SearchLauncher {
   #search; #settings; #motion; #root; #actions;
-  #el = null; #items = []; #index = 0; #restoreFocus = null; #unsubs = [];
-  isOpen = false;
+  #el = null; #items = []; #index = 0; #sheet = null; #unsubs = [];
 
   // search: a Search (src/core/search.mjs).
   // actions: { activate(tabId), open(url, { background }) }
@@ -54,6 +54,7 @@ export class SearchLauncher {
     this.#el = h('div', { class: 'vt-search', hidden: true },
       h('div', { class: 'vt-sr-backdrop', onclick: () => this.close() }),
       this.panel);
+    this.#sheet = new Sheet({ el: this.#el, panel: this.panel, motion: this.#motion, from: 'translateY(-10px) scale(0.98)', gone: () => { this.list.replaceChildren(); this.#items = []; } });
     // Results never take focus, so typing can go on after a click.
     this.list.addEventListener('mousedown', e => e.preventDefault());
     this.list.addEventListener('click', e => {
@@ -75,30 +76,19 @@ export class SearchLauncher {
   open() {
     if (!this.#el) this.#build();
     if (this.isOpen) return;
-    this.isOpen = true;
-    this.#restoreFocus = this.#root.ownerDocument.activeElement;
-    this.#el.hidden = false;
     this.input.value = '';
+    this.#sheet.open(this.input);
     this.#run();
-    this.#motion.animate(this.panel, [{ opacity: 0, transform: 'translateY(-10px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
-    this.input.focus();
   }
+
+  get isOpen() { return !!this.#sheet?.isOpen; }
 
   // restore: give focus back to where it was. Not wanted after opening a result, which
   // moves focus to the page.
   async close({ restore = true } = {}) {
     if (!this.isOpen) return;
-    this.isOpen = false;
     this.#search.cancel();
-    if (!restore) this.input.blur();
-    await this.#motion.animate(this.panel, [{ opacity: 1 }, { opacity: 0 }], { spring: 'snappy', fill: 'forwards' });
-    if (this.isOpen) return;
-    this.panel.getAnimations?.().forEach(a => a.cancel());
-    this.#el.hidden = true;
-    this.list.replaceChildren();
-    this.#items = [];
-    if (restore) this.#restoreFocus?.focus?.();
-    this.#restoreFocus = null;
+    await this.#sheet.close({ restore });
   }
 
   toggle() { return this.isOpen ? this.close() : this.open(); }

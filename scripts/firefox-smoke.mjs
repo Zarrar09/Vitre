@@ -1542,6 +1542,46 @@ user_pref("browser.dom.window.dump.enabled", true);
 
     // Spaces (issue #164): a set of tabs each, the others hidden, and a swipe over the sidebar
     // or going to one of its tabs switches.
+    await check('A press right after the settings or the search closes goes to the page', `
+      const under = () => doc.elementFromPoint(win.innerWidth - 40, win.innerHeight - 40), covered = {};
+      for (const [name, sheet] of [['settings', vitre.settingsPage], ['search', vitre.search]]) {
+        sheet.open();
+        await until(() => vitre.root.contains(under()));
+        const open = vitre.root.contains(under()), closed = sheet.close();
+        covered[name] = [open, vitre.root.contains(under())];
+        await closed;
+      }
+      return covered;`,
+    v => [Object.values(v).every(([open, after]) => open && !after), `covered while open, right after: ${JSON.stringify(v)}`]);
+
+    await check('Each part of the window takes colours of its own, and says when text is hard to read', `
+      const key = (part, role) => 'appearance.colours.' + part + '.' + role;
+      const token = (el, name) => win.getComputedStyle(el).getPropertyValue(name).trim();
+      const before = token(vitre.sidebar.el, '--vt-text');
+      vitre.settingsPage.open();
+      await until(() => doc.querySelector('.vt-st-parts'));
+      doc.querySelector('.vt-st-parts').click();
+      const panel = vitre.colourPanel.el, press = selector => panel.querySelector(selector).click();
+      await until(() => vitre.colourPanel.isOpen);
+      press('[role="group"][aria-label="Glass"] [data-colour="#1f2a44"]');
+      const sidebar = { glass: token(vitre.sidebar.el, '--vt-glass-rgb'), text: token(vitre.sidebar.el, '--vt-text') };
+      const others = token(vitre.island.notch, '--vt-glass-rgb') !== '31 42 68' && token(panel, '--vt-glass-rgb') !== '31 42 68';
+      press('.vt-cp-part[data-part="windows"]');
+      press('[role="group"][aria-label="Glass"] [data-colour="#f3eee3"]');
+      press('[role="group"][aria-label="Text"] [data-colour="#f4e7cf"]');
+      const windows = { glass: token(panel, '--vt-glass-rgb'), text: token(panel, '--vt-text'), bar: token(doc.getElementById('urlbar'), '--vt-glass-rgb') };
+      const fix = [...panel.querySelectorAll('.vt-cp-foot button')].find(button => button.textContent === 'Fix');
+      const warned = !fix.hidden && panel.querySelector('.vt-cp-note').textContent;
+      fix.click();
+      const fixed = fix.hidden && token(panel, '--vt-text');
+      vitre.colourPanel.toggle(doc.querySelector('.vt-st-parts'));
+      vitre.settingsPage.close();
+      for (const part of ['sidebar', 'windows']) for (const role of ['glass', 'text']) vitre.settings.reset(key(part, role));
+      return { sidebar, others, windows, warned, fixed, back: token(vitre.sidebar.el, '--vt-text') === before && !vitre.root.hasAttribute('data-vt-own') };`,
+    v => [v.sidebar.glass === '31 42 68' && v.sidebar.text === '#ffffff' && v.others
+      && v.windows.glass === '243 238 227' && v.windows.bar === '243 238 227' && v.windows.text === '#f4e7cf'
+      && /hard to read/.test(v.warned) && v.fixed === '#1d1d1f' && v.back, JSON.stringify(v)]);
+
     await check('Spaces keep their tabs apart, and a swipe in the sidebar switches', `
       const b = win.gBrowser, spaces = vitre.host.spaces, before = b.selectedTab;
       const names = () => vitre.model.list().map(t => t.title).filter(t => /^In /.test(t)).join(', ');

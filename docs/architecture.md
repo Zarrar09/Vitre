@@ -77,7 +77,7 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 
 **The hard part is pure.** Rules, layouts and physics are functions in `src/core` that take values and return values, so they are tested without a page. A view asks them and draws the answer. What needs a real window is checked by `scripts/firefox-smoke.mjs` ([building.md](building.md)).
 
-**New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel`, `RowList`, `Menu` and the tiles of `site-icon.mjs`, so they match without trying.
+**New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel` over the page, `Sheet` over the whole window, `Popover` from a button, `RowList`, `Menu` and the tiles of `site-icon.mjs`, so they match without trying. Draw with the tokens of `glass.css` and never with a colour of your own: people can give each part of the window its colours (`part-colours.css`), and the tokens are what those change.
 
 ## Memory budget
 

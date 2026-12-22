@@ -187,7 +187,7 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The pages are listed on the left; the search field above them finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, animations, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, animations, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Window:** whether windows open full screen, whether the active tile of a split window follows the pointer, and the keys of a split window.
@@ -195,6 +195,10 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. The 
 - **About:** release notices, settings and theme files to move your settings between machines or share the look, and resetting everything.
 
 Fine tuning, such as the glass blur and opacity, the sidebar's hide delay and the launcher's geometry, is set by the presets rather than shown as controls. It still travels in a settings file.
+
+### Colours for each part
+
+The brush at the end of the accent colours opens a small picture of the window. Press the sidebar, the notch or the window in it, and give that part its own glass, text and highlight colour. Windows also covers the address bar and the menus. The last circle in each row is for any other colour, and **Auto** leaves a colour to your theme. Glass of your own gets text that reads on it by itself; when you pick text that is hard to read, the panel says so and **Fix** puts it right. The colours are part of your theme file.
 
 ### Firefox's own pages
 

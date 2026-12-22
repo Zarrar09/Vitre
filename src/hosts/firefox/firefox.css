@@ -36,22 +36,25 @@
 #vitre-root > .vt-settings { pointer-events: auto; }
 
 /* Firefox's own parts take the accent too when one is picked (issue #110): the address bar's
-   focus ring and caret, its highlighted result, and the focus rings and primary buttons of
-   its panels and menus. */
+   focus ring and caret, and the focus rings and primary buttons of its panels and menus. */
 @media not (forced-colors) {
-  :root[vitre][data-vt-accent] {
+  :root[vitre]:is([data-vt-accent], [data-vt-own~="windows-highlight"]) {
     --focus-outline-color: var(--vt-user-accent);
     --color-accent-primary: var(--vt-user-accent);
     --color-accent-primary-hover: color-mix(in oklab, var(--vt-user-accent) 88%, black);
     --color-accent-primary-active: color-mix(in oklab, var(--vt-user-accent) 76%, black);
     --button-text-color-primary: var(--vt-user-accent-contrast);
     --toolbarbutton-icon-fill-attention: var(--vt-user-accent);
-    --urlbarView-highlight-background: var(--vt-user-accent);
-    --urlbarView-highlight-color: var(--vt-user-accent-contrast);
   }
-  :root[vitre][data-vt-accent] #urlbar-input { caret-color: var(--vt-user-accent); }
-  /* The addresses in its suggestions, else in Firefox's own blue. */
-  :root[vitre] #urlbar { --link-color: var(--vt-accent-text); }
+  :root[vitre]:is([data-vt-accent], [data-vt-own~="windows-highlight"]) #urlbar-input { caret-color: var(--vt-user-accent); }
+  /* Its suggestions: the addresses, else in Firefox's own blue, and the row that is chosen or
+     pointed at, which is lit as the current tab in the sidebar is. */
+  :root[vitre] #urlbar {
+    --link-color: var(--vt-accent-text);
+    --urlbarview-background-color-hover: var(--vt-hover);
+    --urlbarview-background-color-selected: color-mix(in srgb, var(--vt-accent) 16%, var(--vt-selected));
+    --urlbarview-text-color-selected: var(--vt-text);
+  }
 }
 
 /* The page as a card while the sidebar is open (src/ui/notch.mjs). The dock sets the margin
@@ -244,6 +247,12 @@
 /* The address bar and its suggestions follow Vitre's theme where it differs from the system's. */
 :root[vitre][data-vt-theme="light"] #urlbar { color-scheme: light; }
 :root[vitre][data-vt-theme="dark"] #urlbar { color-scheme: dark; }
+/* And windows with colours of their own (part-colours.css): Firefox has its text from these. */
+:root[vitre][data-vt-own~="windows-light"] :is(#urlbar, findbar, menupopup, panel, tooltip) { color-scheme: light !important; }
+:root[vitre][data-vt-own~="windows-dark"] :is(#urlbar, findbar, menupopup, panel, tooltip) { color-scheme: dark !important; }
+@media (forced-colors: none) {
+  :root[vitre][data-vt-own~="windows-text"] #urlbar { color: var(--vt-text) !important; }
+}
 
 /* Home (issue #55, src/ui/addressbar.mjs). On a start page there is no page: Vitre's
    background fills the window and the address bar stays in, large, a little above the middle. */
@@ -306,9 +315,10 @@
   #tabbrowser-tabbox.vt-page-card { box-shadow: 0 0 0 1px CanvasText; }
 }
 
-/* Over the user's own photo or colour these are smoked glass, like the notch (issue #162). */
+/* Over the user's own photo or colour these are smoked glass, like the notch (issue #162),
+   unless the windows have a glass of their own. */
 @media (forced-colors: none) {
-  :root[vitre]:is([data-vt-bg="photo"], [data-vt-bg="colour"]):not([data-vt-tint="light"], [data-vt-transparency="reduced"]) :is(#urlbar, #nav-bar .titlebar-buttonbox-container) {
+  :root[vitre]:is([data-vt-bg="photo"], [data-vt-bg="colour"]):not([data-vt-tint="light"], [data-vt-transparency="reduced"], [data-vt-own~="windows-glass"]) :is(#urlbar, #nav-bar .titlebar-buttonbox-container) {
     --vt-glass-rgb: 20 20 24; --vt-glass-cover: 0.7; --vt-sheet: rgb(20 20 24 / 0.7); --vt-sheet-veil: transparent;
     --vt-text: rgb(255 255 255); --vt-text-dim: rgb(255 255 255 / 0.74); --vt-hover: rgb(255 255 255 / 0.12); --vt-selected: rgb(255 255 255 / 0.2);
     --vt-glass-rim: rgb(255 255 255 / 0.2); --vt-glass-rim-low: rgb(255 255 255 / 0.12); --vt-accent-contrast-neutral: rgb(29 29 31);

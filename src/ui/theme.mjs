@@ -1,5 +1,8 @@
 // Applies theme values to the Vitre root element as CSS variables and data attributes.
 
+import { contrastText } from '../core/colour.mjs';
+import { clearPartColours, showPartColours } from './part-colours.mjs';
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export function applyTheme(root, t = {}) {
@@ -27,6 +30,7 @@ export function applyTheme(root, t = {}) {
   if (t.transparency) setAttr(root, 'data-vt-transparency', t.transparency === 'system' ? null : t.transparency);
   if (t.tint) setAttr(root, 'data-vt-tint', t.tint === 'none' ? null : t.tint);
   if (t.icons) setAttr(root, 'data-vt-icons', t.icons === 'clear' ? null : t.icons);
+  if (t.parts) showPartColours(root, t.parts);
   if (t.background) {
     // { kind, color, image }: image is the photo's address. Without one, or a colour, it is
     // Vitre's own background (glass.css), as it is while a photo loads or if it is gone.
@@ -62,19 +66,10 @@ const ATTRS = ['data-vt-bg', 'data-vt-theme', 'data-vt-transparency', 'data-vt-b
 export function clearTheme(root) {
   for (const p of PROPS) root.style.removeProperty(p);
   for (const a of ATTRS) root.removeAttribute(a);
+  clearPartColours(root);
 }
 
 function setAttr(el, name, value) {
   if (value == null) el.removeAttribute(name);
   else el.setAttribute(name, value);
-}
-
-// Picks black or white text for a hex background using relative luminance.
-export function contrastText(hex) {
-  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return '#fff';
-  const n = parseInt(match[1], 16);
-  const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-  return L > 0.4 ? '#000' : '#fff';
 }
