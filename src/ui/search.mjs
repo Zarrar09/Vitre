@@ -137,7 +137,7 @@ export class SearchLauncher {
       'aria-selected': 'false', title: `${item.title}\n${item.url}`,
     },
     img,
-    h('span', { class: 'vt-sr-title' }, marked(item.title, item.indices)),
+    h('span', { class: 'vt-sr-title', dir: 'auto' }, marked(item.title, item.indices)),
     h('span', { class: 'vt-sr-url', text: shortAddress(item.url) }));
   }
 

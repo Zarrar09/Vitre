@@ -242,6 +242,10 @@
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
+/* Names from the web and from people: one that reads from right to left is cut short at its end
+   like any other, not at its beginning, and stays on the side its list is on. */
+[dir="auto"] { text-align: match-parent; }
+
 /* Release notice, bottom right, above the page and below menus. */
 .vt-notice {
   position: absolute; right: 16px; bottom: 16px; z-index: 40;

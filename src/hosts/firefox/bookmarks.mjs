@@ -10,7 +10,7 @@ const PREVIEW_LOOKS_AT = 6;   // of a folder's items, to find the few bookmarks 
 export class FirefoxBookmarks {
   #places; #tabs; #events = new Emitter('change'); #listener; #transactions;
   #withIcon = new Set();    // addresses known to have an icon
-  #iconless = new Map();    // address without one yet -> the folder it was seen in
+  #iconless = new Map();    // address without one yet -> the folders it was seen in
 
   // transactions(): Firefox's PlacesTransactions, loaded when something is first removed.
   constructor(PlacesUtils, tabs, transactions = null) {
@@ -23,8 +23,8 @@ export class FirefoxBookmarks {
       const folders = new Set(), removed = [], added = [];
       for (const e of events) {
         if (e.type === 'favicon-changed') {
-          const folder = this.#iconless.get(e.url);
-          if (folder) { this.#iconless.delete(e.url); folders.add(folder); }
+          for (const folder of this.#iconless.get(e.url) ?? []) folders.add(folder);
+          this.#iconless.delete(e.url);
           continue;
         }
         if (e.isTagging) continue;
@@ -59,15 +59,18 @@ export class FirefoxBookmarks {
   }
 
   // Firefox draws the same globe for every page it has no icon for. Those get '' instead, so
-  // each is drawn with its own letter, until the page's icon arrives.
+  // each is drawn with its own letter, until the page's icon arrives. Firefox tells when it does,
+  // so each address is asked about once.
   async #checkIcons(nodes) {
     const { favicons } = this.#places;
     if (!favicons?.getFaviconForPage) return nodes;
     await Promise.all(nodes.map(async n => {
       if (!n.icon || this.#withIcon.has(n.url)) return;
+      const seenIn = this.#iconless.get(n.url);
+      if (seenIn) { seenIn.add(n.parentId); n.icon = ''; return; }
       const icon = await Promise.resolve().then(() => favicons.getFaviconForPage(this.#places.toURI(n.url))).catch(() => null);
       if (icon) { this.#withIcon.add(n.url); return; }
-      this.#iconless.set(n.url, n.parentId);
+      this.#iconless.set(n.url, (this.#iconless.get(n.url) ?? new Set()).add(n.parentId));
       n.icon = '';
     }));
     return nodes;

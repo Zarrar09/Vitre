@@ -157,6 +157,7 @@ function places() {
     { guid: 'b', parentGuid: 't', index: 1, type: 1, title: 'Unknown', url: 'https://unknown.test/' },
   ];
   let listener;
+  const asked = [];
   const P = {
     bookmarks: {
       TYPE_BOOKMARK: 1, TYPE_FOLDER: 2, TYPE_SEPARATOR: 3, toolbarGuid: 't', menuGuid: 'm', unfiledGuid: 'u',
@@ -169,13 +170,13 @@ function places() {
     },
     observers: { addListener: (_, fn) => { listener = fn; }, removeListener() {} },
     toURI: url => url,
-    favicons: { getFaviconForPage: async url => (url.includes('unknown') ? null : {}) },
+    favicons: { getFaviconForPage: async url => { asked.push(url); return url.includes('unknown') ? null : {}; } },
   };
-  return { P, fire: events => listener(events) };
+  return { P, asked, fire: events => listener(events) };
 }
 
 test('a page Firefox has no icon for is left without one, until its icon arrives', async () => {
-  const { P, fire } = places();
+  const { P, asked, fire } = places();
   const host = new FirefoxBookmarks(P, null);
   const changes = [];
   host.on('change', d => changes.push(d));
@@ -186,6 +187,7 @@ test('a page Firefox has no icon for is left without one, until its icon arrives
   assert.equal(changes.length, 0, 'other pages are none of its business');
   fire([{ type: 'favicon-changed', url: 'https://unknown.test/' }]);
   assert.deepEqual(changes, [{ folders: ['t'], removed: [], added: [] }]);
+  assert.equal(asked.length, 2, 'each address is asked about once');
 });
 
 test('undo only takes back the removal it came from', async () => {

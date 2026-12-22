@@ -1290,6 +1290,23 @@ user_pref("browser.dom.window.dump.enabled", true);
       v => [v.marks === 'bookmark Quince and glass' && v.sign === 'bookmarks' && v.tabs === '' && v.plain,
         `* finds "${v.marks}" under the sign ${v.sign}, % finds "${v.tabs}", no sign goes back to the tabs ${v.plain}`]);
 
+    // "The latest news from Pakistan and the weather today in full", in Urdu (issue #201).
+    await check('A long title that reads from right to left is cut at its end, not at its beginning', `
+      const b = win.gBrowser, before = b.selectedTab, title = 'پاکستان کی تازہ ترین خبریں اور آج کے موسم کی مکمل تفصیلات';
+      const tab = b.addTrustedTab('data:text/html;charset=utf-8,' + encodeURIComponent('<title>' + title + '</title>'));
+      try {
+        await until(() => vitre.model.list().some(t => t.title === title), 5000);
+        await sleep(100);
+        const el = [...vitre.sidebar.listEl.querySelectorAll('.vt-tab-title')].find(x => x.textContent === title);
+        const { left, right } = el.getBoundingClientRect();
+        const shows = at => { const r = doc.createRange(); r.setStart(el.firstChild, at); r.setEnd(el.firstChild, at + 1); const c = r.getBoundingClientRect(); return c.left >= left - 1 && c.right <= right + 1; };
+        return { first: shows(0), last: shows(title.length - 1), way: win.getComputedStyle(el).direction };
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab);
+      }`,
+      v => [v.first && !v.last && v.way === 'rtl', JSON.stringify(v)]);
+
     // Several pages at once, moved and closed again (issue #49): four, or the two a Firefox
     // without Vitre's engine patches can hold.
     await check('A split window holds its tiles, moves them and closes down to one page', `
@@ -1644,12 +1661,13 @@ user_pref("browser.dom.window.dump.enabled", true);
       const back = spaces.current === first && names() === 'In one' && b.selectedTab === before;
       b.selectedTab = c;
       const followed = spaces.current === second;
+      const tabs = b.tabs.length;
       spaces.remove(second);
-      const joined = names(), left = spaces.list.length;
+      const joined = names(), left = spaces.list.length, gone = tabs - b.tabs.length;
       b.selectedTab = before;
       for (const tab of [...b.tabs]) if (tab === a || tab === c || (tab !== before && tab.label === start && tab.isEmpty)) b.removeTab(tab);
-      return { there, page, back, followed, joined, left };`,
-      v => [v.there === 'In two' && v.page && v.back && v.followed && v.joined === 'In one, In two' && v.left === 1, JSON.stringify(v)]);
+      return { there, page, back, followed, joined, left, gone };`,
+      v => [v.there === 'In two' && v.page && v.back && v.followed && v.joined === 'In one, In two' && v.left === 1 && v.gone === 1, JSON.stringify(v)]);
 
     const launcherOpen = await check('Launcher opens', `
       await vitre.launcher.open();

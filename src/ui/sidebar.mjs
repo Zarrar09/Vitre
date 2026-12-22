@@ -245,7 +245,7 @@ export class Sidebar {
   #createRow(tab) {
     const el = h('div', { class: 'vt-tab', role: 'tab', 'data-id': tab.id, tabindex: '-1' },
       h('img', { class: 'vt-tab-icon', alt: '', draggable: 'false' }),
-      h('span', { class: 'vt-tab-title' }),
+      h('span', { class: 'vt-tab-title', dir: 'auto' }),
       h('span', { class: 'vt-tab-state', 'aria-hidden': 'true' }),
       h('button', { class: 'vt-tab-close', tabindex: '-1', 'aria-label': 'Close tab', title: 'Close tab' }, icon('close')));
     this.#patchRow(el, tab);

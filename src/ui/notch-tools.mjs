@@ -179,7 +179,7 @@ export class NotchTools {
     const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: stop(fn) }, icon(name));
     const act = action => tabs.mediaAction?.(id, action);
     const art = h('span', { class: 'vt-tool-art' });
-    const title = h('span', { class: 'vt-tool-title' });
+    const title = h('span', { class: 'vt-tool-title', dir: 'auto' });
     const sub = h('span', { class: 'vt-tool-sub' });
     // Paused, or muted where the page's sound could not be paused. The page's media state
     // knows first; the tab's sound mark lags a few seconds behind it.

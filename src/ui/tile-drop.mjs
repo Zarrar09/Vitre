@@ -46,7 +46,7 @@ export class TileDrop {
     if (!this.#el) {
       this.#el = h('div', { class: 'vt-tile-drop', 'aria-hidden': 'true' },
         h('div', { class: 'vt-tile-drop-place' },
-          h('div', { class: 'vt-tile-drop-card' }, h('span', { class: 'vt-list-tile' }, iconTile(tab)), h('span', { class: 'vt-tile-drop-name', text: tab.title || tab.url }))));
+          h('div', { class: 'vt-tile-drop-card' }, h('span', { class: 'vt-list-tile' }, iconTile(tab)), h('span', { class: 'vt-tile-drop-name', dir: 'auto', text: tab.title || tab.url }))));
       this.#root.append(this.#el);
     }
     const root = this.#root.getBoundingClientRect();

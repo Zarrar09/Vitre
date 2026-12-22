@@ -35,7 +35,7 @@ export class RowList {
 
 function createRow(id) {
   const tile = h('span', { class: 'vt-list-tile' });
-  const name = h('span', { class: 'vt-list-name' });
+  const name = h('span', { class: 'vt-list-name', dir: 'auto' });
   const line = h('span', { class: 'vt-list-line' });
   const fill = h('span', { class: 'vt-tool-bar-fill' });
   const bar = h('span', { class: 'vt-tool-bar', hidden: true }, fill);

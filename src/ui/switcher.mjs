@@ -182,7 +182,7 @@ export class Switcher {
       if (!card) {
         card = h('div', { class: 'vt-sw-card', role: 'option', 'data-id': id },
           h('span', { class: 'vt-sw-tile' }, h('img', { class: 'vt-sw-icon', alt: '', draggable: 'false' })),
-          h('span', { class: 'vt-sw-title' }));
+          h('span', { class: 'vt-sw-title', dir: 'auto' }));
         this.#cards.set(id, card);
       }
       showSiteIcon(card.querySelector('img'), tab);

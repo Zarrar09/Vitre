@@ -23,6 +23,6 @@
 .vt-pet-food { position: absolute; right: 0; bottom: 0; }
 .vt-pet-heart { position: absolute; right: 4px; top: -12px; }
 .vt-pet-wish {
-  position: absolute; left: 20px; bottom: 27px; display: grid; place-items: center; width: 26px; height: 24px;
+  position: absolute; left: 21px; bottom: 16px; display: grid; place-items: center; width: 26px; height: 24px;
   border-radius: 10px 10px 10px 3px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.3); transform-origin: 0 100%;
 }

@@ -47,7 +47,7 @@ export class SpaceSwitcher {
     const space = this.#spaces.list.find(s => s.id === id);
     const button = this.el.querySelector(`[data-space="${id}"]`);
     if (!space || !button) return;
-    const field = h('input', { class: 'vt-space-name', type: 'text', value: space.name, maxlength: '40', 'aria-label': 'Name of the space', spellcheck: 'false' });
+    const field = h('input', { class: 'vt-space-name', dir: 'auto', type: 'text', value: space.name, maxlength: '40', 'aria-label': 'Name of the space', spellcheck: 'false' });
     const done = keep => {
       if (!field.isConnected) return;
       const name = field.value;
@@ -68,7 +68,7 @@ export class SpaceSwitcher {
     const { list, current } = this.#spaces;
     this.el.replaceChildren(
       ...list.map(s => h('button', { type: 'button', class: 'vt-space', role: 'tab', 'data-space': s.id, title: s.name, 'aria-label': s.name, 'aria-selected': String(s.id === current) },
-        s.id === current ? h('span', { text: s.name }) : null)),
+        s.id === current ? h('span', { dir: 'auto', text: s.name }) : null)),
       ...(list.length < MAX_SPACES ? [h('button', { type: 'button', class: 'vt-space-add', title: 'New space', 'aria-label': 'New space' }, icon('plus'))] : []));
   }
 

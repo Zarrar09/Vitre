@@ -8,7 +8,8 @@
 // another bookmark to make a folder of the two, onto the back button to take it out, and into
 // the sidebar's tab list to open it there.
 
-import { h, flip, swallowClick } from './dom.mjs';
+import { h, swallowClick } from './dom.mjs';
+import { RowGlide } from './row-glide.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon, siteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
@@ -22,7 +23,7 @@ const READ_WAIT_MS = 150;   // how long opening waits for the folders' icons
 const SPRING_MS = 450;      // a tab held over the button this long opens the panel
 const LANDING_MS = 1500;    // how long something dropped may take to show up in its place
 
-const nameOf = node => node.title || node.url || (node.type === 'folder' ? 'Untitled folder' : 'Untitled');
+const nameOf = node => node.title?.trim() || node.url || (node.type === 'folder' ? 'Untitled folder' : 'Untitled');
 
 export class BookmarkPanel {
   #host; #settings; #motion; #hooks;
@@ -35,6 +36,7 @@ export class BookmarkPanel {
   #asked = 0;                // the search last asked for, so a slow one cannot replace a newer
   #stop = null;              // the mark Tab goes to
   #panel;                    // comes and goes
+  #slides;                   // how the marks move when the folder changes
   #near = null;              // watches for marks that come into view
   #spotted = [];             // elements showing where a drop would go
   #spring = 0;
@@ -60,7 +62,7 @@ export class BookmarkPanel {
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-expanded', 'false');
     this.backBtn = h('button', { class: 'vt-marks-back', type: 'button', title: 'Back', 'aria-label': 'Back', onclick: () => this.#goBack() }, icon('back'));
-    this.titleEl = h('input', { class: 'vt-marks-title', type: 'text', 'aria-label': 'Folder name', spellcheck: 'false', autocomplete: 'off', maxlength: '200' });
+    this.titleEl = h('input', { class: 'vt-marks-title', dir: 'auto', type: 'text', 'aria-label': 'Folder name', spellcheck: 'false', autocomplete: 'off', maxlength: '200' });
     this.gridEl = h('div', { class: 'vt-marks-grid' });
     this.emptyEl = h('p', { class: 'vt-marks-empty', hidden: true });
     this.lineEl = h('div', { class: 'vt-marks-line', hidden: true });
@@ -70,6 +72,7 @@ export class BookmarkPanel {
       h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.headEl, this.gridEl, this.emptyEl, this.lineEl);
 
     const grid = this.gridEl;
+    this.#slides = new RowGlide({ area: grid, rows: ':scope > [data-id]', motion, arrival: { frames: [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], spring: 'pop' } });
     grid.addEventListener('click', e => this.#onClick(e));
     grid.addEventListener('auxclick', e => { if (e.button === 1) this.#onClick(e, { background: true }); });
     grid.addEventListener('contextmenu', e => this.#onContextMenu(e));
@@ -189,7 +192,8 @@ export class BookmarkPanel {
     const grid = this.gridEl, marks = this.#marks;
     const order = nodes.map(n => n.id).join(' ');
     const changed = order !== this.#order;
-    const slide = changed && marks.size ? flip(grid, this.#motion) : null;
+    const moves = changed && marks.size > 0;
+    if (moves) this.#slides.hold();
     const focused = [...grid.children].findIndex(c => c.contains(this.#focused));
     const ids = new Set(nodes.map(n => n.id));
     for (const [id, mark] of marks) {
@@ -214,13 +218,8 @@ export class BookmarkPanel {
       else grid.insertBefore(mark.el, at);
     });
     this.#order = order;
-    if (slide) {
-      slide();
-      for (const mark of fresh) {
-        if (mark.node.id === this.#landing?.id) continue;   // it arrives in a way of its own
-        this.#motion.animate(mark.el, [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], { spring: 'pop' });
-      }
-    }
+    // The one that was dropped here arrives in a way of its own.
+    if (moves) for (const mark of fresh) if (mark.node.id !== this.#landing?.id) this.#slides.arrive(mark.el);
     if (changed) this.#syncStops();
     // A focused mark that went away hands focus to the one now in its place.
     if (focused !== -1 && !grid.contains(this.#focused)) {
@@ -258,6 +257,7 @@ export class BookmarkPanel {
   }
 
   #clear() {
+    this.#slides.drop();
     this.#near?.disconnect();
     this.#marks.clear();
     this.gridEl.replaceChildren();
@@ -625,7 +625,7 @@ function makeMark(node) {
       h('span', { class: 'vt-tile' }),
       // For the pointer; the keyboard has Delete, and both have the menu.
       node.type === 'bookmark' ? h('span', { class: 'vt-mark-x', title: 'Remove', 'aria-hidden': 'true' }, icon('close')) : null,
-      h('span', { class: 'vt-mark-name' }));
+      h('span', { class: 'vt-mark-name', dir: 'auto' }));
   return { el, node, sites: null, drawn: null, near: false };
 }
 

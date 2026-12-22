@@ -65,12 +65,18 @@ export class FirefoxSpaces {
 
   rename(id, name) { this.#change(() => { this.#state = renameSpace(this.#state, id, name); }); }
 
-  // Its tabs move to the space next to it, so nothing is lost.
+  // Its tabs move to the space next to it, so nothing is lost. An empty one is not worth keeping,
+  // and six removed spaces would leave six of them there.
   remove(id) {
     const to = neighbourOf(this.#state, id);
     if (!to) return;
     this.#change(() => {
-      for (const tab of this.#tabsOf(id)) this.#assign(tab, to);
+      const tabs = this.#tabsOf(id), empty = tabs.filter(t => t.isEmpty);
+      if (empty.includes(this.#gBrowser.selectedTab)) this.#gBrowser.selectedTab = this.#latest(id, empty) ?? this.#latest(to) ?? empty[0];
+      for (const tab of tabs) {
+        if (tab.isEmpty && !tab.selected) this.#gBrowser.removeTab(tab, { animate: false });
+        else this.#assign(tab, to);
+      }
       this.#state = removeSpace(this.#state, id);
       this.#apply();
     });
