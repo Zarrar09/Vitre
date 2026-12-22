@@ -58,6 +58,21 @@ It runs these steps in order and stops at the first one that fails:
 
 `--release` makes the build that people install: optimised across files at link time, and by a recording of a run of the browser, which takes two builds ([release](../engine/mozconfigs/release)). It goes into a folder of its own, `obj-r`, so the quick build for development stays as it is. `--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
 
+It takes 86 minutes on half the threads of a Ryzen 7 7800X3D, and is worth them. Measured on 2026-12-22 with the same Vitre in both builds, next to stock Firefox of the same version (milliseconds, without a window, middle of each run):
+
+| | Development | Release | Stock Firefox |
+| --- | --- | --- | --- |
+| A page builds 9,000 cells | 57 | 38 | 34 |
+| It lays them out 24 times | 534 | 297 | 273 |
+| It reads them from HTML | 24 | 14 | 14 |
+| JSON | 27 | 20 | 19 |
+| Text and regular expressions | 33 | 26 | 25 |
+| Drawing on a canvas | 14 | 11 | 11 |
+| A new window | 155 | 129 | 79 |
+| Start until the tabs are there | 479 | 446 | 358 |
+
+A tab switch takes 9 to 12 ms in both. So judge speed by a release build only. Pages are nearly as fast there as in Firefox, whose build also covers its Rust code. What is left in the last two rows is mostly Vitre's own window.
+
 Keep the repository in a short folder on Windows: `engine\src` may be at most 48 characters long for `--release` and 57 without. Firefox's deepest files would otherwise pass the 259 characters that `make` can open, and the script says so before it starts.
 
 The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The program icons are the exception: mach does not see a changed icon, so the build step deletes the resource files that hold them whenever the branding is newer. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
