@@ -22,6 +22,7 @@ import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
 import { FirefoxTiles } from './tiles.mjs';
 import { FirefoxWindow } from './window.mjs';
+import { FirefoxZoom } from './zoom.mjs';
 
 export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
@@ -29,6 +30,7 @@ export function createFirefoxHost(win) {
   const spaces = new FirefoxSpaces(win);
   const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces });
   const nav = new FirefoxNav(win);
+  const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
   let downloads;
   try {
@@ -39,6 +41,7 @@ export function createFirefoxHost(win) {
     droppedLinks: new FirefoxDroppedLinks(win, tabs),
     spaces,
     nav,
+    zoom,
     bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs,
       () => win.ChromeUtils.importESModule('resource://gre/modules/PlacesTransactions.sys.mjs').PlacesTransactions) : undefined,
     history: win.PlacesUtils ? new FirefoxHistory(win.PlacesUtils, win.Ci, { isPrivate }) : undefined,
@@ -55,6 +58,7 @@ export function createFirefoxHost(win) {
       tabs.dispose();
       spaces.dispose();
       nav.dispose();
+      zoom.dispose();
       prefs.dispose();
       this.bookmarks?.dispose();
       downloads?.dispose();

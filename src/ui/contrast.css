@@ -63,7 +63,7 @@
   .vt-launcher .vt-ln-spot { outline: 2px solid SelectedItem; outline-offset: -2px; }
 
   /* Nothing is faint. Grey is for what cannot be pressed and for tabs that are unloaded. */
-  .vitre :is(.vt-winbtn, .vt-bar-button, .vt-sb-star, .vt-sb-shield, .vt-sb-address-icon, .vt-sb-newtab, .vt-tab-state) { opacity: 1; }
+  .vitre :is(.vt-winbtn, .vt-bar-button, .vt-sb-address-btn, .vt-sb-address-icon, .vt-sb-newtab, .vt-tab-state) { opacity: 1; }
   .vitre :is(.vt-sb-pill:disabled, .vt-menu-item[disabled], .vt-tab.vt-discarded),
   .vitre :is(.vt-tab.vt-discarded .vt-tab-icon, .vt-ln-item.vt-discarded .vt-ln-icon, .vt-sw-card.vt-discarded .vt-sw-icon) { opacity: 1; color: GrayText; }
 

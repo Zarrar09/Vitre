@@ -2014,6 +2014,41 @@ async function main() {
       `${v.width} px wide: ${v.under} of ${v.rows} settings under their control, ${v.cards} cards ${v.switcher ? 'inside' : 'outside'}, notch ${v.column ? 'inside' : 'outside'}`]);
 
     // The address bar is in Firefox's top layer (issue #213). What is at a point tells what is in front.
+    // With the bar out of sight nothing else says how far a page is zoomed (issue #216).
+    await check('A page that is zoomed says how far, at the notch and in the sidebar', `
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('${site}zoom');
+      const { island, sidebar, dock } = vitre, notch = dock.notch, text = el => el?.querySelector('.vt-island-part')?.textContent;
+      const says = percent => until(() => island.state === 'zoom' && text(notch) === percent, 4000);
+      try {
+        win.gBrowser.selectedTab = tab;
+        await until(() => tab.linkedBrowser.currentURI.spec.endsWith('/zoom') && !tab.hasAttribute('busy'), 8000);
+        await sleep(300);
+        const quiet = island.state !== 'zoom' && sidebar.zoomBtn.hidden;
+        await win.FullZoom.enlarge();
+        const first = await says('110%');
+        await win.FullZoom.enlarge();
+        const second = await says('120%');
+        notch.dispatchEvent(new win.PointerEvent('pointerenter', { clientY: 200 }));
+        await sleep(200);
+        notch.dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
+        const back = await says('100%') && win.ZoomManager.zoom === 1;
+        notch.dispatchEvent(new win.PointerEvent('pointerleave'));
+        await until(() => island.state !== 'zoom', 5000);
+        const goes = island.state !== 'zoom';
+        await win.FullZoom.enlarge();
+        dock.peek({ focus: true });
+        const shown = await until(() => !sidebar.zoomBtn.hidden && sidebar.zoomBtn.textContent === '110%' && sidebar.zoomBtn.getClientRects().length > 0, 4000);
+        sidebar.zoomBtn.click();
+        const cleared = await until(() => sidebar.zoomBtn.hidden && win.ZoomManager.zoom === 1, 4000);
+        return { quiet, first, second, back, goes, shown, cleared };
+      } finally {
+        dock.hide();
+        win.FullZoom.reset();
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+      }`,
+    v => [Object.values(v).every(Boolean), Object.entries(v).map(([k, on]) => `${k} ${on}`).join(', ')]);
+
     await check('The sidebar and a menu are in front of the address bar at home', `
       const size = [win.outerWidth, win.outerHeight], bar = doc.getElementById('urlbar'), side = vitre.settings.get('sidebar.side');
       const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('about:newtab');

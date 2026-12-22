@@ -147,10 +147,12 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
   const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
+  const resetZoom = host.zoom ? () => host.zoom.reset() : null;
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
+      resetZoom,
       split: id => vitre.split?.open(id),
       choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
       windowsMenu: () => [
@@ -171,7 +173,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
     tools: vitre.notchTools, motion,
-    actions: { newTab, panelOpenFrom: actions.panelOpenFrom,
+    actions: { newTab, resetZoom, panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
   vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
@@ -195,6 +197,18 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     if (!added.some(b => b.url === model.active()?.url)) return;
     if (vitre.dock.state === 'hidden') vitre.island.saved(); else sidebar.saved();
   }));
+
+  // How far the page in front is zoomed (issue #216): the sidebar says so for as long as it is, and
+  // the notch for a moment when somebody zooms while the sidebar is away.
+  if (host.zoom) {
+    const zoomed = ({ byHand = false } = {}) => {
+      const state = host.zoom.state();
+      sidebar.setZoom(state);
+      if (byHand && vitre.dock.state === 'hidden') vitre.island.zoomed(state.percent);
+    };
+    unsubs.push(host.zoom.on('change', zoomed));
+    zoomed();
+  }
 
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;

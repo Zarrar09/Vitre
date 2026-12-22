@@ -35,6 +35,7 @@
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
 //
 // CursorHost
@@ -69,6 +70,12 @@
 //   back(), forward(), reload(), home()
 //   state(): { canGoBack, canGoForward }    for the active tab
 //   on('change', fn): unsubscribe           when state() may have changed
+//
+// ZoomHost
+//   state(): { percent, zoomed }            zoomed: whether that is not the usual size
+//   reset()                                 back to the usual size
+//   on('change', fn): unsubscribe           fn({ byHand }): the person zoomed, and it did not just
+//                                           come with the page or the tab
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first

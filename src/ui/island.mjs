@@ -41,7 +41,7 @@ export class NotchIsland {
   #states;               // the name of each state -> how it looks
   #download = null;
   #fresh = false;        // a file finished and the downloads were not looked at since
-  #saved = false;        // a page was just bookmarked while the sidebar was away
+  #note = null;          // what shows for a moment (islandState)
   #hovered = false;
   #enterTimer = 0;
   #leaveTimer = 0;
@@ -131,7 +131,7 @@ export class NotchIsland {
     // The tick and the end of the fill go when their animations end.
     notch.addEventListener('animationend', e => {
       if (e.animationName === 'vt-island-done') {
-        this.#saved = false;
+        this.#note = null;
         this.render();
       }
       else if (e.animationName === 'vt-island-fill-end') e.target.closest('.vt-island-body')?.remove();
@@ -165,7 +165,10 @@ export class NotchIsland {
   }
 
   // A page was bookmarked: shows a star for a moment.
-  saved() { this.#saved = true; this.render(); }
+  saved() { this.#say({ kind: 'saved' }); }
+  // It was zoomed: shows how far, and a click goes back. Not over what the pointer has open.
+  zoomed(percent) { if (!this.hovered || this.state === 'zoom') this.#say({ kind: 'zoom', percent }); }
+  #say(note) { this.#note = note; this.render(); }
 
   // The downloads were looked at somewhere.
   seen() { this.#fresh = false; this.render(); this.#markDownloads(); }
@@ -185,6 +188,7 @@ export class NotchIsland {
     // Anywhere on a finished timer dismisses it, and so does the keyboard.
     if (this.state === 'alarm') { this.#tools?.dismissAlarm(); return true; }
     if (!e.detail) return false;
+    if (this.state === 'zoom') { this.#actions.resetZoom(); return true; }
     const item = e.target.closest?.('[data-act]');
     if (!item || !this.#notch.contains(item)) {
       // A click between the icons of the open column is a near miss, not a request for the
@@ -401,13 +405,13 @@ export class NotchIsland {
     const activity = tools?.activity(now) ?? null;
     const tabs = this.#model.all(), widgets = tools?.widgets ?? [];
     const state = islandState({
-      tabs, download: this.#download, saved: this.#saved, mode: this.#settings.get('sidebar.notch'),
+      tabs, download: this.#download, note: this.#note, mode: this.#settings.get('sidebar.notch'),
       hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
     state.clock = this.#settings.get('sidebar.notch') === 'line' ? null : tools?.clock(now) ?? null;
     state.downloads = this.#downloads;
-    if (state.kind !== 'saved') this.#saved = false;   // it is for now or not at all
+    if (state.kind !== this.#note?.kind) this.#note = null;   // it is for now or not at all
     // A running tool redraws when what it shows changes, and only then.
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
     if (wait) this.#tick = setTimeout(() => this.#redraw(), wait);

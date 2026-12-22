@@ -53,6 +53,7 @@ export const ICONS = {
   star: 'star_20_regular',
   starFilled: 'star_20_filled',
   timer: 'timer_20_regular',
+  zoom: 'zoom_in_20_regular',
   hourglass: 'hourglass_half_20_regular',
   clock: 'clock_20_regular',
   note: 'note_edit_20_regular',

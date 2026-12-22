@@ -125,6 +125,10 @@ Everything Firefox's address bar does still works there: suggestions, search, si
 
 Pressed while it is empty, it lists the sites you visit most. There are no adverts and no trending searches in it, in any country.
 
+### Zoom
+
+**Ctrl** with **+**, **-** or the wheel makes the page larger or smaller, and it is remembered for that site. The notch shows how far for a moment, and while a page is zoomed the sidebar has it at the end of the address. Press either to go back to the usual size, or press **Ctrl+0**.
+
 ### Home
 
 A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
