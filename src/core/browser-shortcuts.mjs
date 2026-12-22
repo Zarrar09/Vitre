@@ -43,7 +43,7 @@ const COMMON = {
   'F1': 'Help',
   'F3': 'Find again',
   'F5': 'Reload',
-  'F6': 'Focus the address bar',
+  'F6': 'Go to the address bar, the tabs and the page',
   'F7': 'Caret browsing',
   'F11': 'Full screen',
   'F12': 'Developer tools',

@@ -291,6 +291,8 @@ Inside the launcher:
 | Delete | Close the highlighted tab (with the cursor at the end of the filter) |
 | Escape | Close the launcher |
 
+**F6** goes round the window: from the page to the address bar, to the tabs, and back to the page. With the sidebar away it leads to the notch, where **Enter** opens the sidebar at the current tab.
+
 In the settings, History and downloads, Bookmarks and the notch's cards, **Tab** and **Shift+Tab** go round inside, and **Escape** closes them.
 
 Inside the sidebar, with a tab focused:
