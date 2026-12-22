@@ -1697,6 +1697,33 @@ async function main() {
       return result;`,
       v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
 
+    // Whatever listens to something that outlives the window has to stop, or the window stays in
+    // memory for good, and all of Vitre in it (issue #283).
+    await check('A window that was closed is let go', `
+      const { windowManager } = ChromeUtils.importESModule('chrome://remote/content/shared/WindowManager.sys.mjs');
+      const memory = Cc['@mozilla.org/memory-reporter-manager;1'].getService(Ci.nsIMemoryReporterManager), closed = [];
+      windowManager.stopTracking();   // the remote control these checks go through keeps windows itself
+      try {
+        for (const options of [{}, { private: true }]) {
+          let opened = win.OpenBrowserWindow(options);
+          await until(() => opened.vitre?.launcher && opened.gBrowserInit?.delayedStartupFinished, 15000);
+          opened.vitre.settingsPage.open('about');
+          opened.vitre.library.open('history');
+          await sleep(500);
+          closed.push(Cu.getWeakReference(opened));
+          const gone = new Promise(ok => opened.addEventListener('unload', () => ok(), { once: true }));
+          opened.close();
+          await gone;
+          opened = null;
+        }
+        const held = () => closed.filter(ref => { try { return !!ref.get(); } catch { return false; } }).length;
+        for (let i = 0; i < 10 && held(); i++) { await sleep(300); await new Promise(ok => memory.minimizeMemoryUsage(ok)); }
+        return { held: held(), of: closed.length };
+      } finally {
+        windowManager.startTracking();
+      }`,
+    v => [v.of === 2 && v.held === 0, `${v.held} of ${v.of} still in memory`]);
+
     // A private window (issue #225) says so on every page, and has no containers.
     await check('A private window has a mask in the notch and the sidebar, and a normal one has not', `
       const signs = v => [!!v.dock.notch.querySelector('.vt-island-mask'), v.sidebar.menuBtn.title.startsWith('Private window'), !!v.host.isPrivate, !v.host.containers].map(Number).join('');
