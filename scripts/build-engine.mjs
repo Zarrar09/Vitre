@@ -4,6 +4,7 @@
 //   npm run engine:build                        every step
 //   npm run engine:build -- --from build        resume at a step
 //   npm run engine:build -- --only package      one step
+//   npm run engine:build -- --release           optimised for people to install, which takes hours
 //   npm run engine:build -- --mozillabuild D:/mozilla-build   (Windows, default C:/mozilla-build)
 //
 // Steps: fetch, import, bootstrap, build, package, installer (Windows only).
@@ -14,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SRC } from './engine-lib.mjs';
+import { ROOT, SRC, objdir } from './engine-lib.mjs';
 import { setExeIcon } from './exe-icon.mjs';
 import { signingConfig, binariesToSign, sign } from './sign.mjs';
 
@@ -48,13 +49,14 @@ export function buildOptions(argv, platform = process.platform) {
       options: {
         from: { type: 'string' },
         only: { type: 'string' },
+        release: { type: 'boolean', default: false },
         mozillabuild: { type: 'string', default: 'C:/mozilla-build' },
       },
     }).values;
   } catch (e) {
     throw new Error(e.message);
   }
-  return { steps: stepsToRun(v, platform), mozillabuild: resolve(v.mozillabuild) };
+  return { steps: stepsToRun(v, platform), release: v.release, mozillabuild: resolve(v.mozillabuild) };
 }
 
 // The mach arguments for each step that runs mach.
@@ -62,36 +64,39 @@ export const MACH = {
   bootstrap: ['--no-interactive', 'bootstrap', '--application-choice', 'browser'],
   build: ['build'],
   package: ['package'],
-  installer: dist => installerArgs(readdirSync(dist), 'obj-vitre', VITRE_STUB),
+  installer: (distFiles, obj) => installerArgs(distFiles, obj, stubIn(obj)),
 };
 
 // Mozilla's self extracting stub carries Firefox's installer icon. The installer step uses a
 // copy with Vitre's icon instead. Paths are relative to the source tree.
 export const MOZILLA_STUB = 'other-licenses/7zstub/firefox/7zSD.Win32.sfx';
-export const VITRE_STUB = 'obj-vitre/vitre-7zSD.Win32.sfx';
+export const stubIn = obj => `${obj}/vitre-7zSD.Win32.sfx`;
 
 // The Windows installer wraps the package zip with setup.exe and the self extracting stub,
 // as Mozilla's release automation does. Paths are relative to the source tree.
-export function installerArgs(distFiles, objdir = 'obj-vitre', stub = MOZILLA_STUB) {
+export function installerArgs(distFiles, obj = objdir(), stub = MOZILLA_STUB) {
   const zip = distFiles.find(f => /^vitre-.+\.win64(-aarch64)?\.zip$/.test(f) && !f.includes('xpt_artifacts'));
   if (!zip) throw new Error('No Vitre package zip in dist. Run the package step first.');
   return [
     'repackage', 'installer',
     '--tag', 'browser/installer/windows/app.tag',
-    '--setupexe', `${objdir}/browser/installer/windows/instgen/setup.exe`,
-    '--package', `${objdir}/dist/${zip}`,
+    '--setupexe', `${obj}/browser/installer/windows/instgen/setup.exe`,
+    '--package', `${obj}/dist/${zip}`,
     '--package-name', 'vitre',
     '--sfx-stub', stub,
-    '-o', `${objdir}/dist/install/sea/${zip.replace(/\.zip$/, '.installer.exe')}`,
+    '-o', `${obj}/dist/install/sea/${zip.replace(/\.zip$/, '.installer.exe')}`,
   ];
 }
+
+// Turns on engine/mozconfigs/release, and keeps the window of its recorded run off the screen.
+const RELEASE_ENV = { VITRE_RELEASE: '1', MOZ_HEADLESS: '1' };
 
 // How to start mach with these arguments. On Windows it runs through MozillaBuild's bash,
 // with the environment its start-shell.bat sets up, so the login profile puts MozillaBuild's
 // Python and tools on the path while keeping the Windows path (for Node and git).
-export function machCommand(args, { platform = process.platform, mozillabuild = 'C:/mozilla-build', env = process.env } = {}) {
+export function machCommand(args, { platform = process.platform, mozillabuild = 'C:/mozilla-build', release = false, env = process.env } = {}) {
   const target = targetFor(platform);
-  const shared = { ...env, MOZCONFIG: `vitre-mozconfigs/${target}` };
+  const shared = { ...env, MOZCONFIG: `vitre-mozconfigs/${target}`, ...(release ? RELEASE_ENV : {}) };
   if (platform !== 'win32') return { command: './mach', args, env: shared };
   const dir = mozillabuild.replaceAll('/', '\\').replace(/\\*$/, '\\');
   return {
@@ -164,30 +169,31 @@ async function main() {
     console.error(e.message);
     process.exit(2);
   }
+  const obj = objdir(opts), objPath = join(SRC, obj);
   try {
     for (const step of opts.steps) {
       if (step === 'fetch') run('fetch', process.execPath, [join(ROOT, 'scripts', 'fetch-engine.mjs')], { cwd: ROOT });
       else if (step === 'import') run('import', process.execPath, [join(ROOT, 'scripts', 'import.mjs')], { cwd: ROOT });
       else {
-        const dist = join(SRC, 'obj-vitre', 'dist');
+        const dist = join(objPath, 'dist');
         if (step === 'build') {
-          for (const res of staleResources(join(SRC, 'obj-vitre', 'browser', 'app'), join(SRC, 'browser', 'branding', 'vitre'))) {
+          for (const res of staleResources(join(objPath, 'browser', 'app'), join(SRC, 'browser', 'branding', 'vitre'))) {
             rmSync(res);
             console.log(`branding changed, rebuilding ${res}`);
           }
         }
         if (step === 'installer') {
           mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
-          copyFileSync(join(SRC, MOZILLA_STUB), join(SRC, VITRE_STUB));
-          setExeIcon(join(SRC, VITRE_STUB), join(SRC, 'browser', 'branding', 'vitre', 'setup.ico'));
+          copyFileSync(join(SRC, MOZILLA_STUB), join(SRC, stubIn(obj)));
+          setExeIcon(join(SRC, stubIn(obj)), join(SRC, 'browser', 'branding', 'vitre', 'setup.ico'));
         }
-        const machArgs = typeof MACH[step] === 'function' ? MACH[step](dist) : MACH[step];
+        const machArgs = typeof MACH[step] === 'function' ? MACH[step](readdirSync(dist), obj) : MACH[step];
         if (step === 'package' && signing) {
           const files = binariesToSign(join(dist, 'bin'));
           if (files.length) sign(files, signing);
         }
-        if (step === 'installer' && signing) sign([join(SRC, 'obj-vitre', 'browser', 'installer', 'windows', 'instgen', 'setup.exe')], signing);
-        const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild });
+        if (step === 'installer' && signing) sign([join(objPath, 'browser', 'installer', 'windows', 'instgen', 'setup.exe')], signing);
+        const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild, release: opts.release });
         run(step, command, args, { cwd: SRC, env });
         if (step === 'installer' && signing) sign([join(SRC, machArgs[machArgs.indexOf('-o') + 1])], signing);
       }
@@ -196,7 +202,7 @@ async function main() {
     console.error(`\n${e.message}`);
     process.exit(1);
   }
-  const files = artifacts(join(SRC, 'obj-vitre'));
+  const files = artifacts(objPath);
   if (files.length) console.log(`\nBuilt:\n${files.map(f => `  ${f}`).join('\n')}`);
 }
 

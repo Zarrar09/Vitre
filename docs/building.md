@@ -56,7 +56,7 @@ It runs these steps in order and stops at the first one that fails:
 | `package` | `mach package`: a zip on Windows, a tarball on Linux, in `engine/src/obj-vitre/dist` |
 | `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea`, from a copy of Mozilla's self extracting stub with Vitre's icon |
 
-`--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
+`--release` makes the build that people install: optimised across files at link time, and by a recording of a run of the browser, which takes two builds ([release](../engine/mozconfigs/release)). It goes into a folder of its own, `obj-vitre-release`, so the quick build for development stays as it is. `--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
 
 The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The program icons are the exception: mach does not see a changed icon, so the build step deletes the resource files that hold them whenever the branding is newer. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
 

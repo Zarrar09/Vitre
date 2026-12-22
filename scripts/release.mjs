@@ -13,7 +13,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SRC } from './engine-lib.mjs';
+import { ROOT, SRC, objdir } from './engine-lib.mjs';
 import { signatureStatus } from './sign.mjs';
 import { parseVersion } from '../src/core/updates.mjs';
 
@@ -65,9 +65,9 @@ function git(...args) {
 
 async function main() {
   const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false } } });
-  const dist = join(SRC, 'obj-vitre', 'dist');
+  const dist = join(SRC, objdir({ release: true }), 'dist');
   const ini = join(dist, 'bin', 'application.ini');
-  if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build first.`);
+  if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build -- --release first.`);
   const iniText = readFileSync(ini, 'utf8');
   const version = builtVersion(iniText, readFileSync(join(dist, 'bin', 'browser', 'defaults', 'preferences', 'firefox.js'), 'utf8'));
   const engineVersion = /^Version=(.+)$/m.exec(iniText)[1].trim();

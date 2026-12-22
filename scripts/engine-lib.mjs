@@ -9,6 +9,9 @@ export const ENGINE = join(ROOT, 'engine');
 export const SRC = join(ENGINE, 'src');
 export const CACHE = join(ENGINE, 'cache');
 
+// The folder in the source tree that a build goes to, as the mozconfigs have it.
+export const objdir = ({ release = false } = {}) => (release ? 'obj-vitre-release' : 'obj-vitre');
+
 export function readPin() {
   return JSON.parse(readFileSync(join(ENGINE, 'firefox.json'), 'utf8'));
 }
