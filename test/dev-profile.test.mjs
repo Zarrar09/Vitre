@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { installUi, installLoader, removeLoader, firefoxBinary, launchArgs, vitreUserPrefs } from '../scripts/dev-profile.mjs';
+import { installUi, installLoader, removeLoader, firefoxBinary, launchArgs, startBrowser, vitreUserPrefs } from '../scripts/dev-profile.mjs';
 
 test('the UI is copied into the profile chrome folder with a relative manifest', () => {
   const profile = mkdtempSync(join(tmpdir(), 'vitre-profile-'));
@@ -42,4 +42,19 @@ test('user prefs and launch arguments', () => {
   assert.deepEqual(a.slice(0, 3), ['-profile', '/p', '-no-remote']);
   assert.equal(a.at(-1), 'https://example.com/');
   assert.equal(a.includes('-wait-for-browser'), process.platform === 'win32');
+});
+
+test('a script leaves the mark of a new build for the profile people use', async () => {
+  // Node stands in for the browser: like it, it removes the file when it starts.
+  const dir = mkdtempSync(join(tmpdir(), 'vitre-built-'));
+  const exe = join(dir, process.platform === 'win32' ? 'vitre.exe' : 'vitre'), marker = join(dir, '.purgecaches');
+  copyFileSync(process.execPath, exe);
+  const run = () => new Promise(done => startBrowser(exe, ['-e', `require('fs').rmSync(${JSON.stringify(marker)}, { force: true })`], { stdio: 'ignore' }).once('exit', () => setImmediate(done)));
+  writeFileSync(marker, '');
+  await run();
+  assert.ok(existsSync(marker), 'put back');
+  rmSync(marker);
+  await run();
+  assert.ok(!existsSync(marker), 'and not made up');
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });

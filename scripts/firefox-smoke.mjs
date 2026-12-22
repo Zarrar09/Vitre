@@ -17,8 +17,8 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writ
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { spawn, execFileSync } from 'node:child_process';
-import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
+import { execFileSync } from 'node:child_process';
+import { firefoxBinary, installLoader, installUi, vitreUserPrefs, QUIET_PREFS, launchArgs, startBrowser } from './dev-profile.mjs';
 import { Marionette, portInUse } from './marionette.mjs';
 import { smokeOptions, vitreErrors } from './firefox-ci.mjs';
 import { LEFT_OUT } from '../src/hosts/firefox/settings-less.mjs';
@@ -213,7 +213,7 @@ ${prefs}
 `);
   const extra = ['-marionette', '-remote-allow-system-access', ...(opts.headless ? ['-headless'] : [])];
   exited = false;
-  child = spawn(exe, launchArgs(profile, extra), {
+  child = startBrowser(exe, launchArgs(profile, extra), {
     stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
     // Its own process group elsewhere, so the whole group can be stopped.
     detached: process.platform !== 'win32',

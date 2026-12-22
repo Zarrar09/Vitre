@@ -3,8 +3,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { spawn, execFileSync } from 'node:child_process';
-import { firefoxBinary, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
+import { execFileSync } from 'node:child_process';
+import { firefoxBinary, QUIET_PREFS, launchArgs, startBrowser } from './dev-profile.mjs';
 import { Marionette, portInUse } from './marionette.mjs';
 
 // folder: a Firefox or Vitre build. work(client) gets a connection in the browser's own context.
@@ -14,7 +14,7 @@ export async function inHeadlessFirefox({ folder, port }, work) {
   if (await portInUse(port)) throw new Error(`Something already listens on port ${port}. Pick another --port.`);
   const profile = mkdtempSync(join(tmpdir(), 'vitre-render-'));
   writeFileSync(join(profile, 'user.js'), `${QUIET_PREFS}\nuser_pref("marionette.port", ${port});\n`);
-  const child = spawn(exe, launchArgs(profile, ['-marionette', '-remote-allow-system-access', '-headless']), { stdio: 'ignore', env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } });
+  const child = startBrowser(exe, launchArgs(profile, ['-marionette', '-remote-allow-system-access', '-headless']), { stdio: 'ignore', env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } });
   let exited = false;
   child.once('exit', () => { exited = true; });
   let client = null;

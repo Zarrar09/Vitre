@@ -10,9 +10,8 @@
 // on every launch, so run this again after editing src/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
 import { ROOT } from './engine-lib.mjs';
-import { firefoxBinary, installLoader, removeLoader, installUi, vitreUserPrefs, launchArgs, QUIET_PREFS } from './dev-profile.mjs';
+import { firefoxBinary, installLoader, removeLoader, installUi, vitreUserPrefs, launchArgs, startBrowser, QUIET_PREFS } from './dev-profile.mjs';
 
 const args = process.argv.slice(2);
 const opt = name => { const i = args.indexOf(name); return i === -1 ? null : args[i + 1]; };
@@ -53,5 +52,5 @@ user_pref("browser.dom.window.dump.enabled", true);
 `);
 
 console.log(`Launching ${exe} with profile ${profile}`);
-const child = spawn(exe, launchArgs(profile, ['-purgecaches', ...passOn]), { stdio: 'inherit' });
+const child = startBrowser(exe, launchArgs(profile, ['-purgecaches', ...passOn]), { stdio: 'inherit' });
 child.on('exit', code => process.exit(code ?? 0));
