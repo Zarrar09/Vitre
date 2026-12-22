@@ -1804,6 +1804,27 @@ async function main() {
       }`,
       v => [v.dark && v.light && v.told === 1 && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, a website's empty frame reads "${v.frame}"`]);
 
+    // The two that are windows, not pages, and follow a change while they are open (issue #219).
+    await check('Page info and the bookmarks library follow the theme and the accent', `
+      const { settings } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
+      const open = { info: 'Browser:page-info', library: 'Places:Organizer' }, find = type => Services.wm.getMostRecentWindow(type);
+      const look = type => { const w = find(type); if (w?.document.readyState !== 'complete') return ''; const s = w.getComputedStyle(w.document.documentElement); return s.colorScheme + ' ' + s.accentColor; };
+      const both = (scheme, accent) => until(() => Object.values(open).every(type => look(type) === scheme + ' ' + accent), 8000);
+      try {
+        settings.set('appearance.accent', '#ff2d55'); settings.set('appearance.theme', 'dark');
+        win.BrowserCommands.pageInfo(null, 'securityTab');
+        win.PlacesCommandHook.showPlacesOrganizer('AllBookmarks');
+        const dark = await both('dark', 'rgb(255, 45, 85)');
+        settings.set('appearance.theme', 'light'); settings.set('appearance.accent', '#30d158');
+        const light = await both('light', 'rgb(48, 209, 88)');
+        const info = find(open.info), style = selector => info.getComputedStyle(info.document.querySelector(selector));
+        return { dark: !!dark, light: !!light, now: Object.values(open).map(look).join(', '), pictures: style('#viewGroup .radio-icon').display, chosen: style('#viewGroup > radio[selected]').backgroundColor !== style('#viewGroup > radio:not([selected])').backgroundColor };
+      } finally {
+        for (const type of Object.values(open)) find(type)?.close();
+        for (const [k, value] of was) settings.set(k, value);
+      }`,
+    v => [v.dark && v.light && v.pictures === 'none' && v.chosen, `dark ${v.dark}, light ${v.light} (${v.now}), pictures over the tabs ${v.pictures}, the chosen one stands out ${v.chosen}`]);
+
     // Spaces (issue #164): a set of tabs each, the others hidden, and a swipe over the sidebar
     // or going to one of its tabs switches.
     await check('A press right after the settings or the search closes goes to the page', `
