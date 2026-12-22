@@ -2156,6 +2156,7 @@ async function main() {
       try {
         b.selectedTab = tab;
         await until(() => page.contentTitle === 'Call' && !tab.hasAttribute('busy') && !b._switcher, 8000);
+        win.focus();                                  // Firefox asks in the window in front only, and a check before may have closed that
         page.focus();
         inPage("content.document.notifyUserGestureActivation(); content.document.getElementById('start').click();");
         const ask = await until(() => doc.querySelector('#notification-popup popupnotification')?.button, 8000);
