@@ -2161,6 +2161,37 @@ async function main() {
       }`,
       v => [v.stays && v.opens && v.quiet && v.one && v.title && v.two && v.there && v.gone, JSON.stringify(v)]);
 
+    await check('The page that counts blocked trackers offers nothing, and follows the accent', `
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:protections'), mm = tab.linkedBrowser.messageManager;
+      const look = () => {
+        const doc = content.document, seen = e => e.getClientRects().length > 0;
+        const probe = doc.body?.appendChild(doc.createElement('i'));
+        if (!probe) { sendAsyncMessage('vt:protections', {}); return; }
+        probe.style.color = 'var(--vt-accent-text)';
+        const link = doc.querySelector('.tab-content a');
+        sendAsyncMessage('vt:protections', {
+          counts: [...doc.querySelectorAll('#graph-wrapper')].some(seen),
+          offers: [...doc.querySelectorAll('.lockwise-card, .monitor-card, .vpn-card, .vpn-banner, #mobile-hanger')].filter(seen).map(e => e.id || e.className),
+          accent: !!link && content.getComputedStyle(link).color === content.getComputedStyle(probe).color,
+        });
+        probe.remove();
+      };
+      let page = null;
+      mm.addMessageListener('vt:protections', m => { page = m.data; });
+      try {
+        b.selectedTab = tab;
+        for (let i = 0; i < 20 && !(page?.counts && page.accent); i++) {
+          await sleep(300);
+          mm.loadFrameScript('data:,' + encodeURIComponent('(' + look + ')()'), false);
+        }
+        await sleep(400);
+        return page;
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [v?.counts && v.accent && !v.offers.length, JSON.stringify(v)]);
+
     // It takes a patch too (issue #248).
     if (opts.built) await check('A search carries no code of Mozilla\'s partners', `
       const { SearchService } = ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
