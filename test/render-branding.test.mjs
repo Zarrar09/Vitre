@@ -61,6 +61,12 @@ test('icons up to 32 pixels come from the simpler drawing', () => {
   const items = plan('big', 'private', 'small');
   const svg = file => items.find(p => p.file === file).svg;
   assert.deepEqual(['default16.png', 'default32.png', 'default48.png', 'default256.png'].map(svg), ['small', 'small', 'big', 'big']);
-  assert.deepEqual([16, 32, 48, 256].map(svg('firefox.ico')), ['small', 'small', 'big', 'big']);
+  assert.deepEqual([16, 32, 48, 256].map(svg('setup.ico')), ['small', 'small', 'big', 'big']);
   assert.equal(svg('pbmode.ico')(256), 'private');
+});
+
+test('the program has one drawing at every size, so pinning it does not change its picture', () => {
+  for (const { svg, sizes } of plan('big', 'private', 'small').filter(p => ['firefox.ico', 'firefox64.ico'].includes(p.file))) {
+    assert.deepEqual(sizes.map(svg), sizes.map(() => 'small'));
+  }
 });
