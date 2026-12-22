@@ -8,6 +8,8 @@
   --color-accent-primary: var(--vt-user-accent, var(--vt-text));
   --color-accent-primary-hover: color-mix(in oklab, var(--color-accent-primary) 88%, black);
   --color-accent-primary-active: color-mix(in oklab, var(--color-accent-primary) 76%, black);
+  --color-accent-primary-selected: var(--vt-accent-soft);
+  --text-color-accent-primary-selected: var(--vt-text);
   --focus-outline-color: var(--color-accent-primary);
   --button-text-color-primary: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
   --button-text-color: var(--vt-text);
