@@ -9,15 +9,12 @@
 // installer pictures.
 // The rendered files are committed, so a build never needs this script. Rerun it after
 // changing the art.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { spawn, execFileSync } from 'node:child_process';
 import { ENGINE } from './engine-lib.mjs';
-import { firefoxBinary, QUIET_PREFS, launchArgs } from './dev-profile.mjs';
-import { Marionette, portInUse } from './marionette.mjs';
+import { inHeadlessFirefox } from './headless-firefox.mjs';
 
 const ART = join(ENGINE, 'branding', 'art');
 const OUT = join(ENGINE, 'branding', 'vitre');
@@ -203,29 +200,10 @@ return { rgba: btoa(bin), png: canvas.toDataURL('image/png').split(',')[1] };`;
 
 async function main() {
   const { values } = parseArgs({ options: { firefox: { type: 'string' }, port: { type: 'string', default: '2835' } } });
-  const exe = values.firefox && firefoxBinary(resolve(values.firefox));
-  if (!exe) {
-    console.error('Pass --firefox <folder> with a Firefox or Vitre build in it.');
-    process.exit(2);
-  }
-  const port = Number(values.port);
-  if (await portInUse(port)) {
-    console.error(`Something already listens on port ${port}. Pick another --port.`);
-    process.exit(2);
-  }
   const mark = readFileSync(join(ART, 'vitre.svg'), 'utf8');
   const privateMark = readFileSync(join(ART, 'vitre-private.svg'), 'utf8');
   const smallMark = readFileSync(join(ART, 'vitre-small.svg'), 'utf8');
-  const profile = mkdtempSync(join(tmpdir(), 'vitre-render-'));
-  writeFileSync(join(profile, 'user.js'), `${QUIET_PREFS}\nuser_pref("marionette.port", ${port});\n`);
-  const child = spawn(exe, launchArgs(profile, ['-marionette', '-remote-allow-system-access', '-headless']), { stdio: 'ignore', env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } });
-  let exited = false;
-  child.once('exit', () => { exited = true; });
-  let client = null;
-  try {
-    client = await Marionette.connectRetry(port, { timeout: 120000, alive: () => !exited });
-    await client.newSession({});
-    await client.setContext('chrome');
+  await inHeadlessFirefox({ folder: values.firefox, port: Number(values.port) }, async client => {
     const draw = async (svg, w, h) => {
       const r = await client.run(RASTERIZE, { args: [svg, w, h], timeout: 60000 });
       return { rgba: Buffer.from(r.rgba, 'base64'), png: Buffer.from(r.png, 'base64') };
@@ -243,16 +221,9 @@ async function main() {
       }
       console.log(`wrote ${item.file}`);
     }
-  } finally {
-    if (client) {
-      await Promise.race([client.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), new Promise(r => setTimeout(r, 10000))]);
-      await client.close().catch(() => {});
-    }
-    for (let i = 0; i < 40 && !exited; i++) await new Promise(r => setTimeout(r, 250));
-    if (!exited && process.platform === 'win32') { try { execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* gone */ } }
-    else if (!exited) child.kill('SIGKILL');
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
-  }
+  });
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  try { await main(); } catch (e) { console.error(e.message); process.exit(2); }
+}

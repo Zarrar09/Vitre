@@ -227,8 +227,8 @@
 .vitre .vt-st-danger { color: #ff453a; }
 
 /* Theme presets: four small windows. */
-/* Background tiles (issue #100): six small swatches of the window's background. */
-.vt-st-bgs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 4px 2px 2px; }
+/* Background tiles (issue #100): small swatches of the window's background, in one row. */
+.vt-st-bgs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; padding: 4px 2px 2px; }
 .vitre .vt-st-bg {
   display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none;
   font-size: 12px; cursor: pointer; color: inherit;
@@ -254,7 +254,7 @@
 .vt-st-cursorrow { padding: 14px 14px 12px; }
 .vt-st-cursorrow + .vt-st-row { border-top: 0.5px solid var(--vt-separator); }
 .vt-st-row[data-off] { display: none; }
-.vt-st-cursors { grid-template-columns: repeat(3, 1fr); padding: 0; }
+.vt-st-cursors { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); padding: 0; }
 .vt-st-cursor { grid-template-columns: repeat(3, 1fr); height: 64px; background: linear-gradient(90deg, #fbfbfc 33.3%, #cfd3f6 33.3% 66.6%, #1a1a20 66.6%); }
 .vt-st-cursor > canvas { width: 32px; height: 32px; }
 .vt-st-bg-note { min-height: 0; padding: 0 2px; font-size: 12px; color: var(--vt-text-dim); }

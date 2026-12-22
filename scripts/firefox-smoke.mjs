@@ -964,8 +964,28 @@ async function main() {
       vitre.settingsPage.close();
       await sleep(300);
       return { ...own, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
-    v => [v.image && v.solid && v.colour && v.tiles === 6,
+    v => [v.image && v.solid && v.colour && v.tiles === 7,
       `gradient ${v.image}, opaque ${v.solid}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
+
+    // A picture that comes with Vitre (issue #288), shown as a photo of the user's is.
+    await check('Mist: a picture of its own as the background', `
+      const root = doc.documentElement, s = vitre.settings;
+      try {
+        s.set('appearance.background', 'mist');
+        const address = win.getComputedStyle(root).backgroundImage.match(/url\\("([^"]+mist\\.webp)"\\)/)?.[1];
+        const picture = new win.Image();
+        picture.src = address ?? '';
+        await picture.decode().catch(() => {});
+        vitre.settingsPage.open('appearance');
+        await sleep(300);
+        const tile = vitre.settingsPage.element.querySelector('[data-bg="mist"]');
+        return { wide: picture.naturalWidth, as: root.dataset.vtBg, picked: tile?.getAttribute('aria-pressed') };
+      } finally {
+        s.reset('appearance.background');
+        vitre.settingsPage.close();
+        await sleep(300);
+      }`,
+    v => [v.wide >= 2560 && v.as === 'photo' && v.picked === 'true', `${v.wide} pixels wide, shown as a ${v.as}, its tile picked ${v.picked}`]);
 
     // Home (issue #55): a blank tab is the window with the address bar in the middle;
     // going to a page brings the page back and lets the bar go.

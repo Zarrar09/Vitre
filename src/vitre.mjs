@@ -31,6 +31,7 @@ import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
 import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
+import { sceneUrl } from './ui/scenes.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
 import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
@@ -100,14 +101,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       tint: settings.get('appearance.tint'),
       icons: settings.get('appearance.siteIcons'),
       parts: Object.fromEntries(Object.keys(PARTS).map(part => [part, partColours(settings, part)])),
-      background: {
-        kind: settings.get('appearance.background'),
-        color: settings.get('appearance.backgroundColor'),
-        image: host.files?.imageUrl?.(settings.get('appearance.backgroundImage')) ?? null,
-      },
+      background: background(),
     };
     for (const el of [root, ...themeTargets]) applyTheme(el, values);
     backdrop();
+  };
+  // A picture of Vitre's own is shown as the user's photo is, with everything that goes with one.
+  const background = () => {
+    const kind = settings.get('appearance.background'), scene = sceneUrl(kind);
+    if (scene) return { kind: 'photo', image: scene };
+    return { kind, color: settings.get('appearance.backgroundColor'), image: host.files?.imageUrl?.(settings.get('appearance.backgroundImage')) ?? null };
   };
   // How the glass over Vitre's background looks (issues #86 and #100): clear or frosted,
   // or solid with reduced transparency.
