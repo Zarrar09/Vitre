@@ -1,0 +1,38 @@
+Offer the Firefox on this computer in the import dialog (issue #277). "firefox" stood for the
+program itself, for starting over with a fresh profile. That entry goes by another key here, and
+the name belongs to the importer of Vitre's own (src/hosts/firefox/OtherFirefoxMigrator.sys.mjs).
+
+--- a/browser/components/migration/FirefoxProfileMigrator.sys.mjs
++++ b/browser/components/migration/FirefoxProfileMigrator.sys.mjs
+@@ -32,7 +32,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
+  */
+ export class FirefoxProfileMigrator extends MigratorBase {
+   static get key() {
+-    return "firefox";
++    return "own-profile";
+   }
+ 
+   static get displayNameL10nID() {
+--- a/browser/components/migration/MigrationUtils.sys.mjs
++++ b/browser/components/migration/MigrationUtils.sys.mjs
+@@ -44,7 +44,7 @@ function getL10n() {
+ }
+ 
+ const FIREFOX_REFRESH_MIGRATOR_KEYS = new Set([
+-  "firefox",
++  "own-profile",
+   "firefox-selectable-profile",
+ ]);
+ 
+@@ -61,6 +61,11 @@ const MIGRATOR_MODULES = Object.freeze({
+     moduleURI: "resource:///modules/FirefoxSelectableProfileMigrator.sys.mjs",
+     platforms: ["linux", "macosx", "win"],
+   },
++  OtherFirefoxMigrator: {
++    moduleURI:
++      "chrome://browser/content/vitre/hosts/firefox/OtherFirefoxMigrator.sys.mjs",
++    platforms: ["linux", "win"],
++  },
+   SafariProfileMigrator: {
+     moduleURI: "resource:///modules/SafariProfileMigrator.sys.mjs",
+     platforms: ["macosx"],
