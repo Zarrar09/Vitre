@@ -76,12 +76,7 @@
   }
 }
 
-/* Firefox's mascot and drawings. Vitre is not Firefox. */
-img:is([src^="chrome://global/skin/illustrations/"], [src$="/cpm-fox-illustration.svg"], [src$="/fox-ai.svg"]) { display: none !important; }
-
-/* In its settings (issue #214): features Mozilla tries out, its support and feedback, and a page
-   about updates, which Vitre has in its own settings, under About. */
-:is(#category-experimental, #category-about-firefox, #helpButton) { display: none !important; }
+/* The one card on the settings' pages with colours of its own. */
 .ai-controls-description {
   --card-background-color: var(--vt-group) !important;
   color: inherit !important;

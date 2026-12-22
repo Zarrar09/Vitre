@@ -1,9 +1,10 @@
 // Firefox's own pages, its settings, its extensions and its error pages, in Vitre's look (issue
-// #186): the same text, accent, corners and cards as Vitre's panels, by own-pages.css. So are the
-// two windows of Firefox's a person still meets, by own-windows.css (issue #219), and what a form
-// opens to pick a day or a time, by own-pickers.css (issue #238). Websites
-// and those pages are also told which theme is picked, light or dark, as Firefox does for its own
-// themes; a person can still choose otherwise under Browser settings, Appearance.
+// #186): the same text, accent, corners and cards as Vitre's panels, by own-pages.css, without what
+// does nothing in Vitre, by own-pages-less.css and settings-less.mjs (issue #243). So are the two
+// windows of Firefox's a person still meets, by own-windows.css (issue #219), and what a form opens
+// to pick a day or a time, by own-pickers.css (issue #238). Websites and those pages are also told
+// which theme is picked, light or dark, as Firefox does for its own themes; a person can still
+// choose otherwise under Browser settings, Appearance.
 //
 // It reads what theme.mjs and glass.css made of the settings from the window itself, so there is
 // no second place that knows how a setting turns into a colour.
@@ -24,6 +25,7 @@ const urls = list => list.map(url => `url-prefix("${url}")`);
 const OWN_PAGES = [`regexp("about:(${PAGES.join('|')})([?#].*)?")`, ...urls([DIALOGS]), `url("${PRINT}")`, ...urls(WINDOWS)];
 const SHEETS = {
   'own-pages.css': OWN_PAGES,
+  'own-pages-less.css': OWN_PAGES,
   'own-windows.css': urls(WINDOWS),
   'own-pickers.css': urls(PICKERS),
 };
@@ -61,7 +63,7 @@ export class OwnPages {
     this.#observer.observe(this.#root, { attributes: true, attributeFilter: ['style', 'data-vt-theme', 'data-vt-bg', 'data-vt-transparency'] });
     this.#dark = win.matchMedia('(prefers-color-scheme: dark)');
     this.#dark.addEventListener('change', this.#changed);
-    // Firefox sets the prefs for its own theme whenever a window opens.
+    // Firefox sets the prefs for its own theme whenever a window opens or a theme is put in.
     win.addEventListener('windowlwthemeupdate', this.#tellTheme);
     this.#tellTheme();
     const read = async file => [file, await (await win.fetch(new URL(file, import.meta.url))).text()];
@@ -74,6 +76,9 @@ export class OwnPages {
     const theme = THEMES[this.#root.getAttribute('data-vt-theme')] ?? SYSTEM;
     const { prefs } = this.#win.Services;
     for (const pref of THEME_PREFS) if (prefs.getIntPref(pref, SYSTEM) !== theme) prefs.setIntPref(pref, theme);
+    // A theme made for Firefox makes the window itself light or dark, whatever Vitre is set to.
+    const { browsingContext } = this.#win;
+    if (browsingContext.prefersColorSchemeOverride !== 'none') browsingContext.prefersColorSchemeOverride = 'none';
   };
 
   #changed = () => {

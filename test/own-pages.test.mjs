@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pageSheet } from '../src/hosts/firefox/own-pages.mjs';
 
 const read = file => readFileSync(new URL(`../src/hosts/firefox/${file}`, import.meta.url), 'utf8');
-const css = Object.fromEntries(['own-pages.css', 'own-windows.css', 'own-pickers.css'].map(file => [file, read(file)]));
+const css = Object.fromEntries(['own-pages.css', 'own-pages-less.css', 'own-windows.css', 'own-pickers.css'].map(file => [file, read(file)]));
 const all = Object.values(css).join('');
 const sheet = pageSheet(name => `value(${name})`, css);
 const pages = new RegExp(`^${/regexp\("(.+?)"\)/.exec(sheet)[1]}$`);
