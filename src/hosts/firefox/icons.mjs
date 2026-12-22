@@ -3,7 +3,8 @@
 
 const ICON_PX = 64;
 
-export const LOGO = `chrome://branding/content/icon${ICON_PX}.png`;
+export const logoOf = px => `chrome://branding/content/icon${px}.png`;
+export const LOGO = logoOf(ICON_PX);
 
 // Firefox has a page's SVG icon drawn for the 16 pixels of its own tab strip.
 export function sharpIcon(src) {

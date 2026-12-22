@@ -66,12 +66,15 @@ export function normalize(str, platform = 'linux') {
 
 const MAC_SYMBOLS = { Ctrl: '\u2303', Meta: '\u2318', Alt: '\u2325', Shift: '\u21e7', Space: 'Space', Enter: '\u21a9', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192' };
 
-export function formatCombo(str, platform = 'linux') {
+// The keys of a shortcut as they are written on the keyboard, one by one.
+export function comboKeys(str, platform = 'linux') {
   const normal = normalize(str, platform);
-  if (!normal) return '';
-  if (platform === 'mac') return normal.split('+').map(p => MAC_SYMBOLS[p] ?? p).join('');
-  return normal.replace('Meta', 'Win').replace('Arrow', '');
+  if (!normal) return [];
+  const names = platform === 'mac' ? MAC_SYMBOLS : { Meta: 'Win' };
+  return normal.split('+').map(key => names[key] ?? key.replace('Arrow', ''));
 }
+
+export const formatCombo = (str, platform = 'linux') => comboKeys(str, platform).join(platform === 'mac' ? '' : '+');
 
 export class Hotkeys {
   #settings; #platform;

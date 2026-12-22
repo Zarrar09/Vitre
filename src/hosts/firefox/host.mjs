@@ -10,6 +10,7 @@ import { FirefoxDownloads } from './downloads.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
 import { FirefoxFiles } from './files.mjs';
 import { FirefoxHistory } from './history.mjs';
+import { logoOf } from './icons.mjs';
 import { FirefoxNav } from './nav.mjs';
 import { firefoxNotify } from './notify.mjs';
 import { requestPointer } from './pointer.mjs';
@@ -43,6 +44,7 @@ export function createFirefoxHost(win) {
     // What a private window writes down goes with it, unless it is part of how Vitre is set up.
     documents: (folder, { ofSettings = false } = {}) => (isPrivate && !ofSettings ? new MemoryDocuments() : new FirefoxDocuments(win, folder)),
     prefs,
+    logo: logoOf(128),
     release: firefoxRelease(win, prefs),
     // The pref and bookmark observers live in services that outlive the window. Left in
     // place they would keep a closed window, and all of Vitre in it, in memory.

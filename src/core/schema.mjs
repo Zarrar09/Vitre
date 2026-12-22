@@ -10,11 +10,12 @@ import { PACKS } from './icon-packs.mjs';
 
 export const SCHEMA_VERSION = 1;
 
-// The settings page: five short pages, each a few groups of rows. A setting on no page is
+// The settings page: short pages, each a few groups of rows, with what its tile says about it
+// and a picture for that tile in src/ui/settings-pictures.mjs. A setting on no page is
 // still a setting (presets, settings files and the code use it), just not one to show:
 // fine tuning such as blur strength, hide delay or launcher geometry is designed, not asked.
 export const PAGES = [
-  { id: 'appearance', label: 'Appearance', icon: 'appearance', groups: [
+  { id: 'appearance', label: 'Appearance', icon: 'appearance', about: 'Theme, colours, glass, background, icons, cursor', groups: [
     { presets: true },
     { keys: ['appearance.theme', 'appearance.accent', 'appearance.siteIcons', 'appearance.radius'] },
     { title: 'Background', background: true },
@@ -22,32 +23,32 @@ export const PAGES = [
     { keys: ['motion.mode'] },
     { title: 'Cursor', cursors: true },
   ] },
-  { id: 'layout', label: 'Layout', icon: 'sidebar', groups: [
+  { id: 'layout', label: 'Layout', icon: 'sidebar', about: 'Sidebar, address bar', groups: [
     { title: 'Sidebar', keys: ['sidebar.autoHide', 'sidebar.revealOnEdge', 'sidebar.side', 'sidebar.width', 'profile.picture'] },
     { title: 'Address bar', keys: ['layout.addressBar', 'layout.addressBarPosition'] },
     { title: 'Bookmarks', keys: ['sidebar.bookmarksFolder', 'hotkeys.bookmarks'] },
   ] },
-  { id: 'notch', label: 'Notch', icon: 'apps', groups: [
+  { id: 'notch', label: 'Notch', icon: 'apps', about: 'Shape, widgets, pet', groups: [
     { keys: ['sidebar.notch'] },
     { title: 'Shape', notchPicture: true, keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
     { title: 'Widgets', chips: true, keys: ['notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
     { keys: ['notch.clockZone', 'notch.pet'] },
   ] },
-  { id: 'tabs', label: 'Tabs', icon: 'tabs', groups: [
+  { id: 'tabs', label: 'Tabs', icon: 'tabs', about: 'Launcher, spaces, memory', groups: [
     { title: 'Switching', keys: ['tabs.ctrlTabOrder', 'launcher.layout', 'launcher.trigger'] },
     { title: 'Spaces', keys: ['tabs.ctrlTabSpaces', 'hotkeys.nextSpace', 'hotkeys.previousSpace'] },
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
-  { id: 'split', label: 'Window', icon: 'split', groups: [
+  { id: 'split', label: 'Window', icon: 'split', about: 'Full screen, split window', groups: [
     { keys: ['layout.openFullScreen'] },
     { title: 'Split window', keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
     { title: 'Split window shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
   ] },
-  { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', groups: [
+  { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', about: 'Every key, and your own', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
   ] },
-  { id: 'about', label: 'About', icon: 'info', groups: [
+  { id: 'about', label: 'About', icon: 'info', about: 'Updates, files, reset', groups: [
     { keys: ['updates.check'] },
     { files: true },
     { title: 'Built with', credits: true },

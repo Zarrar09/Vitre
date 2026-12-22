@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Settings, validate } from '../src/core/settings.mjs';
 import { MemoryPrefs } from '../src/core/host.mjs';
 import { SCHEMA, PAGES } from '../src/core/schema.mjs';
+import { PICTURES } from '../src/ui/settings-pictures.mjs';
 
 const make = (prefs = new MemoryPrefs()) => ({ prefs, s: new Settings(prefs, SCHEMA) });
 
@@ -94,6 +95,7 @@ test('the settings pages show each setting once, and only real ones', () => {
   const seen = new Set();
   for (const page of PAGES) {
     assert.ok(page.id && page.label && page.icon, 'a page has an id, a label and an icon');
+    assert.ok(page.about && PICTURES[page.id], `the tile of ${page.label} says what is on it and has a picture`);
     for (const group of page.groups) for (const key of group.keys ?? []) {
       assert.ok(SCHEMA[key], `${key} is a setting`);
       assert.ok(!SCHEMA[key].hidden, `${key} is not a hidden setting`);

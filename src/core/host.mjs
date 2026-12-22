@@ -18,6 +18,7 @@
 //                                               [{ name, text }]; for one SVG, its text or null
 //     pickSiteIcon()                           optional: { svg: text }, { photo: a small WebP as a
 //                                               data: address } or null
+//   logo                                       optional: the address of Vitre's logo
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks

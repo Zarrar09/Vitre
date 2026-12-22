@@ -688,7 +688,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       vitre.settings.reset('appearance.backgroundColor');
       vitre.settingsPage.open('appearance');
       await sleep(300);
-      const tiles = vitre.settingsPage.bgTiles?.length ?? 0;
+      const tiles = vitre.settingsPage.element.querySelectorAll('[data-bg]').length;
       vitre.settingsPage.close();
       await sleep(300);
       return { ...own, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
@@ -1494,7 +1494,7 @@ user_pref("browser.dom.window.dump.enabled", true);
         if (docked) dock.toggle();
         settingsPage.open(); settingsPage.show('notch');
         await sleep(500);
-        const knob = doc.querySelector('.vt-st-notch'), edge = doc.querySelector('.vt-st-edge').getBoundingClientRect(), k = knob.getBoundingClientRect();
+        const knob = doc.querySelector('.vt-st-edgerow .vt-st-notch'), edge = doc.querySelector('.vt-st-edgerow .vt-st-edge').getBoundingClientRect(), k = knob.getBoundingClientRect();
         const x = k.left + k.width / 2, y = k.top + k.height / 2;
         mouse('mousemove', x, y); mouse('mousedown', x, y); mouse('mousemove', x, y - 10); mouse('mousemove', x + 5, edge.top + edge.height * 0.8); mouse('mouseup', x + 5, edge.top + edge.height * 0.8);
         const dragged = [settings.get('notch.place'), settings.get('notch.gap')].join(' ');
@@ -1558,7 +1558,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       const key = (part, role) => 'appearance.colours.' + part + '.' + role;
       const token = (el, name) => win.getComputedStyle(el).getPropertyValue(name).trim();
       const before = token(vitre.sidebar.el, '--vt-text');
-      vitre.settingsPage.open();
+      vitre.settingsPage.open('appearance');
       await until(() => doc.querySelector('.vt-st-more[data-panel="colours"]'));
       doc.querySelector('.vt-st-more[data-panel="colours"]').click();
       const panel = vitre.colourPanel.el, press = selector => panel.querySelector(selector).click();
@@ -1587,7 +1587,7 @@ user_pref("browser.dom.window.dump.enabled", true);
       const files = vitre.host.files, { openSvg } = files, settings = vitre.settings;
       const outline = drawn('plus');
       try {
-        vitre.settingsPage.open();
+        vitre.settingsPage.open('appearance');
         await until(() => doc.querySelector('.vt-st-more[data-panel="icons"]'));
         const button = doc.querySelector('.vt-st-more[data-panel="icons"]');
         button.click();
@@ -1663,6 +1663,30 @@ user_pref("browser.dom.window.dump.enabled", true);
         return { open: vitre.launcher.isOpen, hidden: !el || el.hidden };`,
       v => [!v.open && v.hidden, `isOpen ${v.open}, hidden ${v.hidden}`]);
     }
+
+    await check('Settings open on a tile for each page, drawn as it is set, and lead there and back', `
+      const { settings, settingsPage } = vitre, tile = id => doc.querySelector('[data-tile="' + id + '"]');
+      const shown = el => !!el && el.getBoundingClientRect().width > 0;
+      const picture = id => tile(id).firstElementChild.innerHTML;
+      try {
+        settingsPage.open();
+        await until(() => shown(tile('tabs')));
+        const tiles = [...doc.querySelectorAll('[data-tile]')].filter(shown).length, list = shown(doc.querySelector('.vt-st-navitem'));
+        const before = picture('tabs');
+        settings.set('launcher.layout', 'cards');
+        await until(() => picture('tabs') !== before);
+        const live = picture('tabs') !== before;
+        tile('tabs').click();
+        const page = settingsPage.page, row = shown(doc.querySelector('.vt-st-row[data-key="launcher.layout"]'));
+        const away = !shown(tile('tabs')) && shown(doc.querySelector('.vt-st-navitem'));
+        doc.querySelector('.vt-st-brand').click();
+        const back = shown(tile('tabs')) && doc.activeElement === tile('tabs');
+        settingsPage.search.value = 'pet';
+        settingsPage.search.dispatchEvent(new win.Event('input'));
+        const found = shown(doc.querySelector('.vt-st-row[data-key="notch.pet"]')) && !shown(tile('tabs'));
+        return { tiles, list, live, page, row, away, back, found };
+      } finally { settings.reset('launcher.layout'); await settingsPage.close(); }`,
+    v => [v.tiles === 7 && !v.list && v.live && v.page === 'tabs' && v.row && v.away && v.back && v.found, JSON.stringify(v)]);
 
     const settingsOpen = await check('Settings page opens', `
       vitre.settingsPage.open();

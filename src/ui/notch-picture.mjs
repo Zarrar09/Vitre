@@ -7,14 +7,30 @@ import { PLACE, draggedTo } from '../core/notch-place.mjs';
 
 const KEYS = { ArrowUp: [-2, 0], ArrowDown: [2, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
+// The notch about half its size, for a picture of it, and how to show it as it is set.
+export const notchShape = (attributes = {}) => h('span', { ...attributes, class: 'vt-st-notch' },
+  h('span', { class: 'vt-st-notch-lens' }),
+  h('span', { class: 'vt-st-notch-clock' }, h('span', { text: '10' }), h('span', { text: '09' })));
+
+export function showNotch(notch, get) {
+  notch.style.top = `${get('notch.place')}%`;
+  notch.dataset.size = get('sidebar.notchSize');
+  notch.lastElementChild.hidden = !get('notch.clock');
+}
+
+// The page beside it, as a few lines.
+export function edgePage() {
+  const line = cls => h('span', { class: `vt-st-pv-text ${cls}` });
+  return h('span', { class: 'vt-st-edge-page', 'aria-hidden': 'true' }, line('vt-st-edge-head'), line(''), line(''), line('vt-st-pv-short'));
+}
+
 export function notchPicture(settings) {
   const place = () => settings.get('notch.place'), gap = () => settings.get('notch.gap');
   const right = () => settings.get('sidebar.side') === 'right';
   const put = next => { settings.set('notch.place', next.place); settings.set('notch.gap', next.gap); };
 
-  const clock = h('span', { class: 'vt-st-notch-clock' }, h('span', { text: '10' }), h('span', { text: '09' }));
-  const notch = h('span', {
-    class: 'vt-st-notch', role: 'slider', tabindex: '0', 'aria-label': 'Place of the notch', 'aria-orientation': 'vertical',
+  const notch = notchShape({
+    role: 'slider', tabindex: '0', 'aria-label': 'Place of the notch', 'aria-orientation': 'vertical',
     'aria-valuemin': PLACE.min, 'aria-valuemax': PLACE.max,
     onkeydown: e => {
       const by = KEYS[e.key];
@@ -38,15 +54,11 @@ export function notchPicture(settings) {
       const done = () => { for (const [type, fn] of [['pointermove', move], ['pointerup', done], ['pointercancel', done]]) notch.removeEventListener(type, fn); };
       for (const [type, fn] of [['pointermove', move], ['pointerup', done], ['pointercancel', done]]) notch.addEventListener(type, fn);
     },
-  }, h('span', { class: 'vt-st-notch-lens' }), clock);
-  const line = cls => h('span', { class: `vt-st-pv-text ${cls}` });
-  const picture = h('div', { class: 'vt-st-edge' },
-    h('span', { class: 'vt-st-edge-page', 'aria-hidden': 'true' }, line('vt-st-edge-head'), line(''), line(''), line('vt-st-pv-short')), notch);
+  });
+  const picture = h('div', { class: 'vt-st-edge' }, edgePage(), notch);
 
   const update = () => {
-    notch.style.top = `${place()}%`;
-    notch.dataset.size = settings.get('sidebar.notchSize');
-    clock.hidden = !settings.get('notch.clock');
+    showNotch(notch, key => settings.get(key));
     picture.toggleAttribute('data-right', right());
     notch.setAttribute('aria-valuenow', place());
     notch.setAttribute('aria-valuetext', `${place()} percent down the edge, ${gap()} pixels in`);
