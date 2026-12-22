@@ -74,6 +74,14 @@
   /* Half a pixel is a hint of an edge. Here it has to be a line. */
   .vt-st-group:not(.vt-st-group-bare), .vt-st-bg-swatch, .vt-st-preview { box-shadow: inset 0 0 0 1px CanvasText; }
 
+  /* These have a line at all times, so the focus is a stronger one. */
+  .vitre :is(.vt-tab:is(.vt-active, .vt-picked), .vt-st-tile):focus-visible, .vitre .vt-st-seg input:focus-visible + span { outline: 4px solid SelectedItem; }
+
+  /* The settings' first screen. Its pictures keep their own colours, and so their own background. */
+  .vitre .vt-st-tile { outline: 1px solid CanvasText; }
+  .vt-st-tile-picture > .vt-st-preview { background: var(--vt-bg); }
+  .vt-st-pic-keys kbd { background: Canvas; box-shadow: 0 0 0 1px CanvasText; }
+
   /* Controls: lines for the tracks, and knobs that show on and off. */
   .vt-st-switch, .vt-st-segmented, .vitre :is(.vt-st-hotkey, .vt-st-select) { box-shadow: inset 0 0 0 1px CanvasText; }
   .vt-st-switch::after { background: CanvasText; box-shadow: none; }

@@ -17,7 +17,6 @@ img.vt-picture { display: block; object-fit: cover; }
   background: var(--vt-hover); color: var(--vt-text); font: inherit; font-size: 13px;
 }
 .vt-pic-search::placeholder { color: var(--vt-text-dim); }
-.vitre .vt-pic-search:focus-visible { box-shadow: var(--vt-focus); }
 .vt-pic-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-height: 196px; padding: 2px; overflow: hidden auto; scrollbar-width: none; }
 .vitre .vt-pic-item {
   display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 12px;

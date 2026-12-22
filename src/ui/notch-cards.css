@@ -24,7 +24,7 @@
 }
 .vt-wheel-strip > .vt-on { font-weight: 600; opacity: 1; }
 .vt-wheel-unit { position: absolute; left: calc(50% + 3px); top: 40px; line-height: 42px; font-size: 12.5px; font-weight: 500; color: var(--vt-text-dim); }
-.vitre .vt-wheel:focus-visible { outline: none; box-shadow: none; }
+.vitre .vt-wheel:focus-visible { outline: none; }
 .vitre .vt-wheel:focus-visible > .vt-wheel-strip > .vt-on { color: var(--vt-accent-text); }
 
 /* What is left, in a ring that empties. */
