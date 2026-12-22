@@ -77,7 +77,8 @@ const doc = win.document;
 const vitre = win.vitre;
 `;
 
-const profile = mkdtempSync(join(tmpdir(), 'vitre-smoke-'));
+const newProfile = () => mkdtempSync(join(tmpdir(), 'vitre-smoke-'));
+let profile = newProfile();
 let child = null;
 let exited = false;
 let client = null;
@@ -139,10 +140,11 @@ function descendants(pid) {
 }
 
 // Starts Firefox with the profile and waits until it answers. prefs: lines for user.js that
-// come after the ones here, and so win.
-async function startFirefox(prefs = '') {
+// come after the ones here, and so win. quiet: without the prompts and first pages that Firefox
+// has for people, which its remote control and QUIET_PREFS keep away.
+async function startFirefox(prefs = '', { quiet = true } = {}) {
   writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
-${QUIET_PREFS}
+${quiet ? QUIET_PREFS : 'user_pref("remote.prefs.recommended", false);'}
 user_pref("marionette.port", ${opts.port});
 user_pref("app.update.auto", false);
 user_pref("app.update.disabledForTesting", true);
@@ -197,14 +199,18 @@ async function stopFirefox({ crash = false } = {}) {
   child = null;
 }
 
-async function cleanup() {
-  await stopFirefox();
-  if (logFd !== null) { try { closeSync(logFd); } catch { /* closed */ } logFd = null; }
+function removeProfile() {
   try {
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   } catch (e) {
     note(`could not remove the profile ${profile}: ${e.message}`);
   }
+}
+
+async function cleanup() {
+  await stopFirefox();
+  if (logFd !== null) { try { closeSync(logFd); } catch { /* closed */ } logFd = null; }
+  removeProfile();
 }
 
 // Gives up on a run that hangs, which also fails any pending Marionette command.
@@ -1993,9 +1999,17 @@ async function main() {
   });
   if (opts.shots) writeFileSync(join(opts.shots, 'console-errors.json'), JSON.stringify(errors, null, 2) + '\n');
 
-  // The last one, as it takes the browser away under the others' feet (issue #201).
+  // The last ones, as they take the browser away under the others' feet.
+  await afterACrash();
+  await firstStarts();
+}
+
+// Issue #201.
+async function afterACrash() {
   const comesBack = 'Every tab, pin and space is back after the browser was stopped in the middle';
-  if (!ours(comesBack)) return;
+  const mine = ours(comesBack);
+  turn++;
+  if (!mine) return;
   done++;
   const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');`;
   const before = await client.run(`${PRELUDE}${SHOWN}
@@ -2015,6 +2029,42 @@ async function main() {
     await until(() => win.vitre && vitre.model && shown() === '${before}', 15000);
     return { back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
   v => [before === '1 pinned, 2 away, 3, 4' && v.back === before && v.space.endsWith('Kept'), `open before it: ${before}; after it: ${v.back}; spaces ${v.space}`], 60000);
+}
+
+// A new profile as a person has it, started twice (issue #207).
+async function firstStarts() {
+  const quiet = 'A new user sees no prompt of Firefox\'s on the first start or the second, and can open the last tabs';
+  const mine = ours(quiet);
+  turn++;
+  if (!mine) return;
+  done++;
+  await stopFirefox();
+  removeProfile();
+  profile = newProfile();
+  if (!opts.built) installUi(profile);
+  const SEEN = `await until(() => win.vitre, 15000);
+    const { BrowserInitState } = ChromeUtils.importESModule('resource:///modules/BrowserGlue.sys.mjs');
+    await Promise.race([BrowserInitState.startupIdleTaskPromise, sleep(15000)]);
+    await sleep(1500);
+    const { ASRouter } = ChromeUtils.importESModule('resource:///modules/asrouter/ASRouter.sys.mjs');
+    const seen = [doc.querySelector('#window-modal-dialog')?.open && 'a dialog', ...[...doc.querySelectorAll('notification-message')].map(n => n.getAttribute('value')),
+      ASRouter.state?.messages?.length && ASRouter.state.messages.length + ' messages'].filter(Boolean).join(', ');
+    const { host, sidebar, model } = vitre;`;
+  await startFirefox('', { quiet: false });
+  const first = await client.run(`${PRELUDE}${SEEN}
+    win.gBrowser.addTrustedTab('${site}last');
+    await until(() => model.list().some(t => t.url.endsWith('/last') && !t.loading), 8000);
+    return seen;`, { timeout: 60000 });
+  await stopFirefox();
+  await startFirefox('', { quiet: false });
+  await always(quiet, `${SEEN}
+    const last = () => model.list().some(t => t.url.endsWith('/last'));
+    const result = { seen, before: last() };
+    sidebar.menuBtn.click();
+    [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(el => el.textContent === 'Open the tabs from last time')?.click();
+    result.after = await until(last, 8000);
+    return result;`,
+  v => [!first && !v.seen && !v.before && v.after, `first start: ${first || 'nothing'}; second: ${v.seen || 'nothing'}; the last tab is ${v.after ? 'back when asked for' : 'gone'}`], 60000);
 }
 
 let crashed = null;

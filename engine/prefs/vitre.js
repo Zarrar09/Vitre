@@ -55,6 +55,23 @@ pref("browser.newtabpage.activity-stream.telemetry", false);
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 
+// Firefox's own prompts ----------------------------------------------------------------
+// Nothing asks for attention by itself (issue #207). On its second start Firefox asked to be the
+// default browser, and said that the last tabs can be restored from a menu Vitre does not have.
+// Vitre offers both where they are looked for: in its welcome, its settings and its menu.
+pref("browser.shell.checkDefaultBrowser", false);
+pref("browser.startup.couldRestoreSession.count", -1);
+// None of Firefox's tips, promotions and callouts, which it asks Mozilla for every hour. A source
+// that is null is no source.
+pref("browser.newtabpage.activity-stream.asrouter.providers.onboarding", "null");
+pref("browser.newtabpage.activity-stream.asrouter.providers.cfr", "null");
+pref("browser.newtabpage.activity-stream.asrouter.providers.message-groups", "null");
+pref("browser.newtabpage.activity-stream.asrouter.providers.messaging-experiments", "null");
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
+// Nor changes to how the browser works that Mozilla rolls out to Firefox from afar.
+pref("nimbus.rollouts.enabled", false);
+
 // Vitre owns the tab UI -----------------------------------------------------------------
 // Home is the window itself with the address bar in the middle (issue #55), so Firefox's
 // new tab page is never loaded or kept preloaded: no network requests, no content process
