@@ -94,6 +94,8 @@
 //                                           nor picked with it
 //   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
 //   setMuted(id, on)                        optional
+//   stopSharing(id)                         optional: ends its use of the camera, the microphone and
+//                                           the screen, and it has to ask before it goes on
 //   moveToWindow(id, at)                    optional: to a window of its own, with all of its split
 //                                           and those picked with it; at: { x, y } on the screen,
 //                                           where it was let go
@@ -204,6 +206,8 @@
 //   written is true for a blank page that belongs to the page that opened it, which puts its own
 //   content there: a receipt to print. It is no start page, though its address is one.
 //   notch is when the tab was pinned to the notch, 0 when it is not.
+//   sharing names what its page uses now, of camera, microphone and screen, with a space between;
+//   'paused' while a call has them all switched off, and '' for a page that uses none.
 //
 // BookmarkHost
 //   roots: { toolbar, menu, other }         folder ids of the built in roots
@@ -305,7 +309,7 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: false, hasFormInput: false,
+      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: '', hasFormInput: false,
       lastAccessed: this.#now(), notch: 0,
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);
@@ -413,6 +417,8 @@ export class MockTabs {
     this.#events.emit('update', { ...tab });
     return true;
   }
+
+  stopSharing(id) { this.patch(id, { sharing: '' }); }
 
   pauseMedia(id) { this.patch(id, { audible: false }); }
   mediaAction(id, action) {

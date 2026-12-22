@@ -55,6 +55,10 @@
   /* What paints with the glass colour itself, which has no system colour to take. */
   .vt-island-ghost, .vt-goo-drop { background: Canvas; outline: 1px solid CanvasText; }
   .vt-island-sound { box-shadow: 0 0 0 2px Canvas; }
+  .vt-island-body[data-kind] .vt-island-lights > span { background: CanvasText; }
+  .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) .vt-island-lights > span { background: Canvas; }
+  .vt-island-tab > .vt-island-lights { background: Canvas; }
+  [data-use] > .vt-svg { color: CanvasText; }
   .vitre .vt-mark-ghost > .vt-tile { background: var(--vt-selected); }
   .vitre .vt-tool-btn.vt-tool-danger { color: CanvasText; }
 

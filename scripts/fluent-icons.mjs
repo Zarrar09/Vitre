@@ -76,6 +76,8 @@ export const ICONS = {
   document: 'document_20_regular',
   photo: 'image_20_regular',
   video: 'video_20_regular',
+  microphone: 'mic_20_regular',
+  screen: 'share_screen_start_20_regular',
   music: 'music_note_2_20_regular',
   archive: 'folder_zip_20_regular',
   app: 'app_generic_20_regular',

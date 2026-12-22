@@ -13,6 +13,7 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { compactTime } from '../core/notch-tools.mjs';
+import { usesOf } from '../core/in-use.mjs';
 import { arc, clockPart, downloaded, downloading, islandClock, percent, playingTile, ring, sweep } from './island-parts.mjs';
 
 const span = (name, ...children) => h('span', { class: name }, ...children);
@@ -36,17 +37,17 @@ export const ISLAND_STATES = {
     parts: s => [span('vt-island-fill'), clockPart(s.clock)],
   },
   // The tile and the meter are the tab's controls here too: a click opens them and the wheel sets
-  // the volume.
+  // the volume. In a call they are the call's.
   playing: {
     title: s => `${s.playing.title || 'A tab'} is playing`,
-    look: s => `${s.playing.id}|${s.playing.icon}|${s.count}|${s.fresh}`,
+    look: s => `${s.playing.id}|${s.playing.icon}|${s.count}|${s.fresh}|${s.playing.sharing}`,
     parts: s => [
       s.fresh ? downloaded() : null,
-      h('span', { class: 'vt-island-now', 'data-act': 'media', 'data-tab': s.playing.id },
+      h('span', { class: 'vt-island-now', 'data-act': usesOf(s.playing).length ? 'use' : 'media', 'data-tab': s.playing.id },
         ...playingTile(s.playing), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null),
       clockPart(s.clock),
     ],
-    under: '.vt-island-now, [data-act="media"]',
+    under: '.vt-island-now, [data-act="media"], [data-act="use"]',
   },
   download: {
     title: 'Downloading',

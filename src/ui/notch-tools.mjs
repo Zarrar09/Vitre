@@ -4,11 +4,10 @@
 // and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
 
 import { h } from './dom.mjs';
-import { icon } from './icon.mjs';
-import { iconTile } from './site-icon.mjs';
 import { Emitter } from '../core/emitter.mjs';
-import { siteOf } from '../core/address.mjs';
 import { timerCard, stopwatchCard, clockCard } from './notch-time.mjs';
+import { mediaCard } from './notch-media.mjs';
+import { inUseCard } from './notch-in-use.mjs';
 import {
   WIDGETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart, stopwatchView, clockText, clockFace,
   nextTick, quickTimes, usedTime,
@@ -20,6 +19,8 @@ export const WATCH_KEY = 'state.notchWatch';
 // A finished timer shows this long, then clears itself (issue #130).
 const ALARM_SHOWS_MS = 60000;
 const HOSTED = ['downloads', 'extensions'];
+// The cards about a tab, by the name of what is pressed to open them.
+const TAB_CARDS = { media: { label: 'Media', make: mediaCard }, use: { label: 'In use', make: inUseCard } };
 export const WIDGET_ICONS = { downloads: 'download', extensions: 'extensions', timer: 'hourglass', stopwatch: 'timer', clock: 'clock', note: 'note' };
 
 export class NotchTools {
@@ -54,7 +55,9 @@ export class NotchTools {
   now() { return this.#now(); }
   get widgets() { return WIDGETS.filter(w => this.#settings.get(`notch.${w}`) && (!HOSTED.includes(w) || this.#lists[w])); }
   setWidget(name, on) { this.#settings.set(`notch.${name}`, on); }
-  label(name) { return WIDGET_LABELS[name] ?? (name === 'media' ? 'Media' : name); }
+  label(name) { return WIDGET_LABELS[name] ?? TAB_CARDS[name]?.label ?? name; }
+  // Whether a card of this name is about a tab, and so needs no widget.
+  isTabCard(name) { return name in TAB_CARDS; }
   iconFor(name) { return WIDGET_ICONS[name] ?? 'apps'; }
 
   get timer() { return { ...TIMER_OFF, ...(this.#prefs.get(TIMER_KEY, null) ?? {}) }; }
@@ -156,90 +159,16 @@ export class NotchTools {
   mediaTab() { return this.#media ? this.#model.all().find(t => t.id === this.#media) ?? null : null; }
 
   // The card for a tool: { el, update(now) }. update redraws only what moves.
-  // tab: for media, the tab to control (issue #115); close(): closes the card.
+  // tab: the id of the tab a card is about (issue #115); close(): closes the card.
   card(name, { tab = null, close = () => {} } = {}) {
+    if (TAB_CARDS[name]) return TAB_CARDS[name].make({ tools: this, tabs: this.#tabs, model: this.#model, id: tab ?? this.#media, close });
     if (this.#lists[name]) return this.#lists[name]({ close, now: this.#now, changed: () => this.#events.emit('change') });
     switch (name) {
       case 'timer': return timerCard(this);
       case 'stopwatch': return stopwatchCard(this);
       case 'clock': return clockCard(this, () => this.#settings.get('notch.clockZone'));
-      case 'media': return this.#mediaCard(tab ?? this.#media, close);
       default: return { el: h('div'), update() {} };
     }
-  }
-
-  // Controls for what a tab plays: go to it, previous, play or pause, next, and pin it to
-  // the notch or close it (issue #115). Kept in step with the tab by update().
-  #mediaCard(id, close) {
-    const head = h('div', { class: 'vt-tool-head' }, icon('play'), h('span', { text: 'Media' }));
-    const first = id ? this.#model.get(id) : null;
-    if (!first) return { el: h('div', { class: 'vt-tool vt-tool-media' }, head, h('div', { class: 'vt-tool-sub vt-tool-empty', text: 'Nothing is playing.' })), update() {} };
-    const tabs = this.#tabs;
-    const stop = fn => e => { e.stopPropagation(); fn(); };
-    const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: stop(fn) }, icon(name));
-    const art = h('span', { class: 'vt-tool-art' });
-    const title = h('span', { class: 'vt-tool-title', dir: 'auto' });
-    const sub = h('span', { class: 'vt-tool-sub' });
-    // Paused, or muted where the page's sound could not be paused. The page's media state
-    // knows first; the tab's sound mark lags a few seconds behind it.
-    const paused = (t, info = tabs.mediaInfo?.(id)) => !!t?.muted || (typeof info?.playing === 'boolean' ? !info.playing : !t?.audible);
-    // What a button did shows a moment later, once the page has done it.
-    let soon = 0;
-    const lookAgain = () => { clearTimeout(soon); soon = setTimeout(() => update(), 180); };
-    const press = action => { tabs.mediaAction?.(id, action); lookAgain(); };
-    const toggle = round('pause', 'Pause', () => press(paused(this.#model.get(id)) ? 'play' : 'pause'));
-    // A video can go on in a small window of its own (issue #230).
-    const video = h('button', { type: 'button', class: 'vt-tool-icon', 'data-tool': 'video', hidden: true, onclick: stop(() => { tabs.moveVideo(id); lookAgain(); }) });
-    head.append(video);
-    const pin = h('button', { type: 'button', class: 'vt-tool-btn', 'data-tool': 'notch', onclick: stop(() => { const t = this.#model.get(id); if (t) tabs.setNotch?.(id, !(t.notch > 0)); }) });
-    // Volume: a slider, the wheel anywhere on it, and the speaker to mute and back.
-    let volumeRow = null, slider = null, speaker = null, before = 1;
-    if (tabs.canSetVolume) {
-      slider = h('input', { class: 'vt-tool-volume', type: 'range', min: '0', max: '100', step: '1', 'aria-label': 'Volume' });
-      const set = v => { const done = this.setVolume(id, v); if (done != null) { slider.value = String(Math.round(done * 100)); speaker.replaceChildren(icon(done ? 'speaker' : 'muted')); } };
-      speaker = h('button', { type: 'button', class: 'vt-tool-icon', 'data-tool': 'mute', title: 'Mute', 'aria-label': 'Mute', onclick: stop(() => {
-        const v = this.volumeOf(id);
-        if (v) { before = v; set(0); } else set(before || 1);
-      }) }, icon('speaker'));
-      slider.addEventListener('input', () => set(Number(slider.value) / 100));
-      volumeRow = h('div', { class: 'vt-tool-row vt-tool-volrow' }, speaker, slider);
-      volumeRow.addEventListener('wheel', e => { e.preventDefault(); set(this.volumeOf(id) + (e.deltaY < 0 ? 0.05 : -0.05)); }, { passive: false });
-      slider.value = String(Math.round(this.volumeOf(id) * 100));
-      speaker.replaceChildren(icon(this.volumeOf(id) ? 'speaker' : 'muted'));
-    }
-    const el = h('div', { class: 'vt-tool vt-tool-media' }, head,
-      h('button', { type: 'button', class: 'vt-tool-track', 'data-tool': 'go', title: 'Go to the tab', onclick: stop(() => { tabs.activate(id); close(); }) },
-        art, h('span', { class: 'vt-tool-track-text' }, title, sub)),
-      h('div', { class: 'vt-tool-row vt-tool-transport' }, round('previous', 'Previous', () => press('previous')), toggle, round('next', 'Next', () => press('next'))),
-      volumeRow,
-      h('div', { class: 'vt-tool-row vt-tool-tabrow' },
-        tabs.setNotch ? pin : null,
-        h('button', { type: 'button', class: 'vt-tool-btn vt-tool-danger', 'data-tool': 'close', onclick: stop(() => { tabs.close(id); close(); }) }, h('span', { text: 'Close tab' }))));
-    let shown = '';
-    const update = () => {
-      const tab = this.#model.get(id);
-      if (!tab) { close(); return; }
-      const info = tabs.mediaInfo?.(id) ?? null;
-      const stopped = paused(tab, info);
-      const place = tabs.videoPlace?.(id) ?? null;
-      const key = [tab.icon, tab.title, stopped, tab.notch > 0, info?.title, info?.artist, place].join('|');
-      if (key === shown) return;
-      shown = key;
-      art.replaceChildren(iconTile(tab));
-      title.textContent = info?.title || tab.title || 'A tab';
-      sub.textContent = info?.artist || siteOf(tab.url);
-      toggle.replaceChildren(icon(stopped ? 'play' : 'pause'));
-      toggle.dataset.tool = stopped ? 'play' : 'pause';
-      toggle.title = stopped ? 'Play' : 'Pause';
-      toggle.setAttribute('aria-label', toggle.title);
-      video.hidden = !place;
-      video.title = place === 'window' ? 'Put the video back in its page' : 'Watch the video in a small window';
-      video.setAttribute('aria-label', video.title);
-      video.replaceChildren(icon(place === 'window' ? 'videoBack' : 'videoOut'));
-      pin.replaceChildren(h('span', { text: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch' }));
-    };
-    update();
-    return { el, update, dispose: () => clearTimeout(soon) };
   }
 
   dispose() {

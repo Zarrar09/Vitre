@@ -60,6 +60,12 @@ const PAGES = {
   // Opens a blank tab and fills it, as shops do.
   '/receipt': '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>',
   // Records a second of its own drawing with a tone, and plays that over and over.
+  '/call': `<!doctype html><title>Call</title><button id="start">Start</button><script>
+    document.getElementById('start').onclick = async () => {
+      window.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
+      document.title = 'In a call';
+    };</script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
     let step = 0;
@@ -2139,6 +2145,42 @@ async function main() {
       }`,
       v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
         `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}`]);
+
+    // With the picture and the sound that Firefox makes up for its own tests.
+    await check('A tab that uses the camera shows it, and the notch can stop it', `
+      const { island, model } = vitre, b = win.gBrowser, before = b.selectedTab, fake = ['media.navigator.streams.fake', 'media.navigator.permission.fake'];
+      for (const pref of fake) Services.prefs.setBoolPref(pref, true);
+      const tab = b.addTrustedTab('${site}call'), page = tab.linkedBrowser;
+      const lights = () => [...island.notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-island-lights > span')].map(el => el.dataset.use).join();
+      const inPage = script => page.messageManager.loadFrameScript('data:,' + encodeURIComponent(script), false);
+      try {
+        b.selectedTab = tab;
+        await until(() => page.contentTitle === 'Call' && !tab.hasAttribute('busy') && !b._switcher, 8000);
+        page.focus();
+        inPage("content.document.notifyUserGestureActivation(); content.document.getElementById('start').click();");
+        const ask = await until(() => doc.querySelector('#notification-popup popupnotification')?.button, 8000);
+        const quiet = lights();
+        await until(() => { if (!tab.hasAttribute('sharing')) ask.click(); return tab.hasAttribute('sharing'); }, 8000);
+        const on = await until(() => lights(), 4000), uses = model.active().sharing, title = island.notch.title;
+        const row = [...vitre.sidebar.el.querySelectorAll('.vt-tab')].find(el => el.classList.contains('vt-active'));
+        const sign = row.querySelector('.vt-tab-state').dataset.use, said = row.getAttribute('aria-label');
+        inPage("for (const t of content.wrappedJSObject.stream.getTracks()) t.enabled = false;");
+        const off = await until(() => model.active().sharing === 'paused' && !lights() && 'paused', 6000);
+        inPage("for (const t of content.wrappedJSObject.stream.getTracks()) t.enabled = true;");
+        await until(() => lights(), 6000);
+        island.openCard('use', undefined, { tab: model.active().id });
+        const card = island.cardEl.textContent;
+        island.cardEl.querySelector('[data-tool="stop"]').click();
+        const ended = await until(() => page.contentTitle === 'Ended' && !model.active().sharing && !lights() && 'ended', 6000);
+        return { asked: !!ask, quiet, on, uses, title, sign, said, off, card, ended };
+      } finally {
+        for (const pref of fake) Services.prefs.clearUserPref(pref);
+        island.closeCard();
+        b.selectedTab = before;
+        b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.asked && !v.quiet && v.on === 'camera' && v.uses === 'camera microphone' && /Camera and microphone in use/.test(v.title) && v.sign === 'camera' && /in use/.test(v.said) && v.off === 'paused' && /Camera and microphone in use/.test(v.card) && v.ended === 'ended',
+        `light "${v.on}" for ${v.uses}, "${v.title}", in the row ${v.sign}; all off: ${v.off}; after Stop: ${v.ended}`]);
 
     // The two that are windows, not pages, and follow a change while they are open (issue #219).
     await check('Page info and the bookmarks library follow the theme and the accent', `

@@ -23,7 +23,7 @@ test('the notch holds the pinned tabs and not the others, which are in the sideb
   const s = notchSections(tabs);
   assert.deepEqual(s.pinned.map(t => t.id), ['n1', 'n2']);
   assert.deepEqual(s.playing, []);
-  assert.deepEqual(Object.keys(s).sort(), ['pinnable', 'pinned', 'playing']);
+  assert.deepEqual(Object.keys(s).sort(), ['pinnable', 'pinned', 'playing', 'using']);
 });
 
 test('the current tab can be pinned while it is a page that is not pinned yet', () => {

@@ -3,6 +3,8 @@
 // notch value is when it was pinned there (0 when it is not), so the order is the order
 // they were pinned in, and the host keeps it through a restart.
 
+import { inUse } from './in-use.mjs';
+
 export const NOTCH_KEYS = 5;   // Alt+1 to Alt+5
 
 // The notch tabs, in the order they were pinned.
@@ -22,17 +24,19 @@ export function switchOrder(mru, tabs = mru) {
 }
 
 // What the notch's hover column shows of the tabs (issues #115 and #146). Only what someone put
-// there and what plays: every other tab is in the sidebar.
+// there, what plays and what uses the camera: every other tab is in the sidebar.
 //   pinned   tabs pinned to the notch, in pin order, at most max; one playing stays here, with
 //            its meter
+//   using    tabs that use the camera, the microphone or the screen (issue #240), not pinned here
 //   playing  tabs that play sound, or played it and were paused (played: their ids, oldest
-//            first), that are not pinned to the notch: the newest last
+//            first), that are in neither of those: the newest last
 //   pinnable the current tab while it is a page that could be pinned, or null
 export function notchSections(tabs, { active = tabs.find(t => t.active) ?? null, max = 12, played = [] } = {}) {
   const byId = new Map(tabs.map(t => [t.id, t]));
   const order = [...played, ...tabs.filter(t => t.audible && !played.includes(t.id)).map(t => t.id)];
-  const playing = order.map(id => byId.get(id)).filter(t => t && !(t.notch > 0));
-  const pinned = notchTabs(tabs).slice(0, Math.max(1, max - playing.length));
+  const using = inUse(tabs).using.filter(t => !(t.notch > 0));
+  const playing = order.map(id => byId.get(id)).filter(t => t && !(t.notch > 0) && !using.includes(t));
+  const pinned = notchTabs(tabs).slice(0, Math.max(1, max - playing.length - using.length));
   const pinnable = active && !(active.notch > 0) && /^(https?|file):/.test(active.url) ? active : null;
-  return { pinned, playing, pinnable };
+  return { pinned, using, playing, pinnable };
 }

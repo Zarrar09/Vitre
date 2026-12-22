@@ -2,6 +2,8 @@
 // only where it does something for that tab, and where the host can do it.
 
 import { isHomePage } from '../core/address.mjs';
+import { usesOf } from '../core/in-use.mjs';
+import { stopText } from './notch-in-use.mjs';
 
 const INLINE = 2;    // more places to move to than these get a list of their own
 
@@ -12,10 +14,12 @@ const INLINE = 2;    // more places to move to than these get a list of their ow
 export function tabMenu(tab, { model, tabs, spaces = null, containers = null, actions, more }) {
   const { id } = tab;
   const others = model.list().filter(t => t.id !== id);
+  const uses = usesOf(tab);
   return [
     [
       tabs.reload && { label: 'Reload', run: () => tabs.reload(id) },
       tabs.setMuted && (tab.audible || tab.muted) && { label: tab.muted ? 'Unmute' : 'Mute', run: () => tabs.setMuted(id, !tab.muted) },
+      tabs.stopSharing && uses.length > 0 && { label: stopText(uses), run: () => tabs.stopSharing(id) },
       tabs.duplicate && { label: 'Duplicate', run: () => tabs.duplicate(id) },
       containerItem(tab, { tabs, containers, more }),
     ],
