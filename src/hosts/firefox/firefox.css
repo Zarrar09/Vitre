@@ -9,8 +9,8 @@
    bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
 :root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
 :root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
-/* What a window of Vitre's covers of the bar is cut out of it (bar-cover.mjs). */
-:root[vitre] #urlbar:not([focused]) { clip-path: var(--vt-bar-cut, none); }
+/* What Vitre has over the bar is cut out of it (bar-cover.mjs). */
+:root[vitre] #urlbar { clip-path: var(--vt-bar-cut, none); }
 /* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
    marked no-drag, however they nest, and the property does not inherit. So containers keep
    the default, which counts for neither, and only what takes a press is no-drag: a no-drag
@@ -223,7 +223,8 @@
   position: fixed !important;
   top: 6px;
   inset-inline: 0;
-  width: min(720px, 56vw) !important;
+  --vt-bar-width: min(720px, 56vw);
+  width: var(--vt-bar-width) !important;
   margin: 0 auto !important;
 }
 :root[vitre][data-vt-addressbar="auto"] #urlbar {
@@ -242,6 +243,18 @@
   :root[vitre][data-vt-addressbar="auto"] #urlbar { transition: none; }
 }
 #vitre-root > :is(.vt-topstrip, .vt-cornerstrip):not([hidden]) { pointer-events: auto; }
+
+/* In a narrow window it makes way for a sidebar that stays, as far as that takes (issue #213). */
+:root[vitre][data-vt-sidebar="docked"][data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
+  --vt-bar-room: calc(100vw - var(--vt-sidebar-room, 0px) - 16px);
+  width: min(var(--vt-bar-width), var(--vt-bar-room)) !important;
+  margin: 0 !important;
+  inset-inline: auto;
+  left: max(50vw - min(var(--vt-bar-width), var(--vt-bar-room)) / 2, var(--vt-sidebar-room, 0px));
+}
+:root[vitre][data-vt-sidebar="docked"][data-vt-side="right"][data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
+  left: min(50vw - min(var(--vt-bar-width), var(--vt-bar-room)) / 2, 100vw - var(--vt-sidebar-room, 0px) - min(var(--vt-bar-width), var(--vt-bar-room)));
+}
 
 /* Placement (issue #57). The hidden address bar can come in at the centre of the window. */
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar-container { top: 26vh; }
@@ -280,7 +293,6 @@
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] #urlbar-container {
   --vt-bar-width: min(640px, 70vw);
   top: calc(46vh - 24px);
-  width: var(--vt-bar-width) !important;
 }
 /* It makes way for the welcome beside it, as far as that takes (src/ui/welcome.mjs). */
 @media (min-width: 900px) {

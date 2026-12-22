@@ -11,7 +11,7 @@ import { Leaving } from './leaving.mjs';
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
 
 export class FloatingWindow {
-  #el; #motion; #min; #first; #place; #onMove; #leaving;
+  #el; #motion; #min; #first; #place; #leaving;
   #box = null;
   #drag = null;             // { x, y, box, edge } from a press until it is let go
   #onResize = () => this.#put(this.#box);
@@ -20,14 +20,12 @@ export class FloatingWindow {
   // min, first: { w, h }, its smallest size and the one it has at first, at the right.
   // sizable: whether it can be sized from its edges.
   // place: { get(), set(box) }, where it was left.
-  // onMove(box | null): told where it is, and that it is gone.
-  constructor({ el, head, motion, min, first, sizable = true, place, onMove = () => {} }) {
+  constructor({ el, head, motion, min, first, sizable = true, place }) {
     this.#el = el;
     this.#motion = motion;
     this.#min = min;
     this.#first = first;
     this.#place = place;
-    this.#onMove = onMove;
     this.#leaving = new Leaving(el, motion);
     el.classList.add('vt-window', 'vt-glass');
     if (sizable) el.append(...EDGES.map(edge => h('div', { class: 'vt-window-edge', 'data-edge': edge })));
@@ -64,7 +62,6 @@ export class FloatingWindow {
     this.#drop();
     this.#box = null;
     this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
-    this.#onMove(null);
     await this.#leaving.start();
   }
 
@@ -84,7 +81,6 @@ export class FloatingWindow {
     const { x, y, w, h: tall } = this.#box = fitBox(box, this.#room, this.#min);
     Object.assign(this.#el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${tall}px` });
     placeGlass(this.#el);
-    this.#onMove(this.#box);
   }
 
   dispose() {

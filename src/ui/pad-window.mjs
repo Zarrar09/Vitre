@@ -22,7 +22,7 @@ const MARGIN = 48, SPACE = 28;        // on the sheet: around text put on it, an
 const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squared paper', dots: 'Dotted paper' };
 
 export class PadWindow {
-  #root; #motion; #prefs; #store; #settings; #mac; #onPlace;
+  #root; #motion; #prefs; #store; #settings; #mac;
   #id = Math.random().toString(36).slice(2);
   #pad = null;
   #window = null;
@@ -33,14 +33,12 @@ export class PadWindow {
   el = null;                // made when it is first opened
 
   // store: a DocumentHost for the pages.
-  // onPlace(box | null): told where it is each time it moves, and null once it goes.
-  constructor({ root, motion, prefs, settings, store, platform, onPlace = () => {} }) {
+  constructor({ root, motion, prefs, settings, store, platform }) {
     this.#root = root;
     this.#motion = motion;
     this.#prefs = prefs;
     this.#settings = settings;
     this.#store = store;
-    this.#onPlace = onPlace;
     this.#mac = platform === 'mac';
     if (store.shared) this.#unsubs.push(prefs.on(HOLDER_KEY, id => { if (id !== this.#id) this.close(); }));
   }
@@ -118,8 +116,7 @@ export class PadWindow {
     this.el = h('div', { class: 'vt-pad', role: 'dialog', 'aria-label': 'Notes', tabindex: '-1', hidden: true }, this.headEl, this.bodyEl, this.tray.el);
     this.#root.append(this.el);
     this.#window = new FloatingWindow({ el: this.el, head: this.headEl, motion: this.#motion, min: MIN, first: FIRST,
-      place: { get: () => this.#prefs.get(PLACE_KEY, null), set: box => this.#prefs.set(PLACE_KEY, box) },
-      onMove: this.#onPlace });
+      place: { get: () => this.#prefs.get(PLACE_KEY, null), set: box => this.#prefs.set(PLACE_KEY, box) } });
     this.el.addEventListener('keydown', e => this.#onKey(e));
 
     const win = this.el.ownerDocument.defaultView, recolour = () => { if (this.isOpen) this.sheet.readColours(this.tray.colours); };

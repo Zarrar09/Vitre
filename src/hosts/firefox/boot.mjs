@@ -77,7 +77,6 @@ function boot() {
     leave: () => host.window.focusPage(),
   };
 
-  const barCover = new BarCover({ win, bar: urlbar });
   let blocker = null;
   win.vitre = mount({
     host,
@@ -92,7 +91,6 @@ function boot() {
       openBrowserSettings: () => win.openPreferences?.(),
       hostMenu: () => mainMenu(win),
       importFromBrowser: () => importFromBrowser(win),
-      windowPlaced: (id, box) => barCover.cover(id, box),
       // Firefox's own command keeps its new tab rules (position, container). It returns
       // nothing, so it must not be chained with ?? or a second tab opens (issue #104).
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),
@@ -118,10 +116,16 @@ function boot() {
   urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
   const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
   const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons });
-  // The window buttons live in the sidebar while it shows, so Firefox's own step aside then.
-  const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
+  // The window buttons live in the sidebar while it shows, so Firefox's own step aside then. The
+  // address bar makes way for a sidebar that stays, so it is told the side and the room too.
+  const mirror = () => {
+    const { dataset, style } = doc.documentElement;
+    dataset.vtSidebar = root.dataset.vtSidebar ?? '';
+    dataset.vtSide = root.dataset.vtSide ?? 'left';
+    style.setProperty('--vt-sidebar-room', root.style.getPropertyValue('--vt-sidebar-room'));
+  };
   mirror();
-  new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar'] });
+  new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar', 'data-vt-side', 'style'] });
   // While settings, search, bookmarks, the library or the launcher is open, Vitre's layer goes over
   // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it.
   const overlay = () => {
@@ -131,7 +135,8 @@ function boot() {
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   const { tiles } = host.tabs;
   const parts = [
-    blocker, controls, barCover,
+    blocker, controls,
+    new BarCover({ win, root, bar: urlbar }),
     new FindBarOptions({ win }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
     new PanelPlace({ win, root }),

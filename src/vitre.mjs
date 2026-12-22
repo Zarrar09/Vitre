@@ -144,8 +144,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
   // The pad to write and draw on (issue #112).
-  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform,
-    onPlace: box => actions.windowPlaced?.('pad', box) });
+  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
   const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
@@ -266,7 +265,6 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     if (disposed) return;
     vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
       parts: { ...startParts, settings, platform: host.platform, addressBar: addressBar?.bar, cheer: () => vitre.pet.cheer() },
-      onPlace: box => actions.windowPlaced?.('welcome', box),
       onClose: () => {
         vitre.welcome?.dispose();
         vitre.welcome = null;

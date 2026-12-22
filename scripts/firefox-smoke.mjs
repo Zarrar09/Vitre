@@ -2011,6 +2011,47 @@ async function main() {
     v => [v.width <= 510 && v.rows > 4 && !v.under && v.switcher && v.column,
       `${v.width} px wide: ${v.under} of ${v.rows} settings under their control, ${v.cards} cards ${v.switcher ? 'inside' : 'outside'}, notch ${v.column ? 'inside' : 'outside'}`]);
 
+    // The address bar is in Firefox's top layer (issue #213). What is at a point tells what is in front.
+    await check('The sidebar and a menu are in front of the address bar at home', `
+      const size = [win.outerWidth, win.outerHeight], bar = doc.getElementById('urlbar'), side = vitre.settings.get('sidebar.side');
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('about:newtab');
+      const box = el => el.getBoundingClientRect();
+      const inFront = el => {
+        const a = box(el), b = box(bar), x = Math.max(a.left, b.left), right = Math.min(a.right, b.right), y = Math.max(a.top, b.top), below = Math.min(a.bottom, b.bottom);
+        return right - x > 4 && below - y > 4 ? !!doc.elementFromPoint((x + right) / 2, (y + below) / 2)?.closest('#' + (el.id ||= 'vt-smoke-front')) : null;
+      };
+      try {
+        win.gBrowser.selectedTab = tab;
+        win.resizeTo(900, 640);
+        await until(() => win.innerWidth <= 910 && doc.documentElement.hasAttribute('data-vt-home'), 5000);
+        vitre.dock.peek({ focus: true });
+        doc.getElementById('urlbar-input').focus();
+        const sidebar = await until(() => inFront(vitre.sidebar.el), 4000);
+        vitre.sidebar.menuBtn.click();
+        const menu = await until(() => inFront(vitre.sidebar.menu.element), 4000);
+        vitre.sidebar.menu.close();
+        const clear = [];
+        for (const where of ['left', 'right']) {
+          vitre.settings.set('sidebar.side', where);
+          vitre.settings.set('sidebar.autoHide', false);
+          await until(() => vitre.dock.state === 'docked' && inFront(vitre.sidebar.el) === null, 4000);
+          const b = box(bar);
+          clear.push(inFront(vitre.sidebar.el) === null && b.left >= 0 && b.right <= win.innerWidth && b.width > 300);
+        }
+        vitre.settings.set('sidebar.autoHide', true);
+        await until(() => !bar.style.getPropertyValue('--vt-bar-cut'), 4000);
+        return { sidebar, menu, clear, whole: !bar.style.getPropertyValue('--vt-bar-cut') };
+      } finally {
+        vitre.settings.set('sidebar.autoHide', true);
+        vitre.settings.set('sidebar.side', side);
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+        win.resizeTo(...size);
+        await sleep(300);
+      }`,
+    v => [v.sidebar && v.menu && v.clear.every(Boolean) && v.whole,
+      `sidebar ${v.sidebar}, menu ${v.menu}, bar beside a sidebar that stays: left ${v.clear[0]}, right ${v.clear[1]}, whole again ${v.whole}`]);
+
     await check('A popup shows its address and leaves the rest of Vitre out', `
       const opened = win.openDialog('chrome://browser/content/browser.xhtml', '_blank', 'chrome,dialog=no,resizable,location,width=480,height=420', '${site}');
       try {
