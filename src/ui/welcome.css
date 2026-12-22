@@ -12,7 +12,7 @@
 }
 .vitre .vt-wl-skip:hover { background: var(--vt-hover); color: var(--vt-text); }
 .vt-wl-title { flex: none; margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
-.vitre .vt-wl-title:focus-visible { box-shadow: none; }     /* it has the focus only for screen readers */
+.vitre .vt-wl-title:focus-visible { outline: none; }     /* it has the focus only for screen readers */
 .vt-wl-about { flex: none; margin: 6px 0 18px; color: var(--vt-text-dim); font-size: 13.5px; line-height: 1.45; }
 
 /* The step scrolls where the window is too low for it; the room at its sides is for what glows. */

@@ -35,7 +35,7 @@ export class LibraryPanel {
     this.bodyEl = h('div', { class: 'vt-lib-body', role: 'tabpanel' }, this.endEl);
     this.el = h('div', { class: 'vt-library vt-glass', role: 'dialog', tabindex: '-1', hidden: true },
       h('div', { class: 'vt-lib-head' },
-        h('div', { class: 'vt-lib-tabs', role: 'tablist' }, this.tabs), h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.moreBtn,
+        h('div', { class: 'vt-lib-tabs', role: 'tablist', 'aria-label': 'Lists' }, this.tabs), h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.moreBtn,
         h('button', { class: 'vt-tool-icon', type: 'button', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, icon('close'))),
       this.emptyEl, this.bodyEl);
     this.#panel = new FloatingPanel(this.el, motion, {

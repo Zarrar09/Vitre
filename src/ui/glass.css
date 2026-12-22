@@ -253,7 +253,10 @@
 .vt-winbtn > .vt-svg { width: 14px; height: 14px; }
 /* Back, forward and reload stand in the row they are put in. */
 .vt-pagebtns { display: contents; }
-.vitre :focus-visible { outline: none; box-shadow: var(--vt-focus); }
+/* Where the keyboard is. An outline, as many controls have a shadow of their own, and .vitre twice
+   so none of them has to think of it. One that shows it on a part of itself takes it off. */
+.vitre.vitre :focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 0; }
+.vitre.vitre [role="dialog"]:focus-visible { outline: none; }     /* a window holds the focus until something in it does */
 .vt-visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;

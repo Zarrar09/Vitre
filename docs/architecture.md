@@ -95,6 +95,8 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 
 **New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel` over the page, `Sheet` over the whole window, `Popover` from a button, `RowList`, `Menu` and the tiles of `site-icon.mjs`, which take a site (`{ url, title, icon }`) and know the icon it was given, so they match without trying. Draw with the tokens of `glass.css` and never with a colour of your own: people can give each part of the window its colours (`part-colours.css`), and the tokens are what those change.
 
+**The focus is an outline.** `glass.css` gives it to everything, and shadows are left to the look of a control. One that shows it on a part of itself, such as a tile with a picture, takes the outline off itself and puts it there.
+
 ## Memory budget
 
 Speed and security come first and memory right after them. The browser engine dominates memory use, so most savings come from prefs (`engine/prefs/vitre.js`) and from unloading tabs (`src/core/unload.mjs`). The UI itself must stay negligible:

@@ -696,6 +696,49 @@ async function main() {
     v => [v.on && v.got.every(g => g === v.want) && v.lens === 'none' && v.changed && v.back,
       `on ${v.on}, system colours on the window, sidebar and notch ${v.got.every(g => g === v.want)}${v.got.every(g => g === v.want) ? '' : ` (${JSON.stringify(v.got)} for ${v.want})`}, no sheen ${v.lens === 'none'}, the look back after it ${v.back}`]);
 
+    // Where the keyboard is (issue #264). A control shows it as a line around itself or a part of
+    // itself, whatever shadow it has of its own. Fields have their caret and sliders their thumb,
+    // which a script cannot read, and what the Tab key passes by is for the mouse.
+    await check('Every control in the sidebar, the settings, Notes and History shows that it has the focus', `
+      const CONTROLS = 'button:not(:disabled, [tabindex="-1"]), [role="tab"], [role="slider"], input:is([type="radio"], [type="checkbox"], [type="color"])';
+      const lines = el => [el, ...el.querySelectorAll('*'), ...(el.localName === 'input' ? el.parentElement.parentElement.querySelectorAll('*') : [])]
+        .some(part => { const st = win.getComputedStyle(part); return st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) >= 2 && st.opacity !== '0'; });
+      const without = [], had = win.document.activeElement;
+      let count = 0;
+      const look = (name, area) => {
+        for (const el of area.querySelectorAll(CONTROLS)) {
+          if (!el.checkVisibility({ visibilityProperty: true })) continue;
+          el.focus({ focusVisible: true, preventScroll: true });
+          if (win.document.activeElement !== el) continue;
+          count++;
+          if (!lines(el)) without.push(name + ' ' + (el.getAttribute('aria-label') || el.textContent.trim() || el.className).slice(0, 24));
+        }
+      };
+      const page = vitre.settingsPage;
+      try {
+        vitre.dock.toggle();
+        await until(() => vitre.dock.state === 'docked', 2000);
+        look('sidebar', vitre.root.querySelector('.vt-sidebar'));
+        vitre.dock.toggle();
+        page.open();
+        await sleep(300);
+        look('settings', page.element);
+        for (const id of ['appearance', 'layout', 'notch']) { page.open(id); await sleep(150); look(id, page.element); }
+        page.close();
+        vitre.library.open('history');
+        await sleep(200);
+        look('history', vitre.root.querySelector('.vt-library'));
+        vitre.library.close();
+        vitre.pad.open();
+        await sleep(300);
+        look('notes', vitre.root.querySelector('.vt-pad'));
+      } finally {
+        page.close(); vitre.library.close(); vitre.pad.close();
+        had?.focus?.();
+      }
+      return { count, without };`,
+    v => [v.count > 80 && !v.without.length, `${v.count} controls, ${v.without.length ? `${v.without.length} without: ${v.without.slice(0, 6).join(', ')}` : 'all with a line'}`]);
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).
