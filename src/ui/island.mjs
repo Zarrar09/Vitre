@@ -29,7 +29,8 @@ import { carryTab } from './island-drag.mjs';
 import { Menu } from './menu.mjs';
 import { SpringBox } from './spring-box.mjs';
 import { others, popIn, sharedPlaces, travel } from './shared-parts.mjs';
-import { keepTabIn } from './tab-loop.mjs';
+import { IslandKeys } from './island-keys.mjs';
+import { keepTabIn, stopsIn } from './tab-loop.mjs';
 
 const ENTER_MS = 60;
 const LEAVE_MS = 320;
@@ -41,6 +42,8 @@ const CARD_PADDING = 16;
 const HAS_CARD = '[data-act="media"], [data-act="use"]';   // tabs with a card of controls
 const EDGE = 8;           // the column stays this far inside the window
 const PET_ROOM = 32;      // and leaves this much more above it for the pet
+
+const middleOf = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
 export class NotchIsland {
   #notch; #model; #tabs; #settings; #actions; #tools; #motion;
@@ -67,10 +70,11 @@ export class NotchIsland {
   #cardFrom = { middle: 0, top: 0 };   // the height it was opened from, and where it went
   #body = null;          // what the pill shows now
   #isPrivate;
+  #keys;                 // opens the column and goes through it by keyboard
   #shape; #cardShape;    // the springs of the pill and of the card
   #enter; #leave;
 
-  // actions: { newTab(), openBookmarks(from), panelOpenFrom(el) }, the last two
+  // actions: { newTab(), openBookmarks(from), focusPage(), panelOpenFrom(el) }, all but the first
   // optional; panelOpenFrom says whether a popup of the browser's hangs from something in el. tools: a NotchTools, or null for no widgets.
   // isPrivate: whether the window is, which the notch says at rest.
   constructor({ notch, model, tabs, downloads = null, settings, actions, tools = null, motion = null, isPrivate = false }) {
@@ -86,10 +90,17 @@ export class NotchIsland {
       ...ISLAND_STATES,
       peek: new IslandColumn({ settings, tools, motion, canPin: !!tabs.setNotch, hasBookmarks: !!actions.openBookmarks }),
     };
-    this.cardEl = h('div', { class: 'vt-island-card', role: 'dialog', hidden: true });
+    this.cardEl = h('div', { class: 'vt-island-card', role: 'dialog', tabindex: '-1', hidden: true });
     notch.after(this.cardEl);
     this.#shape = new SpringBox(notch, motion);
     this.#cardShape = new SpringBox(this.cardEl, motion);
+    this.#keys = new IslandKeys(notch, {
+      show: () => this.#say(null),
+      fold: () => this.render(),
+      items: () => (this.state === 'peek' ? [...this.#body.children].filter(el => el.dataset.act) : []),
+      press: item => this.#pressByKey(item),
+      menu: item => this.#menuFor(item, middleOf(item), this.#notch),
+    });
     // A new tab is several changes in a row: added, chosen, loading.
     const redraw = oncePerFrame(notch.ownerDocument.defaultView, () => this.#redraw());
     this.#unsubs.push(model.on('change', redraw), redraw.cancel);
@@ -139,7 +150,10 @@ export class NotchIsland {
     });
     // Right-click a tab's icon to pin it to the notch or take it off, or to close it, and a
     // widget's to take that off.
-    notch.addEventListener('contextmenu', e => this.#tabMenu(e));
+    notch.addEventListener('contextmenu', e => {
+      const item = e.target.closest?.('[data-tab], [data-widget]');
+      if (item && this.#menuFor(item, { x: e.clientX, y: e.clientY })) e.preventDefault();
+    });
     // Drag a tab up into the top section to pin it, or a pinned one out to take it off.
     notch.addEventListener('pointerdown', e => this.#dragTab(e));
     // The wheel over a playing tab sets its volume (issue #115).
@@ -160,7 +174,6 @@ export class NotchIsland {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       this.closeCard();
-      notch.focus();
     });
     this.render();
   }
@@ -193,8 +206,9 @@ export class NotchIsland {
   // The downloads were looked at somewhere.
   seen() { this.#fresh = false; this.render(); this.#markDownloads(); }
 
-  // True while the pointer is on the island or its card, or just left.
-  get hovered() { return this.#hovered || !!this.#card; }
+  // True while the pointer is on the island or its card, or just left, and while the keys are there.
+  get hovered() { return this.#wanted || !!this.#card; }
+  get #wanted() { return this.#hovered || this.#keys.isOpen; }
 
   get card() { return this.#card?.name ?? null; }
 
@@ -220,6 +234,11 @@ export class NotchIsland {
       // sidebar (issue #104).
       return this.state === 'peek';
     }
+    return this.#press(item);
+  }
+
+  // Something in the notch was pressed. False when it is not one of these.
+  #press(item) {
     const act = item.dataset.act;
     if (act === 'tab') this.#tabs.activate(item.dataset.tab);
     else if (act === 'pause') this.#tabs.pauseMedia?.(item.dataset.tab);
@@ -241,6 +260,16 @@ export class NotchIsland {
     return true;
   }
 
+  // By key, the focus goes along to what opened. A tab that was pinned stays where the keys are.
+  #pressByKey(item) {
+    const { act } = item.dataset;
+    this.#press(item);
+    if (act === 'pin') return;
+    if (this.#card) (stopsIn(this.cardEl)[0] ?? this.cardEl).focus({ focusVisible: true });
+    else if (act === 'tab') this.#actions.focusPage?.();
+    this.#keys.end();
+  }
+
   #wheel(e) {
     const item = e.target.closest?.(HAS_CARD);
     if (!item || !this.#tools || !this.#tabs.canSetVolume) return;
@@ -255,25 +284,22 @@ export class NotchIsland {
     item._volTimer = setTimeout(() => item.classList.remove('vt-vol-show'), 900);
   }
 
-  #tabMenu(e) {
-    const widget = e.target.closest?.('[data-widget]')?.dataset.widget;
-    if (widget && this.#notch.contains(e.target)) {
-      e.preventDefault();
-      this.menu ??= new Menu(this.#notch.parentElement);
-      this.menu.open([{ label: 'Take off the notch', run: () => this.#tools.setWidget(widget, false) }], e.clientX, e.clientY, { label: `Actions for ${this.#tools.label(widget)}` });
-      return;
-    }
-    const item = e.target.closest?.('[data-tab]');
-    const tab = item && this.#model.get(item.dataset.tab);
-    if (!tab) return;
-    e.preventDefault();
+  // The menu of a tab or a widget. at: where it opens. False when there is none for this.
+  #menuFor(item, at, returnFocus = null) {
+    const { widget } = item.dataset, tab = this.#model.get(item.dataset.tab);
+    if (!widget && !tab) return false;
     this.menu ??= new Menu(this.#notch.parentElement);
+    if (widget) {
+      this.menu.open([{ label: 'Take off the notch', run: () => this.#tools.setWidget(widget, false) }], at.x, at.y, { label: `Actions for ${this.#tools.label(widget)}`, returnFocus });
+      return true;
+    }
     const uses = usesOf(tab);
     this.menu.open([
       uses.length && this.#tabs.stopSharing ? { label: stopText(uses), run: () => this.#tabs.stopSharing(tab.id) } : null,
       this.#tabs.setNotch ? { label: tab.notch > 0 ? 'Take off the notch' : 'Pin to the notch', run: () => this.#tabs.setNotch(tab.id, !(tab.notch > 0)) } : null,
       { label: 'Close tab', run: () => this.#tabs.close(tab.id) },
-    ], e.clientX, e.clientY, { label: `Actions for ${tab.title || tab.url}` });
+    ], at.x, at.y, { label: `Actions for ${tab.title || tab.url}`, returnFocus });
+    return true;
   }
 
   // Opens a widget's card beside the icon it was opened from, grown out of that icon.
@@ -324,6 +350,7 @@ export class NotchIsland {
     this.#outside = null;
     const { view } = this.#card;
     const was = this.cardEl.getBoundingClientRect();
+    const focused = this.cardEl.contains(this.cardEl.ownerDocument.activeElement);
     view.dispose?.();
     this.#card = null;
     this.cardEl.hidden = true;
@@ -332,6 +359,7 @@ export class NotchIsland {
     const mid = this.#notch.getBoundingClientRect();
     const from = was.width ? { width: was.width, height: was.height, y: was.top + was.height / 2 - (mid.top + mid.height / 2) } : {};
     this.render({ from });
+    if (focused) this.#notch.focus({ preventScroll: true });   // it could not have it before
     this.#fadeOut(view.el, this.#notch);
   }
 
@@ -432,7 +460,7 @@ export class NotchIsland {
     const tabs = this.#model.all(), widgets = tools?.widgets ?? [];
     const state = islandState({
       tabs, download: this.#download, note: this.#note, mode: this.#settings.get('sidebar.notch'),
-      hovered: this.#hovered && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
+      hovered: this.#wanted && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
     state.isPrivate = this.#isPrivate;
@@ -460,9 +488,10 @@ export class NotchIsland {
     if (this.#card) return;
     if (was !== state.kind || relit || !this.#body) {
       this.#show(state, was !== undefined);
-      if (state.kind === 'peek') this.#keepUnder(was); else this.#shift = 0;
+      if (state.kind === 'peek' && this.#hovered) this.#keepUnder(was); else this.#shift = 0;
     }
     else if (!view.update?.(this.#body, state)) this.#show(state, false);
+    this.#keys.follow();
     this.#fit({ from });
   }
 
@@ -550,6 +579,7 @@ export class NotchIsland {
     clearTimeout(this.#cardLeave);
     clearTimeout(this.#dwell);
     this.closeCard();
+    this.#keys.dispose();
     clearTimeout(this.#tick);
     this.menu?.dispose?.();
     this.cardEl.remove();

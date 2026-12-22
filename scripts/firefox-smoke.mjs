@@ -827,6 +827,51 @@ async function main() {
       return { way: way.join(' '), after: stops[0] };`,
     v => [v.way === 'notch page sidebar bar' && v.after === 'page', `from the bar: ${v.way}; Tab after the bar leads to the ${v.after}`]);
 
+    // The focus stays on the notch, which says what the keys are at (island-keys.mjs).
+    await check('The arrow keys open the notch and go through it, Enter opens a card, and Escape leads back', `
+      const keys = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor);
+      keys.beginInputTransactionForTests(win);
+      const press = async (key, keyCode, wait = 150) => {
+        const event = new win.KeyboardEvent('', { key, code: key, keyCode });
+        keys.keydown(event); keys.keyup(event);
+        await sleep(wait);
+      };
+      const { island, dock: { notch } } = vitre, at = () => doc.getElementById(notch.getAttribute('aria-activedescendant'));
+      const result = {}, seen = [];
+      await quietNotch();
+      const tab = win.gBrowser.addTrustedTab('${site}story'), before = win.gBrowser.selectedTab;
+      try {
+        win.gBrowser.selectedTab = tab;
+        await until(() => vitre.model.active()?.title === 'Story', 3000);
+        vitre.dock.focus();
+        await press('ArrowDown', 40, 500);
+        result.opened = island.state === 'peek' && doc.activeElement === notch && notch.getAttribute('role') === 'toolbar';
+        const count = notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) > [data-act]').length;
+        for (let i = 0; i < count; i++) { seen.push(at()?.getAttribute('aria-label')); await press('ArrowDown', 40, 40); }
+        result.round = new Set(seen).size === count && at()?.getAttribute('aria-label') === seen[0];
+        result.pin = at().dataset.act === 'pin';
+        await press('Enter', 13, 500);
+        result.pinned = at()?.dataset.act === 'tab' && at().getAttribute('aria-label') === 'Story' && island.state === 'peek';
+        for (let i = 0; i < count && at()?.dataset.widget !== 'timer'; i++) await press('ArrowDown', 40, 40);
+        await press('Enter', 13, 700);
+        result.card = island.card === 'timer' && island.cardEl.contains(doc.activeElement) && island.cardEl !== doc.activeElement;
+        await press('Escape', 27, 600);
+        result.back = !island.card && doc.activeElement === notch && island.state !== 'peek' && notch.getAttribute('role') === 'button';
+        await press('ArrowUp', 38, 400);
+        result.last = at()?.getAttribute('aria-label') === seen.at(-1);
+        await press('Escape', 27, 400);
+        result.folded = island.state !== 'peek' && doc.activeElement === notch && !at();
+        await press('ArrowDown', 40, 400);
+        await press('Enter', 13, 400);
+        result.page = doc.activeElement === win.gBrowser.selectedBrowser && island.state !== 'peek';
+      } finally {
+        island.closeCard();
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab);
+      }
+      return { result, seen };`,
+    ({ result, seen }) => { const not = Object.keys(result).filter(k => !result[k]); return [!not.length, `${not.length ? `not: ${not.join(', ')}; ` : ''}went through ${seen.join(', ')}`]; });
+
     // Crystal glass (issue #48): with the sidebar open the lens redraws the background in
     // it and bends it at the edges. Hidden, the panel is not painted, and the map is kept so
     // the next open does no work mid-slide (issue #118).
