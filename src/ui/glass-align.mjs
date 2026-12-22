@@ -1,3 +1,5 @@
+import { oncePerFrame } from '../core/frame.mjs';
+
 // Every floating panel shows the part of Vitre's background that lies under it, frosted
 // (issue #160, glass.css). For that a panel has to know where in the window it is. This is the
 // one place that tells it, so a new panel needs nothing but the class vt-glass.
@@ -19,11 +21,15 @@ export function placeGlass(el) {
 
 export function alignGlass(root) {
   const win = root.ownerDocument.defaultView;
-  const place = () => {
+  const place = oncePerFrame(win, () => {
     for (const el of root.querySelectorAll(PANELS)) if (el.offsetParent) placeGlass(el);   // those that show
-  };
-  const seen = new win.MutationObserver(place);
+  });
+  // Only when a panel, or something in or around one, came or went: a tab switch hides and shows
+  // things in the sidebar as well.
+  const seen = new win.MutationObserver(records => {
+    if (records.some(({ target }) => target.closest(PANELS) || target.querySelector(PANELS))) place();
+  });
   seen.observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-layout'] });
   win.addEventListener('resize', place);
-  return () => { seen.disconnect(); win.removeEventListener('resize', place); };
+  return () => { seen.disconnect(); place.cancel(); win.removeEventListener('resize', place); };
 }

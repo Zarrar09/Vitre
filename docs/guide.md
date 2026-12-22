@@ -22,7 +22,7 @@ From the top:
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the menu's button and the notch show a small mask.
 
 Every button works from the keyboard and has a name for screen readers.
 
@@ -295,7 +295,7 @@ Inside the sidebar, with a tab focused:
 
 ## Memory
 
-Vitre unloads tabs you are not using after 20 minutes, and keeps at most 10 tabs loaded, least recently used first. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
 
 ## New releases
 

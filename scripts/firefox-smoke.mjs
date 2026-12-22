@@ -260,12 +260,12 @@ async function main() {
         vendor: Services.appinfo.vendor,
         brand: brand.GetStringFromName('brandShortName'),
         prefs: Services.prefs.getDefaultBranch('').getBoolPref('toolkit.legacyUserProfileCustomizations.stylesheets', false),
-        boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"]'),
+        boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/load.js"]'),
         // Where profiles go when none is given. It must be Vitre's own, never Firefox's.
         profiles: Services.dirsvc.get('DefProfRt', Ci.nsIFile).path,
       };`,
     v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && /[\\/]vitre[\\/]profiles$/i.test(v.profiles),
-      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, boot script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}`]);
+      `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}`]);
   }
 
   if (mounted) {
@@ -908,6 +908,24 @@ async function main() {
       v => [v.after === v.size && v.left === 0, `${v.after} tabs after closing, expected ${v.size}`]);
     }
 
+    // The tabs in use stay loaded (issue #226), as many as there are.
+    await check('Going round a dozen tabs loads none of them again', `
+      const g = win.gBrowser, before = g.selectedTab, tabs = Array.from({ length: 13 }, (_, i) => g.addTrustedTab('data:text/html,<title>Round ' + i + '</title>'));
+      let loads = 0;
+      const count = e => { if (e.detail.changed.includes('busy') && e.target.hasAttribute('busy')) loads++; };
+      try {
+        await until(() => tabs.every(t => t.label.startsWith('Round') && !t.hasAttribute('busy')), 15000);
+        g.tabContainer.addEventListener('TabAttrModified', count);
+        for (let i = 0; i < 26; i++) { g.selectedTab = tabs[(i * 5) % 13]; await sleep(40); }
+        await sleep(300);
+        return { loads, unloaded: tabs.filter(t => t.hasAttribute('pending')).length, memory: Math.round(vitre.host.memory) };
+      } finally {
+        g.tabContainer.removeEventListener('TabAttrModified', count);
+        g.selectedTab = before;
+        for (const t of tabs) g.removeTab(t, { animate: false });
+      }`,
+    v => [v.loads === 0 && v.unloaded === 0 && v.memory > 0, `${v.loads} pages loaded again, ${v.unloaded} tabs unloaded, with ${v.memory} GB`]);
+
     // More tabs at once than may stay loaded (issue #144): each gets its page first, and the
     // ones over the limit are unloaded after that, with their address kept.
     await check('Tabs over the limit load before they are unloaded', `
@@ -1244,6 +1262,21 @@ async function main() {
       }
       return result;`,
       v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
+
+    // A private window (issue #225) says so on every page, and has no containers.
+    await check('A private window has a mask in the notch and the sidebar, and a normal one has not', `
+      const signs = v => [!!v.dock.notch.querySelector('.vt-island-mask'), v.sidebar.menuBtn.title.startsWith('Private window'), !!v.host.isPrivate, !v.host.containers].map(Number).join('');
+      const here = signs(vitre), opened = win.OpenBrowserWindow({ private: true });
+      try {
+        await until(() => opened.vitre?.sidebar && opened.gBrowserInit?.delayedStartupFinished, 15000);
+        const page = opened.gBrowser.selectedTab = opened.gBrowser.addTrustedTab('data:text/html,<title>Quiet</title>');
+        await until(() => page.label === 'Quiet' && opened.vitre.dock.notch.querySelector('.vt-island-mask'), 5000);
+        return { here, there: signs(opened.vitre) };
+      } finally {
+        opened.close();
+        await until(() => opened.closed, 5000);
+      }`,
+      v => [v.here === '0000' && v.there === '1111', JSON.stringify(v)]);
 
     // The pages of a tab (issue #223), from a right click on Back, and the middle button.
     await check('Back lists the pages of the tab, and the middle button opens one in a new tab', `

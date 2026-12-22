@@ -2,6 +2,7 @@
 // Vitre's lies over it, that part is cut out of the bar, which then looks and works as if it were
 // behind (issue #213). It watches for them, so that none has to say where it is.
 
+import { oncePerFrame } from '../../core/frame.mjs';
 import { meet, oddly } from '../../core/window-box.mjs';
 
 // These come and go over whatever is there.
@@ -16,14 +17,12 @@ const restOf = el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h:
 const moves = el => el.getAnimations().some(a => a.playState === 'running');
 
 export class BarCover {
-  #win; #root; #bar; #changes; #sized;
-  #frame = 0;
-  #later = () => { this.#frame ||= this.#win.requestAnimationFrame(() => { this.#frame = 0; this.#cut(); }); };
+  #root; #bar; #changes; #sized; #later;
 
   constructor({ win, root, bar }) {
-    this.#win = win;
     this.#root = root;
     this.#bar = bar;
+    this.#later = oncePerFrame(win, () => this.#cut());
     this.#sized = new win.ResizeObserver(this.#later);
     this.#sized.observe(bar);
     this.#changes = new win.MutationObserver(records => {
@@ -52,7 +51,7 @@ export class BarCover {
   }
 
   dispose() {
-    this.#win.cancelAnimationFrame(this.#frame);
+    this.#later.cancel();
     this.#changes.disconnect();
     this.#sized.disconnect();
     this.#bar.removeEventListener('transitionrun', this.#later);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pointerIn } from '../src/ui/dom.mjs';
+import { pointerIn, setAttr, setHidden } from '../src/ui/dom.mjs';
 import { letterIcon } from '../src/ui/letter-icon.mjs';
 
 const decode = src => decodeURIComponent(src.slice('data:image/svg+xml,'.length));
@@ -17,6 +17,18 @@ test('letter icons use the host, are stable, and escape markup', () => {
   assert.ok(!decode(nameless).includes('<text') && nameless !== letterIcon({ url: 'about:blank' }), 'without a letter: a globe, not a question mark');
   assert.match(decode(letterIcon({ url: 'about:blank', title: 'Receipt', written: true })), />R<\/text>/, 'a blank page another page filled is not home');
   assert.match(decode(letterIcon({ url: 'https://école.fr/', title: 'École' })), />É<\/text>/);
+});
+
+test('an attribute is written only when that changes something', () => {
+  const has = new Map(), wrote = [];
+  const el = {
+    getAttribute: name => has.get(name) ?? null,
+    setAttribute: (name, value) => { has.set(name, value); wrote.push(`${name}=${value}`); },
+    removeAttribute: name => { has.delete(name); wrote.push(`-${name}`); },
+  };
+  for (const value of ['a', 'a', 'b', null, null]) setAttr(el, 'title', value);
+  for (const hidden of [false, true, true, false]) setHidden(el, hidden);
+  assert.deepEqual(wrote, ['title=a', 'title=b', '-title', 'hidden=', '-hidden']);
 });
 
 test('a pointer over one of the browser\'s own pages is placed in the window', () => {

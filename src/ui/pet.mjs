@@ -33,6 +33,7 @@ export class NotchPet {
   #asking = 0;
   #ride = null;
   #eating = false;
+  #running = new Set();     // the moves going on, its own and those of its food
 
   // downloads, tools: what it is glad about, optional. island: the notch it lives on.
   constructor({ root, settings, prefs, motion, model, island, downloads = null, tools = null, now = Date.now }) {
@@ -196,10 +197,22 @@ export class NotchPet {
   // Resolves when it is over, or cut short, or at once with reduced motion.
   #play(el, keyframes, options) {
     const speed = this.#motion.speed || 1;
-    return this.#moves ? el.animate(keyframes, { ...options, duration: options.duration / speed }).finished.catch(() => {}) : Promise.resolve();
+    return this.#keep(this.#moves ? el.animate(keyframes, { ...options, duration: options.duration / speed }) : null);
   }
 
-  #stop() { for (const el of [this.walkerEl, this.bodyEl, this.sheetEl]) for (const a of el.getAnimations?.() ?? []) a.cancel(); }
+  // move: an Animation, or null for none. Resolves when it is over.
+  async #keep(move) {
+    if (!move) return;
+    this.#running.add(move);
+    await move.finished.catch(() => {});
+    this.#running.delete(move);
+  }
+
+  // What it is doing, not what is done for it: food on its way arrives.
+  #stop() {
+    const own = [this.walkerEl, this.bodyEl, this.sheetEl];
+    for (const move of this.#running) if (own.includes(move.effect.target)) move.cancel();
+  }
 
   // The notch's box takes another shape. What stands on it goes up or down with it, and in from
   // its edge.
@@ -208,7 +221,7 @@ export class NotchPet {
     if (Math.abs(at) > reach) {
       this.#stop();
       this.#place(Math.sign(at) * reach);
-      this.#motion.play(this.walkerEl, [{ transform: `translateX(${at}px)` }, { transform: `translateX(${this.#at}px)` }], { spring });
+      this.#keep(this.#motion.play(this.walkerEl, [{ transform: `translateX(${at}px)` }, { transform: `translateX(${this.#at}px)` }], { spring }));
     }
     this.#ride?.cancel();
     this.el.style.translate = to ? `0 ${to}px` : '';

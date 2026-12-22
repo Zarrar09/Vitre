@@ -1,7 +1,7 @@
 // Docking behaviour for the sidebar: docked open, hidden behind a small notch,
 // or peeking over the page after a hover, an edge push or a shortcut.
 
-import { h, pointerIn } from './dom.mjs';
+import { h, measurable, pointerIn } from './dom.mjs';
 import { EdgeReach } from '../core/edge-reach.mjs';
 
 // The window's edge beside the notch, and this far above and below it, belongs to the notch:
@@ -42,6 +42,8 @@ export class SidebarDock {
   #pointer = null;         // where it is in the window, or null
   #unsubs = [];
   #tracking = false;
+  #slide = null;           // the panel on its way in or out
+  #step = null;            // and the page on its way aside or back
   #aside = false;          // a page has the screen to itself
 
   constructor({ sidebar, root, content, settings, motion }) {
@@ -204,21 +206,27 @@ export class SidebarDock {
     this.#motion.animate(this.#sidebar.el, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' });
   }
 
+  // What the panel takes up beside the page: its own width, padding included, and the gap on both
+  // sides.
+  get #room() {
+    const { el } = this.#sidebar, shows = measurable(el);
+    const width = (shows && el.offsetWidth) || this.#settings.get('sidebar.width');
+    const gap = (shows && parseFloat(getComputedStyle(el).getPropertyValue('--vt-gap'))) || 8;
+    return width + gap * 2;
+  }
+
   // While the sidebar is open the page steps aside (Round 6, issue #86), so the glass never
   // sits over page text. See pagePlacement for how. Whatever moves, it gets there with a
   // transform from where it was, so the motion never resizes the page frame by frame.
   #applyOffset(animate = false) {
     const page = this.#content;
     if (!page) return;
-    // The panel's own width, padding included, so the page starts clear of it.
-    const width = this.#sidebar.el.offsetWidth || this.#settings.get('sidebar.width');
-    const gap = parseFloat(getComputedStyle(page).getPropertyValue('--vt-gap')) || 8;
-    const shift = width + gap * 2;
+    const shift = this.#room;
     const place = pagePlacement(this.#aside ? 'hidden' : this.#state, { shift, right: this.#right });
     this.#root.style.setProperty('--vt-sidebar-room', `${shift}px`);   // for what goes beside it
     const before = animate && this.#motion.effective !== 'off' ? page.getBoundingClientRect() : null;
     // Measured first, so an open that interrupts a close starts from where the page is.
-    for (const a of page.getAnimations?.() ?? []) a.cancel();
+    this.#step?.cancel();
     page.classList.toggle('vt-page-card', place.card);
     page.classList.toggle('vt-page-peek', place.peek);
     page.style.marginInlineStart = place.marginStart;
@@ -228,7 +236,7 @@ export class SidebarDock {
     const after = page.getBoundingClientRect();
     const dx = before.left - after.left, dy = before.top - after.top;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    this.#motion.animate(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: 'glide' });
+    this.#step = this.#motion.play(page, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { spring: 'glide' });
   }
 
   #cancelHide() { clearTimeout(this.#hideTimer); this.#hideTimer = 0; this.#leftForPanel = false; }
@@ -299,7 +307,7 @@ export class SidebarDock {
     el.setAttribute('aria-hidden', String(!shown));
 
     const from = animate ? getComputedStyle(el).transform : null;
-    for (const a of el.getAnimations?.() ?? []) a.cancel();
+    this.#slide?.cancel();
     const to = shown ? 'none' : `translateX(calc(${this.#right ? '' : '-'}100% ${this.#right ? '+' : '-'} var(--vt-gap) * 2))`;
     el.style.transform = to;
     // Once hidden the panel is also made invisible, so the browser stops painting it and can
@@ -308,8 +316,8 @@ export class SidebarDock {
     const settle = () => { if (this.#state === 'hidden') el.style.visibility = 'hidden'; };
     if (animate && prev !== state && from) {
       const target = getComputedStyle(el).transform;
-      const run = this.#motion.animate(el, [{ transform: from }, { transform: target }], { spring: 'glide' });
-      if (!shown) run.then(settle);
+      this.#slide = this.#motion.play(el, [{ transform: from }, { transform: target }], { spring: 'glide' });
+      if (!shown) Promise.resolve(this.#slide?.finished).catch(() => {}).then(settle);
     } else if (!shown) {
       settle();
     }

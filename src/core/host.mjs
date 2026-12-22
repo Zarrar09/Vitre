@@ -28,6 +28,7 @@
 //   containers: ContainerHost                    optional: tabs with cookies of their own
 //   history: HistoryHost                         optional: the pages that were visited
 //   copy(text)                                  optional: puts text on the clipboard
+//   memory: number                              optional: the computer's, in gigabytes
 //   isPrivate: boolean                          optional: the window keeps nothing of what is done
 //   documents(folder, { ofSettings }): DocumentHost   optional: small files of Vitre's own, kept
 //                                               between sessions. Those of a private window go

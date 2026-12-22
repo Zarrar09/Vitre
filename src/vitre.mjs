@@ -127,7 +127,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   ];
 
   const vitre = { host, root, content, settings, motion, model };
-  vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
+  vitre.unloader = new UnloadScheduler({ model, settings, memory: host.memory, now: host.now });
   const files = host.files ?? null;
   // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
   // set up, so a private window has them too, but it writes down no site.
@@ -148,13 +148,13 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
   const newTab = options => (actions.newTab ? actions.newTab(options) : host.tabs.open(options));
   const resetZoom = host.zoom ? () => host.zoom.reset() : null;
-  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, containers: host.containers ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
+  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, containers: host.containers ?? null, isPrivate: host.isPrivate, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
       resetZoom,
       split: id => vitre.split?.open(id),
-      choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
+      choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
@@ -172,7 +172,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, openAll: actions.openExtensions, ...on }) } : {}),
   } });
   vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
-    tools: vitre.notchTools, motion,
+    tools: vitre.notchTools, motion, isPrivate: host.isPrivate,
     actions: { newTab, resetZoom, panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });

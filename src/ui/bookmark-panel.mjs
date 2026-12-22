@@ -8,7 +8,7 @@
 // another bookmark to make a folder of the two, onto the back button to take it out, and into
 // the sidebar's tab list to open it there.
 
-import { h, swallowClick } from './dom.mjs';
+import { h, setAttr, swallowClick } from './dom.mjs';
 import { RowGlide } from './row-glide.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon, siteIcon } from './site-icon.mjs';
@@ -646,8 +646,4 @@ function draw(mark) {
   tile.replaceChildren(...imgs);
   // In the sites' own colours, as people know them: in one tone many are just a letter (issue #163).
   imgs.forEach((img, i) => showSiteIcon(img, mark.sites[i]));
-}
-
-function setAttr(el, name, value) {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
