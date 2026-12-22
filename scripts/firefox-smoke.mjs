@@ -1245,6 +1245,44 @@ async function main() {
       return result;`,
       v => [v.out && v.takes && v.line && v.between && v.opens && v.quiet && v.away, `sidebar comes out ${v.out}, takes it ${v.takes}, shows where ${v.line}, lands between ${v.between}, opens ${v.opens} in the background ${v.quiet}, sidebar goes ${v.away}`]);
 
+    // Container tabs (issue #221): cookies of their own, a ring in the sidebar, and a new tab whose
+    // address can be typed at once.
+    await check('A page opens again in a container, with cookies of its own and a ring that says so', `
+      const b = win.gBrowser, before = b.selectedTab, { model, host, sidebar } = vitre, at = '${site}container', result = {};
+      const page = b.selectedTab = b.addTrustedTab(at);
+      const made = [page];
+      const said = tab => Services.cookies.getCookiesFromHost('127.0.0.1', tab.linkedBrowser.contentPrincipal.originAttributes).filter(c => c.name === 'who').map(c => c.value).join();
+      const keep = (value, attributes) => Services.cookies.add('127.0.0.1', '/', 'who', value, false, false, true, Date.now() + 3600000, attributes, Ci.nsICookie.SAMESITE_LAX, Ci.nsICookie.SCHEME_HTTP);
+      const loaded = tab => until(() => tab.linkedBrowser.currentURI.spec === at && !tab.hasAttribute('busy'), 5000);
+      try {
+        await loaded(page);
+        const id = model.active().id, work = host.containers.list[1];
+        const copy = host.tabs.openIn(id, work.id);
+        made.push(b.selectedTab);
+        await until(() => model.active().id === copy, 2000);
+        await loaded(b.selectedTab);
+        result.container = model.active().container?.name === work.name;
+        result.beside = model.list().findIndex(t => t.id === copy) - model.list().findIndex(t => t.id === id);
+        keep('usual', page.linkedBrowser.contentPrincipal.originAttributes);
+        keep('work', b.selectedTab.linkedBrowser.contentPrincipal.originAttributes);
+        result.cookies = [said(page), said(b.selectedTab)].join(' ');
+        const row = await until(() => sidebar.rowFor(copy), 2000);
+        result.ring = row.dataset.container === work.colour && !sidebar.rowFor(id).dataset.container;
+        const count = b.tabs.length;
+        sidebar.el.querySelector('.vt-sb-newtab').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }));
+        const entry = [...vitre.root.querySelectorAll('.vt-menu-item')].find(i => i.textContent.endsWith(' ' + work.name));
+        entry?.click();
+        await until(() => b.tabs.length > count, 2000);
+        made.push(b.selectedTab);
+        result.typing = !!(await until(() => win.gURLBar.focused, 3000)) && b.selectedTab.getAttribute('usercontextid') === work.id;
+        return result;
+      } finally {
+        for (const tab of made) Services.cookies.removeCookiesWithOriginAttributes(JSON.stringify({ userContextId: tab.userContextId || 0 }), '127.0.0.1');
+        b.selectedTab = before;
+        for (const tab of new Set(made)) if (tab !== before && tab.isConnected) b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.container && v.beside === 1 && v.cookies === 'usual work' && v.ring && v.typing, JSON.stringify(v)]);
+
     // Several tabs at once (issue #220): Firefox keeps what is picked, the sidebar shows it.
     await check('Tabs picked with Ctrl and Shift are closed, brought back and moved together', `
       const b = win.gBrowser, before = b.selectedTab, { model, dock, sidebar } = vitre, was = dock.state, result = {};

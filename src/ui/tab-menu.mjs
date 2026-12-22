@@ -1,12 +1,15 @@
 // What a right click on a tab offers, as groups of items for the menu (menu.mjs). An entry shows
 // only where it does something for that tab, and where the host can do it.
 
+import { isHomePage } from '../core/address.mjs';
+
 const INLINE = 2;    // more places to move to than these get a list of their own
 
-// tab: a TabInfo. model, tabs, spaces: the tab model, and the host's TabHost and SpaceHost.
+// tab: a TabInfo. model, tabs, spaces, containers: the tab model, and the host's TabHost, SpaceHost
+// and ContainerHost.
 // actions: { splitWith(id), giveIcon() or null, unload(id), unloadOthers(id) }.
 // more(items, label): opens the menu again in the same place, with these.
-export function tabMenu(tab, { model, tabs, spaces = null, actions, more }) {
+export function tabMenu(tab, { model, tabs, spaces = null, containers = null, actions, more }) {
   const { id } = tab;
   const others = model.list().filter(t => t.id !== id);
   return [
@@ -14,6 +17,7 @@ export function tabMenu(tab, { model, tabs, spaces = null, actions, more }) {
       tabs.reload && { label: 'Reload', run: () => tabs.reload(id) },
       tabs.setMuted && (tab.audible || tab.muted) && { label: tab.muted ? 'Unmute' : 'Mute', run: () => tabs.setMuted(id, !tab.muted) },
       tabs.duplicate && { label: 'Duplicate', run: () => tabs.duplicate(id) },
+      containerItem(tab, { tabs, containers, more }),
     ],
     [
       { label: tab.pinned ? 'Unpin tab' : 'Pin tab', run: () => tabs.pin(id, !tab.pinned) },
@@ -31,6 +35,19 @@ export function tabMenu(tab, { model, tabs, spaces = null, actions, more }) {
       tabs.closeOthers && { label: 'Close other tabs', disabled: !others.some(t => !t.pinned), run: () => tabs.closeOthers(id) },
     ],
   ];
+}
+
+// Only a website has cookies to keep apart, and a home tab is about to have one.
+function containerItem(tab, { tabs, containers, more }) {
+  if (!containers || !tabs.openIn || !(/^https?:/.test(tab.url) || isHomePage(tab.url))) return null;
+  const open = container => () => tabs.openIn(tab.id, container);
+  const places = () => [
+    ...containers.list.map(({ id, name, colour }) => ({ label: name, colour, disabled: id === tab.container?.id, run: open(id) })),
+    'separator',
+    tab.container && { label: 'No container', run: open(null) },
+    { label: 'Manage containers\u2026', run: () => containers.manage() },
+  ];
+  return { label: 'Open in a container\u2026', run: () => more(places(), 'Open in a container') };
 }
 
 function splitItems(tab, { model, tabs, actions }) {

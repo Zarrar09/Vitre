@@ -10,7 +10,7 @@ import { Emitter } from './emitter.mjs';
 import { isHomePage } from './address.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
-const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked'];
+const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked', 'container'];
 
 export class TabModel {
   #host;

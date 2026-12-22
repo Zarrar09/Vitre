@@ -6,7 +6,7 @@
 import { switchOrder } from '../core/notch-tabs.mjs';
 import { h } from './dom.mjs';
 import { shortAddress } from '../core/address.mjs';
-import { showSiteIcon } from './site-icon.mjs';
+import { showContainer, showSiteIcon } from './site-icon.mjs';
 
 // How long Ctrl must stay down before the overlay appears.
 export const SHOW_DELAY = 150;
@@ -186,6 +186,7 @@ export class Switcher {
         this.#cards.set(id, card);
       }
       showSiteIcon(card.querySelector('img'), tab);
+      showContainer(card.firstChild, tab);
       const title = tab.title || tab.url || 'New tab';
       card.lastChild.textContent = title;
       card.title = title;

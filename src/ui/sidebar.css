@@ -111,6 +111,12 @@
   border-radius: 2px; background: var(--vt-accent); pointer-events: none;
 }
 .vt-sb-pinned .vt-tab.vt-active::before { content: none; }
+/* In a container (issue #221): a ring in its colour around the icon. */
+.vt-tab[data-container]:not([data-along])::after {
+  content: ""; position: absolute; inset-inline-start: 8px; top: 6px; width: 24px; height: 24px; box-sizing: border-box;
+  border: 1.5px solid var(--vt-container); border-radius: 50%; pointer-events: none;
+}
+.vt-sb-pinned .vt-tab[data-container]:not([data-along])::after { inset: 0; margin: auto; width: 32px; height: 32px; }
 /* Picked with others (issue #220): all of them in the accent, the current one a little stronger. */
 .vitre .vt-tab.vt-picked { background: var(--vt-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vt-accent) 40%, transparent); }
 .vitre .vt-tab.vt-picked.vt-active { background: color-mix(in srgb, var(--vt-accent) 30%, transparent); }
@@ -508,6 +514,7 @@
 .vt-menu-item:hover, .vt-menu-item:focus-visible { background: var(--vt-selected); box-shadow: none; }
 .vt-menu-item[disabled] { opacity: 0.4; }
 .vt-menu-item > .vt-svg { width: 16px; height: 16px; }
+.vt-menu-dot::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 10px; border-radius: 50%; background: var(--vt-container); }
 .vt-menu-keys { font-size: 11.5px; color: var(--vt-text-dim); }
 .vt-menu-sep { height: 1px; margin: 4px 6px; background: var(--vt-glass-rim-low); }
 

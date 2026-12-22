@@ -39,6 +39,7 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 | `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, rename, move, remove with undo, search, open in a tab, and change events |
 | `history` | optional: search visited pages, best first; read them by day, a part at a time, and remove them |
 | `spaces` | optional: separate sets of tabs: list, switch, add, rename, remove |
+| `containers` | optional: tabs with cookies of their own: the list, and where they are managed |
 
 `harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto Firefox: it only puts the parts together, and each part of the contract is a file beside it (`tabs.mjs`, `bookmarks.mjs`, `downloads.mjs` and so on). `boot.mjs` starts it all in a window: it makes the host, mounts the interface, and gives what is left of Firefox's own window (its menus, find bar, dialogs and address bar) to small classes that fit it in.
 

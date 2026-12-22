@@ -275,3 +275,6 @@
   background: var(--vt-accent); color: var(--vt-accent-contrast); cursor: pointer;
 }
 .vt-notice-action:hover { filter: brightness(1.08); }
+
+/* The icon of a tab in a container (issue #221), on any tile it is shown on. */
+:is(.vt-tile, .vt-sw-tile)[data-container] { outline: 1.5px solid var(--vt-container); outline-offset: 1.5px; }

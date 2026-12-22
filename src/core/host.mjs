@@ -25,6 +25,7 @@
 //   droppedLinks: { accepts(event), open(event) }   optional: whether a drag has links or files to
 //                                               open; opens them and resolves to the tabs' ids
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
+//   containers: ContainerHost                    optional: tabs with cookies of their own
 //   history: HistoryHost                         optional: the pages that were visited
 //   copy(text)                                  optional: puts text on the clipboard
 //   isPrivate: boolean                          optional: the window keeps nothing of what is done
@@ -79,7 +80,9 @@
 //
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
-//   open({ url, background, index, pinned }): id
+//   open({ url, background, index, pinned, container }): id   container: the id of one
+//   openIn(id, container): id | null        optional: the tab's page once more, next to it, in a
+//                                           container, or with null in none
 //   close(id)
 //   closeOthers(id)                         optional: every other tab on the list that is not pinned,
 //                                           nor picked with it
@@ -160,6 +163,12 @@
 //   switchTo(id), add(name): id | null, rename(id, name), remove(id)
 //   on('change', fn): unsubscribe           after any of it changed
 //
+// ContainerHost (optional, host.containers; issue #221)
+//   list: [{ id, name, colour }]
+//   asked: whether New tab asks for the container first
+//   on('change', fn): unsubscribe           after one was made, changed or removed
+//   manage()                                shows where they are made, named and removed
+//
 // StartupHost (optional, host.startup; issue #205)
 //   first: boolean                          this is the first start of a new profile
 //   reopens: boolean, setReopens(on)        whether it starts with the tabs of last time
@@ -168,7 +177,8 @@
 //                                           leave it to the user; both say whether it is
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked, container }
+//   container is the { id, name, colour } the tab is in, or null.
 //   picked is true while several tabs are picked and this is one of them; the one in front always is.
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
 //   true while that space is not on screen.

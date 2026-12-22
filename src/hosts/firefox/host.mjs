@@ -4,6 +4,7 @@
 
 import { MemoryDocuments } from '../../core/host.mjs';
 import { FirefoxBookmarks } from './bookmarks.mjs';
+import { FirefoxContainers } from './containers.mjs';
 import { FirefoxCursors } from './cursors.mjs';
 import { FirefoxDocuments } from './documents.mjs';
 import { FirefoxDownloads } from './downloads.mjs';
@@ -14,10 +15,10 @@ import { FirefoxHistory } from './history.mjs';
 import { logoOf } from './icons.mjs';
 import { FirefoxNav } from './nav.mjs';
 import { firefoxNotify } from './notify.mjs';
+import { FirefoxPicks } from './picks.mjs';
 import { requestPointer } from './pointer.mjs';
 import { FirefoxPrefs } from './prefs.mjs';
 import { firefoxRelease } from './release.mjs';
-import { FirefoxPicks } from './picks.mjs';
 import { FirefoxSpaces } from './spaces.mjs';
 import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
@@ -29,7 +30,8 @@ export function createFirefoxHost(win) {
   const os = win.Services.appinfo.OS;
   const prefs = new FirefoxPrefs(win.Services);
   const spaces = new FirefoxSpaces(win);
-  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces, picks: new FirefoxPicks(win) });
+  const containers = FirefoxContainers.supportedBy(win) ? new FirefoxContainers(win) : undefined;
+  const tabs = new FirefoxTabs(win, { tiles: new FirefoxTiles(win), spaces, picks: new FirefoxPicks(win), containers });
   const nav = new FirefoxNav(win);
   const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
@@ -41,6 +43,7 @@ export function createFirefoxHost(win) {
     tabs,
     droppedLinks: new FirefoxDroppedLinks(win, tabs),
     spaces,
+    containers,
     nav,
     zoom,
     bookmarks: win.PlacesUtils ? new FirefoxBookmarks(win.PlacesUtils, tabs,
@@ -58,6 +61,7 @@ export function createFirefoxHost(win) {
     dispose() {
       tabs.dispose();
       spaces.dispose();
+      containers?.dispose();
       nav.dispose();
       zoom.dispose();
       prefs.dispose();
