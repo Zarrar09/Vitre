@@ -1,0 +1,95 @@
+/* The settings' first screen (issue #56): the search on top and a tile for each page under it,
+   each with a picture of how it is set now (settings-pictures.mjs). The list of pages, which is
+   down the left of a page, is the top row here with only the search left in it. */
+.vitre .vt-st-panel[data-home] { grid-template: 72px minmax(0, 1fr) / minmax(0, 1fr); }
+[data-home] > .vt-st-nav {
+  display: grid; grid-template-columns: 1fr minmax(0, 280px) 1fr; align-items: center;
+  padding: 0 28px; background: none; border: 0;
+}
+[data-home] .vt-st-searchwrap { height: 34px; margin: 0; }
+.vitre [data-home] .vt-st-navitem { display: none; }
+
+.vt-st-tiles {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(196px, 1fr); gap: 14px;
+  flex: 1; min-height: 0; padding: 2px 28px 28px; overflow-y: auto; scrollbar-width: thin;
+}
+.vitre .vt-st-tile {
+  display: flex; flex-direction: column; min-width: 0; padding: 0 0 11px; border: 0; border-radius: var(--vt-radius);
+  overflow: hidden; background: var(--vt-group); box-shadow: inset 0 0 0 0.5px var(--vt-glass-rim-low);
+  text-align: start; cursor: pointer; transition: scale var(--vt-pop), background-color 160ms;
+}
+.vt-st-tile:first-child { grid-column: span 2; }
+.vitre .vt-st-tile:hover { background: var(--vt-selected); }
+.vitre .vt-st-tile:active { scale: 0.975; }
+.vt-st-tile-name { margin: 9px 14px 0; font-size: 14px; font-weight: 600; }
+.vt-st-tile-about { margin: 1px 14px 0; font-size: 12px; color: var(--vt-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 720px) { .vt-st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The pictures. They stand on the window's own background and are only looked at. */
+.vt-st-tile-picture {
+  position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center;
+  background: var(--vt-bg); color: var(--vt-text); pointer-events: none;
+}
+.vt-st-tile-picture > :is(.vt-st-preview, .vt-st-edge) { position: absolute; inset: 0; height: auto; border-radius: 0; box-shadow: none; }
+.vt-st-tile-picture > .vt-st-preview { zoom: 1.7; background: none; }
+.vt-st-preview[data-right] .vt-st-pv-side { left: auto; right: 5px; }
+.vt-st-preview[data-right] .vt-st-pv-page { left: 5px; right: calc(var(--pv-wide) + 9px); }
+.vt-st-pv-bar {
+  position: absolute; left: 50%; translate: -50% 0; width: 64%; height: 9px; border-radius: 5px;
+  background: rgb(var(--vt-glass-rgb)); box-shadow: 0 0 0 0.5px var(--vt-separator), 0 2px 5px rgb(0 0 0 / 0.2);
+}
+.vt-st-pv-bar[data-at="top"] { top: 4px; }
+.vt-st-pv-bar[data-at="centre"] { top: 36%; }
+.vt-st-pv-bar[data-at="bottom"] { bottom: 4px; }
+
+.vt-st-tile-picture > .vt-st-edge { zoom: 1.35; background: none; }
+.vt-st-tile-picture .vt-st-edge-page { inset: 0 -40px 0 52px; padding: 24px 0; }
+.vt-st-tile-picture .vt-st-edge[data-right] .vt-st-edge-page { inset: 0 52px 0 -40px; }
+.vt-st-tile-picture .vt-st-notch { margin-inline: 8px; }
+.vt-st-edge[data-line] .vt-st-notch { width: 4px; border-radius: 2px; }
+.vt-st-edge[data-line] .vt-st-notch > * { display: none; }
+.vt-st-pic-pet {
+  position: absolute; left: 50%; bottom: calc(100% - 1px); width: 16px; height: 16px; translate: -50% 0;
+  background-size: 400% 100%; image-rendering: pixelated;
+}
+
+/* The launcher's looks. What is picked takes the accent. */
+.vt-st-pic-round { position: relative; width: 112px; aspect-ratio: 1; }
+.vt-st-pic-disc, .vt-st-pic-list, .vt-st-pic-cards > span {
+  background: rgb(var(--vt-glass-rgb) / 0.8); box-shadow: 0 0 0 0.5px var(--vt-separator), 0 4px 14px rgb(0 0 0 / 0.14);
+}
+.vt-st-pic-disc { border-radius: 50%; }
+.vt-st-pic-round > i {
+  position: absolute; width: 20px; height: 20px; translate: -50% -50%; border-radius: 7px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.vt-st-pic-round:not(.vt-st-pic-disc) > i { width: 26px; height: 26px; border-radius: 9px; background: rgb(var(--vt-glass-rgb) / 0.8); box-shadow: 0 2px 8px rgb(0 0 0 / 0.14); }
+.vt-st-pic-list { display: flex; flex-direction: column; gap: 3px; width: 112px; padding: 7px; border-radius: 12px; }
+.vt-st-pic-list > span { display: flex; align-items: center; gap: 7px; height: 20px; padding: 0 7px; border-radius: 6px; }
+.vt-st-pic-list > [data-on] { background: var(--vt-accent-soft); }
+.vt-st-pic-list i { width: 9px; height: 9px; border-radius: 3px; background: currentColor; opacity: 0.4; }
+.vt-st-pic-cards { display: flex; gap: 7px; align-items: center; }
+.vt-st-pic-cards > span { display: flex; flex-direction: column; gap: 6px; width: 42px; height: 62px; padding: 7px 6px 6px; border-radius: 9px; box-sizing: border-box; }
+.vt-st-pic-cards > [data-on] { scale: 1.12; box-shadow: 0 0 0 2px var(--vt-accent), 0 4px 14px rgb(0 0 0 / 0.2); }
+.vt-st-pic-cards .vt-st-pv-text { flex: none; width: 70%; }
+.vt-st-pic-cards i { flex: 1; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.vt-st-tile-picture .vt-st-pic-round > i[data-on] { background: var(--vt-accent); }
+
+/* Two pages side by side, the one in use with the ring it has in the window. */
+.vt-st-pic-split { position: absolute; inset: 16px; display: flex; gap: 8px; }
+.vt-st-pic-site {
+  flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px; border-radius: var(--vt-radius-sm);
+  background: var(--pv-page); box-shadow: 0 3px 10px rgb(0 0 0 / 0.14);
+}
+.vt-st-pic-site[data-on] { box-shadow: 0 0 0 2px var(--vt-accent), 0 3px 10px rgb(0 0 0 / 0.14); }
+.vt-st-pic-site .vt-st-pv-text { flex: none; }
+
+.vt-st-pic-keys { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.vt-st-pic-keys > span { display: flex; gap: 4px; }
+.vt-st-pic-keys kbd {
+  display: grid; place-items: center; min-width: 30px; height: 29px; padding: 0 8px; box-sizing: border-box;
+  border-radius: 8px; background: rgb(var(--vt-glass-rgb)); font: 600 11.5px/1 var(--vt-font);
+  box-shadow: 0 0 0 0.5px var(--vt-separator), 0 1.5px 0 var(--vt-separator), 0 2px 6px rgb(0 0 0 / 0.12);
+}
+.vt-st-pic-about { display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 12px; font-weight: 500; }
+.vt-st-pic-about > img { width: 60px; height: 60px; }
