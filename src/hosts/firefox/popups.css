@@ -36,6 +36,17 @@
 :root[vitre] menupopup .menu-accel { margin-inline: 28px 0; font-size: 11.5px; color: var(--vt-text-dim); }
 :root[vitre] menupopup .menu-icon { margin-top: 0; margin-inline-end: 10px; }
 
+/* The list of a site's <select> (issue #239). One without colours of its own is a menu of Vitre's,
+   where Firefox gives the page's theme and a tile behind what is off. */
+:root[vitre][data-vt-theme="light"] #ContentSelectDropdown > menupopup:not([customoptionstyling]) { color-scheme: light !important; }
+:root[vitre][data-vt-theme="dark"] #ContentSelectDropdown > menupopup:not([customoptionstyling]) { color-scheme: dark !important; }
+:root[vitre] #ContentSelectDropdown > menupopup:not([customoptionstyling]) > menuitem[disabled] { background-color: transparent !important; color: var(--vt-text) !important; }
+/* One with the site's colours has its rows in those: Vitre's text might not show on them. */
+:root[vitre] #ContentSelectDropdown > menupopup[customoptionstyling] {
+  > menuitem[_moz-menuactive]:not([disabled]) { background-color: color-mix(in srgb, var(--panel-text-color) 14%, transparent); color: inherit; }
+  > menuitem[disabled] { color: inherit; opacity: 0.6; }
+}
+
 /* The page's menu (page-menu.mjs): Vitre's icons in the text colour, and room for one in front
    of every row, so all the words start at one line. */
 :root[vitre] #contentAreaContextMenu > :is(menu, menuitem) > .menu-icon { display: revert; }
