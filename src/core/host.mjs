@@ -19,6 +19,8 @@
 //     pickSiteIcon()                           optional: { svg: text }, { photo: a small WebP as a
 //                                               data: address } or null
 //   logo                                       optional: the address of Vitre's logo
+//   symbols: Map(address -> SVG text)          optional: icons that have a one-tone drawing of
+//                                               their own, so that none is made from their pixels
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks

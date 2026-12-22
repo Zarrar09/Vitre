@@ -1,29 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Vitre mark for private browsing: the Lens V in reverse, dark glass on a silver tile, so
-       a private window is told apart at a glance. Every icon size is rendered from this file
-       by scripts/render-branding.mjs. -->
+  <!-- Vitre mark for private browsing: the notch in reverse, dark on a silver window and without
+       coloured light, so both can be told apart in a taskbar. Every icon size is rendered from
+       this file by scripts/render-branding.mjs. -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fbfbfd"/>
-      <stop offset="1" stop-color="#b8b8be"/>
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b9bcc6"/>
     </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
-      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.3"/>
-      <stop offset="1" stop-color="#6e6e73" stop-opacity="0.6"/>
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#7e828e" stop-opacity="0.7"/>
     </linearGradient>
-    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1d1d1f" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#1d1d1f" stop-opacity="0.55"/>
+    <linearGradient id="notch" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#2a2b31"/>
+      <stop offset="1" stop-color="#0b0b0e"/>
     </linearGradient>
-    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1d1d1f" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#1d1d1f" stop-opacity="0.22"/>
-    </linearGradient>
+    <radialGradient id="shade" gradientUnits="userSpaceOnUse" cx="57" cy="128" r="120">
+      <stop offset="0" stop-color="#3b3f4d" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#3b3f4d" stop-opacity="0"/>
+    </radialGradient>
   </defs>
   <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#tile)"/>
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#shade)"/>
   <rect x="9.5" y="9.5" width="237" height="237" rx="56.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
-  <path d="M62 66Q60 58 68 58H96Q103 58 106 65L134 150L128 196Q125 202 120 196Z" fill="url(#left)"/>
-  <path d="M194 66Q196 58 188 58H162Q155 58 152 65L128 140L128 196Q131 202 136 196Z" fill="url(#right)"/>
-  <path d="M128 140L134 150L128 196Z" fill="#000000" fill-opacity="0.85"/>
+  <rect x="40" y="68" width="34" height="120" rx="17" fill="url(#notch)"/>
 </svg>

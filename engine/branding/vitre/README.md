@@ -11,7 +11,7 @@ Firefox needs a full branding folder (icons, installer art, manifests). Instead 
 
 ## Icons and images
 
-Every image here is rendered from the SVG mark in `engine/branding/art` (`vitre.svg`, and `vitre-private.svg` for private browsing) by:
+Every image here is rendered from the SVG mark in `engine/branding/art` (`vitre.svg`, `vitre-small.svg` for the sizes up to 32 pixels, and `vitre-private.svg` for private browsing) by:
 
 ```
 node scripts/render-branding.mjs --firefox <Firefox or Vitre folder>

@@ -56,3 +56,11 @@ test('the plan covers every Windows branding file once', () => {
     assert.ok(files.includes(f), f);
   }
 });
+
+test('icons up to 32 pixels come from the simpler drawing', () => {
+  const items = plan('big', 'private', 'small');
+  const svg = file => items.find(p => p.file === file).svg;
+  assert.deepEqual(['default16.png', 'default32.png', 'default48.png', 'default256.png'].map(svg), ['small', 'small', 'big', 'big']);
+  assert.deepEqual([16, 32, 48, 256].map(svg('firefox.ico')), ['small', 'small', 'big', 'big']);
+  assert.equal(svg('pbmode.ico')(256), 'private');
+});
