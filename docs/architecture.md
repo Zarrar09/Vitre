@@ -83,6 +83,7 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
 | a place a tab can be dragged to | an object with `target`, `showTarget`, `clearTarget` and `take`, like `src/ui/tile-drop.mjs` | `sidebar.dropPlaces`, in `src/vitre.mjs` |
 | something a picture is chosen for | a subject in `src/ui/picture-subjects.mjs` for the one picker | whoever opens the picker |
+| a code to leave out of searches | its name in `src/hosts/firefox/search-less.mjs` | nothing |
 | something to leave out of Firefox's settings | its name in `LEFT_OUT` of `src/hosts/firefox/settings-less.mjs` | nothing |
 | something only the browser can do | an optional part of the contract in `src/core/host.mjs` | a file in `src/hosts/firefox`, and `host.mjs` there |
 

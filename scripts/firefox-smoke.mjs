@@ -2161,6 +2161,22 @@ async function main() {
       }`,
       v => [v.stays && v.opens && v.quiet && v.one && v.title && v.two && v.there && v.gone, JSON.stringify(v)]);
 
+    // It takes a patch too (issue #248).
+    if (opts.built) await check('A search carries no code of Mozilla\'s partners', `
+      const { SearchService } = ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
+      const engines = await SearchService.getAppProvidedEngines(), asked = {};
+      for (const engine of engines) {
+        for (const type of [null, 'application/x-suggestions+json']) {
+          const url = engine.getSubmission('kitten', type)?.uri.spec;
+          if (url) (asked[engine.name] ??= []).push(url);
+        }
+      }
+      return asked;`,
+      v => {
+        const all = Object.values(v).flat(), codes = all.filter(url => /[?&](channel|form|pc|t|tt|campid|mkevt|sourceid|utm_\w+)=|firefox-|[=_-]moz/i.test(url));
+        return [all.length > 5 && all.every(url => url.includes('kitten')) && !codes.length, codes.join(' ') || all.slice(0, 5).join(' ')];
+      });
+
     // Only Vitre's build leaves them out (it takes a patch). Any other Firefox tells whether it still
     // calls them so, and a new one that does not is noticed (issue #243).
     await check('Firefox\'s settings leave out what does nothing in Vitre, and the rest can be searched', `

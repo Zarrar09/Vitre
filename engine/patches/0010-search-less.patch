@@ -1,0 +1,24 @@
+Searches without the codes of Mozilla's partners (issue #248). Which those are, and why, is in
+src/hosts/firefox/search-less.mjs. The list of engines comes from Mozilla's servers and changes, so
+this goes by what a parameter is for and not by the engine.
+
+--- a/toolkit/components/search/ConfigSearchEngine.sys.mjs
++++ b/toolkit/components/search/ConfigSearchEngine.sys.mjs
+@@ -18,6 +18,8 @@
+ } from "moz-src:///toolkit/components/search/SearchEngine.sys.mjs";
+ 
+ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
++
++import { lessOfSearch } from "chrome://browser/content/vitre/hosts/firefox/search-less.mjs";
+ 
+ const lazy = XPCOMUtils.declareLazy({
+   NimbusFeatures: "resource://nimbus/ExperimentAPI.sys.mjs",
+@@ -730,7 +732,7 @@
+ 
+     for (const [type, urlData] of Object.entries(engineConfig.urls)) {
+       if (urlData) {
+-        this.#setUrl(type, urlData, engineConfig.partnerCode);
++        this.#setUrl(type, lessOfSearch(urlData), engineConfig.partnerCode);
+       }
+     }
+   }
