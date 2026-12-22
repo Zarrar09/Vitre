@@ -15,7 +15,8 @@ export function tabsThatFit(tall, widgets) {
 
 // fresh: a file finished downloading and was not looked at yet.
 // note: what is shown for a moment, or null: { kind: 'saved' } for a page that was bookmarked,
-// { kind: 'zoom', percent } for one that was zoomed.
+// { kind: 'zoom', percent } for one that was zoomed, { kind: 'opened', ids } for tabs that were
+// opened behind the page.
 // activity: a running tool from NotchTools.activity(), or null.
 // played: ids of tabs that played sound and still have the page that did, oldest first, so
 // a paused tab keeps its place in the playing section and can be played again (issue #115).
@@ -28,8 +29,14 @@ export function islandState({ tabs, download = null, note = null, mode = 'all', 
   // Before the column: a finished timer is dismissed with a click, and the column opening under
   // the pointer used to take that click away (issue #130).
   if (activity?.kind === 'alarm') return { kind: 'alarm', length: activity.length ?? 0 };
-  // The same goes for the zoom, whose click goes back to the usual size.
+  // The same goes for the zoom, whose click goes back to the usual size, and for a new tab, whose
+  // click goes there.
   if (note?.kind === 'zoom') return note;
+  if (note?.kind === 'opened') {
+    const behind = note.ids.map(id => tabs.find(t => t.id === id)).filter(t => t && !t.active);
+    if (behind.length) return { kind: 'opened', tab: behind.at(-1), count: behind.length };
+    note = null;
+  }
   if (hovered && mode === 'all') return { kind: 'peek', ...notchSections(tabs, { active, max: maxTabs, played }), activeId: active?.id ?? null, widgets };
   if (note) return note;
   if (download?.active > 0) return { kind: 'download', progress: download.progress };

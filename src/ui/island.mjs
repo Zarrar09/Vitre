@@ -32,6 +32,7 @@ import { others, popIn, sharedPlaces, travel } from './shared-parts.mjs';
 
 const ENTER_MS = 60;
 const LEAVE_MS = 320;
+const SIGN_MS = 600;     // resting on the sign of a new tab this long, without a click, opens the column
 const CARD_LEAVE_MS = 700;
 const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 const CARD_WIDTH = 260;   // a widget's card that says no other, and the space around what is in it
@@ -110,7 +111,11 @@ export class NotchIsland {
       clearTimeout(this.#leaveTimer);
       if (this.#hovered) return;
       clearTimeout(this.#enterTimer);
-      this.#enterTimer = setTimeout(() => { this.#hovered = true; this.render(); }, ENTER_MS);
+      this.#enterTimer = setTimeout(() => {
+        this.#hovered = true;
+        this.render();
+        if (this.state === 'opened') this.#enterTimer = setTimeout(() => this.#say(null), SIGN_MS);
+      }, ENTER_MS);
     };
     const leave = () => {
       this.#stopDwell();
@@ -140,10 +145,7 @@ export class NotchIsland {
     notch.addEventListener('wheel', e => this.#wheel(e), { passive: false });
     // The tick and the end of the fill go when their animations end.
     notch.addEventListener('animationend', e => {
-      if (e.animationName === 'vt-island-done') {
-        this.#note = null;
-        this.render();
-      }
+      if (e.animationName === 'vt-island-done' || e.animationName === 'vt-island-away') this.#say(null);
       else if (e.animationName === 'vt-island-fill-end') e.target.closest('.vt-island-body')?.remove();
     });
     // The card stays while the pointer or focus is in it, and folds a moment after both left.
@@ -178,6 +180,12 @@ export class NotchIsland {
   saved() { this.#say({ kind: 'saved' }); }
   // It was zoomed: shows how far, and a click goes back. Not over what the pointer has open.
   zoomed(percent) { if (!this.hovered || this.state === 'zoom') this.#say({ kind: 'zoom', percent }); }
+  // Tabs were opened behind it: shows the last one's icon, and a click goes there.
+  opened(ids) {
+    if (this.hovered && this.state !== 'opened') return;
+    const before = this.#note?.kind === 'opened' ? this.#note.ids : [];
+    this.#say({ kind: 'opened', ids: [...before, ...ids] });
+  }
   #say(note) { this.#note = note; this.render(); }
 
   // The downloads were looked at somewhere.
@@ -199,6 +207,11 @@ export class NotchIsland {
     if (this.state === 'alarm') { this.#tools?.dismissAlarm(); return true; }
     if (!e.detail) return false;
     if (this.state === 'zoom') { this.#actions.resetZoom(); return true; }
+    if (this.state === 'opened') {
+      this.#note = null;
+      this.#tabs.activate(this.#body.querySelector('[data-tab]').dataset.tab);
+      return true;
+    }
     const item = e.target.closest?.('[data-act]');
     if (!item || !this.#notch.contains(item)) {
       // A click between the icons of the open column is a near miss, not a request for the

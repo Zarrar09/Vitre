@@ -112,6 +112,8 @@ const win = await until(() => {
 if (!win) throw new Error('no browser window');
 const doc = win.document;
 const vitre = win.vitre;
+// The notch shows a tab that was opened behind the page for a moment before it is at rest again.
+const quietNotch = () => until(() => vitre.dock.notch.dataset.island !== 'opened', 6000);
 `;
 
 const newProfile = () => mkdtempSync(join(tmpdir(), 'vitre-smoke-'));
@@ -374,6 +376,7 @@ async function main() {
       vitre.host.tabs.setNotch(vitre.model.list().find(t => t.title.includes('Gort')).id, true);
       vitre.dock.hide();
       await sleep(100);
+      await quietNotch();
       const rest = notch.dataset.island;
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       await sleep(100);
@@ -469,6 +472,7 @@ async function main() {
         await sleep(100);
         const kept = !!win.SessionStore.getCustomTabValue(other, 'vitre.notch');
         vitre.dock.hide();
+        await quietNotch();
         notch.dispatchEvent(new win.PointerEvent('pointerenter'));
         await sleep(150);
         const first = notch.querySelector('.vt-island-tab');
@@ -2119,6 +2123,44 @@ async function main() {
       }`,
       v => [v.dark && v.light && v.told === 1 && v.tools === 'light' && v.frame === 'about:blank ', `dark ${v.dark}, light ${v.light} (${v.now}), websites are told ${v.told}, the developer tools are ${v.tools}, a website's empty frame reads "${v.frame}"`]);
 
+    await check('The notch shows a tab that was opened behind the page, and a click goes there', `
+      const b = win.gBrowser, before = b.selectedTab, was = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', true);
+      const page = b.addTrustedTab('${site}story'), notch = vitre.dock.notch, opened = [];
+      const open = () => { opened.push(b.addTrustedTab('${site}form', { inBackground: true, ownerTab: page })); };
+      try {
+        b.selectedTab = page;
+        await until(() => vitre.dock.state === 'hidden' && !vitre.model.active()?.loading, 8000);
+        await sleep(400);
+        const quiet = await quietNotch();   // from the tabs of the checks before
+        open();
+        const one = await until(() => notch.dataset.island === 'opened', 3000), title = await until(() => /^Form was opened/.test(notch.title) && notch.title, 5000);
+        open();
+        const two = await until(() => notch.querySelector('.vt-island-added')?.textContent === '2', 3000);
+        const r = notch.getBoundingClientRect();
+        notch.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: r.x + 5, clientY: r.y + 5 }));
+        const there = await until(() => b.selectedTab === opened[1], 3000);
+        const gone = await until(() => notch.dataset.island !== 'opened', 3000);
+        // Resting on it without a click opens the column well before the sign would go by itself.
+        vitre.island.reach(false);
+        b.selectedTab = page;
+        await sleep(600);
+        open();
+        await until(() => notch.dataset.island === 'opened', 3000);
+        const since = Date.now();
+        vitre.island.reach(true);
+        await sleep(300);
+        const stays = notch.dataset.island === 'opened';
+        const opens = await until(() => notch.dataset.island === 'peek', 3000) && Date.now() - since < 1800;
+        vitre.island.reach(false);
+        return { stays, opens, quiet: !!quiet, one: !!one, title, two: !!two, there: !!there, gone: !!gone };
+      } finally {
+        vitre.settings.set('sidebar.autoHide', was);
+        b.selectedTab = before;
+        for (const tab of [page, ...opened]) b.removeTab(tab, { animate: false });
+      }`,
+      v => [v.stays && v.opens && v.quiet && v.one && v.title && v.two && v.there && v.gone, JSON.stringify(v)]);
+
     // Only Vitre's build leaves them out (it takes a patch). Any other Firefox tells whether it still
     // calls them so, and a new one that does not is noticed (issue #243).
     await check('Firefox\'s settings leave out what does nothing in Vitre, and the rest can be searched', `
@@ -2467,6 +2509,7 @@ async function main() {
         const switcher = cards.length >= 3 && cards.every(inside);
         vitre.switcher.cancel();
         for (const t of vitre.model.list().slice(0, 5)) vitre.host.tabs.setNotch(t.id, true);
+        await quietNotch();
         vitre.island.reach(true);
         await sleep(700);
         const column = vitre.dock.notch.getBoundingClientRect().height > 150 && inside(vitre.dock.notch);
