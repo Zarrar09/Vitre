@@ -33,7 +33,7 @@ export const PAGES = [
     { keys: ['sidebar.notch'] },
     { title: 'Shape', notchPicture: true, keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
-    { title: 'On the notch', chips: true, keys: ['notch.pins', 'notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
+    { title: 'On the notch', chips: true, keys: ['notch.pins', 'notch.alerts', 'notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
     { keys: ['notch.clockZone', 'notch.pet'] },
   ] },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', about: 'Launcher, spaces, memory', groups: [
@@ -115,6 +115,7 @@ export const SCHEMA = {
   'notch.jumpKeys': { type: 'boolean', default: true, label: 'Alt+1 to Alt+5 open notch tabs', help: 'In the order they were pinned. Notch tabs also come right after the last tab in Ctrl+Tab.' },
   'notch.pins': { type: 'boolean', default: true, label: 'Pinned tabs', help: 'In sight all the time, and not only while the notch is open.' },
   // The notch's widgets (issue #105), shown on hover after the tabs, in this order.
+  'notch.alerts': { type: 'boolean', default: true, label: 'Messages', help: 'What sites tell you, in Vitre\'s look. Off, your system shows it.' },
   'notch.downloads': { type: 'boolean', default: true, label: 'Downloads', help: 'Your latest files, to open or find in their folder.' },
   'notch.extensions': { type: 'boolean', default: true, label: 'Extensions', help: 'A list to open your extensions from.' },
   'notch.timer': { type: 'boolean', default: true, label: 'Timer' },

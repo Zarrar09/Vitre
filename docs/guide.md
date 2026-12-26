@@ -190,6 +190,17 @@ A space is a set of tabs of its own, for work, school or anything you want to ke
 
 Pinned tabs, and the notch, are the same in every space. Search finds the tabs of all of them. **Ctrl+Tab** stays in the space you are in; **Ctrl+Tab goes through** under Tabs in settings makes it go through all of them. Your spaces come back after a restart.
 
+## Messages from sites
+
+A site you allowed to, a chat or a calendar for example, can tell you something. While you are in Vitre its message comes out of the notch as a card and folds back after six seconds. While you are in another app the same card is at the corner of the screen, with the sound your system has for mail. Up to three are under one another.
+
+- **Press** a message to go to its page. Buttons of the site's own, such as Reply, are under it.
+- **Point** at the messages and they stay for as long as you do.
+- **The cross** puts one away. **The dots** beside it have **Quiet for an hour**, **Turn off** for that site, and its **Settings**.
+- While it is quiet, a right click beside things, on the top bar for example, has an entry that says until when. Press it to let messages in again.
+
+Who says it is always the last line, so nobody can pass for the browser. During a video on the full screen, and while Windows is set to do not disturb, messages go to Windows, which keeps them for you. **Messages** on the Notch page in settings, under **On the notch**, gives all of them to your system.
+
 ## The tab launcher
 
 ![The tab launcher in circle mode](images/launcher.jpg)

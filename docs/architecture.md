@@ -36,6 +36,7 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 | `prefs` | get, set and observe values under the `vitre.` prefix |
 | `now()` | clock used by the memory policy, replaceable in tests |
 | `release` | optional: this build's version and the latest Vitre release, for the release notice |
+| `alerts` | optional: what sites have to say: the list for this window, open, close, hold, quiet for a while, and change events |
 | `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, rename, move, remove with undo, search, open in a tab, and change events |
 | `history` | optional: search visited pages, best first; read them by day, a part at a time, and remove them |
 | `spaces` | optional: separate sets of tabs: list, switch, add, rename, remove |
@@ -50,6 +51,8 @@ A right click where nothing else is opens the window's own menu (`src/ui/window-
 Picking several tabs is split the same way: `src/hosts/firefox/picks.mjs` puts Firefox's own picking behind the host's `pick`, `pickTo`, `pickNone` and `closePicked`, `src/ui/tab-picks.mjs` has the keys, `picked-menu.mjs` what can be done to all of them, and `tab-drag.mjs` moves one row or many. A place a tab can be dragged to gets all of them as the third argument of `take`.
 
 Spaces, the separate sets of tabs, are made the same way: `src/core/spaces.mjs` has the list and what can be done with it, `src/core/swipe.mjs` reads a touchpad swipe out of wheel events, `src/hosts/firefox/spaces.mjs` hides the tabs of the spaces that are not on screen and saves all of it with the session, and `src/ui/space-switcher.mjs` is the row in the sidebar. `TabModel.list()` has the tabs of the space on screen, and `all()` those of every space.
+
+What sites have to say goes the same way: `src/core/alerts.mjs` has the rules (how long one stays, and which makes way), `src/hosts/firefox/AlertsService.sys.mjs` stands once for the whole browser where Firefox looks for the system's service for messages, and decides whether one is Vitre's to show and where, `alerts.mjs` beside it is what one window sees of that, and `src/ui/alert-list.mjs` draws them. The list is used twice: by `src/ui/notch-alerts.mjs` out of the notch, and by `src/hosts/firefox/alert-window`, a small window of its own for the corner of the screen, which has a `boot.mjs` as a browser window does. What every window of Vitre's own needs, the styles, the settings, the motion and the look, is put on it by `dress()` in `src/dress.mjs`.
 
 The optional top bar is made only while it is on: `src/core/top-bar.mjs` has what can be on it and in which order, `src/ui/top-bar-items.mjs` makes each item (a new one is a name in the first and a function in the second), `src/ui/top-bar.mjs` puts them together, `src/ui/edge-reveal.mjs` brings the bar in from the top edge, and `src/ui/top-bar-chips.mjs` is its row in the settings. The host only makes room for it, by the attributes the bar sets.
 

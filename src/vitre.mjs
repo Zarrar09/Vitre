@@ -1,11 +1,9 @@
 // Vitre entry point. Both the dev harness and the Firefox chrome call mount().
 
-import { Settings } from './core/settings.mjs';
-import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, PAGES } from './core/schema.mjs';
-import { Motion } from './core/motion.mjs';
+import { dress, loadStyles } from './dress.mjs';
+import { PAGES } from './core/schema.mjs';
 import { TabModel } from './core/tabs.mjs';
 import { OpenedBehind } from './core/opened-behind.mjs';
-import { Look } from './ui/look.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
@@ -16,7 +14,6 @@ import { TileDrop } from './ui/tile-drop.mjs';
 import { WindowDrop } from './ui/window-drop.mjs';
 import { registerTileKeys } from './ui/tile-keys.mjs';
 import { WindowMenu, windowItems } from './ui/window-menu.mjs';
-import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
 import { downloadsCard, extensionsCard } from './ui/notch-lists.mjs';
 import { GlassLens } from './ui/lens.mjs';
@@ -35,6 +32,7 @@ import { IconSet } from './ui/icon-set.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { Notice } from './ui/notice.mjs';
+import { NotchAlerts } from './ui/notch-alerts.mjs';
 import { askEntries, sayExtensionAsks } from './ui/extension-asks.mjs';
 import { Switcher } from './ui/switcher.mjs';
 import { Search } from './core/search.mjs';
@@ -50,27 +48,9 @@ import { TopBar } from './ui/top-bar.mjs';
 import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/welcome.css'];
 const WELCOMED_KEY = 'state.welcomed';
-
-// Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
-export function loadStyles(doc = document, base = import.meta.url, paths = STYLES) {
-  const added = [];
-  for (const path of paths) {
-    const href = new URL(path, base).href;
-    if (doc.querySelector(`link[data-vitre="${path}"]`)) continue;
-    const link = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    link.dataset.vitre = path;
-    added.push(linkLoaded(link));
-    doc.head?.append(link) ?? doc.documentElement.append(link);
-  }
-  return Promise.all(added);
-}
-
-export const linkLoaded = link => new Promise(done => { link.onload = link.onerror = () => done(); });
 
 // host: see src/core/host.mjs. root: element that holds the Vitre UI.
 // content: element that holds web content, offset when the sidebar is docked.
@@ -82,22 +62,9 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Nothing shows, or can be measured, before it has its styles: the notch used to take the
   // width of the window for its own and sweep across it at startup (issue #150).
   root.style.display = 'none';
-  const styled = Promise.all([styles ? loadStyles(root.ownerDocument) : null, hostStyles]);
-  root.classList.add('vitre');
-
-  const settings = new Settings(host.prefs, SCHEMA, { version: SCHEMA_VERSION, migrations: MIGRATIONS, platform: host.platform });
-  const motion = new Motion({ mode: settings.get('motion.mode'), speed: settings.get('motion.speed') });
-  const model = new TabModel(host.tabs);
-
-  const look = new Look({ root, targets: themeTargets, settings, host, motion: motion.behind(() => settings.get('motion.looks')) });
-  root.dataset.vtMotion = motion.effective;
-  const unsubs = [
-    settings.on('motion.mode', v => { motion.mode = v; }),
-    settings.on('motion.speed', v => { motion.speed = v; }),
-    // Also follows the OS reduced motion setting while running.
-    motion.onChange(effective => { root.dataset.vtMotion = effective; }),
-    alignGlass(root),
-  ];
+  const styled = Promise.all([styles ? loadStyles(root.ownerDocument, STYLES) : null, hostStyles]);
+  const { settings, motion, look, undress } = dress(root, { host, targets: themeTargets });
+  const model = new TabModel(host.tabs), unsubs = [];
 
   const vitre = { host, root, content, settings, look, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, memory: host.memory, now: host.now });
@@ -262,7 +229,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.welcome = null;
   const startParts = { startup: host.startup ?? null, importFromBrowser: actions.importFromBrowser ?? null };
   const openWelcome = async () => {
-    const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, import.meta.url, WELCOME_STYLES)]);
+    const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, WELCOME_STYLES)]);
     if (disposed) return;
     vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
       parts: { ...startParts, settings, platform: host.platform, files, motion, model, tabs: host.tabs,
@@ -289,6 +256,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onClear: () => vitre.notice.hide('release'),
   });
   vitre.notice = new Notice({ root });
+  // Out of the sidebar while that is there, as there is no notch then.
+  if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.state === 'hidden' ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
@@ -338,6 +307,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
     vitre.notice.dispose();
+    vitre.alerts?.dispose();
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
@@ -360,12 +330,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();
-    settings.dispose();
-    motion.dispose();
-    look.dispose();
-    delete root.dataset.vtMotion;
     delete root.dataset.vtSidebar;
-    root.classList.remove('vitre');
+    undress();
   };
   Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
   return vitre;

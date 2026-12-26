@@ -7,13 +7,15 @@ import { Menu, grouped } from './menu.mjs';
 import { formatCombo } from '../core/hotkeys.mjs';
 import { MAX_SPACES } from '../core/spaces.mjs';
 
-const BAR = '.vt-topbar', STRIP = '.vt-handle';
+const BAR = '.vt-topbar, .vt-topstrip', STRIP = '.vt-handle';
 const PRESSED = 'button, input, [role="button"]';
+
+const clock = time => new Date(time).toLocaleTimeString(undefined, { timeStyle: 'short' });
 
 // host: what is asked of it is optional. open: { tab(), settings(page) }.
 export function windowItems({ host, settings, open }) {
   const keys = combo => formatCombo(combo, host.platform);
-  const { spaces, closedTabs } = host, stays = !settings.get('sidebar.autoHide');
+  const { spaces, closedTabs, alerts } = host, stays = !settings.get('sidebar.autoHide');
   const last = closedTabs?.recent()[0];
   return grouped([
     { label: 'New tab', keys: keys('Mod+T'), run: open.tab },
@@ -21,6 +23,7 @@ export function windowItems({ host, settings, open }) {
     spaces && spaces.list.length < MAX_SPACES && { label: 'New space', run: () => spaces.add() },
   ], [
     { label: stays ? 'Tuck the sidebar away' : 'Keep the sidebar open', keys: keys(settings.get('hotkeys.sidebar')), run: () => settings.set('sidebar.autoHide', stays) },
+    alerts?.quietUntil && { label: `Messages are quiet until ${clock(alerts.quietUntil)}`, icon: 'reset', run: () => alerts.quiet(0) },
   ], [
     { label: 'Change the look', run: () => open.settings('appearance') },
     { label: 'Vitre settings', keys: keys(settings.get('hotkeys.settings')), run: () => open.settings() },
