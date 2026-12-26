@@ -81,6 +81,7 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a step of the welcome | an object in `src/ui/welcome-steps.mjs` | the list at its top |
 | a page of settings | an entry of `PAGES` in `src/core/schema.mjs` | its tile's picture in `src/ui/settings-pictures.mjs` |
 | an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
+| how a menu of Firefox's own opens | `OPENING` in `src/hosts/firefox/menu-motion.mjs`, for all of them; Vitre's own are `.vt-menu` in `sidebar.css` | nothing |
 | something that flies into the notch | its look in `LOOKS` of `src/ui/flight.mjs` | what sets it off, in `src/ui/page-flights.mjs`, with a switch among the `motion.` settings |
 | a place a tab can be dragged to | an object with `target`, `showTarget`, `clearTarget` and `take`, like `src/ui/tile-drop.mjs` | `sidebar.dropPlaces`, in `src/vitre.mjs` |
 | something a picture is chosen for | a subject in `src/ui/picture-subjects.mjs` for the one picker | whoever opens the picker |
