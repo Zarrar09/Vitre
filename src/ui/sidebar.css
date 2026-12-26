@@ -70,9 +70,10 @@
 .vt-sb-address-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Favourites: the pinned tabs as tiles, four to a row. */
-/* Many pinned tabs scroll, so that the list under them keeps most of the sidebar. */
+/* Many pinned tabs scroll, so that the list under them keeps most of the sidebar. In a low window
+   they give way to it further. */
 .vt-sb-pinned {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: none;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 0 1 auto; min-height: 0;
   box-sizing: border-box; max-height: 38%; overflow: hidden auto; scrollbar-width: none;
 }
 .vt-sb-pinned .vt-tab {
@@ -88,8 +89,9 @@
 
 /* The tabs, and New tab right under the last one. With more tabs than fit they scroll, and it
    stays (issue #319). */
-.vt-sb-middle { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.vt-sb-middle { display: flex; flex-direction: column; flex: 1; min-height: min(150px, 34%); }
 .vt-sb-scroll { min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; margin: 0 -4px; padding: 0 4px; }
+.vt-sb-scroll:not([data-more]) { overflow: visible; }   /* all of it fits: a row on its way is not cut off */
 .vt-sb-list { display: flex; flex-direction: column; gap: 2px; }
 
 /* Tabs as pills. */

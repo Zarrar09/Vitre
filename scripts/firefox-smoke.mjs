@@ -1095,7 +1095,7 @@ async function main() {
     v => [v.up === 'cab room true' && v.same === 'cab' && v.down === 'abc' && v.off === 'ac faded' && v.playing === 'vt-island-now adc room true' && v.byKey === 'dac at a' && v.last === 'dca' && v.left === 0, JSON.stringify(v)]);
 
     await check('With more tabs than fit the list fades where it goes on, and New tab stays in view', `
-      const { sidebar, dock } = vitre, docked = dock.state === 'docked', added = [], result = {};
+      const { sidebar, dock } = vitre, docked = dock.state === 'docked', added = [], result = {}, size = [win.outerWidth, win.outerHeight];
       const list = sidebar.scrollEl, button = sidebar.el.querySelector('.vt-sb-newtab');
       const top = el => el.getBoundingClientRect().top, bottom = el => el.getBoundingClientRect().bottom;
       const say = () => [list.dataset.more ?? 'all of it', win.getComputedStyle(list).maskImage === 'none' ? 'plain' : 'faded',
@@ -1105,15 +1105,72 @@ async function main() {
         await sleep(200);
         result.few = say() + (Math.abs(top(button) - bottom(sidebar.listEl.lastElementChild)) < 6 ? ', under the last tab' : ', apart');
         const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        for (let i = 0; i < 4; i++) added.push(win.gBrowser.addTab('data:text/html,<title>few ' + i + '</title>', { triggeringPrincipal: principal, skipAnimation: true }));
+        await sleep(900);
+        win.gBrowser.removeTab(added.shift(), { animate: false });   // the others glide up, and all of them still fit
+        const seen = new Set();
+        for (let i = 0; i < 30; i++) { await new Promise(done => win.requestAnimationFrame(done)); seen.add(say() + ', ' + win.getComputedStyle(list).overflowY); }
+        await sleep(700); seen.add(say() + ', ' + win.getComputedStyle(list).overflowY); result.closing = [...seen].join(' then ');
         for (let i = 0; i < 40; i++) added.push(win.gBrowser.addTab('data:text/html,<title>' + i + '</title>', { triggeringPrincipal: principal, skipAnimation: true }));
         await until(() => list.dataset.more === 'end', 4000); result.many = say();
         list.scrollTop = 200; await until(() => list.dataset.more === 'start end', 2000); result.middle = say();
         list.scrollTop = 99999; await until(() => list.dataset.more === 'start', 2000); result.end = say();
+        for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
+        win.resizeTo(900, 420); await until(() => win.innerHeight <= 430, 3000); await sleep(400);
+        result.low = say() + (list.clientHeight >= 72 ? ', two tabs' : ', ' + list.clientHeight + 'px of tabs') + (bottom(sidebar.el.querySelector('.vt-sb-bottom')) <= bottom(sidebar.el) ? '' : ', too tall');
+        win.resizeTo(...size); await until(() => win.innerHeight > 430, 3000);
         for (const tab of added.splice(0)) win.gBrowser.removeTab(tab, { animate: false });
         await until(() => !list.dataset.more, 4000); result.after = say();
-      } finally { for (const tab of added) win.gBrowser.removeTab(tab, { animate: false }); if (!docked) { dock.toggle(); await sleep(500); } }
+      } finally {
+        if (win.outerHeight !== size[1]) win.resizeTo(...size);
+        for (const tab of added) win.gBrowser.removeTab(tab, { animate: false }); if (!docked) { dock.toggle(); await sleep(500); } }
       return result;`,
-    v => [v.few === 'all of it, plain, in view, under the last tab' && v.many === 'end, faded, in view' && v.middle === 'start end, faded, in view' && v.end === 'start, faded, in view' && v.after === 'all of it, plain, in view', JSON.stringify(v)]);
+    v => [v.few === 'all of it, plain, in view, under the last tab' && v.closing === 'all of it, plain, in view, visible' && v.many === 'end, faded, in view' && v.middle === 'start end, faded, in view' && v.end === 'start, faded, in view' && v.low.endsWith('faded, in view, two tabs') && v.after === 'all of it, plain, in view', JSON.stringify(v)]);
+
+    await check('The history fades at its end as long as there is more of it, also while it grows', `
+      const { PlacesUtils } = ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs');
+      const { library } = vitre, result = {}, page = i => 'https://grows.example/' + i;
+      try {
+        await PlacesUtils.history.insertMany(Array.from({ length: 80 }, (_, i) => ({ url: page(i), title: 'Page ' + i, visits: [{ date: new Date(Date.now() - i * 3600000) }] })));
+        library.open('history'); await sleep(900);
+        const body = library.el.querySelector('.vt-lib-body'), most = () => body.scrollTopMax, wrong = [];
+        for (let i = 0; i < 8; i++) {
+          body.scrollTo({ top: most(), behavior: 'instant' }); await sleep(350);
+          const more = body.scrollTop < most() - 20;   // the room under the last row is no more of it
+          if (more !== (body.dataset.more ?? '').includes('end')) wrong.push(Math.round(body.scrollTop) + ' of ' + most() + ' says ' + body.dataset.more);
+        }
+        result.wrong = wrong; result.end = body.dataset.more;
+      } finally {
+        library.close(); await sleep(400);
+        for (let i = 0; i < 80; i++) await PlacesUtils.history.remove(page(i));
+      }
+      return result;`,
+    v => [!v.wrong.length && v.end === 'start', JSON.stringify(v)]);
+
+    await check('An open Notes window makes way for the top bar when that is switched on', `
+      const { pad, settings } = vitre, result = {};
+      if (!pad.isOpen) { pad.toggle(); await sleep(700); }
+      const el = doc.querySelector('.vt-pad'), top = () => Math.round(el.getBoundingClientRect().top), bar = () => Math.round(doc.querySelector('.vt-topbar').getBoundingClientRect().bottom);
+      const head = el.querySelector('.vt-window-head'), at = { button: 0, pointerId: 78, clientX: 700, bubbles: true };
+      const drag = async to => {
+        const y = head.getBoundingClientRect().top + 8, was = head.setPointerCapture;
+        head.setPointerCapture = () => {};
+        head.dispatchEvent(new win.PointerEvent('pointerdown', { ...at, clientY: y }));
+        head.dispatchEvent(new win.PointerEvent('pointermove', { ...at, clientY: y + to - top() }));
+        head.dispatchEvent(new win.PointerEvent('pointerup', { ...at, clientY: y + to - top() }));
+        delete head.setPointerCapture; await sleep(100);
+      };
+      try {
+        await drag(-200); const high = top();
+        settings.set('layout.topBar', 'always'); await sleep(700);
+        result.clear = high < bar() && top() >= bar() ? 'clear of it' : 'at ' + top() + ', bar to ' + bar() + ', was at ' + high;
+        settings.reset('layout.topBar'); await sleep(500);
+        await drag(150); const low = top();
+        settings.set('layout.topBar', 'always'); await sleep(700);
+        result.low = low === top() ? 'stays' : low + ' to ' + top();
+      } finally { settings.reset('layout.topBar'); if (pad.isOpen) pad.toggle(); await sleep(500); }
+      return result;`,
+    v => [v.clear === 'clear of it' && v.low === 'stays', JSON.stringify(v)]);
 
     // Measured on the settings over a bright photo, which is the least there is under them (issue #312).
     await check('Words in the accent, and on what is chosen, read with every accent', `

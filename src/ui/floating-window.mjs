@@ -14,7 +14,8 @@ export class FloatingWindow {
   #el; #motion; #min; #first; #place; #leaving;
   #box = null;
   #drag = null;             // { x, y, box, edge } from a press until it is let go
-  #onResize = () => this.#put(this.#box);
+  #refit = () => this.#put(this.#box);   // the room it is in changed
+  #barWatch = null;
 
   // el: the window, already in the root and hidden. head: what it is moved by.
   // min, first: { w, h }, its smallest size and the one it has at first, at the right.
@@ -54,10 +55,24 @@ export class FloatingWindow {
     const room = this.#room;
     this.#el.hidden = false;
     this.#put(this.#place.get() ?? { ...this.#first, x: room.w - this.#first.w - 28, y: (room.h - this.#first.h) / 2 });
-    this.#el.ownerDocument.defaultView.addEventListener('resize', this.#onResize);
+    this.#watchRoom();
     const box = from?.getBoundingClientRect(), { x, y } = this.#box;
     this.#el.style.transformOrigin = box ? `${Math.round(box.left + box.width / 2 - x)}px ${Math.round(box.top + box.height / 2 - y)}px` : '';
     this.#motion.play(this.#el, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
+  }
+
+  // The window gets another size, or the top bar comes or goes (issue #321).
+  #watchRoom() {
+    const win = this.#el.ownerDocument.defaultView;
+    this.#leaveRoom();
+    win.addEventListener('resize', this.#refit);
+    this.#barWatch = new win.MutationObserver(this.#refit);
+    this.#barWatch.observe(this.#el.parentElement, { attributes: true, attributeFilter: ['data-vt-topbar'] });
+  }
+
+  #leaveRoom() {
+    this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#refit);
+    this.#barWatch?.disconnect();
   }
 
   // Resolves once it is off the screen, or open again.
@@ -65,7 +80,7 @@ export class FloatingWindow {
     if (!this.isOpen) return;
     this.#drop();
     this.#box = null;
-    this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
+    this.#leaveRoom();
     await this.#leaving.start();
   }
 
@@ -89,6 +104,6 @@ export class FloatingWindow {
 
   dispose() {
     this.#leaving.stop();
-    this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
+    this.#leaveRoom();
   }
 }
