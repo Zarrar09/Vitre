@@ -2902,12 +2902,18 @@ async function main() {
         island.closeCard(); await sleep(900);
         pet.el.click();
         result.fed = !pet.hungry;
-        await until(() => pet.bodyEl.querySelector('.vt-pet-heart'), 4000);
-        result.heart = !!pet.bodyEl.querySelector('.vt-pet-heart');
-        await until(() => !pet.bodyEl.querySelector('.vt-pet-thing'), 4000);
+        await until(() => pet.el.querySelector('.vt-pet-heart'), 4000);
+        result.heart = !!pet.el.querySelector('.vt-pet-heart');
+        await until(() => !pet.el.querySelector('.vt-pet-heart, .vt-pet-food'), 4000);
+        // Stroked in a hurry, out to the window's edge: hearts come one by one, and the notch does
+        // not open and carry the pet off (issue #352).
         const r = pet.el.getBoundingClientRect();
-        for (const dx of [6, 24, 6, 24, 6]) { win.synthesizeMouseEvent('mousemove', r.x + dx, r.y + 20, {}); await sleep(40); }
-        result.petted = pet.bodyEl.querySelectorAll('.vt-pet-heart').length;
+        result.petted = 0; result.moved = 0;
+        for (let i = 0; i < 16; i++) {
+          win.synthesizeMouseEvent('mousemove', i % 2 ? 2 : r.right - 4, r.y + 20, {}); await sleep(60);
+          result.petted = Math.max(result.petted, pet.el.querySelectorAll('.vt-pet-heart').length);
+          result.moved = Math.max(result.moved, Math.abs(pet.el.getBoundingClientRect().top - r.top));
+        }
         pet.el.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 10, clientY: r.y + 10 }));
         [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(e => e.textContent === 'Fox')?.click();
         result.other = settings.get('notch.pet');
@@ -2915,8 +2921,8 @@ async function main() {
         result.gone = pet.el.hidden && !pet.awake;
       } finally { island.closeCard(); settings.reset('sidebar.side'); settings.set('notch.pet', had); }
       return result;`,
-      v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.petted > 0 && v.other === 'fox' && v.gone,
-        `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, petted ${v.petted}, then a ${v.other}, gone when turned off ${v.gone}`]);
+      v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.petted === 1 && v.moved < 1 && v.other === 'fox' && v.gone,
+        `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, ${v.petted} at a time when stroked, taken away by ${v.moved} px, then a ${v.other}, gone when turned off ${v.gone}`]);
 
     // The pad (issue #112): a window from the notch that keeps what is drawn and written.
     await check('Notes opens from the notch, takes ink and words, and keeps them', `
@@ -2953,6 +2959,30 @@ async function main() {
       return result;`,
       v => [!v.card && v.ink && v.cut && v.again === 'stroke,stroke,Solve for x' && v.sharp && v.inside && v.gone,
         `ink ${v.ink}, cut by the eraser ${v.cut}, open again with ${v.again} drawn ${v.sharp}, inside the window ${v.inside}, lets go of its canvases ${v.gone}`]);
+
+    // The plain pointer (issue #352): it takes hold of things and of the paper, and draws nothing.
+    await check('The pad has a pointer that picks up and moves, and draws nothing', `
+      const { pad } = win.vitre, result = {};
+      await pad.open(); await sleep(400);
+      const { sheet, kit } = pad, had = kit.tool, bare = sheet.pad.items;
+      const go = async (type, x, y) => { const r = result.box; win.synthesizeMouseEvent(type, r.x + x, r.y + y, {}); await sleep(30); };
+      const drag = async (x, y, toX, toY) => { result.box = sheet.el.getBoundingClientRect(); await go('mousemove', x, y); await go('mousedown', x, y); await go('mousemove', (x + toX) / 2, (y + toY) / 2); await go('mousemove', toX, toY); await go('mouseup', toX, toY); };
+      try {
+        const word = sheet.textItem({ text: 'Take me', x: 60, y: 60 });
+        sheet.pad.change([word]);
+        kit.pick('point'); pad.el.style.height = '420px'; await sleep(200);
+        result.cursor = win.getComputedStyle(sheet.el).cursor;
+        await drag(300, 280, 300, 200);
+        result.scrolled = Math.round(sheet.scrolled); sheet.scrolled = 0;
+        await drag(70 * sheet.scale, 70 * sheet.scale, 170 * sheet.scale, 120 * sheet.scale);
+        const [item] = sheet.pad.items;
+        result.moved = [item.x - 60, item.y - 60].map(Math.round);
+        result.items = sheet.pad.items.length;
+        await drag(item.x * sheet.scale + 10, item.y * sheet.scale + 8, item.x * sheet.scale + 10, item.y * sheet.scale + 8);
+        result.writes = sheet.isWriting;
+      } finally { pad.el.style.height = ''; sheet.endWriting(); kit.pick(had); sheet.pad.change(bare); await pad.close(); }
+      return result;`,
+      v => [v.cursor === 'default' && v.scrolled === 80 && v.moved.join() === '100,50' && v.items === 1 && v.writes, `cursor ${v.cursor}, paper moved ${v.scrolled} px, a word moved ${v.moved}, ${v.items} thing on the page, a second press writes ${v.writes}`]);
 
     // Every shortcut comes in the way a keyboard sends it, past Windows and what it keeps for itself
     // (issue #351). Made up inside the browser, as elsewhere here, a key always arrives.

@@ -19,10 +19,11 @@ export const FED_KEY = 'state.petFed';
 const SIZE = 32;            // of a pose, in pixels: --vt-pet in pet.css
 const FEET = 11;            // from its middle to its feet, which stay on the notch
 const ASKS_MS = 2600;       // how long it shows what it would like
-const HEART_MS = 1100;
-const MOST_HEARTS = 5;      // at once
-const HOP_AFTER = 7;        // strokes, and it hops for joy
+const HEART_MS = 1300;
+const HEART_EVERY_MS = 1000;   // one at a time, however fast the hand
+const HOP_AFTER = 7;        // strokes, and it hops for joy, once
 const CARESS_MS = 420;      // between strokes nobody makes
+const LEAN_MS = 260;        // it leans into a stroke for this long
 const LET_GO_MS = 450;      // a stroke may go past its sides for this long
 const pose = name => `translateX(${-POSES.indexOf(name) * SIZE}px)`;
 const frames = (...names) => [...names, names[0]].map((name, i) => ({ transform: pose(name), offset: i / names.length, easing: 'steps(1, end)' }));
@@ -44,6 +45,8 @@ export class NotchPet {
   #letGo = 0;
   #strokes = new Strokes();
   #stroked = 0;             // how often, since the pointer came
+  #upright = 0;             // the timer to when it leans no more
+  #lovedAt = 0;
   #running = new Set();     // the moves going on, its own and those of its food
   #events = new Emitter('stroke', 'feed');
 
@@ -195,20 +198,33 @@ export class NotchPet {
   #release() {
     if (!this.#petted) return;
     this.#petted = false;
+    this.#lean(0);
+    this.#island.still(false);
     if (this.#eating) return;
     this.#show('stand');
     this.#soon(700);
   }
 
-  // It leans into the hand.
+  // It leans into the hand. The notch stays as it is meanwhile, or it would take the pet away from
+  // under it (issue #352).
   #stroke(way) {
     if (!this.#petted || this.#eating) return;
     this.#stroked++;
     this.#wokeAt = this.#now();
-    if (this.#stroked % HOP_AFTER) this.#play(this.bodyEl, [{ rotate: '0deg', scale: '1 1' }, { rotate: `${way * 7}deg`, scale: '1.07 0.88', offset: 0.45 }, { rotate: '0deg', scale: '1 1' }], { duration: 300, easing: 'ease-in-out' });
-    else this.#play(this.bodyEl, HOP, { duration: 380 });
+    this.#island.still(true);
+    this.wishEl.hidden = true;
+    this.#lean(way);
+    if (this.#stroked === HOP_AFTER) this.#play(this.bodyEl, HOP, { duration: 380 });
     this.#love();
     this.#events.emit('stroke');
+  }
+
+  // -1 or 1 to a side, 0 for upright. A transition (pet.css) takes it there from wherever it is, so
+  // quick strokes rock it and never have it jump.
+  #lean(way) {
+    clearTimeout(this.#upright);
+    if (way) this.bodyEl.dataset.lean = way; else delete this.bodyEl.dataset.lean;
+    if (way) this.#upright = setTimeout(() => this.#lean(0), LEAN_MS);
   }
 
   // Petted by nobody's pointer, for the welcome to show how.
@@ -223,18 +239,14 @@ export class NotchPet {
     this.#release();
   }
 
-  // A heart goes up from it, never quite from the same place.
+  // A heart goes up from it, once in a while.
   async #love() {
-    if (this.bodyEl.querySelectorAll('.vt-pet-heart').length >= MOST_HEARTS) return;
-    const heart = this.#thing(HEART, 'vt-pet-heart');
-    heart.style.marginRight = `${this.#stroked * 7 % 17 - 2}px`;
-    await this.#rise(heart);
-    heart.remove();
-  }
-
-  async #rise(heart) {
-    await this.#play(heart, [{ transform: 'translateY(6px)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: 'translateY(-12px)', opacity: 0 }], { duration: HEART_MS, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' });
+    if (this.#now() - this.#lovedAt < HEART_EVERY_MS) return;
+    this.#lovedAt = this.#now();
+    const heart = this.#thing(HEART, 'vt-pet-heart', this.walkerEl);
+    await this.#play(heart, [{ transform: 'translateY(8px) scale(0.5)', opacity: 0 }, { transform: 'translateY(2px) scale(1)', opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.65 }, { transform: 'translateY(-14px) scale(1)', opacity: 0 }], { duration: HEART_MS, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' });
     if (!this.#moves) await new Promise(done => setTimeout(done, HEART_MS));
+    heart.remove();
   }
 
   // ---- Food
@@ -256,17 +268,16 @@ export class NotchPet {
     this.#play(this.sheetEl, frames('blink', 'stand'), { duration: 240, iterations: 4 });
     await this.#play(food, [{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 960, easing: 'steps(4, end)' });
     food.remove();
-    const heart = this.#thing(HEART, 'vt-pet-heart');
-    await this.#rise(heart);
-    heart.remove();
+    this.#lovedAt = 0;
+    await this.#love();
     this.#eating = false;
     if (this.awake) this.#soon(800);
   }
 
-  #thing(picture, name) {
+  #thing(picture, name, on = this.bodyEl) {
     const el = h('span', { class: `vt-pet-thing ${name}` });
     el.style.backgroundImage = thingImage(picture);
-    this.bodyEl.append(el);
+    on.append(el);
     return el;
   }
 
@@ -318,6 +329,7 @@ export class NotchPet {
   dispose() {
     clearTimeout(this.#asking);
     clearTimeout(this.#letGo);
+    clearTimeout(this.#upright);
     this.#rest();
     this.#island.carry(null);
     for (const off of this.#unsubs) off();

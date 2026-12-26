@@ -57,6 +57,7 @@ export class NotchIsland {
   #download = null;
   #fresh = false;        // a file finished just now and the downloads were not looked at since
   #tickOff = 0;          // the wait before its tick goes by itself
+  #still = false;        // nothing opens it: the pet on it is being stroked
   #note = null;          // what shows for a moment (islandState)
   #hovered = false;
   #enterTimer = 0;
@@ -132,7 +133,7 @@ export class NotchIsland {
     // one before shrinking, so slipping off the edge while reaching for + keeps it (#104).
     const enter = () => {
       clearTimeout(this.#leaveTimer);
-      if (this.#hovered) return;
+      if (this.#hovered || this.#still) return;
       clearTimeout(this.#enterTimer);
       this.#enterTimer = setTimeout(() => {
         this.#hovered = true;
@@ -200,6 +201,14 @@ export class NotchIsland {
     if (this.#card) { if (on) clearTimeout(this.#cardLeave); else this.#cardLeaveSoon(); }
     else if (on) clearTimeout(this.#leaveTimer);
     else if (this.#hovered) this.#leave();
+  }
+
+  // Someone strokes the pet: nothing opens under it until they are done, however near they come.
+  still(on) {
+    if (on === this.#still) return;
+    this.#still = on;
+    if (on) clearTimeout(this.#enterTimer);
+    else if (this.#notch.matches(':hover')) this.#enter();
   }
 
   // A page was bookmarked: shows a star for a moment.
