@@ -549,7 +549,11 @@
   position: absolute; left: 0; top: 0; z-index: 60;
   min-width: 190px; max-height: calc(100% - 16px); padding: 6px; box-sizing: border-box;
   display: flex; flex-direction: column; overflow: hidden auto; scrollbar-width: thin;
+  transition: opacity 110ms var(--vt-ease), scale 260ms var(--vt-ease);
+  @starting-style { opacity: 0; scale: 0.86; }
 }
+.vitre[data-vt-motion="reduced"] > .vt-menu { scale: none; transition: opacity 110ms; }
+.vitre[data-vt-motion="off"] > .vt-menu { transition: none; }
 .vt-menu-item {
   display: flex; align-items: center; justify-content: space-between; gap: 28px; text-align: start; padding: 7px 10px; border: 0; border-radius: var(--vt-radius-sm);
   background: transparent; font-size: 13px; cursor: default;

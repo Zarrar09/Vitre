@@ -1012,6 +1012,33 @@ async function main() {
       }`,
     v => [v.held === 'as it was' && v.first === 'true true photo light' && v.gone && v.slid === '0.31' && v.off === 'dark 0', JSON.stringify(v)]);
 
+    await check('A menu opens out of the point it was asked for at, over its own part of the background', `
+      const { sidebar, dock, settings } = vitre, docked = dock.state === 'docked', result = {};
+      const menu = () => sidebar.menu.element, item = () => [{ label: 'One', run() {} }, { label: 'Two', run() {} }];
+      const opened = async (x, y, more) => {
+        sidebar.menuBtn.click(); sidebar.menu.close();
+        sidebar.menu.open(item(), x, y, more);
+        await new Promise(r => win.requestAnimationFrame(() => win.requestAnimationFrame(r)));
+        const el = menu(), moves = el.getAnimations().length > 0;
+        await Promise.all(el.getAnimations().map(a => a.finished)); await sleep(60);
+        const box = el.getBoundingClientRect(), style = win.getComputedStyle(el), [fromX, fromY] = style.transformOrigin.split(' ').map(parseFloat);
+        const own = [el.style.getPropertyValue('--vt-x'), el.style.getPropertyValue('--vt-y')].join() === [-box.left + 'px', -box.top + 'px'].join();
+        sidebar.menu.close();
+        return [moves, own, Math.round(box.left + fromX), Math.round(box.top + fromY)].join(' ');
+      };
+      try {
+        if (!docked) { dock.toggle(); await sleep(700); }
+        settings.set('motion.mode', 'full');
+        result.down = await opened(300, 200);
+        result.up = await opened(300, 500, { above: true });
+        result.corner = await opened(win.innerWidth - 20, win.innerHeight - 20);
+        settings.set('motion.mode', 'off');
+        result.off = await opened(300, 200);
+        result.at = [win.innerWidth - 20, win.innerHeight - 20].join(' ');
+      } finally { sidebar.menu?.close(); settings.reset('motion.mode'); if (!docked) { dock.toggle(); await sleep(500); } }
+      return result;`,
+    v => [v.down === 'true true 300 200' && v.up === 'true true 300 500' && v.corner === 'true true ' + v.at && v.off === 'false true 300 200', JSON.stringify(v)]);
+
     // Home (issue #55): a blank tab is the window with the address bar in the middle;
     // going to a page brings the page back and lets the bar go.
     await check('Home on a blank tab, page on a site', `
