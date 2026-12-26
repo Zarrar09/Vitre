@@ -1,0 +1,17 @@
+The page of the extensions leads to the browser's settings by the name they have in Vitre (issue
+#343). "Vitre Settings" would be the ones Vitre has itself.
+
+--- a/toolkit/locales/en-US/toolkit/about/aboutAddons.ftl
++++ b/toolkit/locales/en-US/toolkit/about/aboutAddons.ftl
+@@ -41,9 +41,9 @@ help-button = Add-ons Support
+ sidebar-help-button-title =
+     .title = Add-ons Support
+ 
+-addons-settings-button = { -brand-short-name } Settings
++addons-settings-button = Browser settings
+ sidebar-settings-button-title =
+-    .title = { -brand-short-name } Settings
++    .title = Browser settings
+ 
+ show-unsigned-extensions-button =
+     .label = Some extensions could not be verified

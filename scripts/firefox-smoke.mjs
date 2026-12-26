@@ -2056,6 +2056,7 @@ async function main() {
       ${madeFirefox}
       const { OtherFirefoxMigrator } = ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/hosts/firefox/OtherFirefoxMigrator.sys.mjs');
       const { PlacesUtils } = ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs'), { FormHistory } = ChromeUtils.importESModule('resource://gre/modules/FormHistory.sys.mjs');
+      const { MigrationUtils } = ChromeUtils.importESModule('resource:///modules/MigrationUtils.sys.mjs'), counted = MigrationUtils.getImportedCount('bookmarks');
       const result = {}, bread = async () => { const found = []; await PlacesUtils.bookmarks.fetch({ url: 'https://bread.example/' }, b => found.push(b)); return found; };
       const logins = () => Services.logins.searchLoginsAsync({ origin: 'https://shop.example' });
       try {
@@ -2063,7 +2064,7 @@ async function main() {
         const marks = await bread(), parent = marks.length ? await PlacesUtils.bookmarks.fetch(marks[0].parentGuid) : null;
         const page = await PlacesUtils.history.fetch('https://garden.example/', { includeVisits: true });
         Object.assign(result, {
-          marks: marks.length, where: parent?.title + ' in ' + parent?.parentGuid, page: page?.title + ', ' + page?.visits.length + ' visits',
+          marks: marks.length, counted: MigrationUtils.getImportedCount('bookmarks') - counted, where: parent?.title + ' in ' + parent?.parentGuid, page: page?.title + ', ' + page?.visits.length + ' visits',
           logins: (await logins()).map(l => l.username + ': ' + l.password).join(), entries: (await FormHistory.search(['value', 'timesUsed'], { fieldname: 'city' })).map(e => e.value + ' ' + e.timesUsed).join(),
           left: (await IOUtils.getChildren(PathUtils.profileDir)).filter(p => PathUtils.filename(p).startsWith('import')).length,
         });
@@ -2076,8 +2077,8 @@ async function main() {
         await IOUtils.remove(folder, { recursive: true });
       }
       return result;`,
-      v => [v.done && v.marks === 1 && v.where === 'Kitchen in toolbar_____' && v.page === 'Garden, 2 visits' && v.logins === 'robin: correct horse' && v.entries === 'Lahore 3' && v.left === 0,
-        `all done ${v.done}, ${v.marks} bookmark in ${v.where}, ${v.page}, ${v.logins}, ${v.entries}, copies left ${v.left}`]);
+      v => [v.done && v.marks === 1 && (!opts.built || v.counted === 1) && v.where === 'Kitchen in toolbar_____' && v.page === 'Garden, 2 visits' && v.logins === 'robin: correct horse' && v.entries === 'Lahore 3' && v.left === 0,
+        `all done ${v.done}, ${v.marks} bookmark, counted as ${v.counted}, in ${v.where}, ${v.page}, ${v.logins}, ${v.entries}, copies left ${v.left}`]);
 
     if (opts.built) await check('The import dialog lists that Firefox, and grows with what it shows', `
       ${madeFirefox}
@@ -3555,6 +3556,18 @@ async function main() {
         return [v.names.length > 10 && !wrong.length && (!opts.built || (!v.ways.length && found === '"cookies" something, "zoom" something, "vertical tabs" nothing, "firefox labs" nothing')),
           `${v.names.length} left out, ${opts.built ? 'still seen' : 'not called that'}: ${wrong.join(', ') || 'none'}, ways to pages that are left out: ${v.ways.join(', ') || 'none'}, a search finds for ${found}`];
       });
+
+    if (opts.built) await check('The extensions page leads to the settings by the name they have in Vitre', `
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:addons');
+      const way = () => tab.linkedBrowser.contentDocument?.querySelector('#preferencesButton')?.textContent.trim();
+      try {
+        b.selectedTab = tab;
+        return { name: await until(way, 8000) };
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab);
+      }`,
+      v => [v.name === 'Browser settings', `called "${v.name}"`]);
 
     await check('A theme made for Firefox changes nothing in Vitre, and can be found again', `
       const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
