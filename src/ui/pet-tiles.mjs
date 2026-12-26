@@ -25,5 +25,5 @@ export function petRow(settings) {
   const { els, update } = petTiles(settings, { withNone: true });
   update();
   const words = `pet animal pixel none ${Object.values(PET_NAMES).join(' ')}`.toLowerCase();
-  return { el: h('div', { class: 'vt-st-pets', role: 'group', 'aria-label': 'Pet', 'data-search': words }, ...els), update, keys: ['notch.pet'] };
+  return { el: h('div', { class: 'vt-st-pets', role: 'group', 'aria-label': 'Pet', 'data-key': 'notch.pet', 'data-search': words }, ...els), update, keys: ['notch.pet'] };
 }

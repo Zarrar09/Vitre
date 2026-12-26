@@ -3852,7 +3852,7 @@ async function main() {
         const back = shown(tile('tabs')) && doc.activeElement === tile('tabs');
         settingsPage.search.value = 'pet';
         settingsPage.search.dispatchEvent(new win.Event('input'));
-        const found = shown(doc.querySelector('.vt-st-row[data-key="notch.pet"]')) && !shown(tile('tabs'));
+        const found = shown(doc.querySelector('.vt-st-pets[data-key="notch.pet"]')) && !shown(tile('tabs'));
         return { tiles, list, live, page, row, away, back, found };
       } finally { settings.reset('launcher.layout'); await settingsPage.close(); }`,
     v => [v.tiles === 8 && !v.list && v.live && v.page === 'tabs' && v.row && v.away && v.back && v.found, JSON.stringify(v)]);
