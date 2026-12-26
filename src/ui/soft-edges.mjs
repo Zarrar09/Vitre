@@ -1,7 +1,7 @@
 // A list that goes on fades out at that end (issue #318), instead of cutting a row in two. The
 // element says at which ends there is more, and soft-edges.css does the rest.
 
-import { setAttr } from './dom.mjs';
+import { placeIn, setAttr } from './dom.mjs';
 import { oncePerFrame } from '../core/frame.mjs';
 
 const SLACK = 2;   // a scaled screen leaves fractions of a pixel
@@ -22,9 +22,7 @@ export function lastIn(list) {
 // How far the list goes, asked of the layout, which has every row where it belongs. scrollHeight also
 // counts one that is still gliding there, and nothing tells when it has arrived.
 export function reachOf(list, last = lastIn(list)) {
-  if (!last) return 0;
-  const from = last.offsetParent === list ? 0 : list.offsetTop + list.clientTop;
-  return last.offsetTop - from + last.offsetHeight;
+  return last ? placeIn(list, last) + last.offsetHeight : 0;
 }
 
 // list: what scrolls. It is looked at again when it scrolls or changes size, when rows come, go or are

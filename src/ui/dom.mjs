@@ -32,6 +32,12 @@ export function restingBox(el) {
   return { left, top, width: el.offsetWidth, height: el.offsetHeight, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
 }
 
+// How far down in a list something is by the layout, whatever moves it and however far the list is
+// scrolled.
+export function placeIn(list, el) {
+  return el.offsetTop - (el.offsetParent === list ? 0 : list.offsetTop + list.clientTop);
+}
+
 // Writes an attribute, or with null takes it away, only where that changes something: what watches
 // an element is told of every write, also of the value that was there.
 export function setAttr(el, name, value) {
