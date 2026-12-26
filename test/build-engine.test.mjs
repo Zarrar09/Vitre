@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs, staleResources, MOZILLA_STUB } from '../scripts/build-engine.mjs';
+import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs, staleResources, leftovers, MEASURED, MOZILLA_STUB } from '../scripts/build-engine.mjs';
 import { excessPath, objdir } from '../scripts/engine-lib.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
@@ -101,6 +101,14 @@ test('resource files older than the branding are rebuilt', () => {
   const stale = staleResources(join(dir, 'app'), join(dir, 'branding'));
   assert.deepEqual(stale, [join(dir, 'app', 'vitre.exe.res')]);
   assert.deepEqual(staleResources(join(dir, 'missing'), join(dir, 'branding')), []);
+});
+
+test('a release clears what the last one left, but for the measuring build', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vitre-left-'));
+  for (const name of [MEASURED, 'browser', 'dist']) mkdirSync(join(dir, name));
+  writeFileSync(join(dir, 'config.status'), 'x');
+  assert.deepEqual(leftovers(dir).sort(), ['browser', 'config.status', 'dist'].map(name => join(dir, name)));
+  assert.deepEqual(leftovers(join(dir, 'missing')), []);
 });
 
 test('the installer uses the stub it is given', () => {
