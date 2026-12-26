@@ -21,6 +21,7 @@ import { PanelPlace } from './panel-place.mjs';
 import { SidePanel } from './side-panel.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
 import { iconUrl } from '../../ui/icon.mjs';
+import { WindowHandle } from '../../ui/window-handle.mjs';
 
 const win = globalThis;
 const doc = win.document;
@@ -121,6 +122,12 @@ function boot() {
   urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
   const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
   const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons });
+  const handle = new WindowHandle({ root, target: doc.documentElement });
+  // Taking hold of the window beside the address bar is a press beside it, so the bar goes. Windows
+  // keeps that press for itself, and Firefox only says that there was one.
+  win.addEventListener('draggableregionleftmousedown', () => {
+    if (urlbar.contains(doc.activeElement) && !win.vitre.addressBar.home) addressBar.leave();
+  });
   // The window buttons live in the sidebar while it shows, so Firefox's own step aside then. The
   // address bar makes way for a sidebar that stays, so it is told the side and the room too.
   const mirror = () => {
@@ -140,7 +147,7 @@ function boot() {
   new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   const { tiles } = host.tabs;
   const parts = [
-    blocker, controls,
+    blocker, controls, handle,
     new BarCover({ win, root, bar: urlbar }),
     new FindBarOptions({ win }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),

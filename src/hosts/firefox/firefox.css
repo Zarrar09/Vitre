@@ -14,28 +14,35 @@
 /* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
    marked no-drag, however they nest, and the property does not inherit. So containers keep
    the default, which counts for neither, and only what takes a press is no-drag: a no-drag
-   container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
-   window controls' pill, and at home the window's background, which is all there is. */
+   container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the top
+   bar (top-bar.css), the window controls' pill, the strip at the top of a page
+   (window-handle.mjs), and at home the window's background, which is all there is. */
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { -moz-window-dragging: drag; }
-#vitre-root > :is(.vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-library, .vt-pad, .vt-split, .vt-popover, .vt-search, .vt-settings),
-:root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
-#vitre-root > .vt-sidebar,
-#vitre-root > .vt-notch,
-#vitre-root > .vt-island-card:not([hidden]),
-#vitre-root > .vt-pet,
-#vitre-root > .vt-launcher:not([hidden]),
-#vitre-root > .vt-menu,
-#vitre-root > .vt-notice,
-#vitre-root > .vt-topbar:not([hidden]),
-#vitre-root > .vt-undo,
-#vitre-root > .vt-marks,
-#vitre-root > .vt-library,
-#vitre-root > .vt-pad,
-#vitre-root > .vt-welcome,
-#vitre-root > .vt-split:not([hidden]),
-#vitre-root > .vt-popover,
-#vitre-root > .vt-search,
-#vitre-root > .vt-settings { pointer-events: auto; }
+:root[vitre] :is(#urlbar-container, #urlbar), #vitre-root .vt-sw-panel { -moz-window-dragging: no-drag; }
+/* Not while the bar is away: it keeps its place in the middle of the strip at the top. */
+:root[vitre][data-vt-addressbar="auto"]:not([data-vt-urlbar="shown"]) :is(#urlbar-container, #urlbar) { -moz-window-dragging: default; }
+/* What of Vitre's layer takes a press. Those that are no handle keep it from moving the window
+   too: at home they lie over one (issue #295). */
+#vitre-root > :is(.vt-sidebar, .vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-topbar, .vt-undo, .vt-marks,
+  .vt-library, .vt-pad, .vt-welcome, .vt-split, .vt-popover, .vt-search, .vt-settings):not([hidden]) {
+  pointer-events: auto;
+  &:not(.vt-sidebar, .vt-topbar) { -moz-window-dragging: no-drag; }
+}
+/* The strip at the top of a page. In a window that can be sized, the first 8 pixels do that. */
+.vt-handle {
+  position: absolute; inset: 0 0 auto; z-index: 4; height: 6px; -moz-window-dragging: drag;
+}
+:root[sizemode="normal"] .vt-handle { height: 12px; }
+.vt-handle::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 84px; opacity: 0; transition: opacity 220ms ease-out; pointer-events: none;
+  background: linear-gradient(rgb(var(--vt-glass-rgb) / 0.62), rgb(var(--vt-glass-rgb) / 0.3) 45%, transparent);
+}
+:root[vitre][data-vt-handle="in"]:not([data-vt-topbar]) .vt-handle { height: 52px; pointer-events: auto; }
+:root[vitre][data-vt-handle="in"]:not([data-vt-topbar]) .vt-handle::before { opacity: 1; }
+/* On the strip the pointer is still where it brought the address bar in from. */
+:root[vitre][data-vt-handle="in"]:not([data-vt-addressbar-at="bottom"]) .vt-topstrip { height: 52px !important; }
+/* Where the top is one already, or all of the screen is the page's. */
+:root[vitre]:is([data-vt-home], [data-vt-addressbar="always"], [data-vt-topbar="always"], [inDOMFullscreen]) .vt-handle { display: none; }
 
 /* Firefox's own parts take the accent too when one is picked (issue #110): the address bar's
    focus ring and caret, and the focus rings and primary buttons of its panels and menus. */

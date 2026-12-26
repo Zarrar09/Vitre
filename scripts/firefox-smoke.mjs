@@ -1517,6 +1517,67 @@ async function main() {
         v.offered ? `${v.tiles} looks, ${v.files} files, a Windows cursor ${v.cursor}, back to the system's ${v.back}` : `not offered here, ${v.tiles} tiles shown`]);
 
     // Everyday things to do with a tab (issue #204), as they are pressed in its menu.
+    // Windows takes a press for itself where the window can be moved, so there no button works.
+    // The rule is that of Firefox's display list: every box marked drag, minus every one marked no-drag.
+    // Neither the computed style nor a rule's own property says, so it is read from the rules' text,
+    // the last of which wins.
+    await check('No button of Vitre lies where a press moves the window', `
+      const texts = new Map();
+      const said = rule => { if (!texts.has(rule)) texts.set(rule, rule.style?.cssText.match(/-moz-window-dragging: ([a-z-]+)/)?.[1]); return texts.get(rule); };
+      const lies = () => {
+        const boxes = { drag: [], 'no-drag': [] };
+        for (const el of doc.querySelectorAll('*')) {
+          const kind = win.InspectorUtils.getMatchingCSSRules(el).map(said).filter(Boolean).at(-1);
+          if (boxes[kind] && win.getComputedStyle(el).visibility === 'visible') boxes[kind].push(...el.getClientRects());
+        }
+        const within = (list, x, y) => list.some(r => x >= r.left && x < r.right && y >= r.top && y < r.bottom);
+        const moves = (x, y) => within(boxes.drag, x, y) && !within(boxes['no-drag'], x, y);
+        const buttons = [...vitre.root.querySelectorAll('button, input, [role="button"]')].map(el => ({ el, r: el.getBoundingClientRect() })).filter(({ el, r }) => r.width > 4 && r.height > 4 && el.contains(doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+        return { count: buttons.length, bad: buttons.filter(({ r }) => moves(r.left + r.width / 2, r.top + r.height / 2)).map(({ el }) => el.getAttribute('aria-label') || el.textContent.trim() || el.className), moves };
+      };
+      const seen = {};
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const home = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      const look = (name, wanted = 1) => { const { count, bad } = lies(); seen[name] = count < wanted ? 'only ' + count : bad; };
+      try {
+        gb.selectedTab = home;
+        await until(() => doc.documentElement.dataset.vtHome === '', 3000);
+        const background = lies().moves(win.innerWidth / 2, win.innerHeight - 40);
+        vitre.dock.toggle(); await sleep(700); look('sidebar', 5); vitre.dock.toggle(); await sleep(500);
+        vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
+        vitre.settingsPage.open('about'); await sleep(300);
+        [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
+        await until(() => vitre.welcome?.isOpen, 5000); await sleep(600); look('welcome', 10); await vitre.welcome.close(); await sleep(300);
+        vitre.library.open('history'); await sleep(500); look('library', 1); vitre.library.close(); await sleep(400);
+        return { background, seen };
+      } finally { gb.selectedTab = before; gb.removeTab(home); }`,
+    v => [v.background && Object.values(v.seen).every(bad => Array.isArray(bad) && !bad.length), JSON.stringify(v)]);
+
+    // A page runs to the top of the window, so what moves it comes in there (issue #296).
+    await check('The top of a page moves the window, and gives the page its top back', `
+      const root = doc.documentElement, handle = doc.querySelector('.vt-handle');
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
+      const height = () => handle.getBoundingClientRect().height;
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const page = gb.addTab('data:text/html,<title>Top</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = page;
+      await until(() => !root.hasAttribute('data-vt-home'), 5000);
+      win.gBrowser.selectedBrowser.focus();
+      const x = Math.round(win.innerWidth / 3);
+      move(x, 300); await sleep(600);
+      const rest = height();
+      move(x, 8); move(x, 1);
+      const came = await until(() => root.dataset.vtHandle === 'in', 2000), high = height();
+      move(x, 30); await sleep(700);
+      const stays = root.dataset.vtHandle === 'in' && root.dataset.vtUrlbar === 'shown';
+      move(x, 300);
+      const left = await until(() => !root.dataset.vtHandle && !root.dataset.vtUrlbar, 3000);
+      const after = height();
+      gb.selectedTab = before; gb.removeTab(page);
+      return { rest, came, high, stays, left, after };`,
+    v => [v.rest > 0 && v.rest <= 12 && v.came && v.high >= 48 && v.stays && v.left && v.after <= 12,
+      `${v.rest}px at rest, ${v.high}px when asked for and the address bar with it ${v.stays}, gone again ${v.left}`]);
+
     await check('The welcome opens from the settings, sees each move that is made, and is gone once it is done', `
       const { startup } = vitre.host, card = () => doc.querySelector('.vt-welcome');
       const press = text => { const b = [...card().querySelectorAll('button')].find(el => el.textContent === text); if (!b) throw new Error('no ' + text); b.click(); };
