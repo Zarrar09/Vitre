@@ -84,6 +84,9 @@
   .vt-st-tile-picture > .vt-st-preview { background: var(--vt-bg); }
   .vt-st-pic-keys kbd { background: Canvas; box-shadow: 0 0 0 1px CanvasText; }
 
+  /* A file on its way is on no card that could be seen, so it has a line around it. */
+  .vitre .vt-list-row:is([data-state="running"], [data-state="paused"], [data-state="landed"]) { outline: 1px solid CanvasText; outline-offset: -1px; }
+
   /* A list that goes on is cut off, not faded. */
   [data-more] { mask-image: none; }
 

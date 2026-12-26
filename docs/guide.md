@@ -73,12 +73,21 @@ Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y
 ![History, by day](images/library.jpg)
 
 - **Type** to search. History finds pages by title and address, downloads by file name and site.
-- **Click** a page to open it in a new tab, or in place of the home page. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open. Click a file to open it.
+- **Click** a page to open it in a new tab, or in place of the home page. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open. 
 - **Closed tabs** has what you closed lately, newest first. **Click** a tab and it comes back where it was, with the pages behind Back. A window you closed is one row and comes back whole. **Mod+Shift+T** still brings back the last one.
-- **The buttons on a row** show while the pointer is on it: remove a page, show a file in its folder, try a download again or stop it. Removing a file from the list leaves the file itself where it is.
+- **The buttons on a row** show while the pointer is on it.
 - **Right click** a page to copy its address, or to remove everything from that site.
 - **Clear**, beside a day, removes that day. The **three dots** have the last hour, today, all of it, and Firefox's own window for cookies and other data.
 - With the keyboard: the **arrow keys** move, **Enter** opens, **Delete** removes, and **Escape** ends the search, then closes the panel.
+
+**Downloads** have more to them:
+
+- **Files on their way** are at the top, each with how far it is, how fast, and how long it still takes. The line at the foot of a file shows how its speed went. **Pause** one, or all of them, and go on later from where it stopped. The arrow out of a box opens the file by itself once it is done.
+- **Click** a file to open it. **Drag** one out of the list to drop it into a page, a folder or another app: the panel steps aside while you do. The list in the notch does the same.
+- **The kinds** at the top show only pictures, videos, music, documents, archives or apps. Pictures show themselves in place of an icon.
+- **The buttons on a row** show a file in its folder, take it off the list, which leaves the file where it is, or try again one that broke off. For a file that was held back as harmful, the button asks what to do with it.
+- **Right click** a file to copy its link, to go to the page it came from, or to delete the file itself.
+- **At the foot** is the folder your files go to and how much room it has. Click it to open it, choose another, or be asked each time.
 
 A private window keeps no history and shows only its own downloads. Nothing is read before you open the panel, and long lists come in a part at a time.
 
@@ -95,7 +104,7 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What the pointer was on stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
 - **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. Drag one up or down to put it in another place, or, with the keys in the notch, press **Shift** with **Up** or **Down**. To take one off, right click it, or drag it out of the notch.
 - **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
-  - **Downloads:** your latest files, to open, find in their folder, stop or try again.
+  - **Downloads:** your latest files, to open, drag out, find in their folder, pause, stop or try again.
   - **Extensions:** the extensions you have. One click uses one on the page you are on. Some have a panel beside the page, such as a tab tree: it opens on the side of the window where the sidebar is not, and you make it wider by dragging the gap beside it. For one that has a button too, the panel is at the end of its row. When one of them waits for you, a dot is on this button and on the one in the sidebar, and a small notice says it once: an update that asks for a new permission, an extension that another program has added, or those you brought from another browser. They are at the top of the list, and one click shows what is asked for.
   - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses with a sound. If you are in another app, or have no notch, a message tells you. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.

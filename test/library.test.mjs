@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byDay, dayLabel, dayStart, nextDay } from '../src/core/days.mjs';
-import { HistoryList, ClosedTabList, DownloadList, matchesDownload } from '../src/core/library.mjs';
+import { HistoryList, ClosedTabList, DownloadList } from '../src/core/library.mjs';
+import { fitsDownload } from '../src/core/downloads.mjs';
 import { MockClosedTabs, MockHistory } from '../src/core/host.mjs';
 
 const NOW = new Date(2026, 5, 17, 15, 0).getTime();   // a Wednesday
@@ -122,23 +123,67 @@ test('history: what could not be removed comes back', async () => {
 });
 
 function fakeDownloads(files) {
-  let changed = null;
+  const heard = new Map();
   return {
     files, asked: [],
-    on(type, fn) { changed = fn; return () => { changed = null; }; },
-    get followed() { return !!changed; },
-    change() { changed?.(); },
+    on(type, fn) { heard.set(type, fn); return () => heard.delete(type); },
+    get followed() { return heard.size > 0; },
+    change() { heard.get('list')?.(); },
+    move() { heard.get('move')?.(); },
+    underWay() { return this.files.filter(f => ['running', 'paused'].includes(f.state)); },
     async recent(limit, options) {
       this.asked.push(options);
-      return this.files.filter(f => !options.query || matchesDownload(f, options.query)).slice(0, limit);
+      return this.files.filter(f => fitsDownload(f, options)).slice(0, limit);
     },
     async remove(id) { this.files = this.files.filter(f => f.id !== id); },
     async clear() { this.files = []; },
   };
 }
 
+const turn = () => new Promise(r => setTimeout(r, 0));
+
+test('downloads: those on their way stand apart, and one that came in stays there for a moment (issue #363)', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const file = (id, more) => ({ id, name: `${id}.zip`, url: 'https://files.example/', time: at(17, 9), state: 'done', loaded: 0, ...more });
+  const downloads = fakeDownloads([file('film', { state: 'running' }), file('book', { state: 'paused' }), file('old')]);
+  const list = new DownloadList({ downloads, now: () => NOW }), under = () => list.under.map(d => d.id).join(), days = () => list.days.flatMap(d => d.items.map(i => i.id)).join();
+  let moves = 0;
+  list.on('move', () => { moves++; });
+  await list.search();
+  assert.deepEqual([under(), days()], ['film,book', 'old']);
+  downloads.files = [file('film', { state: 'running', loaded: 50 }), ...downloads.files.slice(1)];
+  downloads.move();
+  assert.deepEqual([list.under[0].loaded, moves], [50, 1]);
+  t.mock.timers.tick(1000);
+  assert.equal(moves, 2, 'time goes on also when nothing comes');
+  downloads.files = [file('new', { state: 'running' }), file('film'), ...downloads.files.slice(1)];
+  downloads.change();
+  downloads.move();
+  await turn();
+  assert.deepEqual([under(), days()], ['new,film,book', 'old'], 'it came in, and keeps its place until it was seen');
+  await list.only('photo');
+  assert.deepEqual([under(), days(), list.isEmpty], ['', '', true]);
+  await list.only(null);
+  list.stop();
+  assert.equal(downloads.followed, false);
+});
+
+test('downloads: what came in goes to its day after that', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const downloads = fakeDownloads([{ id: 'film', name: 'film.mp4', url: '', time: at(17, 9), state: 'running' }]);
+  const list = new DownloadList({ downloads, now: () => NOW });
+  await list.search();
+  downloads.files = [{ ...downloads.files[0], state: 'done' }];
+  downloads.change();
+  for (let i = 0; i < 5; i++) await null;
+  assert.deepEqual([list.under.length, list.days.length], [1, 0]);
+  t.mock.timers.tick(3000);
+  assert.deepEqual([list.under.length, list.days[0].items[0].id], [0, 'film']);
+  list.stop();
+});
+
 test('downloads: a part shows at a time, and the list is followed only while it is open', async () => {
-  const downloads = fakeDownloads(Array.from({ length: 80 }, (_, i) => ({ id: `f${i}`, name: `f${i}.zip`, url: 'https://files.example/', time: at(17, 9) - i })));
+  const downloads = fakeDownloads(Array.from({ length: 80 }, (_, i) => ({ id: `f${i}`, name: `f${i}.zip`, url: 'https://files.example/', time: at(17, 9) - i, state: 'done' })));
   const list = new DownloadList({ downloads, now: () => NOW });
   assert.equal(downloads.followed, false);
   await list.search();
@@ -146,9 +191,9 @@ test('downloads: a part shows at a time, and the list is followed only while it 
   await list.more();
   await list.more();
   assert.deepEqual([list.days[0].items.length, list.ended], [80, true]);
-  downloads.files = [{ id: 'new', name: 'new.pdf', url: 'https://files.example/', time: 0 }, ...downloads.files];
+  downloads.files = [{ id: 'new', name: 'new.pdf', url: 'https://files.example/', time: 0, state: 'done' }, ...downloads.files];
   downloads.change();
-  await new Promise(r => setTimeout(r, 0));
+  await turn();
   assert.equal(list.days[0].items[0].id, 'new');
   assert.equal(downloads.asked.at(-1).check, false, 'files are looked for on opening, not at every change');
   await list.search('new.pdf');
@@ -160,6 +205,20 @@ test('downloads: a part shows at a time, and the list is followed only while it 
   assert.equal(list.days.length, 0);
   list.stop();
   assert.equal(downloads.followed, false);
+});
+
+test('downloads: a list that could not be read once still hears of those on their way', async t => {
+  const host = fakeDownloads([{ id: 'a', name: 'film.mp4', url: 'https://a.example/', state: 'running', time: 1, loaded: 1, total: 9 }]), { recent } = host;
+  const list = new DownloadList({ downloads: host });
+  t.after(() => list.stop());
+  await list.search();
+  host.recent = async () => { throw new Error('no list'); };
+  await assert.rejects(list.search());
+  Object.assign(host, { recent });
+  let moves = 0;
+  list.on('move', () => moves++);
+  host.move();
+  assert.equal(moves, 1);
 });
 
 test('closed tabs: newest first, found by any of their pages, and followed while the list shows', async () => {
@@ -185,8 +244,9 @@ test('closed tabs: newest first, found by any of their pages, and followed while
   assert.deepEqual(names(), [], 'not followed once it is gone');
 });
 
-test('a download is found by its name and its site', () => {
+test('a download is found by its name, its site and its kind', () => {
   const file = { name: 'Holiday Photos.zip', url: 'https://drive.example.com/x' };
-  assert.ok(matchesDownload(file, 'photos example'));
-  assert.ok(!matchesDownload(file, 'photos other'));
+  assert.ok(fitsDownload(file, { query: 'photos example' }));
+  assert.ok(!fitsDownload(file, { query: 'photos other' }));
+  assert.ok(fitsDownload(file, { kind: 'archive' }) && !fitsDownload(file, { kind: 'photo' }));
 });

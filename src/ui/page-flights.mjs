@@ -2,7 +2,7 @@
 // menu button while only the sidebar is there. A picture of the page, which the notch says was copied
 // (issue #303), and a file whose download starts (issue #307). Each has a switch of its own.
 
-import { fileIcon } from '../core/downloads.mjs';
+import { fileKind } from '../core/downloads.mjs';
 import { Flight } from './flight.mjs';
 import { icon } from './icon.mjs';
 
@@ -35,7 +35,7 @@ export function wirePageFlights({ root, host, settings, motion, vitre, menuBtn }
     if (own.effective !== 'full' || flight.isUp || screenshots?.saving) return;
     const at = await host.pointer?.() ?? { x: root.clientWidth / 2, y: root.clientHeight / 2 };
     const box = { left: at.x - FILE_SIZE / 2, top: at.y - FILE_SIZE / 2, width: FILE_SIZE, height: FILE_SIZE };
-    flight.fly({ what: icon(fileIcon(name)), look: 'file', box, motion: own });
+    flight.fly({ what: icon(fileKind(name)), look: 'file', box, motion: own });
   });
   return () => { off(); flight.stop(); };
 }

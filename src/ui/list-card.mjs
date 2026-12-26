@@ -7,7 +7,7 @@ import { RowList } from './row-list.mjs';
 
 const WIDTH = 320;
 
-// Returns { el, width, set(rows) }: rows as in row-list.mjs, each with an id.
+// Returns { el, width, set(items, describe), itemAt(element) }, the last two as in row-list.mjs.
 export function listCard({ name, glyph, empty, more }) {
   const list = new RowList();
   const note = h('div', { class: 'vt-tool-sub vt-list-empty', hidden: true, text: empty });
@@ -18,10 +18,11 @@ export function listCard({ name, glyph, empty, more }) {
   return {
     el,
     width: WIDTH,
-    set(rows) {
-      list.set(rows);
-      list.el.hidden = !rows.length;
-      note.hidden = !!rows.length;
+    itemAt: target => list.itemAt(target),
+    set(items, describe) {
+      list.set(items, describe);
+      list.el.hidden = !items.length;
+      note.hidden = !!items.length;
     },
   };
 }
