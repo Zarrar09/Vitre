@@ -29,8 +29,13 @@ export class FirefoxCursors {
     return name && folder === this.#folder(name) ? name : null;
   }
 
-  // Keeps the set and has Windows draw it. files: a Map of a CSS cursor's name to its bytes.
-  async use(name, files) {
+  // Keeps a set and has Windows draw it. draw(): a Map of a CSS cursor's name to its bytes. Every
+  // window hears that another one was picked; the one in front keeps it for all of them, or they
+  // would write the same files over each other's (issue #300).
+  async use(name, draw) {
+    const { BrowserWindowTracker } = this.#win;
+    if ((BrowserWindowTracker.getTopWindow() ?? this.#win) !== this.#win) return;
+    const files = draw();
     if (![name, ...files.keys()].every(n => NAME.test(n))) throw new Error('Not a name for a cursor');
     const { IOUtils, PathUtils, Services } = this.#win, folder = this.#folder(name);
     await IOUtils.makeDirectory(folder, { ignoreExisting: true });

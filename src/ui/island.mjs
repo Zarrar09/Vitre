@@ -37,6 +37,7 @@ const ENTER_MS = 60;
 const LEAVE_MS = 320;
 const SIGN_MS = 600;     // resting on the sign of a new tab this long, without a click, opens the column
 const CARD_LEAVE_MS = 700;
+const TICK_MS = 5000;    // the tick of a finished download goes after this long
 const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 const CARD_WIDTH = 260;   // a widget's card that says no other, and the space around what is in it
 const CARD_PADDING = 16;
@@ -50,7 +51,8 @@ export class NotchIsland {
   #notch; #model; #tabs; #settings; #actions; #tools; #motion;
   #states;               // the name of each state -> how it looks
   #download = null;
-  #fresh = false;        // a file finished and the downloads were not looked at since
+  #fresh = false;        // a file finished just now and the downloads were not looked at since
+  #tickOff = 0;          // the wait before its tick goes by itself
   #note = null;          // what shows for a moment (islandState)
   #hovered = false;
   #enterTimer = 0;
@@ -112,7 +114,7 @@ export class NotchIsland {
     this.#unsubs.push(() => win?.removeEventListener?.('resize', onResize));
     if (downloads) this.#unsubs.push(downloads.on('change', d => {
       this.#download = d;
-      if (d.done && this.#card?.name !== 'downloads') this.#fresh = true;
+      if (d.done && this.#card?.name !== 'downloads') this.#tickOn();
       if (d.active) this.#fresh = false;   // the ring has it now
       this.render();
       this.#markDownloads();
@@ -205,7 +207,17 @@ export class NotchIsland {
   #say(note) { this.#note = note; this.render(); }
 
   // The downloads were looked at somewhere.
-  seen() { this.#fresh = false; this.render(); this.#markDownloads(); }
+  seen() { this.#fresh = false; clearTimeout(this.#tickOff); this.render(); this.#markDownloads(); }
+
+  // The tick goes by itself a few seconds later (issue #301), counted from when someone can have
+  // seen it: with another window in front it waits.
+  #tickOn() {
+    const doc = this.#notch.ownerDocument;
+    this.#fresh = true;
+    clearTimeout(this.#tickOff);
+    const count = () => { this.#tickOff = setTimeout(() => { if (doc.hasFocus?.() ?? true) this.seen(); else count(); }, TICK_MS); };
+    count();
+  }
 
   // True while the pointer is on the island or its card, or just left, and while the keys are there.
   get hovered() { return this.#wanted || !!this.#card; }
@@ -569,6 +581,7 @@ export class NotchIsland {
     clearTimeout(this.#enterTimer);
     clearTimeout(this.#leaveTimer);
     clearTimeout(this.#tick);
+    clearTimeout(this.#tickOff);
     clearTimeout(this.#cardLeave);
     clearTimeout(this.#dwell);
     this.closeCard();

@@ -13,7 +13,7 @@ export class CursorSet {
   #settings; #cursors; #unsubs; #doc;
   #last = Promise.resolve();   // one change at a time: each clears away the files of the one before
 
-  // cursors: the host's { current, use(name, files), clear(), resize(px) }, files being a Map of
+  // cursors: the host's { current, use(name, draw), clear(), resize(px) }, draw() giving a Map of
   // a CSS cursor's name to its .cur bytes.
   constructor({ settings, cursors, doc }) {
     this.#settings = settings;
@@ -39,7 +39,7 @@ export class CursorSet {
     const accent = usesAccent(look) ? this.#settings.get('appearance.accent') : '';
     const name = [look, accent.slice(1), DRAWING].filter(Boolean).join('-');
     this.#resize();
-    if (this.#cursors.current !== name) await this.#cursors.use(name, this.#draw(look, accent));
+    if (this.#cursors.current !== name) await this.#cursors.use(name, () => this.#draw(look, accent));
   }
 
   #resize() { this.#cursors.resize(CURSOR_SIZES[this.#settings.get('appearance.cursorSize')]); }

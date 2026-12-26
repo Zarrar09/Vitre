@@ -45,8 +45,9 @@
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
-//   use(name, files): Promise               keeps a set and puts it in use; files is a Map of a
-//                                           CSS cursor's name to the bytes of its .cur file
+//   use(name, draw): Promise                keeps a set and puts it in use; draw() gives a Map of a
+//                                           CSS cursor's name to the bytes of its .cur file, and is
+//                                           not asked where another window does it for this one
 //   resize(px)                              the side of a cursor, in CSS pixels
 //   clear(): Promise                        back to the system's own
 //
