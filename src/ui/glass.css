@@ -74,9 +74,10 @@
 .vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card), .vitre .vt-glass {
   --vt-accent: var(--vt-user-accent, var(--vt-text));
   --vt-accent-contrast: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
-  /* As text on glass: the accent drawn toward the text colour, so it is lighter on dark glass
-     and deeper on light, and reads as well as the text does. */
-  --vt-accent-text: color-mix(in oklab, var(--vt-accent) 72%, var(--vt-text));
+  /* As text on glass: more of the text colour than of the accent, so it is light enough on dark
+     glass and deep enough on light for any accent, and then as strong a colour as it was before
+     (issue #312). */
+  --vt-accent-text: oklch(from color-mix(in oklab, var(--vt-accent) 38%, var(--vt-text)) l calc(c * 2.1) h);
   /* Behind what is chosen, and around it. */
   --vt-accent-soft: color-mix(in srgb, var(--vt-accent) 18%, transparent);
   --vt-accent-ring: color-mix(in srgb, var(--vt-accent) 60%, transparent);

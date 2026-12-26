@@ -164,10 +164,8 @@
   color: var(--vt-text-dim); transition: background-color 160ms, color 160ms;
 }
 .vt-st-seg input:hover + span { color: var(--vt-text); }
-.vt-st-seg input:checked + span {
-  background: color-mix(in srgb, var(--vt-accent) 20%, var(--vt-raise)); color: var(--vt-accent-text); font-weight: 500;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-}
+/* What is chosen has the accent around it, and its words in the text colour, which reads on it. */
+:is(.vt-st-seg, .vt-st-chip) input:checked + span { background: var(--vt-accent-soft); color: var(--vt-text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--vt-accent-ring); }
 .vt-st-seg input:focus-visible + span { outline: 2px solid var(--vt-accent); }
 
 /* Switches that belong together, as chips. */
@@ -184,7 +182,6 @@
 }
 .vt-st-chip > span > .vt-svg { width: 16px; height: 16px; }
 .vt-st-chip input:hover + span { color: var(--vt-text); }
-.vt-st-chip input:checked + span { background: color-mix(in srgb, var(--vt-accent) 20%, var(--vt-raise)); color: var(--vt-accent-text); font-weight: 500; }
 .vt-st-chip input:focus-visible + span { outline: 2px solid var(--vt-accent); }
 
 /* Accent: swatches, then a rainbow for any other colour. */
