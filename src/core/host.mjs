@@ -114,7 +114,6 @@
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
-//   pauseMedia(id)                          optional: pauses what the tab is playing
 //   mediaAction(id, 'play' | 'pause' | 'previous' | 'next')   optional
 //   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
 //                                           playing, and whether it is (null when unknown)
@@ -431,7 +430,6 @@ export class MockTabs {
 
   stopSharing(id) { this.patch(id, { sharing: '' }); }
 
-  pauseMedia(id) { this.patch(id, { audible: false }); }
   mediaAction(id, action) {
     if (action === 'pause') this.patch(id, { audible: false });
     else if (action === 'play') this.patch(id, { audible: true });

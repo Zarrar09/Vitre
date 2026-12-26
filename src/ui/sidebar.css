@@ -342,9 +342,8 @@
 .vt-island-tab, .vt-island-new, .vt-island-widget { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; }
 .vt-island-tab > .vt-tile { width: 34px; height: 34px; border-radius: 11px; }
 .vitre :is(.vt-island-tab:hover > .vt-tile, .vt-island-now:hover > .vt-tile, .vt-island-new:hover, .vt-island-widget:hover) { background: var(--vt-tile-lit); }
-/* Under the pointer an icon swells and its neighbours a little, as in a dock. */
-:is(.vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now):hover { scale: 1.14; z-index: 1; }
-:is(.vt-island-tab, .vt-island-new, .vt-island-widget):is(:has(+ :hover), :hover + *) { scale: 1.05; }
+/* Under the pointer an icon swells, and nothing else moves (issue #299). */
+:is(.vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now):hover { scale: 1.12; z-index: 1; }
 :is(.vt-island-tab, .vt-island-new, .vt-island-widget, .vt-island-now):active { scale: 0.9; }
 .vitre .vt-island-tab.vt-on > .vt-tile { background: var(--vt-tile-lit); box-shadow: inset 0 0 0 2px var(--vt-accent-text); }
 .vt-island-sound {

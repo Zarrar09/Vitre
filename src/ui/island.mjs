@@ -20,6 +20,7 @@ import { h, measurable } from './dom.mjs';
 import { oncePerFrame } from '../core/frame.mjs';
 import { islandState, tabsThatFit } from '../core/island-state.mjs';
 import { inUse, usesOf } from '../core/in-use.mjs';
+import { PlayedTabs } from '../core/played-tabs.mjs';
 import { keepInside, shrinkFor } from '../core/notch-place.mjs';
 import { ISLAND_STATES } from './island-states.mjs';
 import { IslandColumn } from './island-column.mjs';
@@ -64,7 +65,7 @@ export class NotchIsland {
   #dwellKey = null;
   #pointerY = 0;
   #shift = 0;            // how far the open column is moved, to keep something under the pointer
-  #played = new Map();   // tab id -> the page that played, oldest first
+  #played = new PlayedTabs();   // what is in the playing section
   #cardLeave = 0;
   #outside = null;
   #cardFrom = { middle: 0, top: 0 };   // the height it was opened from, and where it went
@@ -241,7 +242,6 @@ export class NotchIsland {
   #press(item) {
     const act = item.dataset.act;
     if (act === 'tab') this.#tabs.activate(item.dataset.tab);
-    else if (act === 'pause') this.#tabs.pauseMedia?.(item.dataset.tab);
     else if (item.matches(HAS_CARD)) {
       this.#stopDwell();
       // A click on the tab whose card the pointer opened keeps that card.
@@ -312,7 +312,7 @@ export class NotchIsland {
     const before = this.#card ? this.#card.view.el : this.#body;
     this.#card?.view.dispose?.();
     if (name === 'downloads') this.#fresh = false;
-    const view = this.#tools.card(name, { tab, close: () => this.closeCard() });
+    const view = this.#tools.card(name, { tab, close: () => this.closeCard(), told: action => this.#played.told(tab, action) });
     this.#card = { name, view, tab, hover };
     this.cardEl.dataset.widget = name;
     this.cardEl.setAttribute('aria-label', this.#tools.label(name));
@@ -460,7 +460,9 @@ export class NotchIsland {
     const tabs = this.#model.all(), widgets = tools?.widgets ?? [];
     const state = islandState({
       tabs, download: this.#download, note: this.#note, mode: this.#settings.get('sidebar.notch'),
-      hovered: this.#wanted && !this.#card, activity, fresh: this.#fresh, widgets, played: this.#trackPlayed(tabs),
+      hovered: this.#wanted && !this.#card, activity, fresh: this.#fresh, widgets,
+      // What goes silent stays in a column that is open, or the rest would move under the pointer.
+      played: this.#played.among(tabs, { held: this.state === 'peek' && this.#wanted }),
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
     state.isPrivate = this.#isPrivate;
@@ -560,15 +562,6 @@ export class NotchIsland {
     const shift = keepInside(this.#shift, { at: this.#notch.offsetTop, tall: height, ...this.#room });
     this.#notch.style.setProperty('--vt-shift', `${shift}px`);
     this.#shape.to({ width, height, y: shift }, { from, spring: this.#springTo(height, from.height) });
-  }
-
-  // Tabs stay in the playing section from their first sound until their page changes or they
-  // close, so pausing one does not take it away from its controls.
-  #trackPlayed(tabs) {
-    const byId = new Map(tabs.map(t => [t.id, t]));
-    for (const [id, url] of this.#played) if (byId.get(id)?.url !== url) this.#played.delete(id);
-    for (const t of tabs) if (t.audible && !this.#played.has(t.id)) this.#played.set(t.id, t.url);
-    return [...this.#played.keys()];
   }
 
   dispose() {

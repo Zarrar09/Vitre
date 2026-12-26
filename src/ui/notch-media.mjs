@@ -7,7 +7,8 @@ import { cardButton, cardHead, own, tabTrack, volumeRow } from './notch-tab-part
 
 const SOON_MS = 180;   // what a button did shows once the page has done it
 
-export function mediaCard({ tools, tabs, model, id, close }) {
+// told(action): what the card had the tab do.
+export function mediaCard({ tools, tabs, model, id, close, told }) {
   const head = cardHead('play', 'Media');
   if (!id || !model.get(id)) return { el: h('div', { class: 'vt-tool vt-tool-media' }, head, h('div', { class: 'vt-tool-sub vt-tool-empty', text: 'Nothing is playing.' })), update() {} };
   // Paused, or muted where the page's sound could not be paused. The page's media state
@@ -15,7 +16,7 @@ export function mediaCard({ tools, tabs, model, id, close }) {
   const paused = (t, info = tabs.mediaInfo?.(id)) => !!t?.muted || (typeof info?.playing === 'boolean' ? !info.playing : !t?.audible);
   let soon = 0;
   const lookAgain = () => { clearTimeout(soon); soon = setTimeout(() => update(), SOON_MS); };
-  const press = action => { tabs.mediaAction?.(id, action); lookAgain(); };
+  const press = action => { tabs.mediaAction?.(id, action); told(action); lookAgain(); };
   const round = (name, label, fn) => h('button', { type: 'button', class: 'vt-tool-round', 'data-tool': name, title: label, 'aria-label': label, onclick: own(fn) }, icon(name));
   const toggle = round('pause', 'Pause', () => press(paused(model.get(id)) ? 'play' : 'pause'));
   // A video can go on in a small window of its own (issue #230).

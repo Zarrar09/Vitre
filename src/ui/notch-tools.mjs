@@ -159,9 +159,10 @@ export class NotchTools {
   mediaTab() { return this.#media ? this.#model.all().find(t => t.id === this.#media) ?? null : null; }
 
   // The card for a tool: { el, update(now) }. update redraws only what moves.
-  // tab: the id of the tab a card is about (issue #115); close(): closes the card.
-  card(name, { tab = null, close = () => {} } = {}) {
-    if (TAB_CARDS[name]) return TAB_CARDS[name].make({ tools: this, tabs: this.#tabs, model: this.#model, id: tab ?? this.#media, close });
+  // tab: the id of the tab a card is about (issue #115); close(): closes the card; told(action):
+  // the tab was made to play, pause or skip.
+  card(name, { tab = null, close = () => {}, told = () => {} } = {}) {
+    if (TAB_CARDS[name]) return TAB_CARDS[name].make({ tools: this, tabs: this.#tabs, model: this.#model, id: tab ?? this.#media, close, told });
     if (this.#lists[name]) return this.#lists[name]({ close, now: this.#now, changed: () => this.#events.emit('change') });
     switch (name) {
       case 'timer': return timerCard(this);

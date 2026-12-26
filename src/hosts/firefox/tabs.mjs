@@ -7,6 +7,7 @@ import { LOGO, sharpIcon } from './icons.mjs';
 import { cornerOnScreen } from './screen.mjs';
 import { pageSays } from './tab-page.mjs';
 import { sharingOf, stopSharing } from './sharing.mjs';
+import { TabMark } from './tab-mark.mjs';
 
 // Firefox's tab events, and what each is in the contract.
 const FROM_FIREFOX = {
@@ -19,17 +20,15 @@ const FROM_FIREFOX = {
   TabAttrModified: 'update',
   TabBrowserDiscarded: 'update',
   TabBrowserInserted: 'update',
-  // A restored tab gets its saved values, its notch pin among them, just before this.
+  // A restored tab gets its saved values, its pin to the notch among them, just before this.
   SSTabRestoring: 'update',
 };
 
-// Where a tab's notch pin is kept: a SessionStore value saves it with the session, so it
-// comes back after a restart (issue #115).
-const NOTCH_KEY = 'vitre.notch';
 const READER = 'about:reader?';
 
 export class FirefoxTabs {
   #win; #gBrowser; #tiles; #spaces; #picks; #containers; #video;
+  #notch;                     // the mark of the tabs pinned to the notch (issue #115)
   #ids = new WeakMap();
   #seen = new WeakMap();
   #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
@@ -49,6 +48,9 @@ export class FirefoxTabs {
     this.#picks = picks;
     this.#containers = containers;
     this.#video = video;
+    // Before the events below are passed on, so that they tell of a tab as it is.
+    this.#notch = new TabMark(win, 'vitre.notch');
+    this.#listeners.push(() => this.#notch.dispose());
     for (const part of [picks, containers]) if (part) this.#listeners.push(part.on('change', () => this.#emit('move', null)));
     // Switching hides and shows many tabs, so the list is read once, after it.
     if (spaces) this.#listeners.push(spaces.on('change', () => this.#emit('activate', this.#gBrowser.selectedTab)));
@@ -133,7 +135,7 @@ export class FirefoxTabs {
       sharing: sharingOf(tab),
       hasFormInput: pageSays(tab, page => page.hasBeforeUnload),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
-      notch: this.#notch(tab),
+      notch: this.#notch.since(tab),
       split: tab.splitview?.splitViewId || 0,
       space: this.#spaces?.spaceOf(tab) ?? '',
       written: url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
@@ -161,27 +163,21 @@ export class FirefoxTabs {
     return !tab.selected && !!browser?.userTypedValue && browser.currentURI?.spec === 'about:blank';
   }
 
-  #notch(tab) {
-    try { return Number(this.#win.SessionStore?.getCustomTabValue(tab, NOTCH_KEY)) || 0; } catch { return 0; }
-  }
-
   // Pins a tab to the notch, or takes it off.
   setNotch(id, on) {
     const tab = this.#tab(id);
-    const store = this.#win.SessionStore;
-    if (!tab || !store || (this.#notch(tab) > 0) === on) return;
-    if (on) store.setCustomTabValue(tab, NOTCH_KEY, String(Date.now()));
-    else store.deleteCustomTabValue(tab, NOTCH_KEY);
+    if (!tab || (this.#notch.since(tab) > 0) === on) return;
+    if (on) this.#notch.put(tab); else this.#notch.drop(tab);
     this.#emit('update', tab);
   }
 
   moveToSpace(id, space) { const tab = this.#tab(id); if (tab) this.#spaces?.take(tab, space); }
 
   // Several pages at once (issue #49, tiles.mjs). Puts a tab, or a new one, beside another, and
-  // gives the id of the one that went there, which for a pinned tab is a copy of it.
+  // gives the id of the one that went there.
   split(id, otherId = null) {
-    const tab = this.#unpinned(this.#tab(id));
-    const other = otherId ? this.#unpinned(this.#tab(otherId)) : this.#gBrowser.addTrustedTab('about:newtab', { inBackground: true });
+    const tab = this.#tab(id);
+    const other = otherId ? this.#tab(otherId) : this.#gBrowser.addTrustedTab('about:newtab', { inBackground: true });
     if (!tab || !other) return null;
     this.#tiles.add(tab, other);
     return this.#id(other);
@@ -196,11 +192,6 @@ export class FirefoxTabs {
   splitOf(id) {
     const split = this.#tab(id)?.splitview;
     return { ids: split ? split.tabs.map(t => this.#id(t)) : [id], layout: this.#tiles.layoutOf(split), most: this.#tiles.most };
-  }
-
-  // Firefox takes no pinned tab into a split, so its page opens again in a tab of its own.
-  #unpinned(tab) {
-    return tab?.pinned ? this.#gBrowser.duplicateTab(tab, true, { inBackground: true }) : tab;
   }
 
   // A tab opened in the background and never selected reports lastAccessed 0, which would
@@ -309,16 +300,6 @@ export class FirefoxTabs {
   activate(id) {
     const tab = this.#tab(id);
     if (tab) this.#gBrowser.selectedTab = tab;
-  }
-
-  // Pauses the tab's media through Firefox's media controller, as the media keys do, so it
-  // can be played again from the page; mutes where there is no controller.
-  pauseMedia(id) {
-    const tab = this.#tab(id);
-    if (!tab) return;
-    const controller = tab.linkedBrowser?.browsingContext?.mediaController;
-    if (controller?.pause) controller.pause();
-    else if (!tab.muted) tab.toggleMuteAudio?.();
   }
 
   // Play, pause, previous or next for the tab's media, through the controller the media
