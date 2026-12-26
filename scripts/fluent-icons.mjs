@@ -26,6 +26,7 @@ export const ICONS = {
   chevron: 'chevron_right_20_regular',
   search: 'search_20_regular',
   folder: 'folder_20_regular',
+  open: 'open_20_regular',
   back: 'arrow_left_20_regular',
   forward: 'arrow_right_20_regular',
   reload: 'arrow_clockwise_20_regular',

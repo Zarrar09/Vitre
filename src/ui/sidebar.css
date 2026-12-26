@@ -437,15 +437,13 @@
 .vt-list-name, .vt-list-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vt-list-name { font-size: 13px; font-weight: 500; }
 .vt-list-line { font-size: 11.5px; color: var(--vt-text-dim); font-variant-numeric: tabular-nums; }
-.vt-list-text > .vt-tool-bar { height: 4px; margin-top: 3px; }
-.vt-list-text > .vt-tool-bar[hidden], .vt-list-badge[hidden] { display: none; }
-.vt-list-text .vt-tool-bar-fill { background: #0a84ff; transition: transform 300ms var(--vt-ease); }
+.vt-list-badge[hidden] { display: none; }
 .vt-list-badge { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--vt-tile-lit); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .vt-list-aside { flex: none; font-size: 11.5px; color: var(--vt-text-dim); font-variant-numeric: tabular-nums; }
 .vt-list-aside[hidden] { display: none; }
 .vt-list-row[data-state="asks"] .vt-list-aside { color: var(--vt-accent-text); font-weight: 600; }
 .vt-list-ends { display: flex; flex: none; padding-inline-end: 8px; }
-.vt-list-row:not(:hover, :focus-within, [data-state="running"]) > .vt-list-ends { display: none; }
+.vt-list-row:not(:hover, :focus-within, [data-state="running"], [data-state="paused"]) > .vt-list-ends { display: none; }
 .vt-list-row:is([data-state="missing"], [data-state="failed"], [data-state="cancelled"], [data-state="blocked"], [data-state="off"]) > .vt-list-main { opacity: 0.6; }
 
 .vt-tool-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--vt-text-dim); }

@@ -48,6 +48,9 @@
   --vt-track: rgb(0 0 0 / 0.16);
   /* A grouped list on a glass panel, and the hairline between its rows. */
   --vt-group: rgb(118 118 128 / 0.08);
+  /* It worked: a file that came in. */
+  --vt-good: #30b850;
+  --vt-good-text: #1c7634;
   --vt-separator: rgb(0 0 0 / 0.08);
 
   --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -129,6 +132,8 @@
     --vt-raise: rgb(255 255 255 / 0.16);
     --vt-track: rgb(255 255 255 / 0.18);
     --vt-group: rgb(255 255 255 / 0.045);
+    --vt-good: #30d158;
+    --vt-good-text: #5fdd80;
     --vt-separator: rgb(255 255 255 / 0.08);
     --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
     --vt-bg-aurora: radial-gradient(80% 65% at 0% 0%, rgb(26 150 124 / 0.62), transparent 65%), radial-gradient(70% 60% at 100% 18%, rgb(112 72 206 / 0.55), transparent 65%), radial-gradient(90% 70% at 45% 112%, rgb(28 96 180 / 0.6), transparent 65%), rgb(11 15 25);
@@ -154,6 +159,8 @@
   --vt-raise: rgb(255 255 255 / 0.16);
   --vt-track: rgb(255 255 255 / 0.18);
   --vt-group: rgb(255 255 255 / 0.045);
+  --vt-good: #30d158;
+  --vt-good-text: #5fdd80;
   --vt-separator: rgb(255 255 255 / 0.08);
   --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
   --vt-bg-aurora: radial-gradient(80% 65% at 0% 0%, rgb(26 150 124 / 0.62), transparent 65%), radial-gradient(70% 60% at 100% 18%, rgb(112 72 206 / 0.55), transparent 65%), radial-gradient(90% 70% at 45% 112%, rgb(28 96 180 / 0.6), transparent 65%), rgb(11 15 25);

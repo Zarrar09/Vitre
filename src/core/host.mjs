@@ -142,19 +142,36 @@
 //                                           how far along they are together (0 to 1, or null
 //                                           when unknown), and done once when the last one
 //                                           finishes well
-//   on('list', fn): unsubscribe             something in the list changed; only asked for while
-//                                           the list shows
-//   recent(limit, { check, query }): Promise<DownloadInfo[]>   the latest files, newest first,
-//                                           those of earlier sessions too; check looks whether
-//                                           each file is still there; query: words to look for
-//   open(id)  show(id)  cancel(id)  retry(id)   show selects the file in its folder
+//   on('list', fn): unsubscribe             something in the list changed: one came, went, stopped
+//                                           or goes on
+//   on('move', fn): unsubscribe             those running got further, a few times a second
+//   underWay(): DownloadInfo[]              those running or paused, the one that began last first
+//   recent(limit, { check, query, kind }): Promise<DownloadInfo[]>   the latest files, newest
+//                                           first, those of earlier sessions too; check looks
+//                                           whether each file is still there; query: words to look
+//                                           for; kind: one of FILE_KINDS (src/core/downloads.mjs)
+//   open(id)  show(id)                      show selects the file in its folder
+//   pause(id)  retry(id)  cancel(id)        retry also goes on with one that is paused
+//   openWhenDone(id, on)                    opens it by itself once it is done
+//   keepAfterAll(id): Promise               asks about one that was held back, and does as told
 //   remove(id), clear(): Promise            take one off the list, or all that are over; the
 //                                           files stay
-//   openFolder()                            where files are saved
+//   deleteFile(id): Promise                 the file itself, and what the list and history know
+//   hasPicture(name)                        whether a file of that name could show itself
+//   picture(id): Promise<Element | null>    a small square picture of it, for the caller to keep
+//   drag(id, dataTransfer): boolean         puts the file into a drag that has begun
+//   folder(): Promise                       { name, path, free, asks }: where files are saved, the
+//                                           bytes free there or null, and whether each one is
+//                                           asked about
+//   openFolder()  chooseFolder(): Promise  askEachTime(on)
 //
 // DownloadInfo
-//   { id, name, url, time, size, loaded, total, canRetry, state }
+//   { id, name, url, page, time, size, loaded, total, state }   page: where it came from, or ''
 //   state: 'running' 'paused' 'done' 'missing' 'failed' 'cancelled' 'blocked'
+//   speed, movedAt, trail                   bytes a second, when it last got further, and how
+//                                           fast it was along the way (src/core/speed-trail.mjs)
+//   why                                     why it failed: 'source', 'target' or ''
+//   opens  canPause  canRetry  canKeep      whether it opens when done, and what can be done
 //
 // ScreenshotHost (optional, host.screenshots; issue #303)
 //   onKept(fn)                              fn({ way: 'copy' | 'save', picture, box }) after a

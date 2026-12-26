@@ -115,13 +115,48 @@ const ADD_ONS = {
   },
   '/add-on.xpi': () => ['application/x-xpinstall', readFileSync(join(profile, 'add-on.xpi'))],
 };
+// A file that takes a few seconds, and goes on where it is asked to.
+const SLOW_FILE = 6 * 1024 * 1024;
+function sendSlowly(req, res) {
+  let at = Number(/bytes=(\d+)/.exec(req.headers.range ?? '')?.[1] ?? 0);
+  res.writeHead(at ? 206 : 200, { 'Content-Type': 'application/octet-stream', 'Accept-Ranges': 'bytes', ETag: '"slow"', 'Content-Length': SLOW_FILE - at,
+    ...(at ? { 'Content-Range': `bytes ${at}-${SLOW_FILE - 1}/${SLOW_FILE}` } : {}) });
+  const timer = setInterval(() => {
+    const part = Math.min(SLOW_FILE - at, 80 * 1024);
+    res.write(Buffer.alloc(part));
+    if ((at += part) === SLOW_FILE) { clearInterval(timer); res.end(); }
+  }, 50);
+  res.on('close', () => clearInterval(timer));
+}
 const pages = createServer((req, res) => {
+  if (req.url === '/slow') { sendSlowly(req, res); return; }
   const [type, body] = ADD_ONS[req.url.split('?')[0]]?.(req) ?? ['text/html', PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'];
   res.writeHead(200, { 'Content-Type': type }).end(body);
 });
 await new Promise((ok, fail) => pages.once('error', fail).listen(0, '127.0.0.1', ok));
 pages.unref();
 const site = `http://127.0.0.1:${pages.address().port}/`;
+
+// Before a check of the downloads: start(url, name) as a link would, into a folder of its own, and
+// over() to put everything back.
+const DOWNLOADS = `
+const { library } = win.vitre, { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs'), result = {}, names = [];
+const list = await Downloads.getList(Downloads.PUBLIC), folder = await IOUtils.createUniqueDirectory(PathUtils.tempDir, 'vitre-downloads'), begun = [];
+Services.prefs.setIntPref('browser.download.folderList', 2); Services.prefs.setStringPref('browser.download.dir', folder);
+const rows = () => [...library.bodyEl.querySelectorAll('.vt-list-row')];
+const start = async (url, name) => {
+  const target = PathUtils.join(folder, name), download = await Downloads.createDownload({ source: { url }, target: { path: target, partFilePath: target + '.part' } });
+  download.tryToKeepPartialData = true; begun.push(download); names.push(name);
+  await list.add(download); download.start().catch(() => {});
+  return download;
+};
+const over = async () => {
+  library.close();
+  for (const download of begun) { await list.remove(download); await download.finalize(true).catch(() => {}); }
+  for (const pref of ['browser.download.folderList', 'browser.download.dir']) Services.prefs.clearUserPref(pref);
+  await IOUtils.remove(folder, { recursive: true, ignoreAbsent: true });
+};
+`;
 
 // What Vitre leaves out of Firefox's settings page, as selectors.
 const LEFT_OUT_THERE = [
@@ -3046,6 +3081,76 @@ async function main() {
       }
       return result;`,
     v => [v.file === 'file' && v.picture === 'picture' && v.off === '' && v.saved === 3, JSON.stringify(v)]);
+    // The download manager (issue #363).
+    await check('A file on its way says how fast it is, waits when it is told to, and lands in the list', `${DOWNLOADS}
+      try {
+        const file = await start('${site}slow', 'Film.mp4');
+        await library.open('downloads');
+        const row = () => rows().find(r => r.textContent.includes('Film')), press = label => row().querySelector('[title="' + label + '"]').click();
+        const line = () => row()?.querySelector('.vt-list-line').textContent ?? '', percent = () => parseInt(row().querySelector('.vt-list-aside').textContent);
+        result.speed = !!await until(() => /^[\\d.]+ [KM]B\\/s \\u00b7 .+ left|almost/.test(line()), 6000) && line();
+        const drawn = row().querySelector('.vt-speed-line');
+        result.shape = !!drawn && win.getComputedStyle(drawn).d.length > 200;
+        press('Open when it is done'); await sleep(300); result.opens = file.launchWhenSucceeded; press('Open when it is done'); await sleep(300);
+        result.pressed = row().querySelector('[title="Open when it is done"]').getAttribute('aria-pressed');
+        const button = row().querySelector('[title="Pause"]'); button.focus(); button.click();
+        await until(() => row().dataset.state === 'paused', 4000);
+        const at = percent(); await sleep(700);
+        Object.assign(result, { paused: line().startsWith('Paused') && percent() === at && at > 0 && at < 100, sameButton: button.isConnected && button.title === 'Go on' && doc.activeElement === button });
+        press('Go on');
+        await until(() => file.succeeded, 12000);
+        result.landed = !!await until(() => row().dataset.state === 'landed' && row().closest('.vt-dl-coming'), 3000) && line();
+        result.listed = !!await until(() => row().dataset.state === 'done' && !row().closest('.vt-dl-coming'), 5000);
+        result.size = (await IOUtils.stat(file.target.path)).size;
+      } finally { await over(); }
+      return result;`,
+    v => [v.speed && v.shape && v.opens && v.pressed === 'false' && v.paused && v.sameButton && /^Done/.test(v.landed) && v.listed && v.size === SLOW_FILE, JSON.stringify(v)], 60000);
+    await check('Downloads are picked by kind, a picture shows itself, and a file is deleted for good', `${DOWNLOADS}
+      try {
+        const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas'), pen = Object.assign(canvas, { width: 300, height: 100 }).getContext('2d');
+        pen.fillStyle = '#00f'; pen.fillRect(0, 0, 300, 100); pen.fillStyle = '#f00'; pen.fillRect(100, 0, 100, 100);
+        const picture = await start(canvas.toDataURL(), 'Square.png'), held = await start('data:text/plain,b', 'Held back.exe');
+        await start('data:text/plain,a', 'Paper.txt'); await start('data:text/plain,not a picture', 'Broken.jpg');
+        await picture.whenSucceeded(); await held.whenSucceeded();
+        Object.assign(held, { succeeded: false, hasBlockedData: true, error: { becauseBlockedByReputationCheck: true, reputationCheckVerdict: 'Uncommon' } }); held._notifyChange();
+        await library.open('downloads');
+        const row = name => rows().find(r => r.textContent.includes(name)), kind = async n => { library.el.querySelectorAll('.vt-kind')[n].click(); await sleep(500); return rows().map(r => r.querySelector('.vt-list-name').textContent).filter(n => names.includes(n)).sort().join(); };
+        const shown = await until(() => row('Square')?.querySelector('canvas'), 8000), at = (x, y) => [...shown.getContext('2d').getImageData(x, y, 1, 1).data].join();
+        result.picture = shown && [shown.width, shown.height, at(3, 42), at(80, 42)].join(' ');
+        result.broken = !row('Broken').querySelector('canvas') && !!row('Broken').querySelector('.vt-list-tile svg');
+        result.held = row('Held back').querySelector('[title="Decide about it"]') && row('Held back').querySelector('.vt-list-line').textContent;
+        result.kinds = [await kind(1), await kind(4), await kind(3), await kind(0)].join(' | ');
+        row('Square').querySelector('.vt-list-name').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, clientX: 500, clientY: 300 }));
+        const entry = text => [...doc.querySelectorAll('.vt-menu-item')].find(e => e.textContent.startsWith(text));
+        result.menu = [...doc.querySelectorAll('.vt-menu-item')].map(e => e.textContent).join();
+        entry('Delete the file').click(); await sleep(100);
+        result.asks = await IOUtils.exists(picture.target.path) && !!entry('No, keep it');
+        entry('Yes, delete it').click();
+        result.gone = !!await until(() => !row('Square'), 4000) && !await IOUtils.exists(picture.target.path);
+        const { asks, name } = library.el.querySelector('.vt-folder') ? { asks: library.el.querySelector('.vt-folder input'), name: library.el.querySelector('.vt-folder-name') } : {};
+        result.folder = folder.endsWith(name.textContent) && / free$/.test(library.el.querySelector('.vt-folder-room').textContent);
+        asks.click(); result.asked = !Services.prefs.getBoolPref('browser.download.useDownloadDir'); asks.click(); result.notAsked = Services.prefs.getBoolPref('browser.download.useDownloadDir');
+      } finally { Services.prefs.clearUserPref('browser.download.useDownloadDir'); await over(); }
+      return result;`,
+    v => [v.picture === '84 84 255,0,0,255 255,0,0,255' && v.broken && /^Blocked/.test(v.held) && v.kinds === 'Broken.jpg,Square.png | Paper.txt |  | Broken.jpg,Held back.exe,Paper.txt,Square.png' && v.asks && v.gone && v.folder && v.asked && v.notAsked, JSON.stringify(v)], 60000);
+    await check('A file is dragged out of the list as a file, and the list gets out of its way', `${DOWNLOADS}
+      const send = (type, el, data) => { const e = new win.DragEvent(type, { bubbles: true, cancelable: true, view: win, dataTransfer: data }); el.dispatchEvent(e); return !e.defaultPrevented; };
+      try {
+        await (await start('data:text/plain,hello', 'Paper.txt')).whenSucceeded(); await start('${site}slow', 'Film.mp4');
+        const row = name => rows().find(r => r.textContent.includes(name)), data = new win.DataTransfer(), page = win.gBrowser.selectedBrowser;
+        await library.open('downloads'); await until(() => row('Paper') && row('Film'), 4000);
+        result.draggable = [row('Paper').draggable, row('Film').draggable].join();
+        result.took = send('dragstart', row('Paper'), data);
+        const file = data.mozGetDataAt('application/x-moz-file', 0);
+        Object.assign(result, { file: file?.leafName, copies: data.effectAllowed });
+        send('dragover', row('Paper'), data); result.stays = !library.el.hasAttribute('data-vt-away');
+        send('dragover', page, data); result.away = !!await until(() => win.getComputedStyle(library.el).visibility === 'hidden', 3000);
+        data.dropEffect = 'none'; send('dragend', row('Paper'), data); result.back = library.isOpen && !library.el.hasAttribute('data-vt-away');
+        send('dragstart', row('Paper'), data); send('dragover', page, data); data.dropEffect = 'copy'; send('dragend', row('Paper'), data);
+        result.closed = !library.isOpen;
+      } finally { await over(); }
+      return result;`,
+    v => [v.draggable === 'true,false' && v.took && v.file === 'Paper.txt' && v.copies === 'copy' && v.stays && v.away && v.back && v.closed, JSON.stringify(v)], 60000);
     await check('A new tab is called Home, an empty list says so, and found words have the accent', `
       const { model, library, settings } = win.vitre, gb = win.gBrowser, front = gb.selectedTab, result = {};
       const word = () => Services.prefs.getStringPref('ui.textSelectAttentionBackground', ''), had = settings.get('appearance.accent');
