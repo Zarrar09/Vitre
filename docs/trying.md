@@ -8,15 +8,15 @@ Windows 10 or 11, 64-bit, and about 400 MB of room.
 
 ## Installing it
 
-1. Save `Vitre-<version>-win64-setup.exe`, the file you were given.
+1. Download [Vitre-setup.exe](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe). It is always the newest version.
 2. Your browser may say that the file is not often downloaded. Keep it.
-3. Open it. Windows shows a blue window, "Windows protected your PC", because Vitre is not signed yet: a certificate for that costs money each year. Press **More info**, then **Run anyway**. Only do this with a file that comes from the person who makes Vitre.
+3. Open it. Windows shows a blue window, "Windows protected your PC", because Vitre is not signed yet: a certificate for that costs money each year. Press **More info**, then **Run anyway**. Only do this with a file from [Vitre's releases](https://github.com/Zarrar09/Vitre/releases).
 4. Choose where Vitre goes: **Change** picks another folder, or write one in the field. For the folder it suggests, Windows asks for your permission. In a folder of your own it does not have to.
 5. Press **Install**, then **Open Vitre**. It starts with a short tour, and everything in it can be skipped.
 
-To check that you have the right file, ask for its SHA-256 and compare. In PowerShell: `Get-FileHash .\Vitre-<version>-win64-setup.exe`.
+To check that you have the right file, compare its SHA-256 with the one on the [release's page](https://github.com/Zarrar09/Vitre/releases/latest). In PowerShell: `Get-FileHash .\Vitre-setup.exe`.
 
-## Ten things to try
+## Eleven things to try
 
 1. Take the tour, and pick a look of your own.
 2. Move the pointer to the left edge: your tabs come in. **Ctrl+B** keeps them there.
@@ -27,21 +27,22 @@ To check that you have the right file, ask for its SHA-256 and compare. In Power
 7. Stroke the pet on the notch, or feed it.
 8. **Alt+P** opens a pad to write and draw on.
 9. Right click the sidebar and make a second space, then slide over the sidebar with two fingers.
-10. Put a photo of yours behind it all: Settings, Appearance, Background.
+10. Download something large and press **Ctrl+J**. Pause it, go on, and drag a finished file into a folder.
+11. Put a photo of yours behind it all: Settings, Appearance, Background.
 
 The [user guide](guide.md) has the rest, with every key.
 
 ## What is known to be missing
 
 - It is only made for Windows so far.
-- It does not update by itself, and during the trial it cannot tell you about a new version either. You get that the way you got this one, and install it over the old one. Your tabs and settings stay.
+- It does not update by itself. A small notice tells you when there is a new version, and you install that over the old one. Your tabs and settings stay.
 - Films and music that are copy protected, such as Netflix and Spotify, have not been tried yet.
 - There is no syncing with a phone or another computer.
 - **Vitre does not warn you about dangerous websites yet.** Chrome and Firefox do that with a list from Google, which Vitre has no key for so far. Be as careful with links and downloads as you would be without that warning.
 
 ## Saying what went wrong
 
-What helps most is what you did right before, what you expected, and a picture of it (Windows+Shift+S). Add the version from Settings, About. Small things count too: something that is ugly, slow, or in the way.
+Write it down as an [issue](https://github.com/Zarrar09/Vitre/issues), or tell the person you have Vitre from. What helps most is what you did right before, what you expected, and a picture of it (Windows+Shift+S). Add the version from Settings, About. Small things count too: something that is ugly, slow, or in the way.
 
 ## Removing it
 
@@ -55,7 +56,7 @@ Firefox's usage and crash reports are switched off, and Vitre has none of its ow
 
 What Vitre does ask the internet for by itself:
 
-- **From GitHub:** once a day, whether there is a new version of Vitre. During the trial it finds none. Settings, About turns that off.
+- **From GitHub:** once a day, whether there is a new version of Vitre. Settings, About turns that off.
 - **For uBlock Origin:** its lists of ads and trackers, from the places that keep them, and new versions of it and of your other extensions, from Mozilla.
 - **From Mozilla, as Firefox does:** lists of revoked certificates, harmful extensions and trackers, the icons of search engines, which country you are in, and whether a Wi-Fi wants you to sign in first. A connection stays open for the notifications of websites and for news of those lists.
 - **For video:** the part for calls from Cisco and the one for protected video, such as films, from Google.

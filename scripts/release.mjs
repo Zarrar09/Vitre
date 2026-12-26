@@ -27,8 +27,10 @@ export function builtVersion(applicationIni, builtPrefs) {
   return full;
 }
 
+// The installer is called the same in every release: GitHub's address for a file of the latest release
+// (releases/latest/download/<name>) then always leads to the newest one, and the README links to it.
 export function releaseNames(version) {
-  return { installer: `Vitre-${version}-win64-setup.exe`, zip: `Vitre-${version}-win64.zip` };
+  return { installer: 'Vitre-setup.exe', zip: `Vitre-${version}-win64.zip` };
 }
 
 // The format sha256sum -c reads: hash, two spaces, name.

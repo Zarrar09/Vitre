@@ -4,15 +4,20 @@
 
 Vitre is a desktop browser made of glass, built on Firefox ESR. It has no tab bar: the page gets the whole window, and everything else comes when you want it.
 
+### [Download Vitre for Windows](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe)
+
+Windows 10 or 11, 64-bit. Windows warns about it because it is not signed yet: press **More info**, then **Run anyway**. There is also a [zip, and a checksum for both](https://github.com/Zarrar09/Vitre/releases/latest).
+
 ![A home page of misty mountains with the glass sidebar and its tabs over it](docs/images/sidebar.jpg)
 
-> **This is an early trial, not the finished browser.** It runs on Windows 10 and 11. [Trying Vitre](docs/trying.md) says how to install it, what to try, and what is missing.
+> **This is an early trial, not the finished browser.** [Trying Vitre](docs/trying.md) says how to install it, what to try, and what is missing.
 
 | | |
 | --- | --- |
 | ![The open notch at the edge of the window, with three pinned pages, its tools and a cat on top](docs/images/notch.jpg) | **A notch at the edge.** The sidebar tucks away to a small notch with the pages you pinned, the time, what is playing, a running timer and how far a download is. Point at it and it opens. The cat is optional, and likes fish. |
 | ![Two pages side by side, one by day and one by night](docs/images/split.jpg) | **Pages side by side.** Alt+S splits the window for up to four pages, as in a tiling desktop. The one under the pointer is the active one, and Alt with the arrows moves it. |
 | ![Seven tabs in a circle around the pointer](docs/images/launcher.jpg) | **Tabs at the cursor.** Alt+Q brings your tabs to where the pointer is, as a circle, a ring, a list or cards. |
+| ![Two files coming in, each with its speed drawn behind it, and pictures that came in before](docs/images/downloads.jpg) | **Downloads worth looking at.** How fast, how far and how long, with a line that shows how the speed went. Pause one or all, see your pictures, and drag a file out into a page or a folder. |
 | ![A pad with a parabola drawn on it, over a page about quadratic equations](docs/images/notes.jpg) | **Notes.** A pad that floats over the page, to draw and write on. |
 | ![The page after a crash: the tabs that were open, and above them a cat in the middle of a jump](docs/images/crash.jpg) | **Even a crash is not so bad.** Your tabs are all there, one key brings them back, and the cat wants to run. |
 

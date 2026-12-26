@@ -82,6 +82,8 @@ Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y
 
 **Downloads** have more to them:
 
+![Two files coming in above those that came in today](images/downloads.jpg)
+
 - **Files on their way** are at the top, each with how far it is, how fast, and how long it still takes. The line at the foot of a file shows how its speed went. **Pause** one, or all of them, and go on later from where it stopped. The arrow out of a box opens the file by itself once it is done.
 - **Click** a file to open it. **Drag** one out of the list to drop it into a page, a folder or another app: the panel steps aside while you do. The list in the notch does the same.
 - **The kinds** at the top show only pictures, videos, music, documents, archives or apps. Pictures show themselves in place of an icon.
