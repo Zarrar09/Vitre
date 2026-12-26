@@ -3,6 +3,7 @@
 // is wanted, by vitre.mjs, and gone once it is closed.
 
 import { h } from './dom.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { FloatingWindow } from './floating-window.mjs';
 import { welcomeSteps } from './welcome-steps.mjs';
 
@@ -28,6 +29,7 @@ export class Welcome {
     this.title = h('h2', { class: 'vt-wl-title', id: 'vt-wl-title', tabindex: '-1' });
     this.about = h('p', { class: 'vt-wl-about', id: 'vt-wl-about' });
     this.body = h('div', { class: 'vt-wl-body' });
+    softEdges(this.body);
     this.back = button('Back', '', () => this.show(this.#at - 1));
     this.next = button('Continue', 'vt-wl-main', () => (this.#at < this.#steps.length - 1 ? this.show(this.#at + 1) : this.close()));
     const head = h('div', { class: 'vt-wl-head' }, this.dots, h('button', { class: 'vt-wl-skip', type: 'button', text: 'Skip', onclick: () => this.close() }));

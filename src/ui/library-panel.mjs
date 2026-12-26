@@ -8,6 +8,7 @@ import { icon } from './icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { RowList } from './row-list.mjs';
 import { EmptyNote } from './empty-note.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { EndWatch } from './end-watch.mjs';
 import { Menu } from './menu.mjs';
 
@@ -34,6 +35,7 @@ export class LibraryPanel {
     this.empty = new EmptyNote();
     this.endEl = h('div', { class: 'vt-lib-end' });
     this.bodyEl = h('div', { class: 'vt-lib-body', role: 'tabpanel' }, this.endEl);
+    softEdges(this.bodyEl);
     this.el = h('div', { class: 'vt-library vt-glass', role: 'dialog', tabindex: '-1', hidden: true },
       h('div', { class: 'vt-lib-head' },
         h('div', { class: 'vt-lib-tabs', role: 'tablist', 'aria-label': 'Lists' }, this.tabs), h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.moreBtn,

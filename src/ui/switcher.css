@@ -12,14 +12,8 @@
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: center;
 }
 
-.vt-sw-list { display: flex; gap: 6px; align-items: center; padding: 8px 10px; }
-
-/* Fades at the ends when more tabs are out of view. */
-.vt-switcher[data-more-before="true"] .vt-sw-list { mask-image: linear-gradient(to right, transparent, #000 40px); }
-.vt-switcher[data-more-after="true"] .vt-sw-list { mask-image: linear-gradient(to left, transparent, #000 40px); }
-.vt-switcher[data-more-before="true"][data-more-after="true"] .vt-sw-list {
-  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-}
+/* It fades at an end where more tabs are out of view (soft-edges.css). */
+.vt-sw-list { display: flex; gap: 6px; align-items: center; padding: 8px 10px; --vt-fade: 40px; --vt-fade-way: to right; }
 
 .vt-sw-card {
   width: 96px; padding: 10px 6px 8px;

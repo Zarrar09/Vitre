@@ -93,9 +93,6 @@
     position: relative; flex: 1; min-height: 0; box-sizing: border-box; padding: 8px;
     overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain;
   }
-  .vt-ln-stage[data-more="above"] { mask-image: linear-gradient(transparent, #000 24px); }
-  .vt-ln-stage[data-more="below"] { mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
-  .vt-ln-stage[data-more="both"] { mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
   .vt-ln-item { position: relative; box-sizing: border-box; }
 }
 .vt-ln-head > .vt-svg { flex: none; width: 17px; height: 17px; color: var(--vt-text-dim); }

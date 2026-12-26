@@ -17,6 +17,7 @@ import { inUseText, USE_ICONS } from './notch-in-use.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
 import { RowRoom } from './row-room.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
 import { pickedMenu } from './picked-menu.mjs';
 import { TabDrag } from './tab-drag.mjs';
@@ -54,6 +55,8 @@ export class Sidebar {
 
     this.pinnedEl = h('div', { class: 'vt-sb-pinned', role: 'tablist', 'aria-label': 'Pinned tabs', 'aria-orientation': 'horizontal', 'aria-multiselectable': 'true' });
     this.listEl = h('div', { class: 'vt-sb-list', role: 'tablist', 'aria-label': 'Tabs', 'aria-orientation': 'vertical', 'aria-multiselectable': 'true' });
+    this.scrollEl = h('div', { class: 'vt-sb-scroll' }, this.listEl);
+    this.#unsubs.push(softEdges(this.pinnedEl), softEdges(this.scrollEl));
     const pill = (name, label, run, cls = 'vt-sb-pill') => h('button', { class: cls, type: 'button', title: label, 'aria-label': label, onclick: run }, icon(name));
     const shared = made => { if (made) this.#unsubs.push(made.off); return made?.el; };
     this.addressIcon = h('span', { class: 'vt-sb-address-icon', 'aria-hidden': 'true' });
@@ -101,7 +104,7 @@ export class Sidebar {
         shared(windowControls && windowButtons(windowControls))),
       this.addressRow,
       this.pinnedEl,
-      h('div', { class: 'vt-sb-scroll' }, this.listEl,
+      this.middleEl = h('div', { class: 'vt-sb-middle' }, this.scrollEl,
         h('button', { class: 'vt-sb-newtab', type: 'button', onclick: e => (this.#containers?.asked ? this.#openNewTabMenu(e) : this.#newTab()) }, icon('plus'), h('span', { text: 'New tab' }))),
       h('div', { class: 'vt-sb-bottom' },
         nav ? pageButton('vt-sb-pill', 'home', 'Home', e => nav.home(e)) : null,
@@ -111,7 +114,7 @@ export class Sidebar {
         this.menuBtn));
 
     if (spaces) {
-      this.spaces = new SpaceSwitcher({ spaces, motion, area: this.el, list: this.el.querySelector('.vt-sb-scroll'),
+      this.spaces = new SpaceSwitcher({ spaces, motion, area: this.el, list: this.middleEl,
         menu: this.#showMenu });
       this.el.querySelector('.vt-sb-bottom').before(this.spaces.el);
     }
@@ -549,7 +552,7 @@ export class Sidebar {
 
   // Scrolls the list while something is held near its top or bottom. Returns whether it did.
   scrollNear(y) {
-    const scroller = this.listEl.parentElement, before = scroller.scrollTop;
+    const scroller = this.scrollEl, before = scroller.scrollTop;
     scroller.scrollTop += edgePush(y, scroller.getBoundingClientRect());
     return scroller.scrollTop !== before;
   }
@@ -557,9 +560,9 @@ export class Sidebar {
   // Where a bookmark dragged to x, y would open among the tabs, or null outside the tab area.
   #tabAreaTarget(x, y) {
     const box = this.el.getBoundingClientRect();
-    const sr = this.listEl.parentElement.getBoundingClientRect();
-    const top = this.pinnedEl.hidden ? sr.top : this.pinnedEl.getBoundingClientRect().top;
-    if (x < box.left || x > box.right || y < top - 4 || y > sr.bottom) return null;
+    const middle = this.middleEl.getBoundingClientRect();
+    const top = this.pinnedEl.hidden ? middle.top : this.pinnedEl.getBoundingClientRect().top;
+    if (x < box.left || x > box.right || y < top - 4 || y > middle.bottom) return null;
     return this.#dropTarget(x, y, null);
   }
 

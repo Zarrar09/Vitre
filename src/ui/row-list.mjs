@@ -3,6 +3,7 @@
 // a list that changes while it is open keeps the pointer and the keyboard where they are.
 
 import { h } from './dom.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { icon } from './icon.mjs';
 
 export class RowList {
@@ -10,6 +11,7 @@ export class RowList {
 
   constructor() {
     this.el = h('div', { class: 'vt-list' });
+    softEdges(this.el);
   }
 
   // items: anything with an id. describe(item) gives its row, and is asked again only for another

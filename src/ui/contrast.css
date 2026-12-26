@@ -82,6 +82,9 @@
   .vt-st-tile-picture > .vt-st-preview { background: var(--vt-bg); }
   .vt-st-pic-keys kbd { background: Canvas; box-shadow: 0 0 0 1px CanvasText; }
 
+  /* A list that goes on is cut off, not faded. */
+  [data-more] { mask-image: none; }
+
   /* Controls: lines for the tracks, and knobs that show on and off. */
   .vt-st-switch, .vt-st-segmented, .vitre :is(.vt-st-hotkey, .vt-st-select) { box-shadow: inset 0 0 0 1px CanvasText; }
   .vt-st-switch::after { background: CanvasText; box-shadow: none; }

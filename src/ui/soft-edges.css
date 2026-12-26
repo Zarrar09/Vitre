@@ -1,0 +1,14 @@
+/* Lists that fade out at an end where there is more (issue #318). soft-edges.mjs says at which. */
+
+/* Lengths of their own, so that a fade comes and goes softly too. */
+@property --vt-fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --vt-fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+[data-more] {
+  mask-image: linear-gradient(var(--vt-fade-way, to bottom), transparent, #000 var(--vt-fade-start), #000 calc(100% - var(--vt-fade-end)), transparent);
+  transition: --vt-fade-start 180ms, --vt-fade-end 180ms;
+  scroll-padding-block: var(--vt-fade, 24px);   /* what is gone to by key stops short of the fade */
+}
+[data-more~="start"] { --vt-fade-start: var(--vt-fade, 24px); }
+[data-more~="end"] { --vt-fade-end: var(--vt-fade, 24px); }
+.vitre[data-vt-motion="off"] [data-more] { transition: none; }
