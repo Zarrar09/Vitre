@@ -19,7 +19,7 @@ Day and Night are closed again at the end and leave nothing behind. With a sideb
 
 ## The sidebar
 
-![The sidebar docked open](images/sidebar.jpg)
+![The sidebar over the home page](images/sidebar.jpg)
 
 From the top:
 
@@ -92,7 +92,7 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 - **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
   - **Downloads:** your latest files, to open, find in their folder, stop or try again.
   - **Extensions:** the extensions you have. One click uses one on the page you are on. Some have a panel beside the page, such as a tab tree: it opens on the side of the window where the sidebar is not, and you make it wider by dragging the gap beside it. For one that has a button too, the panel is at the end of its row. When one of them waits for you, a dot is on this button and on the one in the sidebar, and a small notice says it once: an update that asks for a new permission, an extension that another program has added, or those you brought from another browser. They are at the top of the list, and one click shows what is asked for.
-  - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
+  - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses with a sound. If you are in another app, or have no notch, a message tells you. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
   - **Clock:** the time itself, in the notch. Click it for the date, and a second time zone if you choose one.
   - **Notes:** a pad to write and draw on, in a window of its own. See below.
@@ -284,6 +284,8 @@ On Windows, Appearance has five cursors besides the system's own: black, white, 
 ## After a crash
 
 If Vitre closes by accident, or the computer loses power, the next start shows what was open. **Enter** brings all of it back: windows, tabs, spaces, splits and what was pinned. Take the tick off a tab first if you think its page was the reason; it is left out then. **Start fresh** leaves everything behind, and going back in that tab returns to the list.
+
+![The tabs that were open, and above them a cat in the middle of a jump](images/crash.jpg)
 
 Above the list your pet waits to run. **Space** or a click makes it jump over the notches, and longer the longer you hold it. Every notch and every bite it catches is a point, and your best run is remembered. Nothing moves until you press.
 

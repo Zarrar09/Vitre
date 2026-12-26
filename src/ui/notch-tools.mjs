@@ -31,7 +31,7 @@ export class NotchTools {
   #media = null;     // id of the tab that played sound last
   #volumes = new Map();  // tab id -> the volume set from the notch, 0 to 1
 
-  // notify({ title, body }): optional, a system notification.
+  // notify(note): optional, the host's.
   // lists: the widgets that show something of the host's, by name, as functions that make their
   // card (notch-lists.mjs). One the host cannot fill is left out, and so is its widget.
   constructor({ prefs, settings, model, tabs, now = () => Date.now(), notify = null, lists = {} }) {
@@ -135,7 +135,7 @@ export class NotchTools {
       const now = this.timer;
       if (now.end !== timer.end || now.notified || now.quiet) return;
       this.#prefs.set(TIMER_KEY, { ...now, notified: true });
-      this.#notify?.({ title: 'Timer done', body: `${clockText(timer.length, { ceil: true })} is up.` });
+      this.#notify?.({ title: 'Timer done', body: `${clockText(timer.length, { ceil: true })} is up.`, inNotch: true });
     }, Math.min(wait + 20, 2 ** 31 - 1));
   }
 

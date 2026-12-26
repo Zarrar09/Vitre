@@ -316,6 +316,11 @@ async function main() {
   v => [v.vitre && v.attr === 'true' && v.missing.length === 0,
     `Firefox ${v.version} on ${v.os}, window.vitre ${v.vitre ? 'set' : 'missing'}, vitre="${v.attr}"${v.missing.length ? `, missing ${v.missing.join(', ')}` : ''}`],
   90000);
+
+  // The system's sounds are counted and not played: these checks run while somebody works.
+  await client.run(PRELUDE + `
+    const sound = { QueryInterface: ChromeUtils.generateQI(['nsISound']), init() {}, play() {}, beep() {}, playEventSound() { win.vitreSounds = (win.vitreSounds ?? 0) + 1; } };
+    win.Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(Services.uuid.generateUUID(), 'sound', '@mozilla.org/sound;1', { createInstance: iid => sound.QueryInterface(iid) });`);
   await shot('mounted');
 
   if (opts.built) {
@@ -567,9 +572,12 @@ async function main() {
     await check('Notch timer: a finished one stays under the pointer and one click dismisses it', `
       const notch = vitre.dock.notch;
       vitre.dock.hide();
+      win.focus();
+      await until(() => Services.focus.activeWindow === win, 4000);
+      win.vitreSounds = 0;
       vitre.notchTools.timer = { end: Date.now() + 300, left: 0, length: 60000 };
       await sleep(700);
-      const rang = notch.dataset.island;
+      const rang = notch.dataset.island, sounds = win.vitreSounds, messages = vitre.host.alerts.list.length;
       notch.dispatchEvent(new win.PointerEvent('pointerenter'));
       await sleep(400);
       const hovered = notch.dataset.island;
@@ -585,9 +593,9 @@ async function main() {
       const after = notch.dataset.island;
       const left = vitre.notchTools.timer.end;
       vitre.notchTools.timer = { end: 0, left: 0, length: 0 };
-      return { rang, hovered, gap, round, hit, after, left, sidebar: vitre.dock.state };`,
-    v => [v.rang === 'alarm' && v.hovered === 'alarm' && v.gap >= 8 && v.round && v.hit && v.after !== 'alarm' && v.left === 0 && v.sidebar === 'hidden',
-      `rang ${v.rang}, under the pointer ${v.hovered}, ${v.gap}px from the edge, round ${v.round}, clickable ${v.hit}, after a click ${v.after}, sidebar ${v.sidebar}`]);
+      return { rang, sounds, messages, hovered, gap, round, hit, after, left, sidebar: vitre.dock.state };`,
+    v => [v.rang === 'alarm' && v.sounds === 1 && v.messages === 0 && v.hovered === 'alarm' && v.gap >= 8 && v.round && v.hit && v.after !== 'alarm' && v.left === 0 && v.sidebar === 'hidden',
+      `rang ${v.rang} with ${v.sounds} sound and ${v.messages} messages, under the pointer ${v.hovered}, ${v.gap}px from the edge, round ${v.round}, clickable ${v.hit}, after a click ${v.after}, sidebar ${v.sidebar}`]);
 
     // The shield (issue #106) shows what the blocker stopped. A panel of Firefox's that hangs
     // from the sidebar keeps it open, and it folds once the panel closes, even though Firefox
