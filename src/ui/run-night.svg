@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="592" height="170" viewBox="0 0 592 170">
+  <path fill="#fdf1d0" d="M400 34a16 16 0 1 1-4 28 20 20 0 0 0 4-28z"/>
+  <path fill="#fff" fill-opacity=".85" d="M130 60h2v2h-2zM210 36h2v2h-2zM300 74h2v2h-2zM452 62h2v2h-2zM541 98h2v2h-2zM588 66h2v2h-2zM60 92h2v2h-2z"/>
+  <path fill="#fff" fill-opacity=".45" d="M24 44h2v2h-2zM96 28h1v1h-1zM168 88h1v1h-1zM252 58h2v2h-2zM344 32h1v1h-1zM430 86h2v2h-2zM520 70h1v1h-1zM566 100h2v2h-2z"/>
+  <path fill="#6a5a9e" fill-opacity=".35" d="M0 170v-24C40 130 70 126 112 135S186 152 236 141S316 104 366 106S446 146 486 150S552 162 592 146v24z"/>
+</svg>

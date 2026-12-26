@@ -2,6 +2,7 @@
 
 import { Emitter } from '../../core/emitter.mjs';
 import { HOME_NAME, isHomePage, isTourPage, browserPage } from '../../core/address.mjs';
+import { pageOf } from '../../core/comeback.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { movedInNotch } from '../../core/notch-tabs.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
@@ -119,6 +120,12 @@ export class FirefoxTabs {
     return isHomePage(url) && tab.label === (this.#blankName ??= this.#gBrowser.tabContainer.emptyTabTitle);
   }
 
+  // Firefox forgets the name of a page that crashed (issue #333); the saved session has it.
+  #nameOf(tab) {
+    if (!tab.hasAttribute('crashed')) return tab.label;
+    return pageOf(JSON.parse(this.#win.SessionStore.getTabState(tab))).title;
+  }
+
   #info(tab) {
     const browser = tab.linkedBrowser;
     const url = this.#urlOf(tab);
@@ -127,7 +134,7 @@ export class FirefoxTabs {
     return {
       id: this.#id(tab),
       url,
-      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : tab.label),
+      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : this.#nameOf(tab)),
       // Firefox gives about:newtab its logo but the first tab's blank page none, so home
       // tabs go without, and every new tab looks the same (issue #109).
       // The browser's own pages carry Vitre's logo (issue #157).

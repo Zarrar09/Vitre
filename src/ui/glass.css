@@ -238,6 +238,7 @@
 /* Shared controls. A button has the text around it, unless its own style says otherwise: the
    selector weighs as little as can be, so that one class is enough for that. */
 :where(.vitre) button { font: inherit; color: inherit; }
+.vt-svg { fill: currentcolor; flex: none; }
 .vt-icon-button {
   display: inline-grid; place-items: center;
   width: 28px; height: 28px; padding: 0;
@@ -252,6 +253,7 @@
 }
 .vitre .vt-tool-btn:hover { background: var(--vt-tile-lit); }
 .vitre .vt-tool-btn:active { scale: 0.93; }
+.vitre .vt-tool-btn:disabled { opacity: 0.45; pointer-events: none; }
 .vitre .vt-tool-btn.vt-tool-primary { background: var(--vt-accent); color: var(--vt-accent-contrast); }
 .vitre .vt-tool-btn.vt-tool-primary:hover { background: color-mix(in oklab, var(--vt-accent) 86%, white); }
 .vitre .vt-tool-btn:focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }

@@ -153,7 +153,6 @@
 
 .vt-sb-bottom { display: flex; align-items: center; gap: 8px; flex: none; }
 .vitre .vt-sb-bottom .vt-sb-pill { width: 32px; height: 32px; }
-.vt-svg { fill: currentColor; flex: none; }
 
 /* The notch (issues #85 and #130, island.mjs): a small black pill a little way in from the
    window's edge, like a phone's island. It only grows while something is happening, and then

@@ -13,6 +13,7 @@ import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
 import { bundledAddons, fetchAddons } from './addons.mjs';
 // The pref that lists the built-in add-ons allowed in private windows.
 import { PRIVATE_ADDONS_PREF } from '../src/hosts/firefox/addons.mjs';
+import { pageOverrides } from './page-overrides.mjs';
 
 // What loads Vitre into a browser window.
 export const LOAD_TAG = '<script defer="defer" src="chrome://browser/content/vitre/hosts/firefox/load.js"></script>';
@@ -91,7 +92,7 @@ export function importInto(engine, { log = console.log, addons } = {}) {
   const now = new Date();
   for (const file of files) utimesSync(join(dest, file), now, now);
   const jarPath = join(engine, 'browser', 'base', 'jar.mn');
-  const entries = files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`).join('\n');
+  const entries = [...files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`), ...pageOverrides('%content/browser/vitre/').map(line => `% ${line}`)].join('\n');
   writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:', file: 'browser/base/jar.mn' }));
   log(`ui: ${files.length} files into browser/base/content/vitre`);
 
