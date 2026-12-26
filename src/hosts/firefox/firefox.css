@@ -8,7 +8,8 @@
 /* Over the toolbar while settings, search, bookmarks or the launcher is open (boot.mjs). The address
    bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
 :root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
-:root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
+:root[vitre][data-vt-overlay="open"] #urlbar { visibility: hidden !important; }
+:root[vitre][data-vt-overlay] #urlbar:not([focused]) { opacity: 0 !important; pointer-events: none !important; }
 /* What Vitre has over the bar is cut out of it (bar-cover.mjs). */
 :root[vitre] #urlbar { clip-path: var(--vt-bar-cut, none); }
 /* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
@@ -24,10 +25,11 @@
 /* What of Vitre's layer takes a press. Those that are no handle keep it from moving the window
    too: at home they lie over one (issue #295). */
 #vitre-root > :is(.vt-sidebar, .vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-topbar, .vt-undo, .vt-marks,
-  .vt-library, .vt-pad, .vt-welcome, .vt-split, .vt-popover, .vt-search, .vt-settings):not([hidden]) {
+  .vt-library, .vt-pad, .vt-split, .vt-popover, .vt-search, .vt-settings):not([hidden]) {
   pointer-events: auto;
   &:not(.vt-sidebar, .vt-topbar) { -moz-window-dragging: no-drag; }
 }
+#vitre-root :is(.vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
 /* The strip at the top of a page. In a window that can be sized, the first 8 pixels do that. */
 .vt-handle {
   position: absolute; inset: 0 0 auto; z-index: 4; height: 6px; -moz-window-dragging: drag;
@@ -310,24 +312,10 @@
   --vt-bar-width: min(640px, 70vw);
   top: calc(46vh - 24px);
 }
-/* It makes way for the welcome beside it, as far as that takes (src/ui/welcome.mjs). */
-@media (min-width: 900px) {
-  :root[vitre][data-vt-welcome][data-vt-addressbar="auto"][data-vt-addressbar-at="home"]:not([data-vt-split]) #urlbar-container {
-    inset-inline: auto;
-    left: max(16px, min(50vw - var(--vt-bar-width) / 2, 100vw - var(--vt-welcome-width) - var(--vt-bar-width)));
-  }
-  :root[vitre][data-vt-welcome="left"][data-vt-addressbar="auto"][data-vt-addressbar-at="home"]:not([data-vt-split]) #urlbar-container {
-    left: min(100vw - var(--vt-bar-width) - 16px, max(50vw - var(--vt-bar-width) / 2, var(--vt-welcome-width)));
-  }
-}
-/* So does a page that it shows around on: the page is a card beside it. */
-@media (min-width: 900px) {
-  :root[vitre][data-vt-welcome-page]:not([inDOMFullscreen]) #browser { padding-right: var(--vt-welcome-width); }
-  :root[vitre][data-vt-welcome-page][data-vt-welcome="left"]:not([inDOMFullscreen]) #browser { padding-right: 0; padding-left: var(--vt-welcome-width); }
-  :root[vitre][data-vt-welcome-page]:not([inDOMFullscreen]) #tabbrowser-tabbox:not([data-vt-tiles]) {
-    margin: var(--vt-gap); border-radius: var(--vt-radius); overflow: clip; box-shadow: 0 20px 60px rgb(0 0 0 / 0.25), 0 0 0 0.5px rgb(0 0 0 / 0.18);
-  }
-}
+/* It steps out while the tour is there, which has the start page behind it at its beginning and end,
+   and which lies over all of Firefox's own parts (src/ui/tour). */
+:root[vitre][data-vt-welcome][data-vt-addressbar-at="home"] #urlbar { visibility: hidden !important; }
+:root[vitre][data-vt-welcome] #vitre-root { z-index: 30; }
 :root[vitre][data-vt-addressbar-at="home"] #urlbar:not([open]) > .urlbar-background {
   border-radius: calc(var(--vt-radius-pill) * 1.4) !important;
 }

@@ -87,10 +87,14 @@
   /* A list that goes on is cut off, not faded. */
   [data-more] { mask-image: none; }
 
-  /* What to try in the welcome: the next one and those done, and the pet that was picked. */
-  .vt-move[data-next] { box-shadow: inset 0 0 0 2px Highlight; }
-  .vitre .vt-move-play { box-shadow: inset 0 0 0 1px ButtonText; }
-  .vitre .vt-move[data-done] .vt-move-play { background: Highlight; color: HighlightText; }
+  /* The tour: its ring, its keys that go down, and the pet that was picked. */
+  .vt-tour { --vt-tour-ring: Highlight; }
+  .vitre .vt-tour-card { outline: 2px solid CanvasText; }
+  .vt-tour-tail { display: none; }
+  .vt-tour-dots > span { background: GrayText; }
+  .vt-tour-dots > [data-on] { background: Highlight; }
+  .vt-cap > span { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .vt-cap[data-held] > span { background: Highlight; color: HighlightText; }
   .vitre .vt-pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 3px Highlight; }
 
   /* The page after a crash. It is in a tab, where Firefox puts in the system's colours itself and

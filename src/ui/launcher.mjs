@@ -72,6 +72,7 @@ export class Launcher {
   // True once the launcher is on screen and accepting input.
   get ready() { return this.isOpen && this.#ready; }
   get element() { return this.#el; }
+  get panel() { return this.isOpen ? this.#parts?.panel ?? null : null; }
   get items() { return this.#items; }
   get index() { return this.#index; }
   setIndex(i) { this.#highlight(i); }

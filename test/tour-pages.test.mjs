@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MockTabs } from '../src/core/host.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
-import { TourPages } from '../src/ui/tour-pages.mjs';
+import { TourPages } from '../src/ui/tour/pages.mjs';
 
 function setup() {
   const tabs = new MockTabs(), front = tabs.open({ url: 'https://a.example/' }), model = new TabModel(tabs);

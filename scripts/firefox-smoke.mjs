@@ -1909,7 +1909,7 @@ async function main() {
         vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
         vitre.settingsPage.open('about'); await sleep(300);
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000); await sleep(600); look('welcome', 10); await vitre.welcome.close(); await sleep(300);
+        await until(() => vitre.welcome?.isOpen, 5000); vitre.welcome.show('look'); await sleep(600); look('welcome', 10); await vitre.welcome.close(); await sleep(300);
         vitre.library.open('history'); await sleep(500); look('library', 1); vitre.library.close(); await sleep(400);
         return { background, seen };
       } finally { gb.selectedTab = before; gb.removeTab(home); }`,
@@ -1940,85 +1940,140 @@ async function main() {
     v => [v.rest > 0 && v.rest <= 12 && v.came && v.high >= 48 && v.stays && v.left && v.after <= 12,
       `${v.rest}px at rest, ${v.high}px when asked for and the address bar with it ${v.stays}, gone again ${v.left}`]);
 
-    // The parts of the welcome that its checks use.
-    const WELCOME = `
-      const { startup } = vitre.host, card = () => doc.querySelector('.vt-welcome');
-      const press = text => { const b = [...card().querySelectorAll('button')].find(el => el.textContent === text); if (!b) throw new Error('no ' + text); b.click(); };
-      const title = () => card()?.querySelector('.vt-wl-title').textContent;
-      const ticks = () => [...card().querySelectorAll('.vt-move')].map(el => el.hasAttribute('data-done') ? 1 : 0).join('');
-      const showMe = async (n, want) => { card().querySelectorAll('.vt-move-play')[n].click(); await until(() => ticks() === want, 9000); return ticks(); };
-      const openWelcome = async () => {
+    // What the checks of the tour use. at(): which chapter and task it is at.
+    const TOUR = `
+      const { startup } = vitre.host, bubble = () => vitre.welcome?.bubble, root = doc.documentElement;
+      const at = () => (vitre.welcome ? vitre.welcome.chapter + ' ' + vitre.welcome.task : 'closed');
+      const isAt = (where, ms = 6000) => until(() => at() === where && !vitre.welcome.isDone, ms);
+      const isDone = (ms = 6000) => until(() => vitre.welcome?.isDone, ms);
+      const pages = () => vitre.model.all().filter(t => /\\/ui\\/pages\\//.test(t.url));
+      const openTour = async () => {
         vitre.settingsPage.open('about');
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
         await until(() => vitre.welcome?.isOpen, 5000);
       };
-      const tour = () => vitre.model.all().filter(t => /\\/ui\\/pages\\//.test(t.url));
+      const state = () => JSON.stringify({ tabs: vitre.model.all().map(t => t.id + ' ' + t.notch + ' ' + !!t.split), front: vitre.model.active().id, closed: vitre.host.closedTabs.recent().length, hides: vitre.settings.get('sidebar.autoHide'), side: vitre.settings.get('sidebar.side'), place: vitre.settings.get('notch.place'),
+        open: [vitre.settingsPage, vitre.launcher, vitre.pad, vitre.split].map(part => !!part.isOpen), dock: vitre.dock.state, layers: vitre.root.querySelectorAll('.vt-tour, .vt-clutter').length, told: root.hasAttribute('data-vt-welcome') });
+      const cleanUp = async () => {
+        await vitre.welcome?.close(); await vitre.settingsPage.close();
+        for (const tab of pages()) vitre.host.tabs.close(tab.id, { forget: true });
+        Services.prefs.clearUserPref('media.volume_scale');
+      };
     `;
-    await check('The welcome shows two pages, the notch and its pet, and puts away all it opened', `
-      ${WELCOME}
-      const tabs = vitre.model.all().length, pet = vitre.settings.get('notch.pet'), steps = [], front = vitre.model.active().id;
-      const closed = vitre.host.closedTabs.recent().length;
-      let room = 0;
-      try {
-        vitre.settings.set('notch.pet', 'cat');
-        await openWelcome();
-        press('Show me around');
-        await until(() => tour().length === 2, 5000); await sleep(400);
-        room = Math.round(win.innerWidth - win.gBrowser.selectedBrowser.getBoundingClientRect().right);
-        steps.push(title(), await showMe(0, '100'));
-        await sleep(700);
-        steps.push(await showMe(1, '110'), await showMe(2, '111'));
-        press('Continue');
-        steps.push(title(), 'split ' + vitre.model.all().filter(t => t.split).length, await showMe(0, '100'), await showMe(1, '110'), 'pinned ' + tour().filter(t => t.notch > 0).length, await showMe(2, '111'));
-        press('Continue');
-        const timer = vitre.notchTools.activity()?.kind ?? 'no timer';
-        steps.push(title(), timer, await showMe(0, '10'), await showMe(1, '11'));
-        press('Skip the tour');
-        await until(() => !tour().length, 5000);
-        steps.push(title(), vitre.model.all().length - tabs, vitre.model.active().id === front);
-      } finally {
-        await vitre.welcome?.close();
-        await vitre.settingsPage.close();
-        vitre.settings.set('notch.pet', pet);
-        for (const tab of tour()) vitre.host.tabs.close(tab.id);
-      }
-      return { room, steps: steps.join(' | '), forgotten: vitre.host.closedTabs.recent().length === closed };`,
-      v => [v.room > 380 && v.forgotten && v.steps === 'Two pages at once | 100 | 110 | 111 | The notch | split 0 | 100 | 110 | pinned 1 | 111 | Somebody lives there | no timer | 10 | 11 | You are set | 0 | true', JSON.stringify(v)], 60000);
+    // A field that is hidden cannot have the keyboard, and Ctrl+L would be lost (issue #354).
+    await check('The address bar can be typed in while the launcher or the settings are still fading', `
+      const input = win.gURLBar.inputField, came = {};
+      const typesAfter = async (name, open, close) => {
+        await open(); await sleep(400);
+        const away = close(); await sleep(30);
+        doc.getElementById('Browser:OpenLocation').doCommand();
+        came[name] = await until(() => doc.activeElement === input, 60);
+        await away; await sleep(300);
+        came[name] = came[name] && doc.activeElement === input && Number(win.getComputedStyle(win.gURLBar).opacity) > 0.9;
+        win.gBrowser.selectedBrowser.focus(); await sleep(300);
+      };
+      await typesAfter('launcher', () => vitre.launcher.open(), () => vitre.launcher.close());
+      await typesAfter('settings', () => vitre.settingsPage.open('about'), () => vitre.settingsPage.close());
+      return came;`, v => [v.launcher === true && v.settings === true, JSON.stringify(v)]);
 
-    await check('The welcome opens from the settings, sees each move that is made, and is gone once it is done', `
-      ${WELCOME}
-      const result = {}, hides = vitre.settings.get('sidebar.autoHide'), reopens = startup.reopens;
+    await check('The tour can do each thing for someone, and puts away all it opened', `
+      ${TOUR}
+      const pet = vitre.settings.get('notch.pet'), went = [], result = {};
+      vitre.settings.set('notch.pet', 'cat');
+      Services.prefs.setStringPref('media.volume_scale', '0.0');
+      const before = state();
+      try {
+        await openTour();
+        while (vitre.welcome.chapter !== 'ready' && went.length < 30) {
+          const where = at(), { showBtn, nextBtn } = bubble();
+          went.push(where);
+          if (showBtn.hidden) { nextBtn.click(); continue; }
+          // Not in the same moment: what was asked for a frame ago is there now.
+          await sleep(150);
+          showBtn.click();
+          if (!await isDone()) { went.push('not done'); break; }
+          if (where === 'split 1') result.split = pages().filter(t => t.split).length;
+          if (where === 'notch 1') result.pinned = pages().filter(t => t.notch > 0).length;
+          nextBtn.click();
+          await until(() => at() !== where, 3000);
+        }
+        result.end = at();
+        bubble().nextBtn.click();
+        result.gone = await until(() => !vitre.welcome, 5000);
+        result.same = await until(() => state() === before, 5000) || state() + ' was ' + before;
+      } finally { await cleanUp(); vitre.settings.set('notch.pet', pet); }
+      return { ...result, went: went.join(', ') };`,
+      v => [v.went === 'hello 0, look 0, notch 0, notch 1, notch 2, edges 0, edges 1, edges 2, sound 0, sound 1, split 0, split 1, split 2, split 3, notes 0, notes 1, settings 0, settings 1, settings 2' && v.split === 2 && v.pinned === 1 && v.end === 'ready 0' && v.gone && v.same === true, JSON.stringify(v)], 90000);
+
+    await check('The tour sees what is done with the mouse and the keys, and nothing lies over it', `
+      ${TOUR}
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
+      const key = (key, code, held = {}) => { const target = doc.activeElement ?? root; for (const type of ['keydown', 'keyup']) target.dispatchEvent(new win.KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, ...held })); };
+      const middle = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const lies = () => { const r = bubble().el.getBoundingClientRect(); return [0.1, 0.5, 0.9].every(x => [0.1, 0.5, 0.9].every(y => bubble().el.contains(doc.elementFromPoint(r.left + r.width * x, r.top + r.height * y)))); };
+      const gb = win.gBrowser, front = gb.selectedTab, done = [], result = {};
+      const home = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = home;
+      await until(() => root.dataset.vtHome === '', 3000);
+      const saw = async where => done.push(await isDone() ? where : where + ' not seen');
+      Services.prefs.setStringPref('media.volume_scale', '0.0');
+      try {
+        await openTour(); await sleep(700);
+        result.free = lies() && win.getComputedStyle(win.gURLBar).visibility === 'hidden';
+        for (let y = 20; y < 120; y += 36) for (let x = 20; x < win.innerWidth; x += 40) { move(x, y); if (x % 200 === 20) await sleep(10); }
+        await saw('sweep'); vitre.welcome.show('notch'); await isAt('notch 0');
+        // The notch opens for a pointer that comes to it, not for one that was there.
+        move(500, 300); await sleep(300); move(...middle(vitre.island.notch)); move(middle(vitre.island.notch)[0] + 1, middle(vitre.island.notch)[1]);
+        await saw('point'); move(500, 300); bubble().nextBtn.click(); await isAt('notch 1');
+        key('n', 'KeyN', { altKey: true });
+        await saw('pin'); vitre.welcome.show('edges'); await isAt('edges 0');
+        key('b', 'KeyB', { ctrlKey: true });
+        await saw('tabs'); bubble().nextBtn.click(); await isAt('edges 1'); await sleep(300);
+        result.hides = vitre.settings.get('sidebar.autoHide');
+        key('q', 'KeyQ', { altKey: true });
+        await saw('jump'); vitre.welcome.show('split'); await isAt('split 0'); await sleep(400);
+        key('s', 'KeyS', { altKey: true });
+        await isAt('split 1'); await sleep(300);
+        result.offers = vitre.split.list.querySelector('.vt-on')?.textContent.trim();
+        key('Enter', 'Enter');
+        await saw('beside'); bubble().nextBtn.click(); await isAt('split 2'); bubble().showBtn.click(); await isDone(); bubble().nextBtn.click(); await isAt('split 3');
+        key('ArrowRight', 'ArrowRight', { altKey: true }); await sleep(300); key('ArrowLeft', 'ArrowLeft', { altKey: true });
+        await saw('move');
+        // Put away in the middle of it: the task before is asked for again.
+        vitre.welcome.show('split'); await isAt('split 0'); bubble().showBtn.click(); await isAt('split 1'); vitre.split.close(); result.back = await isAt('split 0');
+        bubble().title.focus(); key('Escape', 'Escape');
+        result.gone = await until(() => !vitre.welcome && !pages().length, 5000);
+      } finally { await cleanUp(); gb.selectedTab = front; gb.removeTab(home); }
+      return { ...result, done: done.join(', ') };`,
+      v => [v.free && v.done === 'sweep, point, pin, tabs, jump, beside, move' && v.hides && v.offers?.startsWith('Night') && v.back && v.gone, JSON.stringify(v)], 60000);
+
+    await check('The tour ends with what is worth doing once, which does nothing unless it is pressed', `
+      ${TOUR}
+      const result = {}, reopens = startup.reopens, press = text => [...bubble().el.querySelectorAll('button')].find(el => el.textContent === text).click();
       // Never for real: that is a setting of the computer.
       let asked = 0;
       startup.makeDefault = async () => { asked++; return true; };
       try {
-        await openWelcome();
-        result.look = card().querySelector('.vt-st-preset[aria-pressed="true"]')?.dataset.preset;
-        vitre.welcome.show(4);
-        card().querySelectorAll('.vt-wl-choice input')[1].click();
-        result.stays = !vitre.settings.get('sidebar.autoHide') && vitre.dock.state === 'docked';
-        card().querySelectorAll('.vt-wl-choice input')[0].click();
-        result.ticks = [ticks()];
-        vitre.dock.toggle(); await until(() => ticks() === '100', 2000); result.ticks.push(ticks()); vitre.dock.toggle();
-        await vitre.launcher.open(); await until(() => ticks() === '110', 2000); result.ticks.push(ticks()); vitre.launcher.close();
-        doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'l', code: 'KeyL', ctrlKey: true, bubbles: true })); await until(() => ticks() === '111', 2000); result.ticks.push(ticks());
-        press('Continue');
-        await until(() => !card().querySelector('.vt-st-btn')?.disabled, 3000);
+        await openTour();
+        vitre.welcome.show('look');
+        result.look = bubble().el.querySelector('.vt-st-preset[aria-pressed="true"]')?.dataset.preset;
+        bubble().leaveBtn.click();
+        result.end = at();
+        await until(() => !bubble().el.querySelector('.vt-st-btn')?.disabled, 3000);
+        result.before = asked === 0 && startup.reopens === reopens;
         press('Make default');
-        result.isDefault = await until(() => /is your default browser/.test(card().textContent), 3000) && asked === 1;
-        card().querySelector('.vt-st-switch').click();
+        result.isDefault = await until(() => /is your default browser/.test(bubble().el.textContent), 3000) && asked === 1;
+        bubble().el.querySelector('.vt-st-switch').click();
         result.reopens = startup.reopens !== reopens;
         press('Start browsing');
-        result.gone = await until(() => !vitre.welcome && !card(), 5000);
+        result.gone = await until(() => !vitre.welcome, 5000);
       } finally {
         delete startup.makeDefault;
         startup.setReopens(reopens);
-        vitre.settings.set('sidebar.autoHide', hides);
-        await vitre.welcome?.close();
-        await vitre.settingsPage.close();
+        await cleanUp();
       }
       return result;`,
-      v => [!!v.look && v.stays && v.isDefault && v.reopens && v.ticks.join() === '000,100,110,111' && v.gone, `look ${v.look}, sidebar ${v.stays}, default ${v.isDefault}, last tabs ${v.reopens}, moves ${v.ticks.join(' ')}, gone ${v.gone}`]);
+      v => [!!v.look && v.end === 'ready 0' && v.before && v.isDefault && v.reopens && v.gone, JSON.stringify(v)]);
 
     await check('Keys go to a dialog over the window, not to what is behind it, and it is in the middle', `
       const key = (el, init) => el.dispatchEvent(new win.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
@@ -2680,6 +2735,28 @@ async function main() {
         return { heard, held, after, moved, items: list.length };
       } finally { gb.selectedTab = before; gb.removeTab(tab); move(700, 300); }`,
     v => [v.heard && v.held && !v.after && v.items > 3 && v.moved < 0.6, JSON.stringify(v)]);
+    // The button that was pressed has the focus then, which kept the card open (issue #354).
+    await check('A card of the notch goes when the pointer leaves it, also after a press in it', `
+      const { model, island, dock } = win.vitre, gb = win.gBrowser, before = gb.selectedTab;
+      const mouse = (type, x, y) => win.synthesizeMouseEvent(type, x, y, { button: 0, clickCount: type === 'mousemove' ? 0 : 1 });
+      const middle = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      const tab = gb.addTab('data:text/html,<title>Card</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      try {
+        await until(() => model.all().some(t => t.title === 'Card'), 5000);
+        const id = model.all().find(t => t.title === 'Card').id, item = () => island.notch.querySelector('.vt-island-body:not(.vt-island-leaving) [data-tab="' + id + '"]');
+        dock.hide(); await until(() => dock.state === 'hidden', 3000);
+        mouse('mousemove', 700, 300);
+        tab.toggleAttribute('soundplaying', true); gb._tabAttrModified(tab, ['soundplaying']); await quietNotch(); await until(item, 3000);
+        const card = island.cardEl, isOpen = () => !card.hidden && card.checkVisibility();
+        for (let i = 0; i < 20 && !isOpen(); i++) { if (item()) mouse('mousemove', ...middle(item())); await sleep(100); }
+        const opened = isOpen(); await sleep(600);
+        const button = [...card.querySelectorAll('button')].find(el => /Pin to the notch/.test(el.textContent)) ?? card.querySelector('button');
+        mouse('mousemove', ...middle(button)); mouse('mousedown', ...middle(button)); mouse('mouseup', ...middle(button)); await sleep(300);
+        const pressed = card.contains(doc.activeElement);
+        mouse('mousemove', 700, 300);
+        return { opened, pressed, gone: await until(() => !isOpen(), 3000) };
+      } finally { island.closeCard(); gb.selectedTab = before; gb.removeTab(tab); mouse('mousemove', 700, 300); }`,
+      v => [v.opened && v.pressed && v.gone, JSON.stringify(v)]);
     await check('Pinned tabs are in sight on the notch at rest, tell of news, take a click and stay under the pointer as it opens', `
       const { model, island, dock, host, settings } = win.vitre, gb = win.gBrowser, before = gb.selectedTab, notch = island.notch;
       const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});

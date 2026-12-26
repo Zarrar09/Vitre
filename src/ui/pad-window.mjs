@@ -44,6 +44,8 @@ export class PadWindow {
   }
 
   get isOpen() { return !!this.#pad; }
+  // What is on the page that shows.
+  get items() { return this.#pad?.items ?? []; }
 
   toggle(options) { return this.isOpen ? this.close() : this.open(options); }
 
