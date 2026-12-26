@@ -4,6 +4,7 @@ import { dress, loadStyles } from './dress.mjs';
 import { PAGES } from './core/schema.mjs';
 import { TabModel } from './core/tabs.mjs';
 import { OpenedBehind } from './core/opened-behind.mjs';
+import { StagedDownloads } from './core/staged-downloads.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
@@ -113,17 +114,19 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
   // Crystal glass: the background bends at the sidebar's edges (issue #48).
   vitre.lens = root.ownerDocument?.defaultView?.ResizeObserver ? new GlassLens({ panel: sidebar.el, settings, motion }) : null;
+  // The files that the notch shows, among which the tour can put one of its own.
+  const downloads = host.downloads?.recent ? new StagedDownloads(host.downloads, { now: host.now }) : host.downloads ?? null;
   // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and the way to the pad.
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null, lists: {
-    ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
+    ...(downloads?.recent ? { downloads: on => downloadsCard({ downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
     ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, asks: host.extensionAsks ?? null, openAll: actions.openExtensions, ...on }) } : {}),
   } });
-  vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
+  vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads, settings,
     tools: vitre.notchTools, motion, isPrivate: host.isPrivate,
     actions: { newTab, resetZoom, focusPage: () => host.window?.focusPage?.(), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
-  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
+  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads, tools: vitre.notchTools, now: host.now });
 
   // A page that fills the screen, such as a video, has all of it (issue #189). So has the one page
   // of a site's popup, where there are no tabs to look after (issue #201).
@@ -234,7 +237,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     if (disposed) return;
     vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
       parts: { ...startParts, settings, platform: host.platform, files, motion, model, tabs: host.tabs,
-        island: vitre.island, tools: vitre.notchTools, pet: vitre.pet, dock: vitre.dock, launcher, addressBar: vitre.addressBar, picker: vitre.split ?? null, pad: vitre.pad, settingsPage: vitre.settingsPage },
+        island: vitre.island, tools: vitre.notchTools, pet: vitre.pet, dock: vitre.dock, launcher, addressBar: vitre.addressBar, picker: vitre.split ?? null, pad: vitre.pad, settingsPage: vitre.settingsPage,
+        downloads: downloads?.stage ? downloads : null, extensions: host.extensions ?? null, cursors: !!host.cursors },
       onClose: () => {
         vitre.welcome?.dispose();
         vitre.welcome = null;

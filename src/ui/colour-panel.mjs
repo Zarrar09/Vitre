@@ -4,14 +4,9 @@
 
 import { h } from './dom.mjs';
 import { Popover } from './popover.mjs';
+import { colourRow } from './colour-row.mjs';
 import { PARTS, ROLES, colourSetting, hardToRead, partColours, themeTone } from '../core/part-colours.mjs';
 
-// A few that go together. Any other is one press further, in the system's own colour window.
-const SWATCHES = {
-  glass: { '#1f2a44': 'Night', '#24382f': 'Forest', '#43273a': 'Plum', '#f3eee3': 'Sand', '#e4ecf7': 'Mist' },
-  text: { '#ffffff': 'White', '#f4e7cf': 'Cream', '#cfe3ff': 'Ice', '#1d1d1f': 'Black', '#2b2a55': 'Ink' },
-  highlight: { '#5e5ce6': 'Indigo', '#ffb547': 'Amber', '#30b27a': 'Green', '#ff6b8a': 'Rose', '#3a9bdc': 'Blue' },
-};
 // How the theme's own glass is drawn in the picture.
 const THEME_LOOK = {
   light: { glass: 'rgb(255 255 255 / 0.56)', text: 'rgb(29 29 31)' },
@@ -22,7 +17,7 @@ const NOTCH_AT_REST = { glass: 'rgb(0 0 0)', text: 'rgb(255 255 255)' };
 export class ColourPanel {
   #settings; #popover; #unsubscribe; #dark;
   #part = 'sidebar';
-  #rows = new Map();   // role -> its controls
+  #rows = new Map();   // role -> its row (colour-row.mjs)
 
   constructor({ settings, motion, root }) {
     this.#settings = settings;
@@ -61,14 +56,9 @@ export class ColourPanel {
   #set(role, colour) { this.#settings.set(colourSetting(this.#part, role), colour); }
 
   #row(role) {
-    const pick = (colour, name, props) => h('button', { type: 'button', title: name, 'aria-label': `${ROLES[role]}: ${name}`, 'data-colour': colour, onclick: () => this.#set(role, colour), ...props });
-    const buttons = [
-      pick('', 'Auto', { class: 'vt-cp-auto', text: 'Auto' }),
-      ...Object.entries(SWATCHES[role]).map(([colour, name]) => pick(colour, name, { class: 'vt-st-swatch', style: { background: colour } })),
-    ];
-    const input = h('input', { type: 'color', class: 'vt-st-color', title: 'Another colour', 'aria-label': `${ROLES[role]}: another colour`, oninput: e => this.#set(role, e.target.value) });
-    this.#rows.set(role, { buttons, input });
-    return h('div', { class: 'vt-st-row vt-cp-row', role: 'group', 'aria-label': ROLES[role] }, h('span', { class: 'vt-st-label', text: ROLES[role] }), buttons, input);
+    const row = colourRow({ role, pick: colour => this.#set(role, colour) });
+    this.#rows.set(role, row);
+    return row.el;
   }
 
   #show() {
@@ -84,20 +74,12 @@ export class ColourPanel {
       picture.style.setProperty('--vt-cp-text', text);
       picture.style.setProperty('--vt-cp-highlight', own.highlight || settings.get('appearance.accent') || text);
     }
-    let own = false;
-    for (const [role, { buttons, input }] of this.#rows) {
-      const colour = settings.get(colourSetting(this.#part, role));
-      const known = buttons.find(button => button.dataset.colour === colour);
-      for (const button of buttons) { button.setAttribute('aria-pressed', String(button === known)); button.classList.toggle('vt-on', button === known); }
-      input.classList.toggle('vt-on', !known);
-      input.style.setProperty('--vt-cp-own', known ? 'transparent' : colour);
-      if (colour) { input.value = colour; own = true; }
-    }
+    const colours = [...this.#rows].map(([role, row]) => { const colour = settings.get(colourSetting(this.#part, role)); row.update(colour); return colour; });
     const hard = hardToRead(settings, this.#part, themeIsDark);
     this.noteEl.textContent = hard ? 'This text is hard to read' : 'Auto follows your theme';
     this.noteEl.toggleAttribute('data-hard', hard);
     this.fixBtn.hidden = !hard;
-    this.autoBtn.disabled = !own;
+    this.autoBtn.disabled = !colours.some(Boolean);
   }
 
   dispose() {

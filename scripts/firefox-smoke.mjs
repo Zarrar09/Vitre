@@ -1999,8 +1999,8 @@ async function main() {
     const TOUR = `
       const { startup } = vitre.host, bubble = () => vitre.welcome?.bubble, root = doc.documentElement;
       const at = () => (vitre.welcome ? vitre.welcome.chapter + ' ' + vitre.welcome.task : 'closed');
-      const isAt = (where, ms = 6000) => until(() => at() === where && !vitre.welcome.isDone, ms);
-      const isDone = (ms = 6000) => until(() => vitre.welcome?.isDone, ms);
+      const isAt = (where, ms = 6000) => until(() => at() === where && vitre.welcome.isAsking, ms);
+      const isDone = (ms = 9000) => until(() => vitre.welcome?.isDone, ms);
       const pages = () => vitre.model.all().filter(t => /\\/ui\\/pages\\//.test(t.url));
       const openTour = async () => {
         vitre.settingsPage.open('about');
@@ -2031,34 +2031,83 @@ async function main() {
       await typesAfter('settings', () => vitre.settingsPage.open('about'), () => vitre.settingsPage.close());
       return came;`, v => [v.launcher === true && v.settings === true, JSON.stringify(v)]);
 
-    await check('The tour can do each thing for someone, and puts away all it opened', `
+    // In two halves, since it shows every move at the pace it has for people.
+    for (const [part, first, last, tasks, wants] of [
+      ['at the edges', 'hello', 'sound', 'hello 0, look 0, notch 0, notch 1, notch 2, inside 0, inside 1, edges 0, edges 1, edges 2', { 'notch 1': { pinned: 1, split: 0 }, 'inside 0': { file: 'Sunrise.jpg' } }],
+      ['at work', 'sound', 'ready', 'sound 0, sound 1, split 0, split 1, split 2, split 3, notes 0, notes 1, settings 0, settings 1, yours 0', { 'split 1': { pinned: 0, split: 2 } }],
+    ]) await check(`The tour can do each thing for someone, and puts away all it opened, ${part}`, `
       ${TOUR}
-      const pet = vitre.settings.get('notch.pet'), went = [], result = {};
+      const pet = vitre.settings.get('notch.pet'), went = [], saw = {}, result = {};
       vitre.settings.set('notch.pet', 'cat');
       Services.prefs.setStringPref('media.volume_scale', '0.0');
       const before = state();
       try {
         await openTour();
-        while (vitre.welcome.chapter !== 'ready' && went.length < 30) {
+        vitre.welcome.show('${first}');
+        while (vitre.welcome.chapter !== '${last}' && went.length < 30) {
           const where = at(), { showBtn, nextBtn } = bubble();
+          if (!await isAt(where)) { went.push('not asked for'); break; }
           went.push(where);
-          if (showBtn.hidden) { nextBtn.click(); continue; }
-          // Not in the same moment: what was asked for a frame ago is there now.
-          await sleep(150);
-          showBtn.click();
-          if (!await isDone()) { went.push('not done'); break; }
-          if (where === 'split 1') result.split = pages().filter(t => t.split).length;
-          if (where === 'notch 1') result.pinned = pages().filter(t => t.notch > 0).length;
-          nextBtn.click();
+          if (showBtn.hidden) nextBtn.click();
+          else {
+            showBtn.click();
+            if (!await isDone(12000)) { went.push('not done'); break; }
+            if (where === 'split 1' || where === 'notch 1') saw[where] = { pinned: pages().filter(t => t.notch > 0).length, split: pages().filter(t => t.split).length };
+            if (where === 'inside 0') saw[where] = { file: await until(() => vitre.island.perch.querySelector('.vt-tool-files, .vt-tool')?.textContent.match(/Sunrise.jpg/)?.[0], 2000) };
+            nextBtn.click();
+          }
           await until(() => at() !== where, 3000);
         }
-        result.end = at();
-        bubble().nextBtn.click();
+        result.end = vitre.welcome.chapter;
+        await vitre.welcome.close();
         result.gone = await until(() => !vitre.welcome, 5000);
         result.same = await until(() => state() === before, 5000) || state() + ' was ' + before;
       } finally { await cleanUp(); vitre.settings.set('notch.pet', pet); }
-      return { ...result, went: went.join(', ') };`,
-      v => [v.went === 'hello 0, look 0, notch 0, notch 1, notch 2, edges 0, edges 1, edges 2, sound 0, sound 1, split 0, split 1, split 2, split 3, notes 0, notes 1, settings 0, settings 1, settings 2' && v.split === 2 && v.pinned === 1 && v.end === 'ready 0' && v.gone && v.same === true, JSON.stringify(v)], 90000);
+      return { ...result, saw: JSON.stringify(saw), went: went.join(', ') };`,
+      v => [v.went === tasks && v.saw === JSON.stringify(wants) && v.end === last && v.gone && v.same === true, JSON.stringify(v)], 90000);
+
+    await check('The tour leaves time to read, and shows what can be changed without keeping any of it', `
+      ${TOUR}
+      const { settings } = vitre, stored = () => JSON.stringify(Services.prefs.getChildList('vitre.').filter(name => !/state|schemaVersion/.test(name)).sort().map(name => [name, Services.prefs.getPrefType(name) === Services.prefs.PREF_STRING ? Services.prefs.getStringPref(name) : 0]));
+      const move = x => win.synthesizeMouseEvent('mousemove', x, 300, {}), part = () => Number(bubble().nextBtn.style.getPropertyValue('--vt-part'));
+      const packs = settings.get('appearance.iconPack'), accent = settings.get('appearance.accent'), result = {}, before = stored();
+      const own = () => vitre.host.downloads.recent(5).then(files => files.some(f => f.name === 'Sunrise.jpg'));
+      try {
+        await openTour(); vitre.welcome.show('edges'); await isAt('edges 0');
+        bubble().showBtn.click(); await isDone();
+        await until(() => part() > 0.05, 4000);
+        for (let i = 0; i < 4; i++) { move(500 + i); await sleep(100); }
+        const held = part();
+        for (let i = 0; i < 6; i++) { move(510 + i); await sleep(100); }
+        result.waits = part() === held;
+        result.goesOn = await until(() => at() === 'edges 1', 12000);
+        vitre.welcome.show('inside'); await isAt('inside 0');
+        const { island } = vitre, middle = el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; };
+        result.ring = await until(() => island.notch.querySelector('.vt-island-ring') && island.notch.querySelector('.vt-island-part'), 5000).then(Boolean);
+        result.file = await own();
+        // Reached without a pointer over it, the notch opens where it is, with the file in its middle.
+        result.isDone = await until(() => island.state === 'done', 8000);
+        await sleep(600);
+        const at0 = middle(island.notch);
+        island.reach(true);
+        await until(() => island.state === 'peek', 3000); await sleep(900);
+        result.off = Math.round(Math.abs(middle(island.notch.querySelector('[data-widget="downloads"]')) - at0));
+        vitre.welcome.show('yours'); await isAt('yours 0');
+        result.scene = settings.get('sidebar.keepNotch') && vitre.dock.state === 'docked';
+        result.plays = await until(() => settings.get('appearance.accent') !== accent, 5000) && stored() === before;
+        const parts = [...bubble().el.querySelectorAll('.vt-tour-part')];
+        parts.find(el => el.textContent === 'Icons').click();
+        result.stops = settings.get('appearance.accent') === accent;
+        [...bubble().el.querySelectorAll('.vt-tour-controls > [data-on] label')].find(el => el.textContent === 'Filled').click();
+        result.picks = settings.get('appearance.iconPack');
+        await sleep(2500);
+        result.stays = settings.get('appearance.accent') === accent && at() === 'yours 0';
+        settings.set('appearance.iconPack', packs);
+        await vitre.welcome.close();
+        result.kept = stored() === before && !settings.get('sidebar.keepNotch') && vitre.dock.state === 'hidden';
+      } finally { settings.set('appearance.iconPack', packs); await cleanUp(); }
+      return result;`,
+      v => [v.waits && v.goesOn && v.ring && !v.file && v.isDone && v.off < 30 && v.scene && v.plays && v.stops && v.picks === 'filled' && v.stays && v.kept, JSON.stringify(v)], 60000);
 
     await check('The tour sees what is done with the mouse and the keys, and nothing lies over it', `
       ${TOUR}
@@ -2110,10 +2159,10 @@ async function main() {
       startup.makeDefault = async () => { asked++; return true; };
       try {
         await openTour();
-        vitre.welcome.show('look');
+        vitre.welcome.show('look'); await isAt('look 0');
         result.look = bubble().el.querySelector('.vt-st-preset[aria-pressed="true"]')?.dataset.preset;
         bubble().leaveBtn.click();
-        result.end = at();
+        result.end = await isAt('ready 0') && at();
         await until(() => !bubble().el.querySelector('.vt-st-btn')?.disabled, 3000);
         result.before = asked === 0 && startup.reopens === reopens;
         press('Make default');

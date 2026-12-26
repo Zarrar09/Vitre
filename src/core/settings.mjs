@@ -51,6 +51,7 @@ export class Settings {
   #platform;
   #events = new Emitter();
   #unsubs = [];
+  #tried = new Map();      // what is only tried on (tryOn)
 
   constructor(prefs, schema, { version = 1, migrations = [], platform = 'linux' } = {}) {
     this.#prefs = prefs;
@@ -59,12 +60,14 @@ export class Settings {
     this.version = version;
     this.#migrate(migrations);
     for (const key of Object.keys(schema)) {
-      this.#unsubs.push(prefs.on(key, () => {
-        const value = this.get(key);
-        this.#events.emit(key, value);
-        this.#events.emit('*', { key, value });
-      }));
+      this.#unsubs.push(prefs.on(key, () => this.#tell(key)));
     }
+  }
+
+  #tell(key) {
+    const value = this.get(key);
+    this.#events.emit(key, value);
+    this.#events.emit('*', { key, value });
   }
 
   #migrate(migrations) {
@@ -94,9 +97,10 @@ export class Settings {
     return def.defaults?.[this.#platform] ?? def.default;
   }
 
-  get(key) {
-    const def = this.def(key);
-    const raw = this.#prefs.get(key);
+  get(key) { return this.#tried.has(key) ? this.#tried.get(key) : this.#stored(key); }
+
+  #stored(key) {
+    const def = this.def(key), raw = this.#prefs.get(key);
     if (raw === undefined) return this.defaultOf(key);
     const result = validate(def, raw);
     return result.ok ? result.value : this.defaultOf(key);
@@ -105,14 +109,28 @@ export class Settings {
   // Returns the stored value, or throws if the value cannot be coerced.
   // Setting the default clears the pref, so a later change of default reaches the user.
   set(key, value) {
-    const def = this.def(key);
-    const result = validate(def, value);
+    const checked = this.#check(key, value), stored = this.#stored(key), wasTried = this.#tried.delete(key);
+    this.#prefs.set(key, Object.is(checked, this.defaultOf(key)) ? undefined : checked);
+    if (wasTried && Object.is(checked, stored)) this.#tell(key);     // the prefs tell only of a change
+    return checked;
+  }
+
+  // Shows these values without keeping them: all of this window goes by them, and nothing is stored,
+  // so a window that is closed meanwhile leaves no trace of it. They take the place of what was
+  // tried on before; with none it is as it is set again.
+  tryOn(values = {}) {
+    const before = new Map([...this.#tried.keys(), ...Object.keys(values)].map(key => [key, this.get(key)]));
+    this.#tried = new Map(Object.entries(values).map(([key, value]) => [key, this.#check(key, value)]));
+    for (const [key, value] of before) if (!Object.is(this.get(key), value)) this.#tell(key);
+  }
+
+  #check(key, value) {
+    const result = validate(this.def(key), value);
     if (!result.ok) throw new TypeError(`Invalid value for ${key}: ${JSON.stringify(value)}`);
-    this.#prefs.set(key, Object.is(result.value, this.defaultOf(key)) ? undefined : result.value);
     return result.value;
   }
 
-  reset(key) { this.#prefs.set(key, undefined); }
+  reset(key) { this.set(key, this.defaultOf(key)); }
 
   resetAll() { for (const k of Object.keys(this.#schema)) this.reset(k); }
 
@@ -123,7 +141,7 @@ export class Settings {
   // Only values that differ from the defaults, so exports stay short and survive default changes.
   export() {
     const values = {};
-    for (const k of Object.keys(this.#schema)) if (!this.isDefault(k)) values[k] = this.get(k);
+    for (const k of Object.keys(this.#schema)) { const value = this.#stored(k); if (!Object.is(value, this.defaultOf(k))) values[k] = value; }
     return { vitre: 'settings', version: this.version, values };
   }
 

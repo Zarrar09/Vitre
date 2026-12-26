@@ -31,6 +31,12 @@ export class TourPages {
     return id;
   }
 
+  // Has one there, behind what is in front.
+  ready(name) { if (!this.idOf(name)) this.#ids.set(name, this.#tabs.open({ url: urlOf(name), background: true })); }
+
+  // Goes back to where it all began, with the pages still there.
+  leave() { if (this.#model.get(this.#before)) this.#tabs.activate(this.#before); }
+
   // ---- The sun
 
   hum(on) { this.#tell(on ? 'hum' : 'hush'); }

@@ -20,9 +20,10 @@ export function hello({ root, win, motion, dock }) {
       return () => { win.removeEventListener('keydown', onKey, true); clutter.el.remove(); };
     },
     tasks: [
-      { title: 'Hi. This is Vitre.', line: 'Browsers pile things up. Sweep it all away.', keys: ['Enter'], gesture: 'sweep',
+      { title: 'Hi. This is Vitre.', line: 'Other browsers keep all of this around every page.', task: 'Sweep it away, or press', keys: ['Enter'], gesture: 'sweep',
         at: () => (clutter.isGone ? null : clutter.top), lit: false,
-        isDone: () => clutter.isGone, show: () => clutter.clear(), cheer: 'The page is yours. The rest waits at the edge.', rest: 2600 },
+        isDone: () => clutter.isGone, show: () => clutter.clear(),
+        cheer: 'Now the page has the whole window. Your tabs and tools wait at its edges until you want them.' },
     ],
   };
 }
@@ -42,5 +43,5 @@ export function look({ root, settings, files }) {
       enter() { update(); return settings.on('*', update); },
     };
   };
-  return { name: 'look', tasks: [{ title: 'Pick your glass', line: 'The whole window goes along.', body, wide: true, next: 'Looks good' }] };
+  return { name: 'look', tasks: [{ title: 'Pick your glass', line: 'Vitre is glass in front of a picture. Pick what you like, all of it can be changed later.', body, wide: true, next: 'Looks good' }] };
 }

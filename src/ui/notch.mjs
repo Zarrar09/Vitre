@@ -160,7 +160,7 @@ export class SidebarDock {
     const own = this.#root.contains(e.target);
     if (!own && EdgeReach.near(distance) && e.buttons === 0 && this.#besideNotch(y)) {
       this.reach.reset();
-      if (!this.#atNotch) { this.#atNotch = true; this.island?.reach(true); }
+      if (!this.#atNotch) { this.#atNotch = true; this.island?.reach(true, y); }
       return;
     }
     if (this.#atNotch) {
@@ -179,7 +179,7 @@ export class SidebarDock {
     const past = this.#fromEdge(e.clientX) <= 0 && e.clientY >= 0 && e.clientY <= win.innerHeight;
     if (!past || !this.#besideNotch(e.clientY)) { this.reach.leave({ past, y: e.clientY, held: e.buttons !== 0 }); return; }
     this.reach.reset();
-    this.island?.reach(true);
+    this.island?.reach(true, e.clientY);
     this.#awayTimer = setTimeout(() => { this.#atNotch = false; this.island?.reach(false); }, AWAY_MS);
   }
 

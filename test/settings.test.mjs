@@ -162,3 +162,31 @@ test('a background photo is only ever a file name Vitre made, never a path or an
   assert.equal(SCHEMA['appearance.background'].default, 'vitre');
   assert.equal(SCHEMA['appearance.transparency'].default, 'full', 'glass by default, whatever the system says');
 });
+
+test('what is tried on is seen everywhere and stored nowhere', () => {
+  const { prefs, s: settings } = make(), told = [];
+  settings.set('appearance.accent', '#ff375f');
+  settings.on('*', ({ key, value }) => told.push([key, value]));
+  settings.tryOn({ 'appearance.accent': '#30d158', 'notch.thickness': 140 });
+  assert.equal(settings.get('appearance.accent'), '#30d158');
+  assert.deepEqual(settings.export().values, { 'appearance.accent': '#ff375f' });
+  assert.equal(prefs.get('notch.thickness'), undefined);
+  // The next look takes the place of this one, and what stays the same is not told again.
+  settings.tryOn({ 'notch.thickness': 140 });
+  settings.tryOn();
+  assert.equal(settings.get('notch.thickness'), settings.defaultOf('notch.thickness'));
+  assert.deepEqual(told, [['appearance.accent', '#30d158'], ['notch.thickness', 140], ['appearance.accent', '#ff375f'], ['notch.thickness', 100]]);
+  assert.throws(() => settings.tryOn({ 'notch.thickness': 'thick' }), TypeError);
+});
+
+test('what is set while it is tried on is kept, and told also when it was the same before', () => {
+  const { s: settings } = make(), told = [];
+  settings.tryOn({ 'appearance.iconPack': 'filled', 'notch.thickness': 140 });
+  settings.on('appearance.iconPack', value => told.push(value));
+  settings.set('appearance.iconPack', 'outline');
+  assert.deepEqual(told, ['outline']);
+  settings.set('appearance.iconPack', 'twotone');
+  settings.tryOn();
+  assert.equal(settings.get('appearance.iconPack'), 'twotone');
+  assert.deepEqual(told, ['outline', 'twotone']);
+});

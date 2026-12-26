@@ -86,6 +86,10 @@ export const ICONS = {
   music: 'music_note_2_20_regular',
   archive: 'folder_zip_20_regular',
   app: 'app_generic_20_regular',
+  drop: 'drop_20_regular',
+  blur: 'blur_20_regular',
+  window: 'window_20_regular',
+  shapes: 'shapes_20_regular',
 };
 
 // A solid square is not what a window button looks like, and of a filled hourglass Fluent draws

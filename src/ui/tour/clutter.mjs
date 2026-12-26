@@ -6,8 +6,8 @@ import { h } from '../dom.mjs';
 const TABS = 9, BUTTONS = 6, BOOKMARKS = 11, APPS = 7;
 const NAGS = ['Sign in to sync!', 'Make me your default', 'Rate your experience'];
 const ENOUGH = 0.25;         // of them gone, and the rest go too
-const APART_MS = 16;
-const FLIGHT = { stiffness: 120, damping: 19 };
+const APART_MS = 38;
+const FLIGHT = { stiffness: 62, damping: 14 };
 
 const words = part => h('i', { style: { width: `${part}%` } });
 const piece = (cls, ...inside) => h('span', { class: `vt-cl-piece ${cls}` }, ...inside);
