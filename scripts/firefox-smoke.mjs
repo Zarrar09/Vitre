@@ -70,6 +70,14 @@ const PAGES = {
       for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
       document.title = 'In a call';
     };</script>`,
+  // A voice over a line that stays open once it is silent, as in a call.
+  '/voice': `<!doctype html><title>Voice</title><audio id="line"></audio><script>
+    const sound = new AudioContext(), tone = new OscillatorNode(sound), voice = new GainNode(sound, { gain: 0.01 }), out = sound.createMediaStreamDestination();
+    tone.connect(voice).connect(out);
+    tone.start();
+    line.srcObject = out.stream;
+    line.play().then(() => { document.title = 'Speaking'; setTimeout(() => { voice.gain.value = 0; document.title = 'Silent'; }, 1500); }, e => { document.title = 'Failed: ' + e.message; });
+  </script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
     let step = 0;
@@ -1679,6 +1687,25 @@ async function main() {
       v => [v.told && v.small && v.kept && v['auto hide'] && v.always && v.themed && v.closed,
         `told ${v.told}, small and in the middle ${v.small}, the page keeps its size ${v.kept}, in front ${v['auto hide']}, also with the address bar there ${v.always}, it and the toolbar in the theme's colours ${v.themed}, closed ${v.closed}`]);
 
+    // The engine has to listen to the line for this (patch 0015), or the tab plays for as long as it is open.
+    if (opts.built) await check('A tab stops playing once a line in it is silent, though the line is open', `
+      const { gBrowser } = win, { model } = win.vitre, before = gBrowser.selectedTab, result = {};
+      Services.prefs.setIntPref('media.autoplay.default', 0);
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}voice');
+      try {
+        const now = () => model.active();
+        result.heard = !!await until(() => now().audible, 8000);
+        result.silent = !!await until(() => tab.label === 'Silent', 4000);
+        const from = Date.now();
+        result.left = !!await until(() => !now().audible, 6000) && Date.now() - from;
+      } finally {
+        Services.prefs.clearUserPref('media.autoplay.default');
+        gBrowser.selectedTab = before;
+        gBrowser.removeTab(tab);
+      }
+      return result;`,
+      v => [v.heard && v.silent && v.left, `heard ${v.heard}, silent ${v.silent}, no longer playing after ${v.left} ms`]);
+
     // The way it is wanted: from another tab, with the film going on behind (issue #230).
     await check('A video that plays goes out into a small window from the notch, and back', `
       const { gBrowser } = win, { model, host, island } = win.vitre, before = gBrowser.selectedTab, result = {};
@@ -2127,6 +2154,51 @@ async function main() {
         await until(() => opened.closed, 5000);
       }`,
       v => [v.here === '0000' && v.there === '1111', JSON.stringify(v)]);
+
+    // Whatever moves the window is a title bar to Windows, which opens its own menu there unless the
+    // event's default is prevented (issue #330).
+    await check('A right click beside things opens the menu of the window, wherever it can be moved by', `
+      const { gBrowser } = win, { sidebar, settings, model, dock } = win.vitre, before = gBrowser.selectedTab, result = {}, tabs = [];
+      const kept = Object.fromEntries(['layout.topBar', 'sidebar.autoHide'].map(key => [key, settings.get(key)]));
+      let prevented = null;
+      const heard = e => { prevented = e.defaultPrevented; };
+      win.addEventListener('contextmenu', heard, { mozSystemGroup: true });
+      const press = async (x, y) => {
+        prevented = null;
+        win.synthesizeMouseEvent('contextmenu', x, y, { button: 2 });
+        const menu = await until(() => vitre.root.querySelector('.vt-menu:not([hidden])'), 800);
+        const labels = [...menu?.querySelectorAll('.vt-menu-item') ?? []].map(i => i.firstElementChild.textContent);
+        menu?.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await until(() => !vitre.root.querySelector('.vt-menu:not([hidden])'), 2000);
+        const page = [...doc.querySelectorAll('menupopup')].filter(p => p.state === 'open' || p.state === 'showing');
+        for (const popup of page) popup.hidePopup();
+        return prevented + ' ' + (page.length ? 'and of the page' : labels.length > 4 && labels[0] === 'New tab' && labels.at(-1) === 'Vitre settings');
+      };
+      const middle = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.bottom - Math.min(40, r.height / 2)]; };
+      try {
+        for (const url of ['chrome://browser/content/blanktab.html', 'about:newtab', '${site}story']) {
+          const tab = gBrowser.selectedTab = gBrowser.addTrustedTab(url);
+          tabs.push(tab);
+          await until(() => tab.linkedBrowser.currentURI.spec === url && !tab.hasAttribute('busy') && doc.documentElement.hasAttribute('data-vt-home') === !url.endsWith('story'), 8000);
+          await sleep(200);
+          if (url.endsWith('story')) result.strip = await press(win.innerWidth / 2, 3);
+          else result[url.includes('blank') ? 'home' : 'homeOutside'] = await press(...middle(doc.getElementById('tabbrowser-tabbox')));
+        }
+        settings.set('sidebar.autoHide', false);
+        settings.set('layout.topBar', 'always');
+        await until(() => dock.state === 'docked' && doc.querySelector('.vt-topbar'), 4000);
+        await sleep(400);
+        result.sidebar = await press(...middle(sidebar.middleEl));
+        const bar = doc.querySelector('.vt-topbar').getBoundingClientRect();
+        result.topBar = await press(bar.left + bar.width * 0.6, bar.top + bar.height / 2);
+      } finally {
+        win.removeEventListener('contextmenu', heard, { mozSystemGroup: true });
+        for (const [key, value] of Object.entries(kept)) settings.set(key, value);
+        gBrowser.selectedTab = before;
+        for (const tab of tabs) gBrowser.removeTab(tab);
+      }
+      return result;`,
+      v => [Object.keys(v).length === 5 && Object.values(v).every(r => r === 'true true'), `prevented, and with the entries: ${JSON.stringify(v)}`]);
 
     // The pages of a tab (issue #223), from a right click on Back, and the middle button.
     await check('Back lists the pages of the tab, and the middle button opens one in a new tab', `

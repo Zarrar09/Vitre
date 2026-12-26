@@ -1,8 +1,8 @@
 // The tabs in the notch's playing section (issues #115 and #297). A tab is there while it can be
-// heard, and gone once it is silent. Two stay a while longer: one that was paused in the notch, so
-// that it can be played again where it was paused, and one someone is looking at.
+// heard, and gone once it is silent (issue #329). Two stay a moment longer: one that was paused in
+// the notch, so that this can be taken back, and one someone is looking at.
 
-const PAUSED_MS = 5 * 60000;
+const PAUSED_MS = 20000;
 
 export const isHeard = tab => tab.audible && !tab.muted;
 
