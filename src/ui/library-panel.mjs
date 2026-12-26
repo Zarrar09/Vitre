@@ -7,6 +7,7 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { RowList } from './row-list.mjs';
+import { EmptyNote } from './empty-note.mjs';
 import { EndWatch } from './end-watch.mjs';
 import { Menu } from './menu.mjs';
 
@@ -30,14 +31,14 @@ export class LibraryPanel {
     this.tabs = Object.values(views).map(v => h('button', { class: 'vt-lib-tab', type: 'button', role: 'tab', title: v.name, 'aria-label': v.name, 'data-view': v.id, onclick: () => this.#choose(v.id) }, icon(v.glyph), h('span', { text: v.name })));
     this.searchEl = h('input', { class: 'vt-marks-search', type: 'text', spellcheck: 'false', autocomplete: 'off' });
     this.moreBtn = h('button', { class: 'vt-tool-icon', type: 'button', title: 'Clear and more', 'aria-label': 'Clear and more', 'aria-haspopup': 'menu', onclick: () => this.#openBelow(this.moreBtn, this.#view.choices()) }, icon('more'));
-    this.emptyEl = h('p', { class: 'vt-marks-empty', hidden: true });
+    this.empty = new EmptyNote();
     this.endEl = h('div', { class: 'vt-lib-end' });
     this.bodyEl = h('div', { class: 'vt-lib-body', role: 'tabpanel' }, this.endEl);
     this.el = h('div', { class: 'vt-library vt-glass', role: 'dialog', tabindex: '-1', hidden: true },
       h('div', { class: 'vt-lib-head' },
         h('div', { class: 'vt-lib-tabs', role: 'tablist', 'aria-label': 'Lists' }, this.tabs), h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.moreBtn,
         h('button', { class: 'vt-tool-icon', type: 'button', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, icon('close'))),
-      this.emptyEl, this.bodyEl);
+      this.empty.el, this.bodyEl);
     this.#panel = new FloatingPanel(this.el, motion, {
       close: () => this.close({ restore: false }),
       escape: e => this.#onEscape(e),
@@ -112,7 +113,7 @@ export class LibraryPanel {
   #clear() {
     for (const { el } of this.#days.values()) el.remove();
     this.#days.clear();
-    this.emptyEl.hidden = true;
+    this.empty.hide();
   }
 
   async #search(query) {
@@ -122,7 +123,7 @@ export class LibraryPanel {
   }
 
   #render() {
-    const { list, row, ofDay, empty } = this.#view, held = this.#heldRow();
+    const { list, row, ofDay, glyph, empty } = this.#view, held = this.#heldRow();
     const starts = new Set(list.days.map(d => d.start));
     for (const [start, { el }] of this.#days) if (!starts.has(start)) { el.remove(); this.#days.delete(start); }
     let at = this.bodyEl.firstElementChild;
@@ -135,8 +136,9 @@ export class LibraryPanel {
       else this.bodyEl.insertBefore(shown.el, at);
     }
     const none = !list.days.length;
-    this.emptyEl.hidden = !none || !list.ended;
-    this.emptyEl.textContent = list.query ? `Nothing matches \u201c${list.query}\u201d.` : empty;
+    if (!none || !list.ended) this.empty.hide();
+    else if (list.query) this.empty.show('search', `Nothing matches \u201c${list.query}\u201d.`);
+    else this.empty.show(glyph, empty);
     this.#giveBack(held);
     if (!list.ended) this.#end?.again();
   }

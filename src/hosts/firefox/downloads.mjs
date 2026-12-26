@@ -1,9 +1,10 @@
 import { Emitter } from '../../core/emitter.mjs';
 import { matchesDownload } from '../../core/library.mjs';
 
-// Downloads for the notch (issue #85): how many are running, how far along they are together,
-// and a moment when the last one finishes well. Read from Firefox's own download list through
-// a view; progress is passed on only when its whole percent changes.
+// Downloads for the notch (issue #85): a moment when one starts in this window, how many are
+// running, how far along they are together, and a moment when the last one finishes well. Read from
+// Firefox's own download list through a view; progress is passed on only when its whole percent
+// changes.
 const HISTORY_FILES = 60;   // of earlier sessions, for a short list; a long one or a search reads all
 const fileName = d => d.target.path.split(/[\\/]/).pop();
 
@@ -17,8 +18,10 @@ function downloadState(d) {
 }
 
 export class FirefoxDownloads {
-  #events = new Emitter('change', 'list');
+  #events = new Emitter('start', 'change', 'list');
   #running = new Set();
+  #begun = new WeakSet();  // those that ran since this window opened, or were running then
+  #watching = false;       // the list has told of what was in it before
   #arrived = false;        // one of those running together is on the disk
   #list = null;
   #last = '0:';
@@ -41,16 +44,31 @@ export class FirefoxDownloads {
     Downloads.getList(isPrivate ? Downloads.PRIVATE : Downloads.PUBLIC).then(list => {
       if (this.#disposed) return null;
       this.#list = list;
-      return list.addView(this.#view);
+      const added = list.addView(this.#view);
+      this.#watching = true;
+      return added;
     }).catch(() => {});
   }
 
   #change(d) {
     // Downloads from before, which the list replays when the view is added, change nothing.
-    if (!d.stopped) this.#running.add(d);
+    if (!d.stopped) this.#runs(d);
     else if (this.#running.has(d)) return this.#over(d);
     this.#emit(false);
     this.#events.emit('list');
+  }
+
+  // One that goes on after a pause is not a new one, and only the window in front is where it began.
+  #runs(d) {
+    this.#running.add(d);
+    if (this.#begun.has(d)) return;
+    this.#begun.add(d);
+    if (this.#watching && this.#inFront()) this.#events.emit('start', { name: d.target?.path ? fileName(d) : '' });
+  }
+
+  #inFront() {
+    const { BrowserWindowTracker } = this.#win?.ChromeUtils.importESModule('resource:///modules/BrowserWindowTracker.sys.mjs') ?? {};
+    return !BrowserWindowTracker || BrowserWindowTracker.getTopWindow() === this.#win;
   }
 
   // One that was running stopped. They are done when the last of them is, if any arrived: that

@@ -39,5 +39,5 @@
 .vt-lib-day .vt-list-row:not([data-state="running"], [data-state="paused"]) > .vt-list-ends { position: absolute; inset-inline-end: 0; }
 .vt-lib-day .vt-list-row:is(:hover, :focus-within) .vt-list-aside { opacity: 0; }
 .vt-lib-end { height: 1px; }
-.vt-library > .vt-marks-empty { margin: 0; padding: 28% 40px 0; text-align: center; }
-.vt-library > .vt-marks-empty:not([hidden]) + .vt-lib-body { display: none; }
+.vt-library > .vt-empty { flex: 1; padding-bottom: 74px; }
+.vt-library > .vt-empty:not([hidden]) + .vt-lib-body { display: none; }

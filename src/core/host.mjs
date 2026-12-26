@@ -133,6 +133,7 @@
 //                                           off; kept through a restart (issue #115)
 //
 // DownloadHost (optional, host.downloads)
+//   on('start', fn): unsubscribe            fn({ name }): one began in this window
 //   on('change', fn): unsubscribe           fn({ active, progress, done }): downloads running,
 //                                           how far along they are together (0 to 1, or null
 //                                           when unknown), and done once when the last one
@@ -157,6 +158,7 @@
 //                                           it as an element, and where it is in the window. It
 //                                           returns true when it says itself that it was copied,
 //                                           which the browser then does not
+//   saving: boolean                         one is on its way to the disk, a download as any other
 //
 // HistoryHost (optional, host.history)
 //   kept: boolean                           false in a private window, which keeps none

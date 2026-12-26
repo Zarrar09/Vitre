@@ -57,10 +57,13 @@ export function siteName(host) {
   return labels.at(-1 - suffix);
 }
 
-// A page's address in a line under its name: the site and path, and no address at all for
-// Vitre's home, whose own one means nothing to anybody.
+// What a tab at Vitre's home is called.
+export const HOME_NAME = 'Home';
+
+// A page's address in a line under its name: the site and path, and words for Vitre's home, whose
+// own address means nothing to anybody.
 export function shortAddress(url) {
-  if (isHomePage(url)) return 'Home';
+  if (isHomePage(url)) return 'Start page';
   if (browserPage(url)) return 'Vitre';
   try {
     const address = new URL(url);

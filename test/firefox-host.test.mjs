@@ -496,6 +496,29 @@ test('downloads: running, how far along, and done once when the last is over and
   downloads.dispose();
 });
 
+test('a download that begins is told of once, in the window it began in (issue #307)', async () => {
+  let view, front = null;
+  const old = { stopped: false, target: { path: 'C:\\old.zip' } };
+  const list = { addView: v => { view = v; v.onDownloadAdded(old); }, removeView: () => {} };
+  const win = { ChromeUtils: { importESModule: () => ({ BrowserWindowTracker: { getTopWindow: () => front } }) } };
+  const downloads = new FirefoxDownloads({ getList: async () => list }, { win }), names = [];
+  downloads.on('start', ({ name }) => names.push(name));
+  await new Promise(r => setTimeout(r, 0));
+  front = win;
+  view.onDownloadChanged(old);
+  const paper = { stopped: true, target: { path: 'C:\\a folder\\paper.pdf' } };
+  view.onDownloadAdded(paper);
+  assert.deepEqual(names, [], 'nor one that waits to begin, or ran before the window opened');
+  paper.stopped = false; view.onDownloadChanged(paper); view.onDownloadChanged(paper);
+  paper.stopped = true; view.onDownloadChanged(paper);
+  paper.stopped = false; view.onDownloadChanged(paper);
+  assert.deepEqual(names, ['paper.pdf'], 'and not again when it goes on after a pause');
+  front = {};
+  view.onDownloadAdded({ stopped: false, target: { path: 'C:\\other.pdf' } });
+  assert.deepEqual(names, ['paper.pdf']);
+  downloads.dispose();
+});
+
 test('an icon that Firefox draws small is asked for in the size Vitre shows', () => {
   const svg = 'moz-remote-image://?url=data%3Aimage%2Fsvg%2Bxml%2C%3Csvg+width%3D%2216%22%2F%3E&height=16&width=16&colorScheme=dark';
   assert.equal(sharpIcon(svg), svg.replace('height=16&width=16', 'height=64&width=64'));

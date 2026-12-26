@@ -9,5 +9,7 @@ export class FirefoxScreenshots {
   }
 
   onKept(fn) { this.#shared.watch(this.#win, fn); }
+  // Whether one is on its way to the disk, which is a download as any other.
+  get saving() { return this.#shared.isSaving(this.#win); }
   dispose() { this.#shared.leave(this.#win); }
 }

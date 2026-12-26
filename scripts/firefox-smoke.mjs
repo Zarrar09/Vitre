@@ -2238,7 +2238,7 @@ async function main() {
       const { BrowserUtils } = ChromeUtils.importESModule('resource://gre/modules/BrowserUtils.sys.mjs');
       const copy = BrowserUtils.copyImageToClipboard, root = doc.getElementById('vitre-root'), flown = [], result = { copied: 0 };
       BrowserUtils.copyImageToClipboard = bytes => { if (bytes.byteLength > 100) result.copied++; };
-      const watch = new win.MutationObserver(list => { for (const { addedNodes } of list) for (const el of addedNodes) if (el.className === 'vt-shot') flown.push(['left', 'top', 'width', 'height'].map(side => parseInt(el.style[side])).join(' ')); });
+      const watch = new win.MutationObserver(list => { for (const { addedNodes } of list) for (const el of addedNodes) if (el.className === 'vt-flight') flown.push(['left', 'top', 'width', 'height'].map(side => parseInt(el.style[side])).join(' ')); });
       watch.observe(root, { childList: true });
       const tab = gb.selectedTab = gb.addTab('data:text/html,<title>Shot</title><body style="height:3000px;background:teal">', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
       const take = async () => {
@@ -2252,7 +2252,7 @@ async function main() {
         win.synthesizeMouseEvent('mousemove', 900, 500, {}); await quietNotch();
         await take();
         result.said = !!(await until(() => island.state === 'copied', 3000));
-        result.gone = !root.querySelector('.vt-shot');
+        result.gone = !root.querySelector('.vt-flight');
         result.over = !!(await until(() => island.state !== 'copied', 5000));
         settings.set('motion.screenshots', false);
         await take();
@@ -2263,6 +2263,56 @@ async function main() {
       } finally { BrowserUtils.copyImageToClipboard = copy; settings.reset('motion.screenshots'); watch.disconnect(); gb.selectedTab = front; gb.removeTab(tab); }
       return result;`,
     v => [v.copied === 2 && v.said && v.gone && v.over && v.still && v.flown, JSON.stringify(v)]);
+    // A saved picture is a download too, and flies as the picture only.
+    await check('A download flies into the notch as it starts, and its switch turns that off', `
+      const { settings } = win.vitre, { prefs } = Services, gb = win.gBrowser, front = gb.selectedTab, root = doc.getElementById('vitre-root'), result = {};
+      const { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');
+      const { ScreenshotsUtils } = ChromeUtils.importESModule('moz-src:///browser/components/screenshots/ScreenshotsUtils.sys.mjs');
+      const list = await Downloads.getList(Downloads.PUBLIC), had = new Set(await list.getAll()), folder = await IOUtils.createUniqueDirectory(PathUtils.tempDir, 'vitre-downloads');
+      const looks = [], watch = new win.MutationObserver(all => { for (const { addedNodes } of all) for (const el of addedNodes) if (el.className === 'vt-flight') looks.push(el.dataset.look); });
+      const flown = async run => { looks.length = 0; await run(); await sleep(1200); return [...looks, root.querySelector('.vt-flight') ? 'still there' : ''].join(' ').trim(); };
+      const load = name => async () => {
+        const download = await Downloads.createDownload({ source: 'data:text/plain,hello', target: PathUtils.join(folder, name) });
+        await list.add(download); await download.start();
+      };
+      watch.observe(root, { childList: true });
+      prefs.setIntPref('browser.download.folderList', 2); prefs.setStringPref('browser.download.dir', folder);
+      const tab = gb.selectedTab = gb.addTab('data:text/html,<title>Saved</title><body style="background:teal">', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      try {
+        await until(() => tab.label === 'Saved' && !tab.hasAttribute('busy'), 5000); await quietNotch();
+        result.file = await flown(load('paper.txt'));
+        result.picture = await flown(async () => {
+          ScreenshotsUtils.start(tab.linkedBrowser, 'ContextMenu'); await sleep(500);
+          await ScreenshotsUtils.downloadScreenshotFromRegion('Saved', { left: 300, top: 100, right: 700, bottom: 400, width: 400, height: 300, devicePixelRatio: win.devicePixelRatio }, tab.linkedBrowser);
+          ScreenshotsUtils.exit(tab.linkedBrowser);
+        });
+        settings.set('motion.downloads', false);
+        result.off = await flown(load('other.txt'));
+        result.saved = (await IOUtils.getChildren(folder)).length;
+      } finally {
+        settings.reset('motion.downloads'); watch.disconnect(); gb.selectedTab = front; gb.removeTab(tab);
+        for (const pref of ['browser.download.folderList', 'browser.download.dir']) prefs.clearUserPref(pref);
+        for (const download of await list.getAll()) if (!had.has(download)) await list.remove(download);
+        await IOUtils.remove(folder, { recursive: true });
+      }
+      return result;`,
+    v => [v.file === 'file' && v.picture === 'picture' && v.off === '' && v.saved === 3, JSON.stringify(v)]);
+    await check('A new tab is called Home, an empty list says so, and found words have the accent', `
+      const { model, library, settings } = win.vitre, gb = win.gBrowser, front = gb.selectedTab, result = {};
+      const word = () => Services.prefs.getStringPref('ui.textSelectAttentionBackground', ''), had = settings.get('appearance.accent');
+      const tab = gb.selectedTab = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      try {
+        result.home = !!(await until(() => model.active()?.title === 'Home', 3000));
+        library.open('downloads'); await until(() => library.isOpen, 2000);
+        library.searchEl.value = 'nothing is called this'; library.searchEl.dispatchEvent(new win.Event('input', { bubbles: true }));
+        const note = await until(() => [...library.el.querySelectorAll('.vt-empty:not([hidden])')].find(el => el.textContent.includes('nothing is called this')), 3000);
+        result.empty = !!note?.querySelector('.vt-svg');
+        library.close();
+        settings.set('appearance.accent', '#ff9f0a'); const orange = word();
+        settings.set('appearance.accent', ''); result.words = [orange, word()].join('|');
+      } finally { settings.set('appearance.accent', had); gb.selectedTab = front; gb.removeTab(tab); }
+      return result;`,
+    v => [v.home && v.empty && v.words === '#ff9f0a|#1d1d1f', JSON.stringify(v)]);
     // The pet (issue #120) stands on whatever the notch is, and sleeps at no cost.
     await check('The pet stands on the notch, eats, and can be another one', `
       const { pet, island, settings, dock } = win.vitre, had = settings.get('notch.pet'), result = {};
@@ -2519,7 +2569,7 @@ async function main() {
     await check('The launcher\'s cards open first and get their pictures after', `
       const { launcher, settings } = vitre, b = win.gBrowser, was = b.selectedTab;
       const added = [1, 2, 3].map(n => b.addTrustedTab('data:text/html,<title>Card ' + n + '</title><body style="background:teal">'));
-      const cards = () => [...doc.querySelectorAll('.vt-ln-item')];
+      const cards = () => [...doc.querySelectorAll('.vt-ln-item:not([data-home])')];   // home needs no picture
       const drawn = () => cards().filter(el => el.dataset.picture === 'drawn' && el.querySelector('canvas')).length;
       const allDone = () => cards().length > 0 && cards().every(el => ['drawn', 'none'].includes(el.dataset.picture));
       try {

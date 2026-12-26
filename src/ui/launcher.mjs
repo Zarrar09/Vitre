@@ -21,7 +21,7 @@ import { DialLook, DIALS } from './launcher-dial.mjs';
 import { ListLook } from './launcher-list.mjs';
 import { CardsLook } from './launcher-cards.mjs';
 import { Droplet } from './droplet.mjs';
-import { siteOf } from '../core/address.mjs';
+import { isHomePage, siteOf } from '../core/address.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
 
 const KEYS_SHOWN = 9;      // 1 to 9 pick a tab
@@ -53,7 +53,7 @@ export class Launcher {
     this.#motion = motion;
     this.#root = root;
     this.#getPointer = getPointer;
-    this.newTab = newTab ?? (({ background } = {}) => this.#tabs.open({ url: 'about:newtab', title: 'New Tab', background }));
+    this.newTab = newTab ?? (({ background } = {}) => this.#tabs.open({ url: 'about:newtab', title: 'Home', background }));
     this.isOpen = false;
 
     // Remember the last pointer position and when it was seen. Passive, a few numbers only.
@@ -312,7 +312,10 @@ export class Launcher {
   #fillItem(el, tab, i) {
     showSiteIcon(el.querySelector('.vt-ln-icon'), tab);
     showContainer(el.querySelector('.vt-tile'), tab);
-    if (this.#el.dataset.layout === 'cards') showSiteIcon(el.querySelector('.vt-ln-page-icon'), tab);
+    if (this.#el.dataset.layout === 'cards') {
+      showSiteIcon(el.querySelector('.vt-ln-page-icon'), tab);
+      el.toggleAttribute('data-home', isHomePage(tab.url) && !tab.written);
+    }
     const title = tab.title || tab.url, site = siteOf(tab.url);
     setMarked(el.querySelector('.vt-ln-label'), title, this.#marks.get(tab.id));
     el.querySelector('.vt-ln-host').textContent = site;
