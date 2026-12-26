@@ -54,7 +54,11 @@ function note(text) {
 
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
+// An address that uBlock Origin's own lists stop on any site.
+const ADVERT = '/advanced-ads-layer/public/assets/js/layer.js';
 const PAGES = {
+  [ADVERT]: 'document.title = "The advert came";',
+  '/advert': `<!doctype html><title>Advert</title><script src="${ADVERT}" onerror="document.title = 'No advert'"></script>`,
   // Says what is after the # in its address, and writes what it hears of that in its title.
   '/notify': `<!doctype html><title>Notify</title><script>const heard = [], tell = () => { document.title = 'Notify ' + heard.join(' '); };
     onhashchange = () => { const title = decodeURIComponent(location.hash.slice(1)), said = new Notification(title, { body: 'To be read', tag: title, silent: true });
@@ -596,6 +600,22 @@ async function main() {
       return { rang, sounds, messages, hovered, gap, round, hit, after, left, sidebar: vitre.dock.state };`,
     v => [v.rang === 'alarm' && v.sounds === 1 && v.messages === 0 && v.hovered === 'alarm' && v.gap >= 8 && v.round && v.hit && v.after !== 'alarm' && v.left === 0 && v.sidebar === 'hidden',
       `rang ${v.rang} with ${v.sounds} sound and ${v.messages} messages, under the pointer ${v.hovered}, ${v.gap}px from the edge, round ${v.round}, clickable ${v.hit}, after a click ${v.after}, sidebar ${v.sidebar}`]);
+
+    // From an installer as from the build's own folder (issue #345).
+    if (opts.built) await check('The ad blocker comes along and stops an advert', `
+      const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      const blocker = await until(() => AddonManager.getAddonByID('uBlock0@raymondhill.net'), 5000);
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('${site}advert');
+      try {
+        win.gBrowser.selectedTab = tab;
+        await until(() => /advert/.test(tab.label), 15000);
+        const count = await until(() => Number(vitre.sidebar.shieldBtn.textContent.trim()), 5000);
+        return { on: !!blocker?.isActive, title: tab.label, count: count || 0 };
+      } finally {
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+      }`,
+    v => [v.on && v.title === 'No advert' && v.count === 1, `there and on ${v.on}, the page says "${v.title}", the shield counts ${v.count}`], 30000);
 
     // The shield (issue #106) shows what the blocker stopped. A panel of Firefox's that hangs
     // from the sidebar keeps it open, and it folds once the panel closes, even though Firefox
