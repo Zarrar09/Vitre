@@ -7,7 +7,8 @@ import { formatCombo } from '../core/hotkeys.mjs';
 import { usesOf } from '../core/in-use.mjs';
 import { siteIcon } from './site-icon.mjs';
 import { popIn } from './shared-parts.mjs';
-import { clockPart, markDownloads, meter, newsPart, pinnedTile, playingTile } from './island-parts.mjs';
+import { clockPart } from './clock-face.mjs';
+import { markDownloads, meter, newsPart, pinnedTile, playingTile } from './island-parts.mjs';
 import { inUseText, lightsPart, usesPart } from './notch-in-use.mjs';
 
 const nameOf = t => t.title || 'A tab';
@@ -37,7 +38,7 @@ export class IslandColumn {
 
   look(s) {
     const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.container?.colour ?? ''}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}${t.sharing}${s.news.get(t.id) ?? ''}`).join(',');
-    return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.using)}|${list(s.playing)}|${s.widgets.join(',')}`;
+    return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.using)}|${list(s.playing)}|${s.widgets.join(',')}|${s.clock?.face ?? ''}`;
   }
 
   // Sections (issue #115): tabs pinned to the notch with a slot for the current one, + and
@@ -82,7 +83,7 @@ export class IslandColumn {
       // The clock is the time itself, at the foot, in place of an icon.
       const face = s.widgets.includes('clock') ? s.clock : null;
       for (const w of s.widgets) if (w !== 'clock') add(`widget:${w}`, '', h('span', { class: 'vt-island-widget', 'data-act': 'widget', 'data-widget': w, title: this.#tools.label(w) }, icon(this.#tools.iconFor(w))));
-      if (face) add('widget:clock', '', h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockPart(face)));
+      if (face) add('widget:clock', face.face, h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockPart(face)));
       const downloads = items.find(el => el.dataset.widget === 'downloads');
       if (downloads) markDownloads(downloads, s.downloads);
     }

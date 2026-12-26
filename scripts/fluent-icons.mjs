@@ -16,6 +16,7 @@ export const ICONS = {
   plus: 'add_20_regular',
   close: 'dismiss_20_regular',
   gear: 'settings_20_regular',
+  hand: 'hand_left_20_filled',
   launcher: 'target_20_regular',
   speaker: 'speaker_2_20_regular',
   muted: 'speaker_mute_20_regular',

@@ -103,10 +103,20 @@ test('the settings pages show each setting once, and only real ones', () => {
       seen.add(key);
     }
   }
-  // The pages stay short: the point of the redesign.
+  // The pages stay short: the point of the redesign. Only the shortcuts are a list to look things up in.
+  const rowsOf = group => (group.chips ? 1 : group.keys?.length ?? 0);
   for (const page of PAGES) {
-    const rows = page.groups.reduce((n, g) => n + (g.chips ? 1 : g.keys?.length ?? 0), 0);
-    assert.ok(rows <= 9, `${page.label} has ${rows} rows`);
+    const rows = page.groups.reduce((n, g) => n + rowsOf(g), 0);
+    assert.ok(rows <= 9 || page.id === 'shortcuts', `${page.label} has ${rows} rows`);
+    for (const group of page.groups) assert.ok(rowsOf(group) <= 5, `${page.label}, ${group.title} has ${rowsOf(group)} rows`);
+  }
+});
+
+test('every key is on the page for shortcuts, and what explains a setting is one short line', () => {
+  const { groups } = PAGES.find(page => page.id === 'shortcuts'), there = groups.flatMap(g => g.keys ?? []);
+  for (const [key, def] of Object.entries(SCHEMA)) {
+    if (def.type === 'hotkey') assert.ok(there.includes(key), `${key} is on it`);
+    assert.ok((def.help ?? '').length <= 56, `${key} explains itself in ${def.help?.length} characters`);
   }
 });
 

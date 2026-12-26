@@ -1067,7 +1067,7 @@ async function main() {
         settings.set('motion.mode', 'full');
         settingsPage.open('layout'); await sleep(700);
         result.down = await go('about');
-        result.up = await go('notch');
+        result.up = await go('tabs');
         settingsPage.navItems[0].focus(); settingsPage.show('appearance'); await sleep(400);
         const faint = [];
         for (let i = 0; i < 9; i++) {
@@ -1079,7 +1079,7 @@ async function main() {
         result.off = await go('about');
       } finally { settings.reset('motion.mode'); settingsPage.close(); await sleep(300); }
       return result;`,
-    v => [v.down === 'slides 1 about 0' && v.up === 'slides -1 notch 0' && v.held === '1 layout' && v.off === 'jumps 0 about 0', JSON.stringify(v)]);
+    v => [v.down === 'slides 1 about 0' && v.up === 'slides -1 tabs 0' && v.held === '1 layout' && v.off === 'jumps 0 about 0', JSON.stringify(v)]);
 
     await check('Tabs pinned to the notch go where they are dragged, a playing one too, and Shift with the arrow keys moves them', `
       const { model, host, island, dock, settings } = vitre, notch = dock.notch, result = {}, mine = [];
@@ -2960,6 +2960,79 @@ async function main() {
       v => [!v.card && v.ink && v.cut && v.again === 'stroke,stroke,Solve for x' && v.sharp && v.inside && v.gone,
         `ink ${v.ink}, cut by the eraser ${v.cut}, open again with ${v.again} drawn ${v.sharp}, inside the window ${v.inside}, lets go of its canvases ${v.gone}`]);
 
+    // What friends could not find in the settings (issue #353).
+    await check('The notch is dragged to its place in the settings, with lines, and a hand shows it can be', `
+      const { settings, settingsPage, sidebar, dock } = vitre, result = {}, keys = ['notch.place', 'notch.gap', 'sidebar.side'];
+      const go = (type, x, y) => win.synthesizeMouseEvent(type, x, y, {});
+      try {
+        const gear = sidebar.el.querySelector('.vt-sb-settings');
+        gear.click();
+        result.gear = settingsPage.isOpen;
+        settingsPage.show('notch');
+        const picture = settingsPage.element.querySelector('.vt-st-edgerow .vt-st-edge'), notch = picture.querySelector('.vt-st-notch');
+        result.hand = await until(() => notch.hasAttribute('data-shown'), 2000);
+        const box = picture.getBoundingClientRect(), own = notch.getBoundingClientRect(), x = own.x + own.width / 2, y = own.y + own.height / 2;
+        go('mousemove', x, y); go('mousedown', x, y);
+        go('mousemove', x, box.y + box.height * 0.3);
+        result.lines = [...doc.querySelectorAll('.vt-guides[data-on]')].map(el => el.querySelector('.vt-guide-across').textContent);
+        result.handGone = !notch.hasAttribute('data-shown');
+        result.place = settings.get('notch.place');
+        go('mousemove', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
+        const gap = settings.get('notch.gap');
+        result.right = settings.get('sidebar.side') + (Math.abs(gap - 14) <= 1);
+        const real = dock.notch.getBoundingClientRect();
+        result.real = Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        go('mouseup', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
+        await sleep(600);
+        result.after = doc.querySelectorAll('.vt-guides[data-on]').length;
+        settingsPage.element.querySelector('.vt-st-edgefoot > button').click();
+        result.back = keys.every(key => settings.isDefault(key));
+      } finally { for (const key of keys) settings.reset(key); await settingsPage.close(); await sleep(300); }
+      return result;`,
+      v => [v.gear && v.hand && v.lines.join() === '30 %,30 %' && v.handGone && v.place === 30 && v.right === 'righttrue' && v.real && v.after === 0 && v.back, JSON.stringify(v)]);
+
+    await check('The notch can stay beside the sidebar', `
+      const { settings, dock, sidebar, pet } = vitre, was = settings.get('sidebar.autoHide'), result = {};
+      const at = el => el.getBoundingClientRect();
+      try {
+        settings.set('sidebar.autoHide', false); await sleep(700);
+        result.usual = win.getComputedStyle(dock.notch).opacity + dock.showsNotch;
+        settings.set('sidebar.keepNotch', true); await sleep(300);
+        const panel = at(sidebar.el), notch = at(dock.notch);
+        result.beside = Math.round(notch.x - panel.right);
+        result.kept = win.getComputedStyle(dock.notch).opacity + dock.showsNotch + dock.notch.hasAttribute('inert');
+        settings.set('sidebar.side', 'right'); await sleep(300);
+        result.right = Math.round(at(sidebar.el).x - at(dock.notch).right);
+        settings.reset('sidebar.side'); settings.set('sidebar.autoHide', true); await sleep(900);
+        result.alone = Math.round(at(dock.notch).x);
+      } finally { settings.reset('sidebar.side'); settings.reset('sidebar.keepNotch'); settings.set('sidebar.autoHide', was); await sleep(300); }
+      return result;`,
+      v => [v.usual === '0false' && v.kept === '1truefalse' && v.beside >= 10 && v.beside === v.right && v.alone === 10, JSON.stringify(v)]);
+
+    await check('The clock is digits or hands, and nothing of Vitre lies under the address bar', `
+      const { settings, island, dock } = vitre, result = {}, was = settings.get('sidebar.autoHide');
+      try {
+        settings.set('sidebar.autoHide', true); await quietNotch();
+        const clock = () => dock.notch.querySelector('.vt-island-body:not(.vt-island-leaving) .vt-island-clock');
+        result.digits = clock().querySelectorAll('svg').length + ' ' + /^\\d\\d\\d\\d$/.test(clock().textContent);
+        settings.set('notch.clockFace', 'hands'); await sleep(500);
+        result.hands = clock().querySelectorAll('svg').length + ' ' + /^\\d\\d:\\d\\d$/.test(clock().textContent) + ' ' + clock().querySelector('.vt-hands-minute').getAttribute('transform').startsWith('rotate(' + new Date().getMinutes() * 6 + ' ');
+        settings.reset('notch.clockFace');
+        // A card that opens over the bar of a start page cuts its place out of it.
+        settings.set('sidebar.keepNotch', true); settings.set('sidebar.autoHide', false);
+        vitre.host.tabs.open({ url: 'about:newtab' }); await until(() => vitre.addressBar.home, 5000); await sleep(700);
+        island.openCard('timer'); await sleep(900);
+        const card = island.cardEl.getBoundingClientRect(), bar = vitre.addressBar.bar.getBoundingClientRect();
+        result.over = card.right > bar.x && card.bottom > bar.y && card.y < bar.bottom;
+        const x = Math.max(card.x, bar.x) + 20, y = Math.max(card.y, bar.y) + 10;
+        result.top = !!doc.elementFromPoint(x, y)?.closest('.vt-island-card');
+      } finally {
+        island.closeCard(); settings.reset('notch.clockFace'); settings.reset('sidebar.keepNotch'); settings.set('sidebar.autoHide', was);
+        if (vitre.addressBar.home) win.gBrowser.removeCurrentTab(); await sleep(400);
+      }
+      return result;`,
+      v => [v.digits === '4 true' && v.hands === '1 true true' && v.over && v.top, JSON.stringify(v)]);
+
     // The plain pointer (issue #352): it takes hold of things and of the paper, and draws nothing.
     await check('The pad has a pointer that picks up and moves, and draws nothing', `
       const { pad } = win.vitre, result = {};
@@ -3330,7 +3403,7 @@ async function main() {
         await sleep(400);
         result.clear = vitre.root.querySelector('.vt-pad').getBoundingClientRect().top >= bar.getBoundingClientRect().bottom;
         await vitre.pad.close();
-        vitre.settingsPage.open(); vitre.settingsPage.show('split');
+        vitre.settingsPage.open(); vitre.settingsPage.show('layout');
         await sleep(400);
         const row = vitre.settingsPage.element.querySelector('.vt-st-barchips');
         row.querySelector('[data-item="search"] input').click();

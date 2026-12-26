@@ -15,11 +15,11 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { compactTime } from '../core/notch-tools.mjs';
 import { usesOf } from '../core/in-use.mjs';
-import { arc, clockPart, downloaded, downloading, islandClock, meter, openedTile, percent, pinsPart, playingTile, rim, ring, sweep } from './island-parts.mjs';
+import { clockPart, setNumerals } from './clock-face.mjs';
+import { arc, downloaded, downloading, islandClock, meter, openedTile, percent, pinsPart, playingTile, rim, ring, sweep, timePart } from './island-parts.mjs';
 
 const span = (name, ...children) => h('span', { class: name }, ...children);
-const timeText = text => h('span', { class: 'vt-island-time', text });
-const setTime = (body, text) => { body.querySelector('.vt-island-time').textContent = text; };
+const setTime = (body, text) => setNumerals(body.querySelector('.vt-island-time > .vt-numerals'), text);
 
 const partLeft = s => (s.length ? s.remaining / s.length : 0);
 // Shows what is there for a moment for as long again.
@@ -96,7 +96,7 @@ export const ISLAND_STATES = {
   },
   alarm: {
     title: 'Time is up. Click to dismiss.',
-    parts: () => [span('vt-island-bell', icon('hourglass')), timeText('0:00'), span('vt-island-dismiss', icon('close'))],
+    parts: () => [span('vt-island-bell', icon('hourglass')), timePart('0:00'), span('vt-island-dismiss', icon('close'))],
   },
   // The time left, as a clock reads it (4:32), like the island on a phone.
   timer: {
@@ -112,7 +112,7 @@ export const ISLAND_STATES = {
   stopwatch: {
     title: 'Stopwatch running',
     look: elapsed,
-    parts: s => [pinsPart(s), span('vt-island-watch', icon('timer')), timeText(elapsed(s))],
+    parts: s => [pinsPart(s), span('vt-island-watch', icon('timer')), timePart(elapsed(s))],
     update(body, s) { setTime(body, elapsed(s)); return true; },
   },
 };

@@ -1,6 +1,6 @@
 // The vertical tab sidebar, laid out as in the Round 6 design: back, forward, reload and the
 // window buttons along the top, the address as a pill, pinned tabs as favourite tiles, the
-// rest as pills with a New tab row, and home, bookmarks, extensions and the menu along the foot.
+// rest as pills with a New tab row, and home, bookmarks, extensions, settings and the menu along the foot.
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
@@ -113,6 +113,7 @@ export class Sidebar {
         this.bookmarksBtn,
         h('span', { class: 'vt-sb-spacer' }),
         actions.openExtensions ? pill('extensions', 'Extensions', e => this.#openExtensions(e.currentTarget), 'vt-sb-pill vt-sb-extensions') : null,
+        actions.openSettings ? pill('gear', 'Vitre settings', () => actions.openSettings(), 'vt-sb-pill vt-sb-settings') : null,
         this.menuBtn));
 
     if (spaces) {

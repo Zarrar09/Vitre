@@ -1,5 +1,6 @@
 // Docking behaviour for the sidebar: docked open, hidden behind a small notch,
-// or peeking over the page after a hover, an edge push or a shortcut.
+// or peeking over the page after a hover, an edge push or a shortcut. The notch can also stay, and
+// then moves aside for the sidebar, as the page does (issue #353).
 
 import { h, measurable, pointerIn } from './dom.mjs';
 import { EdgeReach } from '../core/edge-reach.mjs';
@@ -100,12 +101,16 @@ export class SidebarDock {
     for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.roundness', 'notch.place', 'notch.gap']) this.#unsubs.push(settings.on(key, () => this.#applyNotchShape()));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyOffset()));
     this.#unsubs.push(settings.on('sidebar.side', () => this.#applySide()));
+    this.#unsubs.push(settings.on('sidebar.keepNotch', () => this.#set(this.#state, false)));
     this.#applyNotchShape();
     this.#applySide(false);
     this.#fromSettings(false);
   }
 
   get state() { return this.#state; }
+  // Whether the notch is in sight: instead of the sidebar, or beside it.
+  get showsNotch() { return !this.#aside && (this.#state === 'hidden' || this.#keepsNotch); }
+  get #keepsNotch() { return this.#settings.get('sidebar.keepNotch'); }
   get aside() { return this.#aside; }
 
   // While a page has the screen to itself nothing here shows or reacts (issue #189), and the page
@@ -122,7 +127,16 @@ export class SidebarDock {
   #onPanel(x, y) {
     const box = this.#sidebar.el.getBoundingClientRect();
     const across = this.#right ? x >= box.left - AROUND_PX : x <= box.right + AROUND_PX;
-    return across && y >= box.top - AROUND_PX && y <= box.bottom + AROUND_PX;
+    return (across && y >= box.top - AROUND_PX && y <= box.bottom + AROUND_PX) || this.#onNotch(x, y);
+  }
+
+  // On the notch that stays beside the panel, or on what is open from it.
+  #onNotch(x, y) {
+    if (!this.#keepsNotch) return false;
+    return [this.notch, this.island?.cardEl].some(el => {
+      const box = el?.getBoundingClientRect();
+      return !!box?.width && x >= box.left - AROUND_PX && x <= box.right + AROUND_PX && y >= box.top - AROUND_PX && y <= box.bottom + AROUND_PX;
+    });
   }
 
   #fromEdge(x) { return this.#right ? this.#root.ownerDocument.defaultView.innerWidth - 1 - x : x; }
@@ -310,7 +324,9 @@ export class SidebarDock {
     this.#root.dataset.vtSidebar = state;
     this.#track(state === 'peek');
     this.notch.setAttribute('aria-expanded', String(shown));
-    this.notch.toggleAttribute('inert', shown);   // it is under the sidebar, also for the keys
+    const wasAt = animate ? this.notch.getBoundingClientRect().x : 0;
+    this.#root.toggleAttribute('data-vt-keep-notch', this.#keepsNotch);
+    this.notch.toggleAttribute('inert', shown && !this.#keepsNotch);   // it is under the sidebar, also for the keys
     if (!shown) this.#sidebar.putAway?.();
     el.toggleAttribute('inert', !shown);
     el.setAttribute('aria-hidden', String(!shown));
@@ -331,6 +347,16 @@ export class SidebarDock {
       settle();
     }
     this.#applyOffset(animate && prev !== state);
+    if (animate && this.#keepsNotch) this.#carryNotch(wasAt);
+  }
+
+  // The notch, and the pet and the card that hang on it, glide to where they are now.
+  #carryNotch(from) {
+    const by = from - this.notch.getBoundingClientRect().x;
+    if (Math.abs(by) < 1) return;
+    for (const el of [this.notch, ...this.#root.querySelectorAll(':scope > :is(.vt-pet, .vt-island-card)')]) {
+      this.#motion.play(el, [{ translate: `${by}px 0px` }, { translate: '0px 0px' }], { spring: 'glide' });
+    }
   }
 
   dispose() {

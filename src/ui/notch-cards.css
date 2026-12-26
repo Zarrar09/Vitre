@@ -35,12 +35,13 @@
 .vt-dial-track { stroke: color-mix(in srgb, var(--vt-text) 13%, transparent); }
 .vt-dial-arc { stroke: var(--vt-accent-text); stroke-linecap: round; }
 .vt-dial-text { display: grid; justify-items: center; gap: 8px; }
-.vt-dial .vt-tool-big { font-size: 42px; }
-.vt-dial .vt-tool-big.vt-long { font-size: 34px; }
+.vt-dial .vt-tool-big { font-size: 38px; }
+.vt-dial .vt-tool-big.vt-long { font-size: 29px; }
 
 .vt-tool-face { display: grid; justify-items: center; gap: 10px; padding: 14px 0 6px; }
-.vt-tool-face > .vt-tool-big { font-size: 60px; font-weight: 250; }
-.vt-tool-zone { display: flex; justify-content: space-between; padding: 11px 14px; border-radius: 14px; background: var(--vt-hover); font-variant-numeric: tabular-nums; }
+.vt-tool-face > .vt-tool-big { font-size: 54px; --vt-numeral-line: 1.2; }
+.vt-tool-face > .vt-hands { font-size: 76px; --vt-hands-line: 2; --vt-hand: var(--vt-accent-text); }
+.vt-tool-zone { display: flex; justify-content: space-between; padding: 11px 14px; border-radius: 14px; background: var(--vt-hover); --vt-numeral-line: 1.8; }
 
 /* The notch's shape (issue #148): how thick it is and how round, set in settings and written on
    the root by notch.mjs as plain numbers around 1. */

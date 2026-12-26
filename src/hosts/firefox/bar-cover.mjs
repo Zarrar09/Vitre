@@ -12,8 +12,9 @@ const STAYING = '.vt-window';
 
 const hole = ({ x, y, w, h }) => `M${x} ${y}h${w}v${h}h${-w}Z`;
 const boxOf = el => { const { left: x, top: y, width: w, height: h } = el.getBoundingClientRect(); return { x, y, w, h }; };
-// Where it is once it has come to rest: the same without what moves it there.
-const restOf = el => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+// Where it is once it has come to rest: the same without what moves it there. One that grows has the
+// size it grows to in its style (spring-box.mjs).
+const restOf = ({ style, offsetLeft: x, offsetTop: y, offsetWidth, offsetHeight }) => ({ x, y, w: parseFloat(style.width) || offsetWidth, h: parseFloat(style.height) || offsetHeight });
 const moves = el => el.getAnimations().some(a => a.playState === 'running');
 
 export class BarCover {

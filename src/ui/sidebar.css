@@ -14,8 +14,8 @@
 }
 .vt-sb-spacer { flex: 1; }
 
-/* Round buttons: back, forward, reload along the top; home, bookmarks, extensions and the
-   menu along the foot. */
+/* Round buttons: back, forward, reload along the top; home, bookmarks, extensions,
+   settings and the menu along the foot. */
 .vitre .vt-sb-pill {
   display: grid; place-items: center; flex: none;
   width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--vt-radius-pill);
@@ -151,7 +151,7 @@
 .vitre .vt-sb-newtab:hover { opacity: 1; background: var(--vt-hover); }
 .vt-sb-newtab > .vt-svg { width: 16px; height: 16px; }
 
-.vt-sb-bottom { display: flex; align-items: center; gap: 8px; flex: none; }
+.vt-sb-bottom { display: flex; align-items: center; gap: clamp(3px, (var(--vt-sidebar-width) - 184px) / 4, 8px); flex: none; }
 .vitre .vt-sb-bottom .vt-sb-pill { width: 32px; height: 32px; }
 
 /* The notch (issues #85 and #130, island.mjs): a small black pill a little way in from the
@@ -163,11 +163,12 @@
   /* How far in from the edge and how far down it: notch.mjs sets both from the settings. */
   --vt-notch-gap: 10px;
   --vt-notch-at: 50vh;
+  --vt-notch-in: var(--vt-notch-gap);   /* from the window's edge, with the sidebar where the notch stays beside it */
   /* SPRINGS.pop from core/motion.mjs, for small things that answer the pointer. */
   --vt-pop: 480ms linear(0, 0.341, 0.774, 1.017, 1.08, 1.059, 1.023, 1.001, 0.994, 0.998, 1);
 }
 .vt-notch {
-  position: absolute; left: var(--vt-notch-gap); top: var(--vt-notch-at);
+  position: absolute; left: var(--vt-notch-in); top: var(--vt-notch-at);
   width: 16px; height: 80px; padding: 0; overflow: hidden; contain: layout paint style;
   border: 0; border-radius: 25px;
   background-color: #000; color: var(--vt-text);
@@ -191,12 +192,12 @@
    veil that keeps the symbols readable. */
 .vitre:is([data-vt-bg="photo"], [data-vt-bg="colour"], [data-vt-tint]) > :is(.vt-notch, .vt-island-card) { --vt-sheet-veil: rgb(var(--vt-glass-rgb) / 0.65); }
 .vitre > :is(.vt-notch, .vt-island-card)::after {
-  content: ""; position: absolute; z-index: -1; left: calc(-1 * var(--vt-notch-gap)); top: calc(50% - var(--vt-shift, 0px) - var(--vt-notch-at) + 50vh); translate: 0 -50%;
+  content: ""; position: absolute; z-index: -1; left: calc(-1 * var(--vt-notch-in)); top: calc(50% - var(--vt-shift, 0px) - var(--vt-notch-at) + 50vh); translate: 0 -50%;
   width: 100vw; height: 100vh; pointer-events: none;
   background: linear-gradient(var(--vt-sheet), var(--vt-sheet)), linear-gradient(var(--vt-sheet-veil), var(--vt-sheet-veil)), var(--vt-bg);
   transition: opacity 240ms var(--vt-ease);
 }
-.vitre[data-vt-side="right"] > :is(.vt-notch, .vt-island-card)::after { left: auto; right: calc(-1 * var(--vt-notch-gap)); }
+.vitre[data-vt-side="right"] > :is(.vt-notch, .vt-island-card)::after { left: auto; right: calc(-1 * var(--vt-notch-in)); }
 .vitre > .vt-notch:is([data-island="rest"], [data-island="loading"])::after { opacity: 0; }
 .vitre[data-vt-bg="photo"][data-vt-backdrop="frosted"]:not([data-vt-blur="none"]) > :is(.vt-notch, .vt-island-card)::after { filter: blur(calc(var(--vt-glass-blur) / 2)); }
 .vitre > :is(.vt-notch:not([data-island="rest"], [data-island="loading"]), .vt-island-card) {
@@ -206,8 +207,8 @@
 .vitre > :is(.vt-notch:not([data-island="rest"], [data-island="loading"]), .vt-island-card):not(:focus-visible) { outline: 1px solid var(--vt-glass-rim-low); outline-offset: -1px; }
 .vt-notch:not([data-island="peek"]):active { scale: 0.94; }
 .vitre > .vt-notch:focus-visible { outline: 2px solid var(--vt-accent, #fff); outline-offset: 3px; }
-.vitre[data-vt-sidebar="docked"] > .vt-notch,
-.vitre[data-vt-sidebar="peek"] > .vt-notch { opacity: 0; pointer-events: none; }
+.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]):not([data-vt-keep-notch]) > .vt-notch { opacity: 0; pointer-events: none; }
+.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"])[data-vt-keep-notch] { --vt-notch-in: calc(var(--vt-sidebar-room) + var(--vt-notch-gap)); }
 
 .vt-island-body {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%;
@@ -292,7 +293,7 @@
 .vt-notch, .vt-st-notch { --vt-rest-wide: 32px; --vt-rest-tall: 104px; }
 :is(.vt-notch, .vt-st-notch)[data-size="medium"] { --vt-rest-wide: 34px; --vt-rest-tall: 124px; }
 :is(.vt-notch, .vt-st-notch)[data-size="large"] { --vt-rest-wide: 36px; --vt-rest-tall: 148px; }
-.vt-island-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.vt-island-clock { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; line-height: 1; --vt-numeral-line: 2.3; }
 .vt-notch[data-size] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock, .vt-island-pin) { width: calc(var(--vt-rest-wide) * var(--vt-notch-thick, 1)); min-height: var(--vt-rest-tall); padding: 11px 0; }
 .vt-notch[data-size] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock):has(.vt-island-pin) { padding-bottom: 13px; }
 /* The colour is the body's and not the pill's, so that what leaves keeps its own (issue #148). */
@@ -316,7 +317,7 @@
 .vt-island-widget .vt-island-dial > .vt-svg:not(.vt-island-ring) { width: 17px; height: 17px; }
 .vt-island-spin { animation: vt-island-spin 1.1s linear infinite; }
 @keyframes vt-island-spin { to { transform: rotate(270deg); } }
-.vt-island-time { font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.vt-island-time { font-size: 12px; --vt-numeral-line: 2.4; }
 .vt-island-watch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
 .vt-island-watch > .vt-svg { width: 20px; height: 20px; }
 
@@ -401,13 +402,13 @@
 /* A widget's card, which the pill turns into, in the same glass. */
 .vt-notch[data-island="card"] { visibility: hidden; }
 .vt-island-card {
-  position: absolute; left: var(--vt-notch-gap); top: 50%; z-index: 22;
+  position: absolute; left: var(--vt-notch-in); top: 50%; z-index: 22;
   width: 260px; box-sizing: border-box; padding: 16px;
   border-radius: 28px; overflow: hidden; contain: layout paint style;
   color: var(--vt-text);
   font: 13px/1.35 var(--vt-font, system-ui);
 }
-.vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: var(--vt-notch-gap); }
+.vitre[data-vt-side="right"] > .vt-island-card { left: auto; right: var(--vt-notch-in); }
 .vt-island-body[data-kind="card"] { width: 228px; height: auto; }
 .vt-tool { display: flex; flex-direction: column; gap: 12px; width: 228px; font: 13px/1.35 var(--vt-font, system-ui); }
 /* An extension waits for something (extension-asks.mjs): a dot on their buttons. */
@@ -450,7 +451,7 @@
 .vt-tool-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--vt-text-dim); }
 .vt-tool-head > .vt-svg { width: 16px; height: 16px; }
 .vt-tool-head > .vt-tool-icon { margin-block: -5px; margin-inline: auto -5px; }
-.vt-tool-big { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vt-tool-big { font-size: 42px; font-weight: 300; line-height: 1; --vt-numeral-line: 1.35; }
 .vt-tool-sub { font-size: 12px; color: var(--vt-text-dim); }
 .vt-tool-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, currentcolor 16%, transparent); overflow: hidden; }
 .vt-tool-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--vt-accent); transform-origin: left; transition: transform 900ms linear; }
@@ -589,7 +590,7 @@
 
 /* Sidebar on the right (sidebar.side, issue #57) */
 .vitre[data-vt-side="right"] > .vt-sidebar { left: auto; right: var(--vt-gap); }
-.vitre[data-vt-side="right"] > .vt-notch { left: auto; right: var(--vt-notch-gap); }
+.vitre[data-vt-side="right"] > .vt-notch { left: auto; right: var(--vt-notch-in); }
 
 /* Round 6 glass (issues #86 and #100). The page slides aside while the sidebar is open, so
    the panel sits over Vitre's background (glass.css) and never over page text. The notch

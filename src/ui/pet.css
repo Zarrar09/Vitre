@@ -13,7 +13,7 @@
 }
 .vitre .vt-island-card:not([hidden]) ~ .vt-pet { bottom: calc(anchor(top) - 2px); }
 .vitre .vt-pet[hidden], .vt-pet-wish[hidden] { display: none; }
-.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-pet { opacity: 0; pointer-events: none; }
+.vitre:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]):not([data-vt-keep-notch]) > .vt-pet { opacity: 0; pointer-events: none; }
 
 .vt-pet-walker, .vt-pet-body { display: block; position: absolute; inset: 0; }
 .vt-pet-body.vt-left { transform: scaleX(-1); }

@@ -99,6 +99,9 @@
   .vt-st-body { padding: 0 14px 14px; }
 }
 .vt-st-row:not([hidden]) ~ .vt-st-row { border-top: 0.5px solid var(--vt-separator); }
+/* What can be changed answers the pointer. */
+.vt-st-row { transition: background-color 140ms; }
+.vt-st-row:not(.vt-st-chips):hover { background: var(--vt-hover); }
 .vt-st-text { min-width: 0; }
 /* A row about something to do has its icon first, and a tick once it is done (start-rows.mjs). */
 .vt-st-rowicon {
@@ -378,5 +381,32 @@
 .vt-st-notch-pins { display: flex; flex-direction: column; gap: 4px; }
 .vt-st-notch-pins > span { width: 7px; height: 7px; border-radius: 2.2px; background: rgb(255 255 255 / 0.55); }
 :is(.vt-st-notch-pins, .vt-st-notch-clock)[hidden] { display: none; }
-.vt-st-notch-clock { display: flex; flex-direction: column; gap: 1.5px; font: 600 7.5px/1 var(--vt-font); font-variant-numeric: tabular-nums; }
-.vt-st-edgerow > .vt-st-help { margin: 8px 0 0; }
+.vt-st-notch-clock > .vt-island-clock { gap: 2px; font-size: 7.5px; }
+.vt-st-edgefoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin-top: 8px; }
+.vt-st-edgefoot > .vt-st-help { margin: 0; }
+
+/* The hand that shows, until somebody did, that the notch can be moved. */
+.vt-st-hand { position: absolute; left: 60%; top: 62%; opacity: 0; pointer-events: none; color: #fff; filter: drop-shadow(0 0 1px #000) drop-shadow(0 2px 5px rgb(0 0 0 / 0.6)); }
+.vt-st-edge[data-right] .vt-st-hand { left: auto; right: 60%; scale: -1 1; }
+.vt-st-hand > .vt-svg { display: block; width: 26px; height: 26px; }
+.vt-st-notch[data-shown] > .vt-st-hand { opacity: 1; transition: opacity 200ms; }
+.vitre[data-vt-motion="full"] .vt-st-notch[data-shown] { animation: vt-st-shown 2.3s 250ms cubic-bezier(0.45, 0, 0.3, 1) both; }
+.vitre[data-vt-motion="full"] .vt-st-notch[data-shown] > .vt-st-hand { transition: none; animation: vt-st-hand 2.3s 250ms ease both; }
+@keyframes vt-st-shown { 0%, 18%, 82%, 100% { translate: 0 -50%; } 42% { translate: 0 calc(-50% + 38px); } 66% { translate: 0 calc(-50% - 26px); } }
+@keyframes vt-st-hand { 0% { opacity: 0; translate: 26px 18px; } 14% { opacity: 1; translate: 0 0; scale: 1; } 18%, 80% { opacity: 1; translate: 0 0; scale: 0.88; } 88% { opacity: 1; scale: 1; } 100% { opacity: 0; translate: 14px 10px; } }
+
+/* Where the notch goes while it is placed (guide-lines.mjs). */
+.vt-guides { position: absolute; inset: 0; z-index: 69; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 180ms; }
+.vt-guides[data-on] { opacity: 1; }
+.vt-st-edge > .vt-guides { z-index: auto; }
+.vt-guide { position: absolute; --vt-guide-line: var(--vt-accent-text); }
+.vt-guide-across, .vt-guide-middle { left: 0; right: 0; top: var(--vt-guide-at); border-top: 1px dashed var(--vt-guide-line); }
+.vt-guide-middle { top: 50%; --vt-guide-line: rgb(255 255 255 / 0.28); }
+.vt-guides[data-middle] > .vt-guide-across { border-top-style: solid; }
+.vt-guide-down { top: 0; bottom: 0; left: var(--vt-guide-in); border-left: 1px dashed var(--vt-guide-line); }
+.vt-guides[data-right] > .vt-guide-down { left: auto; right: var(--vt-guide-in); }
+.vt-guide-tag { position: absolute; padding: 3px 7px; border-radius: 99px; background: var(--vt-accent); color: var(--vt-accent-contrast); font: 600 11px/1.1 var(--vt-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vt-guide-across > .vt-guide-tag { right: 12px; top: 0; translate: 0 -50%; }
+.vt-guides[data-right] > .vt-guide-across > .vt-guide-tag { right: auto; left: 12px; }
+.vt-guide-down > .vt-guide-tag { top: 10px; left: 6px; }
+.vt-guides[data-right] > .vt-guide-down > .vt-guide-tag { left: auto; right: 6px; }

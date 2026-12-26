@@ -1,9 +1,11 @@
 // What the notch's states (island-states.mjs) and its open column (island-column.mjs) are drawn
-// with: the clock, the ring of a timer or a download, a playing tab and its meter.
+// with: the ring of a timer or a download, a playing tab and its meter. The time is drawn by
+// clock-face.mjs.
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { clockText } from '../core/notch-tools.mjs';
+import { numerals } from './clock-face.mjs';
 import { iconTile } from './site-icon.mjs';
 
 // The time left on the resting island: m:ss, or h:mm past an hour.
@@ -76,22 +78,12 @@ export function ring(progress, glyph, text) {
   };
   svg.append(circle('vt-island-track'), circle('vt-island-arc', arc(progress ?? 0.25)));
   const out = [h('span', { class: 'vt-island-dial' }, svg, glyph)];
-  if (text) out.push(h('span', { class: 'vt-island-time', text }));
+  if (text) out.push(timePart(text));
   return out;
 }
 
-// The time, hours over minutes.
-export function clockPart(face) {
-  return face && h('span', { class: 'vt-island-clock', 'data-shared': 'clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
-}
-
-// Sets the clocks of a body to a time, in the elements they have.
-export function tellTime(body, { hour, minute }) {
-  for (const { children: [hours, minutes] } of body?.querySelectorAll('.vt-island-clock') ?? []) {
-    if (hours.textContent !== hour) hours.textContent = hour;
-    if (minutes.textContent !== minute) minutes.textContent = minute;
-  }
-}
+// How long a timer has left or a stopwatch has run.
+export const timePart = text => h('span', { class: 'vt-island-time' }, numerals(text));
 
 // A download as a phone shows one: a blue ring around how much is done, then a green one
 // around a tick (issue #161).

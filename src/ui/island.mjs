@@ -26,7 +26,8 @@ import { TabNews } from '../core/news.mjs';
 import { keepInside, shrinkFor } from '../core/notch-place.mjs';
 import { ISLAND_STATES } from './island-states.mjs';
 import { IslandColumn } from './island-column.mjs';
-import { markDownloads, pinsPart, tellTime } from './island-parts.mjs';
+import { tellClock } from './clock-face.mjs';
+import { markDownloads, pinsPart } from './island-parts.mjs';
 import { inUseText, lightsPart, stopText } from './notch-in-use.mjs';
 import { carryTab } from './island-drag.mjs';
 import { Menu } from './menu.mjs';
@@ -528,12 +529,12 @@ export class NotchIsland {
     // A running tool redraws when what it shows changes, and only then.
     const wait = tools?.next(activity, this.#card?.name ?? null, now) ?? 0;
     if (wait) this.#tick = setTimeout(() => this.#redraw(), wait);
-    // A minute that goes by is new text and nothing else: the clock may be on the move just then.
-    if (state.clock) tellTime(this.#body, state.clock);
+    // A minute that goes by is told to the clocks that are there: they may be on the move just then.
+    if (state.clock) for (const el of this.#body?.querySelectorAll('.vt-island-clock') ?? []) tellClock(el, state.clock);
     const view = this.#states[state.kind];
     const title = typeof view.title === 'function' ? view.title(state) : view.title;
     this.#name(uses.length ? `${title.replace(/\.$/, '')}. ${inUseText(uses)}` : title);
-    const look = this.#card ? `card|${this.#card.name}` : `${state.kind}|${view.look?.(state) ?? ''}|${state.clock ? 'clock' : ''}`;
+    const look = this.#card ? `card|${this.#card.name}` : `${state.kind}|${view.look?.(state) ?? ''}|${state.clock?.face ?? ''}`;
     const lit = state.lights.join(), relit = lit !== this.#lit;
     const pinsLook = state.pins.map(t => [t.id, t.icon || t.url, t.container?.colour, t.id === state.activeId, state.news.has(t.id)]).join('|');
     if (look === this.#look && !relit) {

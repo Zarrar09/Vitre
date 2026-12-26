@@ -27,7 +27,7 @@ test('the line under a file says what matters in its state', () => {
   assert.equal(downloadLine({ ...d, state: 'missing' }, 2000), 'Moved or deleted · example.com · just now');
 });
 
-test('the clock has two digits over two', () => {
+test('the clock has two digits over two, and its hands at that time', () => {
   const face = clockFace(new Date(2026, 0, 1, 9, 5).getTime());
-  assert.deepEqual(face, { hour: '09', minute: '05' });
+  assert.deepEqual(face, { hour: '09', minute: '05', turns: { hour: 272.5, minute: 30 } });
 });

@@ -372,7 +372,7 @@ export class SettingsPage {
 
   // A row of a module of its own, which says what settings it shows.
   #ownRow(make) {
-    const { el, update, keys } = make(this.#settings, this.#motion);
+    const { el, update, keys } = make(this.#settings, this.#motion, this.#root);
     for (const key of keys) this.#unsubs.push(this.#settings.on(key, update));
     return el;
   }
