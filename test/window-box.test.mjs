@@ -29,3 +29,14 @@ test('a box stays below what is taken at the top', () => {
 test('a box is kept inside a window that is too small for it', () => {
   assert.deepEqual(fitBox(box(900, 100, 392, 560), { w: 500, h: 400 }, { w: 300, h: 320 }), box(100, 8, 392, 384));
 });
+
+test('a box keeps out of the corner where the buttons of the window are', () => {
+  const room = { w: 1000, h: 800, corner: { w: 150, h: 36 } }, min = { w: 300, h: 320 };
+  assert.deepEqual(fitBox(box(500, 0, 400, 500), room, min), box(500, 44, 400, 500), 'under them');
+  assert.deepEqual(fitBox(box(442, 0, 400, 500), room, min), box(442, 8, 400, 500), 'or beside them');
+  assert.deepEqual(pullBox(box(400, 8, 400, 500), 'e', 300, 0, room, min), box(400, 8, 442, 500));
+  assert.deepEqual(pullBox(box(400, 60, 400, 500), 'e', 300, 0, room, min), box(400, 60, 592, 500));
+  assert.deepEqual(pullBox(box(400, 100, 400, 500), 'ne', 300, -99, room, min), box(400, 44, 592, 556));
+  const wide = { w: 1000, h: 800, top: 60, corner: { w: 150, h: 36 } };
+  assert.equal(fitBox(box(500, 0, 400, 500), wide, min).y, 68, 'a top bar that is higher than they are counts instead');
+});

@@ -131,7 +131,7 @@ Whenever the sidebar is open, the page slides aside as a rounded card, so the si
 
 ## The address bar
 
-There is no toolbar either: the page starts at the top of the window, and nothing of Firefox's toolbar shows. Extensions and the menu are at the foot of the sidebar. While the sidebar is open its top row has the window buttons, and you move the window by dragging that row. While it is folded away, the window buttons appear when you point at the top right corner, and you drag the window by the gap at their left.
+There is no toolbar either: the page starts at the top of the window, and nothing of Firefox's toolbar shows. Extensions and the menu are at the foot of the sidebar. While the sidebar is open its top row has the window buttons, and you move the window by dragging that row. While it is folded away, the window buttons appear when you point at the top right corner, over whatever is open there, and you drag the window by the gap at their left. In a window that fills the screen, a press in the very corner closes it.
 
 The address bar comes in over the top of the page when you want it:
 

@@ -1227,16 +1227,15 @@ async function main() {
       if (!pad.isOpen) { pad.toggle(); await sleep(700); }
       const el = doc.querySelector('.vt-pad'), top = () => Math.round(el.getBoundingClientRect().top), bar = () => Math.round(doc.querySelector('.vt-topbar').getBoundingClientRect().bottom);
       const head = el.querySelector('.vt-window-head'), at = { button: 0, pointerId: 78, clientX: 700, bubbles: true };
-      const drag = async to => {
+      const drag = async (to, left = 0) => {   // left: out from under the window's buttons
         const y = head.getBoundingClientRect().top + 8, was = head.setPointerCapture;
         head.setPointerCapture = () => {};
         head.dispatchEvent(new win.PointerEvent('pointerdown', { ...at, clientY: y }));
-        head.dispatchEvent(new win.PointerEvent('pointermove', { ...at, clientY: y + to - top() }));
-        head.dispatchEvent(new win.PointerEvent('pointerup', { ...at, clientY: y + to - top() }));
+        for (const type of ['pointermove', 'pointerup']) head.dispatchEvent(new win.PointerEvent(type, { ...at, clientX: at.clientX - left, clientY: y + to - top() }));
         delete head.setPointerCapture; await sleep(100);
       };
       try {
-        await drag(-200); const high = top();
+        await drag(-200, 200); const high = top();
         settings.set('layout.topBar', 'always'); await sleep(700);
         result.clear = high < bar() && top() >= bar() ? 'clear of it' : 'at ' + top() + ', bar to ' + bar() + ', was at ' + high;
         settings.reset('layout.topBar'); await sleep(500);
@@ -1385,6 +1384,62 @@ async function main() {
       return { points, taken: [...taken].slice(0, 5), rest, shown };`,
     v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown > 60),
       `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
+
+    // Nothing lies over the buttons of the window while they are seen (issue #355): not the strip that
+    // comes in for moving it, and no panel. In a full window the X is pressed in the corner too.
+    await check('The window\'s buttons take every press on them, whatever else is there', `
+      const gb = win.gBrowser, before = gb.selectedTab, root = doc.documentElement, over = [], full = root.getAttribute('sizemode') === 'maximized';
+      const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
+      const autoHide = vitre.settings.get('sidebar.autoHide');
+      vitre.settings.set('sidebar.autoHide', true);
+      const tab = gb.addTab('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = tab;
+      await until(() => !root.hasAttribute('data-vt-home') && tab.linkedBrowser.currentURI.spec === 'about:robots', 8000);
+      vitre.dock.hide();
+      // While they are away Firefox has to go on painting them, small: else Windows takes a press on
+      // the page where they were for one on them. It does not paint what is clear and takes no pointer.
+      await until(() => root.dataset.vtControls !== 'shown', 2000);
+      const painted = win.getComputedStyle(box).pointerEvents !== 'none' && box.getBoundingClientRect().height > 0;
+      const seen = el => el && el.getClientRects().length > 0;
+      const look = name => {
+        root.dataset.vtControls = 'shown';
+        root.dataset.vtHandle = 'in';
+        for (const el of [...box.querySelectorAll('.titlebar-button')].filter(seen)) {
+          const { left, top, width, height } = el.getBoundingClientRect(), it = doc.elementFromPoint(left + width / 2, top + height / 2);
+          if (!el.contains(it)) over.push(name + ': ' + (it?.className || it?.localName));
+        }
+      };
+      const { width } = (look('a page'), box.getBoundingClientRect());
+      vitre.openSettings();
+      await until(() => vitre.settingsPage.isOpen, 2000);
+      look('settings');
+      await vitre.settingsPage.close();
+      vitre.pad.open();
+      await sleep(500);
+      look('notes');
+      const pad = vitre.root.querySelector('.vt-pad').getBoundingClientRect(), last = box.getBoundingClientRect();
+      const apart = pad.right <= last.left || pad.top >= last.bottom;
+      vitre.pad.close();
+      vitre.openWelcome();
+      await sleep(400);
+      look('the tour');
+      vitre.welcome?.close();
+      await until(() => !vitre.welcome, 3000);
+      if (!full) win.maximize();
+      await until(() => root.getAttribute('sizemode') === 'maximized', 3000);
+      await sleep(200);
+      look('a full window');
+      const corner = doc.elementFromPoint(win.innerWidth - 1, 0), closes = !!corner?.closest('.titlebar-close');
+      if (!full) win.restore();
+      delete root.dataset.vtControls;
+      delete root.dataset.vtHandle;
+      gb.selectedTab = before;
+      gb.removeTab(tab, { animate: false });
+      vitre.settings.set('sidebar.autoHide', autoHide);
+      await sleep(300);
+      return { width: Math.round(width), over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
+    v => [!v.there || (v.over.length === 0 && v.width > 60 && v.apart && v.closes && v.painted),
+      `${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
 
     // The launcher's list (issue #129) opens in one piece and stays where it opened while you
     // type: its rows are inside the panel, in order and never over each other.

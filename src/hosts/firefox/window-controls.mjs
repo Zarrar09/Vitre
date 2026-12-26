@@ -18,8 +18,8 @@ export class WindowControls {
     const strip = root.ownerDocument.createElementNS('http://www.w3.org/1999/xhtml', 'div');
     strip.className = 'vt-cornerstrip';
     strip.setAttribute('aria-hidden', 'true');
-    // Over the address bar's own strip, so reaching for the buttons does not bring the bar in.
-    Object.assign(strip.style, { position: 'absolute', top: '0', insetInlineEnd: '0', width: '190px', height: `${STRIP_PX}px`, zIndex: '6' });
+    // Over all that Vitre can have there, so that the window can always be closed.
+    Object.assign(strip.style, { position: 'absolute', top: '0', insetInlineEnd: '0', width: '190px', height: `${STRIP_PX}px`, zIndex: '85' });
     root.append(strip);
     this.#strip = strip;
     for (const el of [strip, controls]) {

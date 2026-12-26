@@ -13,14 +13,16 @@
   border: 0;
   background: none;
   pointer-events: none;
-  transition: translate 180ms var(--vt-ease);
+  transition: translate 180ms var(--vt-ease), opacity 160ms ease-out;
 }
+/* They wait behind what lies over the page: settings, the launcher, the first start and the like. */
+:root[vitre]:is([data-vt-overlay], [data-vt-welcome]) #notifications-toolbar { opacity: 0; pointer-events: none; & * { pointer-events: none; } }
 /* A sidebar that only looks in pushes the page aside, and them with it. */
 :root[vitre][data-vt-sidebar="peek"]:not([data-vt-side="right"]) #notifications-toolbar { --vt-messages-left: var(--vt-sidebar-room, 0px); }
 /* Under what else is at the top: the top bar, the toolbar when it stays, the address bar while it is in. */
 :root[vitre][data-vt-topbar="always"] #notifications-toolbar { top: calc(var(--vt-topbar-height) + var(--vt-gap) * 2); }
 :root[vitre][data-vt-addressbar="always"] #notifications-toolbar { top: calc(var(--vt-gap) * 7); }
-:root[vitre][data-vt-addressbar="always"] #navigator-toolbox { z-index: 20; }   /* else the page is in front */
+:root[vitre][data-vt-addressbar="always"] #navigator-toolbox { z-index: 5; }   /* else the page is in front */
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="top"][data-vt-urlbar="shown"] #notifications-toolbar { translate: 0 40px; }
 /* A narrow window has no room for them beside its buttons. */
 @media (max-width: 960px) {

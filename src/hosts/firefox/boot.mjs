@@ -48,11 +48,12 @@ function boot() {
     return loaded;
   }));
 
-  // Vitre's layer covers the web content area. It ignores the pointer except on its own surfaces.
+  // Vitre's layer covers the web content area. It ignores the pointer except on its own surfaces. It
+  // is in the body, as only there it can be between the page and Firefox's toolbar (firefox.css).
   const content = doc.getElementById('tabbrowser-tabbox');
   const root = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
   root.id = 'vitre-root';
-  doc.documentElement.append(root);
+  doc.body.append(root);
 
   const place = () => {
     const box = doc.getElementById('browser').getBoundingClientRect();
