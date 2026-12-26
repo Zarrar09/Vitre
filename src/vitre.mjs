@@ -5,7 +5,7 @@ import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, PAGES } from './core/schema.mjs';
 import { Motion } from './core/motion.mjs';
 import { TabModel } from './core/tabs.mjs';
 import { OpenedBehind } from './core/opened-behind.mjs';
-import { applyTheme, clearTheme } from './ui/theme.mjs';
+import { Look } from './ui/look.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
@@ -31,9 +31,7 @@ import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
 import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
-import { sceneUrl } from './ui/scenes.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
-import { PARTS, partColours } from './core/part-colours.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { Notice } from './ui/notice.mjs';
 import { askEntries, sayExtensionAsks } from './ui/extension-asks.mjs';
@@ -51,7 +49,7 @@ import { TopBar } from './ui/top-bar.mjs';
 import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/welcome.css'];
 const WELCOMED_KEY = 'state.welcomed';
 
@@ -90,43 +88,9 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const motion = new Motion({ mode: settings.get('motion.mode'), speed: settings.get('motion.speed') });
   const model = new TabModel(host.tabs);
 
-  for (const el of themeTargets) el.classList.add('vitre-tokens');
-  const theme = () => {
-    const values = {
-      theme: settings.get('appearance.theme'),
-      accent: settings.get('appearance.accent'),
-      blur: settings.get('appearance.blur'),
-      opacity: settings.get('appearance.opacity'),
-      radius: settings.get('appearance.radius'),
-      transparency: settings.get('appearance.transparency'),
-      tint: settings.get('appearance.tint'),
-      icons: settings.get('appearance.siteIcons'),
-      parts: Object.fromEntries(Object.keys(PARTS).map(part => [part, partColours(settings, part)])),
-      background: background(),
-    };
-    for (const el of [root, ...themeTargets]) applyTheme(el, values);
-    backdrop();
-  };
-  // A picture of Vitre's own is shown as the user's photo is, with everything that goes with one.
-  const background = () => {
-    const kind = settings.get('appearance.background'), scene = sceneUrl(kind);
-    if (scene) return { kind: 'photo', image: scene };
-    return { kind, color: settings.get('appearance.backgroundColor'), image: host.files?.imageUrl?.(settings.get('appearance.backgroundImage')) ?? null };
-  };
-  // How the glass over Vitre's background looks (issues #86 and #100): clear or frosted,
-  // or solid with reduced transparency.
-  const reducedQuery = root.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-transparency: reduce)');
-  const backdrop = () => {
-    if (!host.window) return;
-    const t = settings.get('appearance.transparency');
-    const reduced = t === 'reduced' || (t === 'system' && !!reducedQuery?.matches);
-    root.dataset.vtBackdrop = host.window.setBackdrop(reduced ? 'solid' : settings.get('appearance.sidebarGlass'));
-  };
-  reducedQuery?.addEventListener?.('change', backdrop);
-  theme();
+  const look = new Look({ root, targets: themeTargets, settings, host, motion: motion.behind(() => settings.get('motion.looks')) });
   root.dataset.vtMotion = motion.effective;
   const unsubs = [
-    settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) theme(); }),
     settings.on('motion.mode', v => { motion.mode = v; }),
     settings.on('motion.speed', v => { motion.speed = v; }),
     // Also follows the OS reduced motion setting while running.
@@ -134,7 +98,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     alignGlass(root),
   ];
 
-  const vitre = { host, root, content, settings, motion, model };
+  const vitre = { host, root, content, settings, look, motion, model };
   vitre.unloader = new UnloadScheduler({ model, settings, memory: host.memory, now: host.now });
   const files = host.files ?? null;
   // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
@@ -153,7 +117,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
   // The pad to write and draw on (issue #112).
-  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
+  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, look, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
   const newTab = options => (actions.newTab ? actions.newTab(options) : host.tabs.open(options));
   const resetZoom = host.zoom ? () => host.zoom.reset() : null;
@@ -305,7 +269,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.welcome.open();
   };
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
+  vitre.settingsPage = new SettingsPage({ settings, look, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
     start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
 
@@ -391,12 +355,9 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     model.dispose();
     settings.dispose();
     motion.dispose();
-    for (const el of [root, ...themeTargets]) clearTheme(el);
-    for (const el of themeTargets) el.classList.remove('vitre-tokens');
+    look.dispose();
     delete root.dataset.vtMotion;
     delete root.dataset.vtSidebar;
-    delete root.dataset.vtBackdrop;
-    reducedQuery?.removeEventListener?.('change', backdrop);
     root.classList.remove('vitre');
   };
   Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });

@@ -208,6 +208,7 @@ user_pref("datareporting.healthreport.uploadEnabled", false);
 user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
 user_pref("devtools.console.stdout.chrome", true);
 user_pref("browser.dom.window.dump.enabled", true);
+user_pref("vitre.motion.looks", "false");
 user_pref("vitre.import.firefoxFolder", ${JSON.stringify(join(profile, 'another-firefox'))});
 ${prefs}
 `);
@@ -986,6 +987,30 @@ async function main() {
         await sleep(300);
       }`,
     v => [v.wide >= 2560 && v.as === 'photo' && v.picked === 'true', `${v.wide} pixels wide, shown as a ${v.as}, its tile picked ${v.picked}`]);
+
+    // Off in the profile of these checks, which read a look as soon as they have set it.
+    await check('A new background or theme fades in, in one go, and its switch turns that off', `
+      const s = vitre.settings, root = vitre.root, html = doc.documentElement, covers = [];
+      const watch = new win.MutationObserver(list => { for (const { addedNodes } of list) for (const el of addedNodes) if (el.className === 'vt-look-was') covers.push([el.getBoundingClientRect().width === win.innerWidth, el.matches(':popover-open'), root.dataset.vtBg, root.dataset.vtTheme].join(' ')); });
+      const gone = () => until(() => !root.querySelector('.vt-look-was') && !doc.querySelector('.vt-look-was'), 4000);
+      watch.observe(root, { childList: true });
+      try {
+        s.set('motion.looks', true);
+        s.set('appearance.theme', 'light'); s.set('appearance.background', 'mist');
+        const held = html.dataset.vtBg ?? 'as it was';
+        await until(() => html.dataset.vtBg === 'photo', 3000);
+        const gone1 = !!(await gone()), first = covers.splice(0).join('; ');
+        s.set('appearance.opacity', 0.31);
+        const slid = root.style.getPropertyValue('--vt-glass-opacity');
+        s.set('motion.looks', false);
+        s.set('appearance.theme', 'dark');
+        const off = root.dataset.vtTheme + ' ' + covers.length;
+        return { held, first, gone: gone1, slid, off };
+      } finally {
+        s.set('motion.looks', false); watch.disconnect();
+        for (const key of ['theme', 'background', 'opacity']) s.reset('appearance.' + key);
+      }`,
+    v => [v.held === 'as it was' && v.first === 'true true photo light' && v.gone && v.slid === '0.31' && v.off === 'dark 0', JSON.stringify(v)]);
 
     // Home (issue #55): a blank tab is the window with the address bar in the middle;
     // going to a page brings the page back and lets the bar go.

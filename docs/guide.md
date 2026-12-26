@@ -229,7 +229,7 @@ Open settings from the menu at the bottom of the sidebar or with **Mod+,**. They
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Window:** whether windows open full screen, the [top bar](#the-top-bar) and what is on it, whether the active tile of a split window follows the pointer, and the keys of a split window.
-- **Animations:** how much moves (Full, Reduced, which only fades, or Off), how fast, and a switch for each of the larger ones: tabs that make room and glide when you move them, screenshots and downloads that fly into the notch, and the tab launcher's drops. Your system's reduced motion setting is always respected.
+- **Animations:** how much moves (Full, Reduced, which only fades, or Off), how fast, and a switch for each of the larger ones: tabs that make room and glide when you move them, screenshots and downloads that fly into the notch, a new background or theme that fades in, and the tab launcher's drops. Your system's reduced motion setting is always respected.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 - **About:** release notices, [the first steps](#the-first-start), settings and theme files to move your settings between machines or share the look, and resetting everything.
 
