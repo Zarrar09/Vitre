@@ -988,6 +988,112 @@ async function main() {
       }`,
     v => [v.wide >= 2560 && v.as === 'photo' && v.picked === 'true', `${v.wide} pixels wide, shown as a ${v.as}, its tile picked ${v.picked}`]);
 
+    await check("Firefox's own menus open out of the pointer too, every time, and at once with animations off", `
+      const { settings } = vitre, menu = doc.createXULElement('menupopup'), result = {};
+      for (const label of ['One', 'Two', 'Three']) menu.append(Object.assign(doc.createXULElement('menuitem'), { label }));
+      doc.getElementById('mainPopupSet').append(menu);
+      const opened = async (x, y) => {
+        const at = [win.mozInnerScreenX + x, win.mozInnerScreenY + y], shown = new Promise(r => menu.addEventListener('popupshown', r, { once: true }));
+        menu.openPopupAtScreen(...at, true, new win.MouseEvent('contextmenu', { screenX: at[0], screenY: at[1] }));
+        await shown;
+        const drawn = menu.scrollBox, moves = drawn.getAnimations().length > 0, usable = menu.state === 'open';
+        await Promise.all(drawn.getAnimations().map(a => a.finished));
+        const from = drawn.style.transformOrigin.split(' ').map(parseFloat), right = from[0] > drawn.offsetWidth / 2, down = from[1] > drawn.offsetHeight / 2;
+        menu.hidePopup(); await sleep(150);
+        return [moves ? 'moves' : 'still', usable ? 'usable' : '', right ? 'right' : 'left', down ? 'bottom' : 'top'].join(' ');
+      };
+      try {
+        settings.set('motion.mode', 'full');
+        result.first = await opened(300, 200);
+        result.again = await opened(300, 200);
+        const screen = win.screen;
+        result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
+        settings.set('motion.mode', 'off');
+        result.off = await opened(300, 200);
+      } finally { settings.reset('motion.mode'); menu.remove(); }
+      return result;`,
+    v => [v.first === 'moves usable left top' && v.again === v.first && v.corner === 'moves usable right bottom' && v.off.startsWith('still usable'), JSON.stringify(v)]);
+
+    await check('In the settings the mark slides to the chosen page, which comes in from its side of the list', `
+      const { settings, settingsPage } = vitre, result = {};
+      const mark = () => settingsPage.element.querySelector('.vt-st-navmark'), at = () => Math.round(mark().getBoundingClientRect().y);
+      const go = async id => {
+        const before = at(); settingsPage.show(id);
+        const start = at(), side = Math.sign(parseFloat(win.getComputedStyle(settingsPage.body).translate.split(' ')[1]) || 0);
+        await sleep(700);
+        return [start === before ? 'slides' : 'jumps', side, mark().parentNode.dataset.page, settingsPage.panel.getAnimations({ subtree: true }).length].join(' ');
+      };
+      try {
+        settings.set('motion.mode', 'full');
+        settingsPage.open('layout'); await sleep(700);
+        result.down = await go('about');
+        result.up = await go('notch');
+        settingsPage.navItems[0].focus(); settingsPage.show('appearance'); await sleep(400);
+        const faint = [];
+        for (let i = 0; i < 9; i++) {
+          doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await sleep(33);
+          if (i) faint.push(+win.getComputedStyle(settingsPage.body).opacity);
+        }
+        result.held = Math.min(...faint) + ' ' + mark().parentNode.dataset.page;
+        settings.set('motion.mode', 'off');
+        result.off = await go('about');
+      } finally { settings.reset('motion.mode'); settingsPage.close(); await sleep(300); }
+      return result;`,
+    v => [v.down === 'slides 1 about 0' && v.up === 'slides -1 notch 0' && v.held === '1 layout' && v.off === 'jumps 0 about 0', JSON.stringify(v)]);
+
+    await check('Tabs pinned to the notch go where they are dragged, a playing one too, and Shift with the arrow keys moves them', `
+      const { model, host, island, dock, settings } = vitre, notch = dock.notch, result = {}, mine = [];
+      const principal = Services.scriptSecurityManager.getSystemPrincipal();
+      const before = win.gBrowser.selectedTab, names = new Map();
+      const order = () => model.all().filter(t => t.notch > 0).sort((a, b) => a.notch - b.notch).map(t => names.get(t.id) ?? '?').join('');
+      const body = () => notch.querySelector('.vt-island-body:not(.vt-island-leaving)');
+      const thing = name => [...body().children].find(el => names.get(el.dataset.tab) === name && el.dataset.act !== 'pin');
+      const mid = el => { const r = el.getBoundingClientRect(); return { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; };
+      const send = (type, at, on = doc.documentElement) => on.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 77, ...at }));
+      const carry = async (name, to, look) => {
+        const from = mid(thing(name));
+        send('pointerdown', from, thing(name));
+        send('pointermove', { ...from, clientY: from.clientY - 10 });
+        send('pointermove', to());
+        await sleep(350);
+        const seen = look?.();
+        send('pointerup', to());
+        await sleep(700);
+        return [order(), seen].filter(Boolean).join(' ');
+      };
+      const above = name => { const at = mid(thing(name)); return () => ({ ...at, clientY: at.clientY - 6 }); };
+      try {
+        for (const name of 'abcd') {
+          const tab = win.gBrowser.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: principal });
+          mine.push(tab); await sleep(60);
+          const id = model.all().at(-1).id; names.set(id, name);
+          if (name !== 'd') host.tabs.setNotch(id, true);
+        }
+        win.gBrowser.selectedTab = mine[0];
+        await quietNotch();
+        island.reach(true);
+        await until(() => notch.dataset.island === 'peek', 3000); await sleep(500);
+        const gap = () => 'room ' + ['a', 'b'].every(n => parseFloat(thing(n).style.translate.split(' ')[1]) > 20);
+        result.up = await carry('c', above('a'), gap);
+        result.same = await carry('a', () => mid(thing('a')));
+        const end = mid(body().querySelector('.vt-island-new'));
+        result.down = await carry('c', () => ({ ...end, clientY: end.clientY - 30 }));
+        result.off = await carry('b', () => ({ ...mid(thing('b')), clientX: 400 }), () => doc.querySelector('.vt-island-ghost')?.hasAttribute('data-off') ? 'faded' : 'whole');
+        mine[3].setAttribute('soundplaying', 'true');
+        win.gBrowser._tabAttrModified(mine[3], ['soundplaying']);
+        await until(() => thing('d'), 3000); await sleep(400);
+        result.playing = thing('d').className + ' ' + await carry('d', above('c'), () => 'room ' + (parseFloat(thing('c').style.translate.split(' ')[1]) > 20));
+        const key = (k, shiftKey = false) => notch.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, shiftKey, bubbles: true, cancelable: true }));
+        key('ArrowDown'); key('ArrowDown', true); await sleep(400);
+        result.byKey = order() + ' at ' + names.get(body().querySelector('.vt-at')?.dataset.tab);
+        key('ArrowDown', true); await sleep(400); key('ArrowDown', true); await sleep(400);
+        result.last = order();
+        key('Escape');
+        result.left = body().querySelectorAll('.vt-island-lifted').length + doc.querySelectorAll('.vt-island-ghost').length + [...body().children].filter(el => el.style.translate).length;
+      } finally { island.reach(false); win.gBrowser.selectedTab = before; for (const tab of mine) win.gBrowser.removeTab(tab); await sleep(900); }
+      return result;`,
+    v => [v.up === 'cab room true' && v.same === 'cab' && v.down === 'abc' && v.off === 'ac faded' && v.playing === 'vt-island-now adc room true' && v.byKey === 'dac at a' && v.last === 'dca' && v.left === 0, JSON.stringify(v)]);
+
     // Measured on the settings over a bright photo, which is the least there is under them (issue #312).
     await check('Words in the accent, and on what is chosen, read with every accent', `
       const { settings, settingsPage } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
@@ -1004,7 +1110,7 @@ async function main() {
           const style = selector => win.getComputedStyle(find(selector));
           const chosen = style('.vt-st-seg input:checked + span'), page = style('.vt-st-navitem[aria-current="page"]'), by = theme + ' ' + (accent || 'none');
           note('heading', contrast(colourOf([style('.vt-st-grouphead').color]), colourOf([ground])), by);
-          note('page', contrast(colourOf([page.color]), colourOf([ground, page.backgroundColor])), by);
+          note('page', contrast(colourOf([page.color]), colourOf([ground, style('.vt-st-navmark').backgroundColor])), by);
           note('chosen', contrast(colourOf([chosen.color]), colourOf([ground, style('.vt-st-segmented').backgroundColor, chosen.backgroundColor])), by);
         }
       } finally { for (const [k, value] of was) settings.set(k, value); settingsPage.close(); await sleep(300); }

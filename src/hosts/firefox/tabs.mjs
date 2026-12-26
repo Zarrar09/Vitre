@@ -3,11 +3,12 @@
 import { Emitter } from '../../core/emitter.mjs';
 import { HOME_NAME, isHomePage, browserPage } from '../../core/address.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
+import { movedInNotch } from '../../core/notch-tabs.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
 import { cornerOnScreen } from './screen.mjs';
 import { pageSays } from './tab-page.mjs';
 import { sharingOf, stopSharing } from './sharing.mjs';
-import { TabMark } from './tab-mark.mjs';
+import { TabMark, moment } from './tab-mark.mjs';
 
 // Firefox's tab events, and what each is in the contract.
 const FROM_FIREFOX = {
@@ -176,6 +177,13 @@ export class FirefoxTabs {
     if (!tab || (this.#notch.since(tab) > 0) === on) return;
     if (on) this.#notch.put(tab); else this.#notch.drop(tab);
     this.#emit('update', tab);
+  }
+
+  // Puts it right before another tab there, or with null after the last.
+  placeInNotch(id, before) {
+    const moved = movedInNotch(this.list(), id, before, moment()).map(([other, since]) => [this.#tab(other), since]);
+    for (const [tab, since] of moved) this.#notch.date(tab, since);
+    for (const [tab] of moved) this.#emit('update', tab);
   }
 
   moveToSpace(id, space) { const tab = this.#tab(id); if (tab) this.#spaces?.take(tab, space); }

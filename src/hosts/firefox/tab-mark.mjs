@@ -4,7 +4,7 @@
 
 let last = 0;
 // No two are the same, even of tabs marked at once.
-const moment = () => (last = Math.max(Date.now(), last + 1));
+export const moment = () => (last = Math.max(Date.now(), last + 1));
 
 export class TabMark {
   #win; #key; #off;
@@ -22,8 +22,12 @@ export class TabMark {
   since(tab) { return Number(this.#read(tab).split(' ')[0]) || 0; }
   detail(tab) { return this.#read(tab).split(' ')[1] ?? ''; }
 
-  put(tab, detail = '') { this.#win.SessionStore?.setCustomTabValue(tab, this.#key, `${moment()} ${detail}`.trim()); }
+  put(tab, detail = '') { this.#write(tab, moment(), detail); }
+  // As if it had been made at that moment, which no other tab may have.
+  date(tab, since) { this.#write(tab, since, this.detail(tab)); }
   drop(tab) { this.#win.SessionStore?.deleteCustomTabValue(tab, this.#key); }
+
+  #write(tab, since, detail) { this.#win.SessionStore?.setCustomTabValue(tab, this.#key, `${since} ${detail}`.trim()); }
 
   #read(tab) {
     try { return this.#win.SessionStore?.getCustomTabValue(tab, this.#key) || ''; } catch { return ''; }

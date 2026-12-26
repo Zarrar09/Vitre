@@ -27,6 +27,9 @@ const doingRow = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'da
   h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: label }), h('div', { class: 'vt-st-help', text: help })),
   h('div', { class: 'vt-st-control' }, ...buttons));
 
+// Pages that change faster than this follow a key that is held down.
+const HELD_MS = 180;
+
 export class SettingsPage {
   #settings; #look; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #build;
   #el = null;
@@ -34,6 +37,9 @@ export class SettingsPage {
   #unsubs = [];
   #sheet = null;
   #page = null;        // the id of the page that is shown, none on the tiles
+  #mark = null;        // behind that page in the list
+  #slides = [];
+  #slidAt = 0;
   #tiles = null;
   #tilesDue = false;
   #presets = null;     // both draw their tiles as they are set now
@@ -79,6 +85,7 @@ export class SettingsPage {
     this.navItems = this.#pages.map(p => h('button', {
       class: 'vt-st-navitem', type: 'button', 'data-page': p.id, title: p.label, onclick: () => this.show(p.id),
     }, icon(p.icon), h('span', { text: p.label })));
+    this.#mark = h('span', { class: 'vt-st-navmark' });
     this.back = h('button', { class: 'vt-st-brand', type: 'button', onclick: () => this.home() }, icon('back'), h('span', { text: 'Settings' }));
     this.header = h('header', { class: 'vt-st-header' }, this.title);
     this.#tiles = settingsTiles({
@@ -134,7 +141,25 @@ export class SettingsPage {
   }
 
   // Shows one page, as if picked in the list on the left.
-  show(id) { this.#turnTo((this.#pages.find(page => page.id === id) ?? this.#pages[0]).id); }
+  show(id) {
+    const before = this.isOpen ? this.#place() : null;
+    this.#turnTo((this.#pages.find(page => page.id === id) ?? this.#pages[0]).id);
+    if (before?.page) this.#slideFrom(before);
+  }
+
+  #place() { return { page: this.#page, y: this.#mark.getBoundingClientRect().y }; }
+
+  // The mark in the list slides to the page that is shown now, and the page comes in from the side
+  // it lies on in the list. Not when an arrow key is held down: then the pages just follow it.
+  #slideFrom({ page, y }) {
+    const now = this.#place();
+    if (now.page === page) return;
+    this.#motion.play(this.#mark, [{ translate: `0 ${y - now.y}px` }, { translate: '0 0' }], { spring: 'snappy' });
+    const held = performance.now() - this.#slidAt < HELD_MS, side = Math.sign(now.y - y) * 16;
+    this.#slidAt = performance.now();
+    for (const slide of this.#slides) slide?.cancel();
+    this.#slides = held ? [] : [this.title, this.body].map(el => this.#motion.play(el, [{ opacity: 0, translate: `0 ${side}px` }, { opacity: 1, translate: '0 0' }], { spring: 'snappy' }));
+  }
 
   // Shows the tiles, with the focus on the one of the page it comes from.
   home() {
@@ -152,8 +177,9 @@ export class SettingsPage {
     this.back.disabled = !id;
     this.search.value = '';
     for (const item of this.navItems) {
-      if (item.dataset.page === id) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
+      if (item.dataset.page !== id) { item.removeAttribute('aria-current'); continue; }
+      item.setAttribute('aria-current', 'page');
+      item.prepend(this.#mark);
     }
     if (!id) this.#tiles.update();
     this.#filter();

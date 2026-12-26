@@ -1,5 +1,6 @@
 // The notch by keyboard (issue #270): Up and Down on it open the column and go through what is in
-// it, Enter presses that, the Menu key opens its menu, and Escape or leaving folds it.
+// it, with Shift they move a pinned tab, Enter presses that, the Menu key opens its menu, and
+// Escape or leaving folds it.
 //
 // The focus stays on the notch. What is in the column is drawn anew whenever a tab changes, and a
 // focus in there would be lost with it. So the notch says which thing it is at, as a list box says
@@ -15,8 +16,8 @@ export class IslandKeys {
   #ids = 0;
   #unlisten;
 
-  // column: { show(), fold(), items(), press(item), menu(item) }. show opens it, where it can be
-  // opened just now, and items are the elements in it that can be pressed.
+  // column: { show(), fold(), items(), press(item), menu(item), move(item, by) }. show opens it,
+  // where it can be opened just now, and items are the elements in it that can be pressed.
   constructor(notch, column) {
     this.#notch = notch;
     this.#column = column;
@@ -60,8 +61,9 @@ export class IslandKeys {
   // True when the key was for the column.
   #act(e) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step) return this.#step(step);
+    if (step && !(e.shiftKey && this.#at)) return this.#step(step);
     if (!this.#open) return false;
+    if (step) { this.#column.move(this.#at, step); return true; }
     if (e.key === 'Escape') { this.end(); return true; }
     if (!this.#at) return false;
     switch (e.key) {

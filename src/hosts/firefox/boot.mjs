@@ -13,6 +13,7 @@ import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
 import { FoundWords } from './found-words.mjs';
+import { MenuMotion } from './menu-motion.mjs';
 import { quietMenuBar } from './menu-bar.mjs';
 import { importFromBrowser } from './import.mjs';
 import { mainMenu } from './main-menu.mjs';
@@ -154,6 +155,7 @@ function boot() {
     new FindBarOptions({ win }),
     new FoundWords({ win, settings: win.vitre.settings }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
+    new MenuMotion({ win, motion: win.vitre.motion }),
     new PanelPlace({ win, root }),
     new SidePanel({ win, settings: win.vitre.settings }),
     new Dialogs({ win, covered: on => (on ? win.vitre.hotkeys.suspend() : win.vitre.hotkeys.resume()) }),

@@ -49,3 +49,11 @@ test('a copy of a tab does not keep its mark, a tab of the last session does (is
   restore(copy, saved.get(a));
   assert.ok(mark.since(copy) > 0);
 });
+
+test('a mark can be dated, and keeps what was put with it', () => {
+  const { win, tabs: [a] } = setup(), mark = new TabMark(win, 'key');
+  mark.put(a, 3);
+  mark.date(a, 1234);
+  assert.equal(mark.since(a), 1234);
+  assert.equal(mark.detail(a), '3');
+});
