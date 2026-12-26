@@ -14,6 +14,7 @@ import { CREDITS } from '../core/credits.mjs';
 import { backgroundTiles } from './background-tiles.mjs';
 import { cursorTiles } from './cursor-tiles.mjs';
 import { notchPicture } from './notch-picture.mjs';
+import { petRow } from './pet-tiles.mjs';
 import { presetTiles } from './preset-tiles.mjs';
 import { settingControl } from './setting-controls.mjs';
 import { settingsTiles } from './settings-tiles.mjs';
@@ -124,6 +125,7 @@ export class SettingsPage {
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.cursors) rows = [this.#cursorRow(), this.#row('appearance.cursorSize', schema['appearance.cursorSize'])];
+        else if (group.pets) rows = [this.#ownRow(petRow)];
         else if (group.start) rows = this.#start.els;
         else if (group.files) rows = this.#fileRows();
         else if (group.browserKeys) rows = [this.#browserKeysRow()];

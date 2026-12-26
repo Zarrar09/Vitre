@@ -123,6 +123,16 @@ export function staleResources(appObjdir, brandingDir) {
     .filter(f => statSync(f).mtimeMs < newest);
 }
 
+// A release is built twice: once to measure what runs often, in here, and then for good with what
+// was measured. Make does not know that the second depends on that, so what an earlier release left
+// of it would be linked with a measurement it was not made with, which fails after all the compiling.
+export const MEASURED = 'instrumented';
+
+export function leftovers(objdir) {
+  if (!existsSync(objdir)) return [];
+  return readdirSync(objdir).filter(name => name !== MEASURED).map(name => join(objdir, name));
+}
+
 // Files in dist worth reporting once the package and installer steps have run.
 export function artifacts(objdir) {
   const dist = join(objdir, 'dist');
@@ -182,6 +192,10 @@ async function main() {
       else {
         const dist = join(objPath, 'dist');
         if (step === 'build') {
+          if (opts.release) {
+            console.log('Clearing what the last release build left');
+            for (const path of leftovers(objPath)) rmSync(path, { recursive: true, force: true });
+          }
           for (const res of staleResources(join(objPath, 'browser', 'app'), join(SRC, 'browser', 'branding', 'vitre'))) {
             rmSync(res);
             console.log(`branding changed, rebuilding ${res}`);

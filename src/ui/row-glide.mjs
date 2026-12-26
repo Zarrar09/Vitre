@@ -7,7 +7,8 @@
 // Rows just outside the window slide too, so those that come into it have somewhere to come from.
 const AROUND = 200;
 const ELSEWHERE = { frames: [{ opacity: 0.3, scale: '0.8' }, { opacity: 1, scale: '1' }], spring: 'pop' };
-const FROM_THE_SIDE = { frames: [{ opacity: 0, transform: 'translateX(-12px) scale(0.96)' }, { opacity: 1, transform: 'none' }], spring: 'snappy' };
+// It is seen once the rows below, which move by the same spring, are half way out of its place.
+const FROM_THE_SIDE = { frames: [{ opacity: 0, transform: 'translateX(-12px) scale(0.96)' }, { opacity: 0, offset: 0.5 }, { opacity: 1, transform: 'none' }], spring: 'snappy' };
 
 export class RowGlide {
   #area; #rows; #motion; #win; #arrival;

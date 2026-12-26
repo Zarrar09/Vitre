@@ -198,6 +198,11 @@ test('home: on a start page the bar stays in, in the middle, until the tab goes 
   ab.setHome(false);
   await tick();
   assert.equal(target.dataset.vtHome, undefined);
-  assert.equal(target.dataset.vtUrlbar, undefined, 'leaving home lets the bar go');
+  assert.equal(target.dataset.vtUrlbar, 'away', 'leaving home takes the bar away without a fade');
+  input.focus();
+  assert.equal(target.dataset.vtUrlbar, 'shown', 'and it comes in again where it usually does');
+  input.blur();
+  await tick();
+  assert.equal(target.dataset.vtUrlbar, undefined);
   assert.equal(target.dataset.vtAddressbarAt, 'bottom');
 });

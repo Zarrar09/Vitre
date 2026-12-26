@@ -34,7 +34,8 @@ export const PAGES = [
     { title: 'Shape', notchPicture: true, keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
     { title: 'On the notch', chips: true, keys: ['notch.pins', 'notch.alerts', 'notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
-    { keys: ['notch.clockZone', 'notch.pet'] },
+    { title: 'Pet', pets: true },
+    { keys: ['notch.clockZone'] },
   ] },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', about: 'Launcher, spaces, memory', groups: [
     { title: 'Switching', keys: ['tabs.ctrlTabOrder', 'launcher.layout', 'launcher.trigger'] },

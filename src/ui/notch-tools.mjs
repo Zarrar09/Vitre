@@ -21,7 +21,7 @@ const ALARM_SHOWS_MS = 60000;
 const HOSTED = ['downloads', 'extensions'];
 // The cards about a tab, by the name of what is pressed to open them.
 const TAB_CARDS = { media: { label: 'Media', make: mediaCard }, use: { label: 'In use', make: inUseCard } };
-export const WIDGET_ICONS = { downloads: 'download', extensions: 'extensions', timer: 'hourglass', stopwatch: 'timer', clock: 'clock', note: 'note' };
+export const WIDGET_ICONS = { pins: 'pin', alerts: 'bell', downloads: 'download', extensions: 'extensions', timer: 'hourglass', stopwatch: 'timer', clock: 'clock', note: 'note' };
 
 export class NotchTools {
   #prefs; #settings; #model; #tabs; #now; #notify; #lists;

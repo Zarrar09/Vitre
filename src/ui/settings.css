@@ -9,7 +9,7 @@
   width: min(820px, calc(100% - 48px)); height: min(600px, calc(100% - 48px));
   display: grid; grid-template-columns: 200px minmax(0, 1fr);
   border-radius: var(--vt-radius-lg);
-  overflow: hidden;
+  overflow: clip;   /* so that only the page in it scrolls, never the panel */
 }
 
 /* The list of pages. */
