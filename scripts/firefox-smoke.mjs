@@ -2772,6 +2772,34 @@ async function main() {
         return [v.places === v.most && v.left === '' && v.splits === 0 && Object.entries(want).every(([k, x]) => v[k] === x), JSON.stringify(v)];
       });
 
+    await check('Home in a split shows the background, and the side under the pointer is the one in use', `
+      const b = win.gBrowser, tabs = vitre.host.tabs, before = b.selectedTab, open = vitre.dock.state !== 'hidden', result = {};
+      const page = b.addTrustedTab('data:text/html,<title>Side</title><body style="background: white">'), idOf = tab => tabs.idOf(tab);
+      const panel = tab => doc.getElementById(tab.linkedPanel), shown = tab => win.getComputedStyle(panel(tab).querySelector('.browserStack')).opacity;
+      let home = null;
+      const point = async tab => {
+        const r = panel(tab).getBoundingClientRect(), y = r.top + r.height * 0.85;
+        for (const x of [0.6, 0.65, 0.7]) { win.synthesizeMouseEvent('mousemove', r.left + r.width * x, y, {}); await sleep(30); }
+        return !!await until(() => b.selectedTab === tab, 2000);
+      };
+      try {
+        if (open) { vitre.dock.toggle(); await sleep(600); }
+        b.selectedTab = page; await sleep(500);
+        tabs.split(idOf(page), null);
+        home = await until(() => b.activeSplitView?.tabs.find(t => t !== page), 3000);
+        await until(() => panel(home).hasAttribute('data-vt-at-home'), 3000); await sleep(500);
+        result.home = [shown(home), shown(page)].join();
+        result.pointed = [await point(page), await point(home), await point(page), await point(home)].join();
+        b.selectedBrowser.fixupAndLoadURIString('data:text/html,<title>Opened</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+        result.opened = !!await until(() => home.label === 'Opened' && shown(home) === '1', 4000);
+      } finally {
+        b.selectedTab = before;
+        for (const tab of [page, home]) if (tab) b.removeTab(tab, { animate: false });
+        if (open) { vitre.dock.toggle(); await sleep(500); }
+      }
+      return result;`,
+    v => [v.home === '0,1' && v.pointed === 'true,true,true,true' && v.opened, JSON.stringify(v)]);
+
     // Two quick ways to a tile (issue #50): a tab dragged onto the page, and Shift in the launcher.
     await check('A tab dragged onto the page, or picked with Shift, becomes a tile', `
       const b = win.gBrowser, { dock, launcher, sidebar } = vitre, before = b.selectedTab, wasOpen = dock.state !== 'hidden', result = {};

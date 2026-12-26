@@ -12,6 +12,10 @@ import { TAB_EVENTS } from './host.mjs';
 
 const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked', 'container'];
 
+// Whether a tab shows Vitre's home and no page. One that is loading its first page, or that another
+// page writes into, has an empty address too.
+export const isHome = tab => !!tab && isHomePage(tab.url) && !tab.written && !tab.loading;
+
 export class TabModel {
   #host;
   #byId = new Map();
@@ -91,7 +95,7 @@ export class TabModel {
   active() { return this.list().find(t => t.active) ?? null; }
 
   // The tab in front when it is Vitre's home, which a page then opens in, or null.
-  home() { const tab = this.active(); return tab && isHomePage(tab.url) && !tab.written && !tab.loading ? tab : null; }
+  home() { const tab = this.active(); return isHome(tab) ? tab : null; }
 
   // What the window has left when a tab leaves it, which takes along all of its split and, when it
   // is one of those that are picked, all of them.

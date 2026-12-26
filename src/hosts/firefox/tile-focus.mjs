@@ -24,7 +24,7 @@ export class TileFocus {
     // Firefox also reports a move when the page under a still pointer changes.
     if (e.screenX === this.#last.x && e.screenY === this.#last.y) return;
     this.#last = { x: e.screenX, y: e.screenY };
-    const panel = e.target.closest?.('.split-view-panel-active');
+    const panel = this.#inWindow(e.target)?.closest?.('.split-view-panel-active');
     const tab = panel && !e.buttons ? tabs.find(t => t.linkedPanel === panel.id) : null;
     if (tab === this.#waiting) return;
     this.#forget();
@@ -32,6 +32,13 @@ export class TileFocus {
     this.#waiting = tab;
     this.#timer = this.#win.setTimeout(() => this.#take(tab), REST_MS);
   };
+
+  // Home and the browser's own pages are in this process, where the move is heard inside their
+  // document (issue #326). What holds that document is in the window.
+  #inWindow(target) {
+    const doc = target.ownerDocument ?? target;
+    return doc === this.#win.document ? target : doc.defaultView?.browsingContext.top.embedderElement;
+  }
 
   #take(tab) {
     this.#forget();

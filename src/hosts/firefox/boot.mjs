@@ -9,6 +9,7 @@ import { WindowControls } from './window-controls.mjs';
 import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
 import { TileGlide } from './tile-glide.mjs';
+import { TileHome } from './tile-home.mjs';
 import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
@@ -161,6 +162,7 @@ function boot() {
     new Dialogs({ win, covered: on => (on ? win.vitre.hotkeys.suspend() : win.vitre.hotkeys.resume()) }),
     new OwnPages({ win }),
     new TileBar({ win, tiles }),
+    new TileHome({ win, tabs: host.tabs, model: win.vitre.model }),
     new TileGlide({ win, tiles, motion: win.vitre.motion.behind(() => win.vitre.settings.get('motion.tabs')) }),
     new TileFocus({ win, tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') }),
   ];
