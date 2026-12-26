@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PET_NAMES, isHungry, nextMove } from '../src/core/pet.mjs';
+import { PET_NAMES, Strokes, isHungry, nextMove } from '../src/core/pet.mjs';
 import { PETS, FOODS, HEART } from '../src/ui/pet-sprites.mjs';
 import { POSES, rowsOf, sheetSvg } from '../src/ui/pet-sheet.mjs';
 import { SCHEMA } from '../src/core/schema.mjs';
@@ -57,4 +57,14 @@ test('it walks no further than its place goes, nor too far at once', () => {
 test('it bobs to music', () => {
   assert.equal(nextMove({ at: 0, reach: 5, awake: 0, music: true, random: chances(0.3) }).kind, 'bob');
   assert.equal(nextMove({ at: 0, reach: 5, awake: 0, random: chances(0.3) }).kind, 'sit');
+});
+
+test('a pointer that goes back and forth pets it, one that passes does not (issue #302)', () => {
+  const go = (...xs) => { const strokes = new Strokes(); return xs.map((x, i) => strokes.at(x, 5000 + i * 30)); };
+  assert.deepEqual(go(0, 8, 16, 24, 32), [0, 0, 0, 0, 0], 'on its way');
+  assert.deepEqual(go(0, 8, 16, 10, 2, 9, 1), [0, 0, 0, -1, 0, 1, -1]);
+  assert.deepEqual(go(0, 8, 16, 14, 12, 15, 18), [0, 0, 0, 0, 0, 0, 0], 'an unsteady hand');
+  const strokes = new Strokes();
+  for (const [x, now] of [[0, 5000], [10, 5030]]) strokes.at(x, now);
+  assert.equal(strokes.at(0, 6000), 0, 'a pause between them starts anew');
 });
