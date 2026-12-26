@@ -28,12 +28,12 @@ test('the build outputs are found for this engine version only', () => {
   mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
   writeFileSync(join(dist, 'vitre-153.9.0.en-US.win64.zip'), '');
   writeFileSync(join(dist, 'vitre-153.8.0.en-US.win64.zip'), '');
-  writeFileSync(join(dist, 'vitre-153.9.0.en-US.win64.installer.exe'), '');
-  assert.throws(() => buildOutputs(dist, '153.9.0'), /one vitre-153.9.0 installer/);
   writeFileSync(join(dist, 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'), '');
+  assert.throws(() => buildOutputs(dist, '153.9.0'), /one vitre-153.9.0 installer/);
+  writeFileSync(join(dist, 'install', 'vitre-153.9.0.en-US.win64.setup.exe'), '');
   assert.deepEqual(buildOutputs(dist, '153.9.0'), {
     zip: join(dist, 'vitre-153.9.0.en-US.win64.zip'),
-    installer: join(dist, 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'),
+    installer: join(dist, 'install', 'vitre-153.9.0.en-US.win64.setup.exe'),
   });
   assert.throws(() => buildOutputs(dist, '154.0'), /one vitre-154.0 zip/);
 });

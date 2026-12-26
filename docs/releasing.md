@@ -13,11 +13,11 @@ Every published release reaches users through the release notice (see the user g
 5. **Smoke test.** `node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-r/dist/bin` passes every check. A fix that comes out of this or the next step goes in with `npm run engine:build -- --release --repack` (see [building.md](building.md)).
 6. **Installer.** Install silently into a scratch folder, run the smoke test against that folder, and uninstall:
    ```
-   vitre-<version>.en-US.win64.installer.exe /S /InstallDirectoryPath=<folder> /DesktopShortcut=false /StartMenuShortcut=false /TaskbarShortcut=false
+   vitre-<version>.en-US.win64.setup.exe /S /InstallDirectoryPath=<folder> /DesktopShortcut=false /StartMenuShortcut=false /TaskbarShortcut=false
    node scripts/firefox-smoke.mjs --built --firefox <folder>
    <folder>\uninstall\helper.exe /S
    ```
-   Then open the installer normally once and look at it: Vitre's icon, name and pictures on every page.
+   Then install once with its window, into the folder it suggests, which needs the permission of an administrator.
 7. **Memory.** `npm run bench:memory -- --firefox <Firefox ESR folder> --pages local`, with stock Firefox of the same ESR version. Vitre should stay below stock as [memory.md](memory.md) records. A change of more than a few percent needs a reason before release.
 8. **Collect.** `npm run release` copies the installer and zip to `dist/release/v<version>` under release names, writes `SHA256SUMS`, and says whether the installer is signed.
 9. **Publish.** `npm run release -- --publish` checks that the working tree is clean and on `origin/main`, then opens a **draft** GitHub release with the files, the checksums and short notes. A draft is invisible to users and to the release notice. Read it over on GitHub, add what changed, and publish it there.

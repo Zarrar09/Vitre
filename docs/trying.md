@@ -11,7 +11,8 @@ Windows 10 or 11, 64-bit, and about 400 MB of room.
 1. Save `Vitre-<version>-win64-setup.exe`, the file you were given.
 2. Your browser may say that the file is not often downloaded. Keep it.
 3. Open it. Windows shows a blue window, "Windows protected your PC", because Vitre is not signed yet: a certificate for that costs money each year. Press **More info**, then **Run anyway**. Only do this with a file that comes from the person who makes Vitre.
-4. Vitre opens with a short tour. Everything in it can be skipped.
+4. Choose where Vitre goes: **Change** picks another folder, or write one in the field. For the folder it suggests, Windows asks for your permission. In a folder of your own it does not have to.
+5. Press **Install**, then **Open Vitre**. It starts with a short tour, and everything in it can be skipped.
 
 To check that you have the right file, ask for its SHA-256 and compare. In PowerShell: `Get-FileHash .\Vitre-<version>-win64-setup.exe`.
 
