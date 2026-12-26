@@ -217,25 +217,42 @@
 }
 .vt-island-leaving { pointer-events: none; }
 
-/* At rest: the pill, with a small lens at its head. */
-.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(16px * var(--vt-notch-thick, 1)); height: 80px; }
-.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(18px * var(--vt-notch-thick, 1)); height: 100px; }
-.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(20px * var(--vt-notch-thick, 1)); height: 128px; }
-.vt-island-lens {
-  position: absolute; top: 6px; width: 7px; height: 7px; border-radius: 50%;
-  background: radial-gradient(circle at 34% 30%, #86a0ff 0 10%, #27346b 34%, #0c1126 70%);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+/* At rest: the pill, with the pinned tabs and the time. With neither it is a narrow one. */
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(16px * var(--vt-notch-thick, 1)); height: auto; min-height: 80px; gap: 8px; }
+.vt-notch[data-size="medium"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(18px * var(--vt-notch-thick, 1)); min-height: 100px; }
+.vt-notch[data-size="large"] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { width: calc(20px * var(--vt-notch-thick, 1)); min-height: 128px; }
+
+/* The tabs pinned to it (issue #331): their symbols and nothing around them, a bar beside the one
+   in front and a dot at one that something new came in at. */
+.vt-island-pins { --vt-mark: var(--vt-accent-text); display: flex; flex-direction: column; flex: none; align-self: stretch; gap: 4px; }
+.vt-island-pins:empty { display: none; }
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]) .vt-island-pins { --vt-mark: color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white); }
+.vt-island-pin { position: relative; display: grid; place-items: center; height: 25px; }
+.vitre .vt-island-pin > .vt-tile { position: relative; width: 25px; height: 25px; overflow: visible; background: none; box-shadow: none; }
+.vitre .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) .vt-island-pin > .vt-tile { color: inherit; }
+.vt-island-pin > .vt-tile > img { width: 17px; height: 17px; }
+.vt-island-pin > .vt-tile[data-container] { outline: 0; box-shadow: inset 0 0 0 1.5px var(--vt-container); }
+.vt-island-pin.vt-on > .vt-tile::before { content: ""; position: absolute; top: 7px; left: -1px; width: 2.5px; height: 11px; border-radius: 2px; background: var(--vt-mark); }
+.vitre[data-vt-side="right"] .vt-island-pin.vt-on > .vt-tile::before { left: auto; right: -1px; }
+.vt-island-news { position: absolute; background: var(--vt-mark, var(--vt-accent-text)); border-radius: 9px; }
+.vt-island-pin .vt-island-news { top: 1px; right: 0; width: 7px; height: 7px; outline: 2px solid var(--vt-island-ground, rgb(var(--vt-glass-rgb))); }
+.vt-notch:is([data-island="rest"], [data-island="loading"]) { --vt-island-ground: #000; }
+.vt-island-tab > .vt-island-news {
+  top: -4px; right: -4px; min-width: 15px; height: 15px; box-sizing: border-box; padding: 0 4px; text-align: center;
+  font-size: 9.5px; font-weight: 700; line-height: 15px; font-variant-numeric: tabular-nums; background: var(--vt-accent); color: var(--vt-accent-contrast);
 }
 
-/* Loading: a bar fills the pill from the top, easing towards the end until the page is in. */
+/* Loading: a light runs round the pill and slows down towards the end until the page is in. */
+.vt-island-rim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .vt-island-fill {
-  position: absolute; left: 50%; margin-left: -2px; top: 7px; width: 4px; height: 0; border-radius: 2px;
-  background: color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white);
+  x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: calc(20px * var(--vt-notch-thick, 1) * var(--vt-notch-round, 1) - 1.5px);
+  fill: none; stroke: color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white); stroke-width: 2; stroke-linecap: round;
+  stroke-dasharray: 100 100; stroke-dashoffset: 100;
   animation: vt-island-fill 9s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
 }
-@keyframes vt-island-fill { to { height: calc(var(--vt-fill-end, 100% - 26px) - 4px); } }
-.vt-island-fill.vt-island-fill-end { animation: vt-island-fill-end 360ms ease-out forwards; }
-@keyframes vt-island-fill-end { 60% { height: calc(var(--vt-fill-end, 100% - 14px)); opacity: 1; } to { height: calc(var(--vt-fill-end, 100% - 14px)); opacity: 0; } }
+@keyframes vt-island-fill { to { stroke-dashoffset: 12; } }
+.vt-island-fill.vt-island-fill-end { animation: vt-island-fill-end 420ms ease-out forwards; }
+@keyframes vt-island-fill-end { 60% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
 
 /* Clear glass on glass: the tile every icon here sits on. */
 .vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss, .vt-tool-btn) {
@@ -262,6 +279,7 @@
 
 /* A ring around a glyph with a number under it: a download, a timer. */
 .vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]) { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: 76px; gap: 6px; padding-top: 2px; }
+.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]):has(.vt-island-pin) { height: auto; padding: 9px 0 13px; }
 .vt-island-dial { position: relative; display: grid; place-items: center; width: 34px; height: 34px; }
 .vt-island-dial > * { grid-area: 1 / 1; }
 .vt-island-dial > .vt-svg { width: 16px; height: 16px; }
@@ -276,16 +294,13 @@
 :is(.vt-notch, .vt-st-notch)[data-size="medium"] { --vt-rest-wide: 34px; --vt-rest-tall: 124px; }
 :is(.vt-notch, .vt-st-notch)[data-size="large"] { --vt-rest-wide: 36px; --vt-rest-tall: 148px; }
 .vt-island-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-.vt-notch[data-size] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock) { width: calc(var(--vt-rest-wide) * var(--vt-notch-thick, 1)); height: var(--vt-rest-tall); justify-content: flex-end; padding-bottom: 13px; }
+.vt-notch[data-size] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock, .vt-island-pin) { width: calc(var(--vt-rest-wide) * var(--vt-notch-thick, 1)); min-height: var(--vt-rest-tall); padding: 11px 0; }
+.vt-notch[data-size] > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]):has(.vt-island-clock):has(.vt-island-pin) { padding-bottom: 13px; }
 /* The colour is the body's and not the pill's, so that what leaves keeps its own (issue #148). */
 .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { color: #fff; }
-.vt-island-fill:has(+ .vt-island-clock) { --vt-fill-end: calc(100% - 64px); }
-.vt-island-body[data-kind="rest"] > .vt-island-lens { top: 9px; }
-/* A private window has a mask in its place (issue #225). */
-.vt-island-mask { position: absolute; top: 10px; }
+/* A private window has a mask at the head (issue #225). */
 .vt-island-mask > .vt-svg { display: block; width: 18px; height: 18px; }
-.vt-island-mask:last-child { top: 7px; }   /* the narrow pill, with the clock off */
-.vt-island-mask:last-child > .vt-svg { width: 12px; height: 12px; }
+.vt-island-body:not(:has(.vt-island-clock, .vt-island-pin)) > .vt-island-mask > .vt-svg { width: 12px; height: 12px; }   /* the narrow pill */
 .vt-island-clockbtn { display: grid; place-items: center; width: 40px; padding: 5px 0 4px; border-radius: 11px; flex: none; transition: scale var(--vt-pop), background-color 120ms; }
 .vt-island-clockbtn > .vt-island-clock { font-size: 16px; }
 .vt-island-clockbtn:hover { background: var(--vt-tile-lit); scale: 1.08; }

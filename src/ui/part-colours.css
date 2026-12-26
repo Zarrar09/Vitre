@@ -91,7 +91,8 @@
   }
 
   /* The notch at rest is a black pill, or one of its own glass, with nothing showing through. */
-  .vitre[data-vt-own~="notch-glass"] > .vt-notch:is([data-island="rest"], [data-island="loading"]) { background-color: rgb(var(--vt-own-glass)); }
+  .vitre[data-vt-own~="notch-glass"] > .vt-notch:is([data-island="rest"], [data-island="loading"]) { background-color: rgb(var(--vt-own-glass)); --vt-island-ground: rgb(var(--vt-own-glass)); }
   .vitre[data-vt-own~="notch-glass"] > .vt-notch > .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { color: var(--vt-text); }
-  .vitre[data-vt-own~="notch-light"] > .vt-notch .vt-island-fill { background: var(--vt-accent); }
+  .vitre[data-vt-own~="notch-light"] > .vt-notch .vt-island-fill { stroke: var(--vt-accent); }
+  .vitre[data-vt-own~="notch-light"] > .vt-notch .vt-island-body[data-kind] .vt-island-pins { --vt-mark: var(--vt-accent); }
 }

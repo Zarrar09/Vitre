@@ -9,12 +9,13 @@ const KEYS = { ArrowUp: [-2, 0], ArrowDown: [2, 0], ArrowLeft: [0, -1], ArrowRig
 
 // The notch about half its size, for a picture of it, and how to show it as it is set.
 export const notchShape = (attributes = {}) => h('span', { ...attributes, class: 'vt-st-notch' },
-  h('span', { class: 'vt-st-notch-lens' }),
+  h('span', { class: 'vt-st-notch-pins' }, h('span'), h('span')),
   h('span', { class: 'vt-st-notch-clock' }, h('span', { text: '10' }), h('span', { text: '09' })));
 
 export function showNotch(notch, get) {
   notch.style.top = `${get('notch.place')}%`;
   notch.dataset.size = get('sidebar.notchSize');
+  notch.firstElementChild.hidden = !get('notch.pins');
   notch.lastElementChild.hidden = !get('notch.clock');
 }
 
@@ -66,5 +67,5 @@ export function notchPicture(settings) {
   update();
   const el = h('div', { class: 'vt-st-edgerow', 'data-search': 'notch place position edge distance drag move' }, picture,
     h('p', { class: 'vt-st-help', text: 'Drag the notch along the edge, or away from it. Double-click it to put it back.' }));
-  return { el, update, keys: ['notch.place', 'notch.gap', 'notch.clock', 'sidebar.notchSize', 'sidebar.side'] };
+  return { el, update, keys: ['notch.place', 'notch.gap', 'notch.pins', 'notch.clock', 'sidebar.notchSize', 'sidebar.side'] };
 }

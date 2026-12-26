@@ -1,6 +1,7 @@
 // How the notch looks in each of its states (src/core/island-state.mjs). To add one, give it a
 // rule there and an object here. s is the state with what it is about, s.clock the time, or null
-// with the clock off, and s.isPrivate whether the window is private. Each has:
+// with the clock off, s.pins the tabs pinned to the notch as pinsPart takes them, and s.isPrivate
+// whether the window is private. Each has:
 //   parts(s)          its elements, at the size and place they end up in
 //   title             what a pointer and a screen reader are told: text, or a function of s
 //   look(s)           optional: what the drawing depends on; while it is the same nothing is done
@@ -14,7 +15,7 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { compactTime } from '../core/notch-tools.mjs';
 import { usesOf } from '../core/in-use.mjs';
-import { arc, clockPart, downloaded, downloading, islandClock, openedTile, percent, playingTile, ring, sweep } from './island-parts.mjs';
+import { arc, clockPart, downloaded, downloading, islandClock, meter, openedTile, percent, pinsPart, playingTile, rim, ring, sweep } from './island-parts.mjs';
 
 const span = (name, ...children) => h('span', { class: name }, ...children);
 const timeText = text => h('span', { class: 'vt-island-time', text });
@@ -26,39 +27,40 @@ const again = el => { for (const a of el.getAnimations?.() ?? []) a.currentTime 
 const elapsed = s => { const { value, unit } = compactTime(s.elapsed); return `${value}${unit}`; };
 
 const DOWNLOADS = '[data-widget="downloads"]';
+// What lasts has the pinned tabs above it and the time under it.
+const between = (s, ...parts) => [pinsPart(s), ...parts, clockPart(s.clock)];
+const pinned = (s, tab) => s.pins.some(t => t.id === tab.id);
 
 export const ISLAND_STATES = {
   rest: {
     title: s => (s.isPrivate ? 'Private window. Show tabs' : 'Show tabs'),
-    parts: s => [s.isPrivate ? span('vt-island-mask', icon('private')) : span('vt-island-lens'), clockPart(s.clock)],
+    parts: s => [s.isPrivate ? span('vt-island-mask', icon('private')) : null, ...between(s)],
   },
   loading: {
     title: 'Show tabs',
-    parts: s => [span('vt-island-fill'), clockPart(s.clock)],
+    parts: s => [rim(), ...between(s)],
   },
   // The tile and the meter are the tab's controls here too: a click opens them and the wheel sets
-  // the volume. In a call they are the call's.
+  // the volume. In a call they are the call's. A pinned tab has its icon above already.
   playing: {
     title: s => `${s.playing.title || 'A tab'} is playing`,
-    look: s => `${s.playing.id}|${s.playing.icon}|${s.count}|${s.fresh}|${s.playing.sharing}`,
-    parts: s => [
+    look: s => `${s.playing.id}|${s.playing.icon}|${s.count}|${s.fresh}|${s.playing.sharing}|${pinned(s, s.playing)}`,
+    parts: s => between(s,
       s.fresh ? downloaded() : null,
       h('span', { class: 'vt-island-now', 'data-act': usesOf(s.playing).length ? 'use' : 'media', 'data-tab': s.playing.id },
-        ...playingTile(s.playing), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null),
-      clockPart(s.clock),
-    ],
+        ...(pinned(s, s.playing) ? [meter()] : playingTile(s.playing)), s.count > 1 ? h('span', { class: 'vt-island-count', text: `+${s.count - 1}` }) : null)),
     under: '.vt-island-now, [data-act="media"], [data-act="use"]',
   },
   download: {
     title: 'Downloading',
     look: s => (s.progress === null ? '' : percent(s.progress)),
-    parts: s => [downloading(s.progress), clockPart(s.clock)],
+    parts: s => between(s, downloading(s.progress)),
     update: (body, s) => s.progress !== null && sweep(body, s.progress),
     under: DOWNLOADS,
   },
   done: {
     title: 'Downloaded',
-    parts: s => [downloaded(), clockPart(s.clock)],
+    parts: s => between(s, downloaded()),
     under: DOWNLOADS,
   },
   saved: {
@@ -100,7 +102,7 @@ export const ISLAND_STATES = {
   timer: {
     title: 'Timer running',
     look: s => islandClock(s.remaining),
-    parts: s => ring(partLeft(s), icon('hourglass'), islandClock(s.remaining)),
+    parts: s => [pinsPart(s), ...ring(partLeft(s), icon('hourglass'), islandClock(s.remaining))],
     update(body, s) {
       setTime(body, islandClock(s.remaining));
       body.querySelector('.vt-island-arc').setAttribute('stroke-dasharray', arc(partLeft(s)));
@@ -110,7 +112,7 @@ export const ISLAND_STATES = {
   stopwatch: {
     title: 'Stopwatch running',
     look: elapsed,
-    parts: s => [span('vt-island-watch', icon('timer')), timeText(elapsed(s))],
+    parts: s => [pinsPart(s), span('vt-island-watch', icon('timer')), timeText(elapsed(s))],
     update(body, s) { setTime(body, elapsed(s)); return true; },
   },
 };

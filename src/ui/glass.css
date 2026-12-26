@@ -165,12 +165,14 @@
 /* A site's icon as a symbol in the text colour (site-icon.mjs). The icon itself is moved out
    of its box, and the text colour shows through the symbol's shape. */
 .vitre:not([data-vt-icons="colour"]) img.vt-glyph:not(.vt-own-colours),
-.vitre[data-vt-theme="light"] img.vt-glyph[data-vt-tone="light"], .vitre[data-vt-theme="dark"] img.vt-glyph[data-vt-tone="dark"] {
+.vitre[data-vt-theme="light"] img.vt-glyph[data-vt-tone="light"], .vitre[data-vt-theme="dark"] img.vt-glyph[data-vt-tone="dark"],
+.vitre > .vt-notch:is([data-island="rest"], [data-island="loading"]) img.vt-glyph[data-vt-tone] {
   border-radius: 0; object-position: -999px 0;
   background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat;
 }
 /* In the sites' own colours too, an icon that is all in the tone of the glass is a symbol: white
-   on light glass, as many sites' are for a computer set to dark, or black on dark (issue #163). */
+   on light glass, as many sites' are for a computer set to dark, or black on dark (issue #163).
+   The notch at rest is black in both. */
 @media (prefers-color-scheme: light) {
   .vitre:not([data-vt-theme="dark"]) img.vt-glyph[data-vt-tone="light"] { border-radius: 0; object-position: -999px 0; background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat; }
 }

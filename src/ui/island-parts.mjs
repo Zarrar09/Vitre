@@ -20,6 +20,35 @@ export function playingTile(tab, under = meter()) {
   return [tile, under];
 }
 
+// The tabs pinned to the notch, on it at rest: in the order and with the marks they have in the open
+// column, so that they only move apart as it opens (issue #331).
+export function pinsPart({ pins, activeId, news }) {
+  return h('span', { class: 'vt-island-pins' }, ...pins.map(tab => {
+    const tile = pinnedTile(tab);
+    if (news.has(tab.id)) tile.append(newsPart());   // on the icon, which it goes along with
+    return h('span', { class: `vt-island-pin${tab.id === activeId ? ' vt-on' : ''}`, 'data-act': 'tab', 'data-tab': tab.id }, tile);
+  }));
+}
+
+export function pinnedTile(tab) {
+  const tile = iconTile(tab);
+  tile.dataset.shared = `pin:${tab.id}`;
+  return tile;
+}
+
+// Something new came in at a tab. With a number it says how much.
+export const newsPart = (count = 0) => h('span', { class: 'vt-island-news', text: count ? (count > 99 ? '99+' : String(count)) : '' });
+
+// A page that loads: a light that runs round the pill.
+export function rim() {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), light = document.createElementNS(NS, 'rect');
+  svg.setAttribute('class', 'vt-island-rim');
+  light.setAttribute('class', 'vt-island-fill');
+  light.setAttribute('pathLength', '100');
+  svg.append(light);
+  return svg;
+}
+
 // The icon of a tab that was just opened behind the page, with how many were.
 export function openedTile(tab, count) {
   return [iconTile(tab), h('span', { class: 'vt-island-added' }, count > 1 ? `${count}` : icon('plus'))];
