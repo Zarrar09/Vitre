@@ -988,6 +988,29 @@ async function main() {
       }`,
     v => [v.wide >= 2560 && v.as === 'photo' && v.picked === 'true', `${v.wide} pixels wide, shown as a ${v.as}, its tile picked ${v.picked}`]);
 
+    // Measured on the settings over a bright photo, which is the least there is under them (issue #312).
+    await check('Words in the accent, and on what is chosen, read with every accent', `
+      const { settings, settingsPage } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);
+      const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas'), paint = canvas.getContext('2d', { willReadFrequently: true });
+      canvas.width = canvas.height = 1;
+      const colourOf = layers => { paint.clearRect(0, 0, 1, 1); for (const layer of layers) { paint.fillStyle = layer; paint.fillRect(0, 0, 1, 1); } return [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const { contrast } = await import('chrome://browser/content/vitre/core/colour.mjs').catch(() => import('chrome://vitre/content/core/colour.mjs'));
+      const least = {}, note = (what, ratio, by) => { if (!(least[what]?.ratio <= ratio)) least[what] = { ratio: Math.round(ratio * 10) / 10, by }; };
+      try {
+        settingsPage.open('appearance'); await sleep(500);
+        const find = selector => settingsPage.element.querySelector(selector);
+        for (const [theme, ground] of [['dark', 'rgb(66 66 68)'], ['light', 'rgb(232 233 235)']]) for (const accent of ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93']) {
+          settings.set('appearance.theme', theme); settings.set('appearance.accent', accent); await sleep(260);
+          const style = selector => win.getComputedStyle(find(selector));
+          const chosen = style('.vt-st-seg input:checked + span'), page = style('.vt-st-navitem[aria-current="page"]'), by = theme + ' ' + (accent || 'none');
+          note('heading', contrast(colourOf([style('.vt-st-grouphead').color]), colourOf([ground])), by);
+          note('page', contrast(colourOf([page.color]), colourOf([ground, page.backgroundColor])), by);
+          note('chosen', contrast(colourOf([chosen.color]), colourOf([ground, style('.vt-st-segmented').backgroundColor, chosen.backgroundColor])), by);
+        }
+      } finally { for (const [k, value] of was) settings.set(k, value); settingsPage.close(); await sleep(300); }
+      return least;`,
+    v => [v.heading.ratio >= 4.5 && v.page.ratio >= 4 && v.chosen.ratio >= 4.5, Object.entries(v).map(([what, { ratio, by }]) => `${what} ${ratio} at least, with ${by}`).join(', ')]);
+
     // Off in the profile of these checks, which read a look as soon as they have set it.
     await check('A new background or theme fades in, in one go, and its switch turns that off', `
       const s = vitre.settings, root = vitre.root, html = doc.documentElement, covers = [];
