@@ -1,0 +1,28 @@
+/* The two pages that the first start splits the window with. The one the pointer is on wakes up. */
+:root { height: 100%; overflow: hidden; font: 16px/1.5 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; cursor: default; user-select: none; }
+body { height: 100%; margin: 0; }
+main { position: relative; height: 100%; min-height: 320px; overflow: hidden; background: linear-gradient(var(--high), var(--low) 78%); color: var(--ink); }
+.day { --high: #a9c4ff; --low: #ffe2d0; --ink: #1d2340; --light: #fff6dc; --glow: rgb(255 214 140 / 0.75); --far: #b9b6e8; --mid: #8f93d6; --near: #6d74bf; }
+.night { --high: #0b1030; --low: #3a2f6b; --ink: #f1efff; --light: #f3f0ff; --glow: rgb(170 160 255 / 0.45); --far: #2c2a63; --mid: #1f1e4b; --near: #131433; }
+
+.light {
+  position: absolute; left: 50%; top: 46%; width: 132px; height: 132px; margin-left: -66px; border-radius: 50%;
+  background: var(--light); box-shadow: 0 0 90px 30px var(--glow);
+}
+/* The moon is a bite short of the sun. */
+.night .light { background: radial-gradient(circle at 72% 34%, transparent 46px, var(--light) 47px); box-shadow: none; filter: drop-shadow(0 0 34px var(--glow)); }
+.stars { position: absolute; inset: 0; width: 100%; height: 72%; fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; opacity: 0.35; }
+.hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 52%; }
+.hills > :nth-child(1) { fill: var(--far); }
+.hills > :nth-child(2) { fill: var(--mid); }
+.hills > :nth-child(3) { fill: var(--near); }
+.words { position: absolute; left: 34px; top: 28px; }
+h1 { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+p { margin: 6px 0 0; font-size: 15px; opacity: 0.78; }
+
+:root:hover .light { translate: 0 -150px; }
+:root:hover .stars { opacity: 0.95; }
+@media (prefers-reduced-motion: no-preference) {
+  .light { transition: translate 1.4s cubic-bezier(0.2, 0.9, 0.25, 1.05); }
+  .stars { transition: opacity 1.2s ease; }
+}

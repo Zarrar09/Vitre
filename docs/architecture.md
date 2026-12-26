@@ -80,7 +80,9 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a card of the notch about a tab | a function like `src/ui/notch-media.mjs`, from the parts of `notch-tab-parts.mjs` | `TAB_CARDS` in `src/ui/notch-tools.mjs`; what opens it has that name as its `data-act` |
 | a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
 | a kind of control for one | a function in `src/ui/setting-controls.mjs` | `CONTROLS` there, by the setting's type |
-| a step of the welcome | an object in `src/ui/welcome-steps.mjs` | the list at its top |
+| a step of the welcome | a function in `src/ui/welcome-steps.mjs` that gives the step | the list at its top |
+| something to try in the welcome | an object in `src/ui/welcome-moves.mjs`, which says how to see that it was done and how to do it | the list of its step there |
+| a page for the welcome to show things on | a page without scripts in `src/ui/pages`, shown by `TourPages` | nothing |
 | a page of settings | an entry of `PAGES` in `src/core/schema.mjs` | its tile's picture in `src/ui/settings-pictures.mjs` |
 | an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
 | a list that keeps one of its rows in view | a `RowFollow` (`src/ui/row-follow.mjs`), told when the row may be another one | nothing |

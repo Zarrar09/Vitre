@@ -9,6 +9,7 @@
 
 import { h } from './dom.mjs';
 import { Menu } from './menu.mjs';
+import { Emitter } from '../core/emitter.mjs';
 import { PET_NAMES, Strokes, isHungry, nextMove } from '../core/pet.mjs';
 import { PETS, FOODS, HEART } from './pet-sprites.mjs';
 import { POSES, petImage, thingImage } from './pet-sheet.mjs';
@@ -21,6 +22,7 @@ const ASKS_MS = 2600;       // how long it shows what it would like
 const HEART_MS = 1100;
 const MOST_HEARTS = 5;      // at once
 const HOP_AFTER = 7;        // strokes, and it hops for joy
+const CARESS_MS = 420;      // between strokes nobody makes
 const LET_GO_MS = 450;      // a stroke may go past its sides for this long
 const pose = name => `translateX(${-POSES.indexOf(name) * SIZE}px)`;
 const frames = (...names) => [...names, names[0]].map((name, i) => ({ transform: pose(name), offset: i / names.length, easing: 'steps(1, end)' }));
@@ -43,6 +45,7 @@ export class NotchPet {
   #strokes = new Strokes();
   #stroked = 0;             // how often, since the pointer came
   #running = new Set();     // the moves going on, its own and those of its food
+  #events = new Emitter('stroke', 'feed');
 
   // downloads, tools: what it is glad about, optional. island: the notch it lives on.
   constructor({ root, settings, prefs, motion, model, island, downloads = null, tools = null, now = Date.now }) {
@@ -73,6 +76,9 @@ export class NotchPet {
     if (tools) this.#unsubs.push(tools.on(() => { if (tools.activity()?.kind === 'alarm') this.cheer(); }));
     this.#become(settings.get('notch.pet'));
   }
+
+  // Somebody petted it, or gave it something.
+  on(name, fn) { return this.#events.on(name, fn); }
 
   get awake() { return this.#wokeAt > 0; }
   get hungry() { return isHungry(this.#prefs.get(FED_KEY, 0), this.#now()); }
@@ -202,6 +208,19 @@ export class NotchPet {
     if (this.#stroked % HOP_AFTER) this.#play(this.bodyEl, [{ rotate: '0deg', scale: '1 1' }, { rotate: `${way * 7}deg`, scale: '1.07 0.88', offset: 0.45 }, { rotate: '0deg', scale: '1 1' }], { duration: 300, easing: 'ease-in-out' });
     else this.#play(this.bodyEl, HOP, { duration: 380 });
     this.#love();
+    this.#events.emit('stroke');
+  }
+
+  // Petted by nobody's pointer, for the welcome to show how.
+  async caress() {
+    if (this.el.hidden) return;
+    this.wake();
+    this.#comfort();
+    for (const way of [1, -1, 1]) {
+      this.#stroke(way);
+      await new Promise(done => setTimeout(done, CARESS_MS));
+    }
+    this.#release();
   }
 
   // A heart goes up from it, never quite from the same place.
@@ -223,6 +242,7 @@ export class NotchPet {
   async feed() {
     if (this.el.hidden || this.#eating) return;
     this.#eating = true;
+    this.#events.emit('feed');
     this.#prefs.set(FED_KEY, this.#now());
     clearTimeout(this.#asking);
     clearTimeout(this.#next);

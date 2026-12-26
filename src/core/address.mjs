@@ -18,6 +18,11 @@ const OWN_PAGES = [
   [/^about:processes/, 'Task manager'], [/^about:support/, 'Troubleshooting'], [/^about:(certificate|policies|profiles|performance|memory|about|license|rights|credits|webrtc|networking|unloads|compat|debugging|logging|serviceworkers|telemetry)/, null],
 ];
 
+// The pages that Vitre itself shows someone around on (src/ui/pages). Their address says nothing to
+// anybody.
+const TOUR_PAGES = /^chrome:\/\/(browser\/content\/vitre|vitre\/content)\/ui\/pages\//;
+export const isTourPage = url => TOUR_PAGES.test(url);
+
 // { title } for a page of the browser's own, with title undefined where the page's own name
 // will do, or null for any other page.
 export function browserPage(url) {
@@ -30,6 +35,7 @@ export function siteLabel(url) {
   if (!url || START_PAGES.test(url)) return { text: 'Search or enter address', icon: 'search', secure: false };
   const own = browserPage(url);
   if (own?.title) return { text: own.title, icon: 'globe', secure: false };
+  if (isTourPage(url)) return { text: 'Part of Vitre', icon: 'globe', secure: false };
   let u;
   try { u = new URL(url); } catch { return { text: url, icon: 'globe', secure: false }; }
   if (u.protocol === 'https:' || u.protocol === 'http:') {
@@ -64,7 +70,7 @@ export const HOME_NAME = 'Home';
 // own address means nothing to anybody.
 export function shortAddress(url) {
   if (isHomePage(url)) return 'Start page';
-  if (browserPage(url)) return 'Vitre';
+  if (browserPage(url) || isTourPage(url)) return 'Vitre';
   try {
     const address = new URL(url);
     if (!/^https?:$/.test(address.protocol)) return url;

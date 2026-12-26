@@ -319,6 +319,14 @@
     left: min(100vw - var(--vt-bar-width) - 16px, max(50vw - var(--vt-bar-width) / 2, var(--vt-welcome-width)));
   }
 }
+/* So does a page that it shows around on: the page is a card beside it. */
+@media (min-width: 900px) {
+  :root[vitre][data-vt-welcome-page]:not([inDOMFullscreen]) #browser { padding-right: var(--vt-welcome-width); }
+  :root[vitre][data-vt-welcome-page][data-vt-welcome="left"]:not([inDOMFullscreen]) #browser { padding-right: 0; padding-left: var(--vt-welcome-width); }
+  :root[vitre][data-vt-welcome-page]:not([inDOMFullscreen]) #tabbrowser-tabbox:not([data-vt-tiles]) {
+    margin: var(--vt-gap); border-radius: var(--vt-radius); overflow: clip; box-shadow: 0 20px 60px rgb(0 0 0 / 0.25), 0 0 0 0.5px rgb(0 0 0 / 0.18);
+  }
+}
 :root[vitre][data-vt-addressbar-at="home"] #urlbar:not([open]) > .urlbar-background {
   border-radius: calc(var(--vt-radius-pill) * 1.4) !important;
 }

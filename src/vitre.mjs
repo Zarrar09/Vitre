@@ -265,7 +265,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, import.meta.url, WELCOME_STYLES)]);
     if (disposed) return;
     vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
-      parts: { ...startParts, settings, platform: host.platform, addressBar: addressBar?.bar, cheer: () => vitre.pet.cheer() },
+      parts: { ...startParts, settings, platform: host.platform, files, motion, model, tabs: host.tabs,
+        island: vitre.island, tools: vitre.notchTools, pet: vitre.pet, dock: vitre.dock, launcher, addressBar: vitre.addressBar, picker: vitre.split ?? null },
       onClose: () => {
         vitre.welcome?.dispose();
         vitre.welcome = null;

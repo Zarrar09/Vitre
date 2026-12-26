@@ -1899,34 +1899,75 @@ async function main() {
     v => [v.rest > 0 && v.rest <= 12 && v.came && v.high >= 48 && v.stays && v.left && v.after <= 12,
       `${v.rest}px at rest, ${v.high}px when asked for and the address bar with it ${v.stays}, gone again ${v.left}`]);
 
-    await check('The welcome opens from the settings, sees each move that is made, and is gone once it is done', `
+    // The parts of the welcome that its checks use.
+    const WELCOME = `
       const { startup } = vitre.host, card = () => doc.querySelector('.vt-welcome');
       const press = text => { const b = [...card().querySelectorAll('button')].find(el => el.textContent === text); if (!b) throw new Error('no ' + text); b.click(); };
+      const title = () => card()?.querySelector('.vt-wl-title').textContent;
+      const ticks = () => [...card().querySelectorAll('.vt-move')].map(el => el.hasAttribute('data-done') ? 1 : 0).join('');
+      const showMe = async (n, want) => { card().querySelectorAll('.vt-move-play')[n].click(); await until(() => ticks() === want, 9000); return ticks(); };
+      const openWelcome = async () => {
+        vitre.settingsPage.open('about');
+        [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
+        await until(() => vitre.welcome?.isOpen, 5000);
+      };
+      const tour = () => vitre.model.all().filter(t => /\\/ui\\/pages\\//.test(t.url));
+    `;
+    await check('The welcome shows two pages, the notch and its pet, and puts away all it opened', `
+      ${WELCOME}
+      const tabs = vitre.model.all().length, pet = vitre.settings.get('notch.pet'), steps = [], front = vitre.model.active().id;
+      const closed = vitre.host.closedTabs.recent().length;
+      let room = 0;
+      try {
+        vitre.settings.set('notch.pet', 'cat');
+        await openWelcome();
+        press('Show me around');
+        await until(() => tour().length === 2, 5000); await sleep(400);
+        room = Math.round(win.innerWidth - win.gBrowser.selectedBrowser.getBoundingClientRect().right);
+        steps.push(title(), await showMe(0, '100'));
+        await sleep(700);
+        steps.push(await showMe(1, '110'), await showMe(2, '111'));
+        press('Continue');
+        steps.push(title(), 'split ' + vitre.model.all().filter(t => t.split).length, await showMe(0, '100'), await showMe(1, '110'), 'pinned ' + tour().filter(t => t.notch > 0).length, await showMe(2, '111'));
+        press('Continue');
+        const timer = vitre.notchTools.activity()?.kind ?? 'no timer';
+        steps.push(title(), timer, await showMe(0, '10'), await showMe(1, '11'));
+        press('Skip the tour');
+        await until(() => !tour().length, 5000);
+        steps.push(title(), vitre.model.all().length - tabs, vitre.model.active().id === front);
+      } finally {
+        await vitre.welcome?.close();
+        await vitre.settingsPage.close();
+        vitre.settings.set('notch.pet', pet);
+        for (const tab of tour()) vitre.host.tabs.close(tab.id);
+      }
+      return { room, steps: steps.join(' | '), forgotten: vitre.host.closedTabs.recent().length === closed };`,
+      v => [v.room > 380 && v.forgotten && v.steps === 'Two pages at once | 100 | 110 | 111 | The notch | split 0 | 100 | 110 | pinned 1 | 111 | Somebody lives there | no timer | 10 | 11 | You are set | 0 | true', JSON.stringify(v)], 60000);
+
+    await check('The welcome opens from the settings, sees each move that is made, and is gone once it is done', `
+      ${WELCOME}
       const result = {}, hides = vitre.settings.get('sidebar.autoHide'), reopens = startup.reopens;
       // Never for real: that is a setting of the computer.
       let asked = 0;
       startup.makeDefault = async () => { asked++; return true; };
       try {
-        vitre.settingsPage.open('about');
-        [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000);
+        await openWelcome();
         result.look = card().querySelector('.vt-st-preset[aria-pressed="true"]')?.dataset.preset;
+        vitre.welcome.show(4);
         card().querySelectorAll('.vt-wl-choice input')[1].click();
         result.stays = !vitre.settings.get('sidebar.autoHide') && vitre.dock.state === 'docked';
         card().querySelectorAll('.vt-wl-choice input')[0].click();
+        result.ticks = [ticks()];
+        vitre.dock.toggle(); await until(() => ticks() === '100', 2000); result.ticks.push(ticks()); vitre.dock.toggle();
+        await vitre.launcher.open(); await until(() => ticks() === '110', 2000); result.ticks.push(ticks()); vitre.launcher.close();
+        doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'l', code: 'KeyL', ctrlKey: true, bubbles: true })); await until(() => ticks() === '111', 2000); result.ticks.push(ticks());
         press('Continue');
         await until(() => !card().querySelector('.vt-st-btn')?.disabled, 3000);
         press('Make default');
         result.isDefault = await until(() => /is your default browser/.test(card().textContent), 3000) && asked === 1;
         card().querySelector('.vt-st-switch').click();
         result.reopens = startup.reopens !== reopens;
-        press('Continue');
-        const ticks = () => [...card().querySelectorAll('.vt-wl-tick')].map(el => el.hasAttribute('data-on') ? 1 : 0).join('');
-        result.ticks = [ticks()];
-        vitre.dock.toggle(); await until(() => ticks() === '100', 2000); result.ticks.push(ticks()); vitre.dock.toggle();
-        await vitre.launcher.open(); await until(() => ticks() === '110', 2000); result.ticks.push(ticks()); vitre.launcher.close();
-        doc.documentElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'l', code: 'KeyL', ctrlKey: true, bubbles: true })); await until(() => ticks() === '111', 2000); result.ticks.push(ticks());
-        press('Done');
+        press('Start browsing');
         result.gone = await until(() => !vitre.welcome && !card(), 5000);
       } finally {
         delete startup.makeDefault;
@@ -2855,6 +2896,30 @@ async function main() {
 
     // Several pages at once, moved and closed again (issue #49): four, or the two a Firefox
     // without Vitre's engine patches can hold.
+    await check('What asks for the other side of a split is where that will be, also beside a sidebar that stays', `
+      const b = win.gBrowser, before = b.selectedTab, hides = vitre.settings.get('sidebar.autoHide');
+      const added = [1, 2].map(n => b.addTrustedTab('data:text/html,<title>Side ' + n + '</title>'));
+      const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom].map(Math.round).join(); };
+      const asked = [], given = [];
+      try {
+        b.selectedTab = added[0];
+        for (const hide of [true, false]) {
+          vitre.settings.set('sidebar.autoHide', hide); await sleep(600);
+          await vitre.split.open(); await sleep(400);
+          asked.push(box(doc.querySelector('.vt-split-ask')));
+          vitre.split.close({ restore: false });
+          vitre.host.tabs.split(vitre.host.tabs.idOf(added[0]), vitre.host.tabs.idOf(added[1])); await sleep(700);
+          given.push(box(doc.getElementById(added[1].linkedPanel)));
+          vitre.host.tabs.endSplit(vitre.host.tabs.idOf(added[0])); await sleep(300);
+        }
+      } finally {
+        vitre.settings.set('sidebar.autoHide', hides);
+        b.selectedTab = before;
+        for (const tab of added) b.removeTab(tab);
+      }
+      return { asked, given };`,
+      v => [v.asked.join(' ') === v.given.join(' '), JSON.stringify(v)]);
+
     await check('A split window holds its tiles, moves them and closes down to one page', `
       const b = win.gBrowser, tabs = vitre.host.tabs;
       const before = b.selectedTab;

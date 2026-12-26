@@ -13,6 +13,14 @@ function setup(t) {
   return { host, front, opened, told, settle: () => t.mock.timers.tick(1000) };
 }
 
+test('a tab that was in front for a moment is not told of when another takes its place', t => {
+  const { host, told, settle } = setup(t);
+  host.open({ url: 'https://b.example/' });
+  host.open({ url: 'https://c.example/' });
+  settle();
+  assert.deepEqual(told, []);
+});
+
 test('a tab opened behind the page is told of, once', t => {
   const { host, told, settle } = setup(t);
   const id = host.open({ url: 'https://b.example/', background: true });

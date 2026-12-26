@@ -93,7 +93,7 @@
 //   open({ url, background, index, pinned, container }): id   container: the id of one
 //   openIn(id, container): id | null        optional: the tab's page once more, next to it, in a
 //                                           container, or with null in none
-//   close(id)
+//   close(id, { forget })                forget: not among the closed tabs afterwards
 //   closeOthers(id)                         optional: every other tab on the list that is not pinned,
 //                                           nor picked with it
 //   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
