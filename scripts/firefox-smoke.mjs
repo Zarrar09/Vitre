@@ -1067,7 +1067,7 @@ async function main() {
         settings.set('motion.mode', 'full');
         settingsPage.open('layout'); await sleep(700);
         result.down = await go('about');
-        result.up = await go('notch');
+        result.up = await go('tabs');
         settingsPage.navItems[0].focus(); settingsPage.show('appearance'); await sleep(400);
         const faint = [];
         for (let i = 0; i < 9; i++) {
@@ -1079,7 +1079,7 @@ async function main() {
         result.off = await go('about');
       } finally { settings.reset('motion.mode'); settingsPage.close(); await sleep(300); }
       return result;`,
-    v => [v.down === 'slides 1 about 0' && v.up === 'slides -1 notch 0' && v.held === '1 layout' && v.off === 'jumps 0 about 0', JSON.stringify(v)]);
+    v => [v.down === 'slides 1 about 0' && v.up === 'slides -1 tabs 0' && v.held === '1 layout' && v.off === 'jumps 0 about 0', JSON.stringify(v)]);
 
     await check('Tabs pinned to the notch go where they are dragged, a playing one too, and Shift with the arrow keys moves them', `
       const { model, host, island, dock, settings } = vitre, notch = dock.notch, result = {}, mine = [];
@@ -3403,7 +3403,7 @@ async function main() {
         await sleep(400);
         result.clear = vitre.root.querySelector('.vt-pad').getBoundingClientRect().top >= bar.getBoundingClientRect().bottom;
         await vitre.pad.close();
-        vitre.settingsPage.open(); vitre.settingsPage.show('split');
+        vitre.settingsPage.open(); vitre.settingsPage.show('layout');
         await sleep(400);
         const row = vitre.settingsPage.element.querySelector('.vt-st-barchips');
         row.querySelector('[data-item="search"] input').click();
