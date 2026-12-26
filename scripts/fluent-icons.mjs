@@ -61,6 +61,7 @@ export const ICONS = {
   zoom: 'zoom_in_20_regular',
   hourglass: 'hourglass_half_20_regular',
   clock: 'clock_20_regular',
+  bell: 'alert_20_regular',
   note: 'note_edit_20_regular',
   lasso: 'lasso_20_regular',
   text: 'text_t_20_regular',

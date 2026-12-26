@@ -65,14 +65,7 @@
 }
 .vitre:is([data-vt-motion="reduced"], [data-vt-motion="off"]) .vt-move-play { animation: none; }
 
-/* The pets to pick from (pet-tiles.mjs). A sheet has four poses side by side, and the first two are a walk. */
 .vt-pet-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 2px; }
-.vitre .vt-pet-tile { display: grid; place-items: center; height: 72px; padding: 0; border: 0; border-radius: 16px; background: var(--vt-group); cursor: pointer; transition: background-color 160ms; }
-.vitre .vt-pet-tile:hover { background: var(--vt-hover); }
-.vitre .vt-pet-tile[aria-pressed="true"] { background: var(--vt-accent-soft); box-shadow: inset 0 0 0 1.5px var(--vt-accent-ring); }
-.vt-pet-picture { display: block; width: 48px; height: 48px; background: 0 0 / 400% 100% no-repeat; }
-.vitre[data-vt-motion="full"] .vt-pet-tile:is(:hover, :focus-visible) > .vt-pet-picture { animation: vt-pet-walks 460ms steps(1) infinite; }
-@keyframes vt-pet-walks { 50% { background-position-x: 33.333%; } }
 
 /* The end: whoever was picked, in a rain of glass. */
 .vt-wl-friend { display: grid; place-items: center; }

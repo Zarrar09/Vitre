@@ -5,7 +5,9 @@
 //   data-vt-addressbar="auto" | "always"   follows the layout.addressBar setting, unless the window
 //                                          is one where the bar is always there
 //   data-vt-addressbar-at="top" | "centre" | "bottom" | "home"   where the bar comes in
-//   data-vt-urlbar="shown"                 set while the bar is in (auto mode only)
+//   data-vt-urlbar="shown"                 set while the bar is in (auto mode only), and "away" once a
+//                                          start page was left: out of sight without a fade, as
+//                                          its place there is gone
 //   data-vt-home                           set on a start page, where the bar stays in,
 //                                          large, in the middle of the window (issue #55)
 //
@@ -81,12 +83,16 @@ export class AddressBar {
     this.#home = on;
     this.#place();
     if (on) { this.#target.dataset.vtHome = ''; this.show(); }
-    else { delete this.#target.dataset.vtHome; this.#later(0, () => this.#settle()); }
+    else {
+      delete this.#target.dataset.vtHome;
+      if (this.auto && this.#shown) this.#target.dataset.vtUrlbar = 'away';
+      this.#later(0, () => this.#settle());
+    }
   }
 
   show({ focus = false } = {}) {
     this.#clear();
-    if (this.auto && !this.#shown) {
+    if (this.auto) {
       this.#shown = true;
       this.#target.dataset.vtUrlbar = 'shown';
     }
@@ -100,7 +106,7 @@ export class AddressBar {
     this.#clear();
     if (!this.#shown) return;
     this.#shown = false;
-    delete this.#target.dataset.vtUrlbar;
+    if (this.#target.dataset.vtUrlbar === 'shown') delete this.#target.dataset.vtUrlbar;
   }
 
   toggle() { if (this.shown && this.auto) this.hide(); else this.show({ focus: true }); }
@@ -141,8 +147,8 @@ export class AddressBar {
   }
 
   #settle() {
-    if (!this.#shown || this.#home || this.#hovering || this.#hasFocus() || this.#busy()) return;
-    this.hide();
+    if (!this.#shown) return;
+    if (this.#home || this.#hovering || this.#hasFocus() || this.#busy()) this.show(); else this.hide();
   }
 
   #later(ms, fn) {

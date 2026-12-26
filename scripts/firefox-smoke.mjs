@@ -1317,11 +1317,20 @@ async function main() {
       tab.linkedBrowser.fixupAndLoadURIString('about:robots', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
       await until(() => !root.hasAttribute('data-vt-home'), 8000);
       const away = !root.hasAttribute('data-vt-home') && win.getComputedStyle(panels).visibility === 'visible';
+      // Its place is gone with the home page, so it does not fade out at the top (issue #341).
+      const bar = doc.getElementById('urlbar'), seen = [];
+      const watch = async () => { for (let i = 0; i < 6; i++) { await new Promise(done => win.requestAnimationFrame(done)); seen.push(Number(win.getComputedStyle(bar).opacity)); } };
+      gb.selectedTab = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      await until(() => root.hasAttribute('data-vt-home') && win.getComputedStyle(bar).opacity === '1', 5000);
+      const blank = gb.selectedTab;
+      gb.selectedTab = tab;
+      await watch();
       gb.selectedTab = before;
+      gb.removeTab(blank, { animate: false });
       gb.removeTab(tab, { animate: false });
-      return { ...home, away };`,
-    v => [v.on && v.panels === 'hidden' && v.bar && v.middle && v.away,
-      `home ${v.on}, page ${v.panels}, bar in ${v.bar}, in the middle ${v.middle}, page back on a site ${v.away}`]);
+      return { ...home, away, seen: Math.max(...seen.slice(1)) };`,
+    v => [v.on && v.panels === 'hidden' && v.bar && v.middle && v.away && v.seen === 0,
+      `home ${v.on}, page ${v.panels}, bar in ${v.bar}, in the middle ${v.middle}, page back on a site ${v.away}, the bar seen after home ${v.seen}`]);
 
     // On a page nothing unseen may lie over it (issue #128): every point along its top, where
     // the hidden toolbar is, must belong to the page. The window buttons come in when asked.
