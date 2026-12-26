@@ -431,6 +431,8 @@
     transition: outline-color 140ms;
   }
   > .split-view-panel-active.deck-selected > .browserContainer { outline-color: var(--vt-user-accent, var(--vt-text)); }
+  /* At home (tile-home.mjs) it is a pane of glass. The empty page stays under it, for the pointer. */
+  > [data-vt-at-home] > .browserContainer { background: var(--vt-glass-tint) !important; > .browserStack { opacity: 0; } }
 }
 #tabbrowser-tabbox[data-vt-tiles="2"] > #tabbrowser-tabpanels > :is([column="0"], [column="1"]),
 #tabbrowser-tabbox[data-vt-tiles="3"] > #tabbrowser-tabpanels > [column="0"] { grid-row-end: span 2 !important; }
