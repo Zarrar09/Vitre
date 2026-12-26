@@ -2954,6 +2954,25 @@ async function main() {
       v => [!v.card && v.ink && v.cut && v.again === 'stroke,stroke,Solve for x' && v.sharp && v.inside && v.gone,
         `ink ${v.ink}, cut by the eraser ${v.cut}, open again with ${v.again} drawn ${v.sharp}, inside the window ${v.inside}, lets go of its canvases ${v.gone}`]);
 
+    // Every shortcut comes in the way a keyboard sends it, past Windows and what it keeps for itself
+    // (issue #351). Made up inside the browser, as elsewhere here, a key always arrives.
+    if (process.platform === 'win32' && !opts.headless) await check('Every shortcut arrives from the keyboard', `
+      const { hotkeys, settings } = vitre, was = hotkeys.handleKeyDown, came = new Set();
+      const { comboFromEvent } = await import('chrome://browser/content/vitre/core/hotkeys.mjs').catch(() => import('chrome://vitre/content/core/hotkeys.mjs'));
+      const MODS = { Shift: 0x100, Ctrl: 0x400, Alt: 0x1000 }, KEYS = { Tab: 0x000f0009, Space: 0x00390020, ArrowLeft: 0xe04b0025, ArrowRight: 0xe04d0027, ',': 0xbc };
+      const all = Object.keys(settings.schema).filter(key => key.startsWith('hotkeys.')).map(key => settings.get(key)).filter(Boolean);
+      hotkeys.handleKeyDown = e => { came.add(comboFromEvent(e, 'win')); e.preventDefault(); e.stopPropagation(); return true; };
+      try {
+        for (const combo of all) {
+          const parts = combo.split('+').map(p => (p === 'Mod' ? 'Ctrl' : p)), key = parts.pop();
+          const sign = key.length === 1 && !parts.includes('Ctrl') ? key.toLowerCase() : '';
+          win.windowUtils.sendNativeKeyEvent(0x409, KEYS[key] ?? key.charCodeAt(0), parts.reduce((sum, p) => sum | MODS[p], 0), sign, sign);
+        }
+        await until(() => all.every(combo => came.has(combo.replace('Ctrl', 'Mod'))), 3000);
+      } finally { hotkeys.handleKeyDown = was; }
+      return { all: all.length, missing: all.filter(combo => !came.has(combo.replace('Ctrl', 'Mod'))) };`,
+      v => [v.all > 10 && !v.missing.length, `${v.all} pressed, missing: ${v.missing.join(', ') || 'none'}`]);
+
     // The search launcher opens on its shortcut, lists the open tabs, and Escape closes it.
     if (ours('Ctrl+Shift+F opens the search launcher')) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE008' }, { type: 'keyDown', value: 'f' },
       { type: 'keyUp', value: 'f' }, { type: 'keyUp', value: '\uE008' }, { type: 'keyUp', value: '\uE009' }]);

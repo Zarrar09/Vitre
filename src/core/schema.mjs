@@ -154,8 +154,8 @@ export const SCHEMA = {
   'memory.maxLoaded': { type: 'number', min: 0, max: 100, step: 1, default: 0, label: 'Most loaded tabs', help: '0 goes by the memory of this computer.' },
   'memory.protectPinned': { type: 'boolean', default: true, label: 'Keep pinned tabs loaded' },
 
-  // GNOME and KDE both keep Alt+Space for themselves (window menu, KRunner), so Linux gets another default.
-  'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Space', defaults: { linux: 'Ctrl+Alt+Space' }, label: 'Open tab launcher' },
+  // Each is for one hand where it can be, and none is one that the system keeps (system-shortcuts.mjs).
+  'hotkeys.launcher': { type: 'hotkey', default: 'Alt+Q', label: 'Open tab launcher' },
   'hotkeys.search': { type: 'hotkey', default: 'Mod+Shift+F', label: 'Search tabs, bookmarks and history' },
   'hotkeys.bookmarks': { type: 'hotkey', default: 'Mod+Shift+B', label: 'Open bookmarks' },
   'hotkeys.history': { type: 'hotkey', default: 'Mod+H', defaults: { mac: 'Mod+Y' }, label: 'Open history' },
@@ -164,7 +164,7 @@ export const SCHEMA = {
   'hotkeys.sidebar': { type: 'hotkey', default: 'Mod+B', label: 'Show or hide sidebar' },
   'hotkeys.settings': { type: 'hotkey', default: 'Mod+,', label: 'Open Vitre settings' },
   'hotkeys.split': { type: 'hotkey', default: 'Alt+S', label: 'Split the window', help: 'Asks which tab goes beside this page. Up to four fit.' },
-  'hotkeys.leaveSplit': { type: 'hotkey', default: 'Alt+Shift+S', label: 'Take this page out of the split' },
+  'hotkeys.leaveSplit': { type: 'hotkey', default: 'Alt+X', label: 'Take this page out of the split' },
   'hotkeys.nextSpace': { type: 'hotkey', default: 'Alt+Shift+ArrowRight', label: 'Next space' },
   'hotkeys.previousSpace': { type: 'hotkey', default: 'Alt+Shift+ArrowLeft', label: 'Previous space' },
   'hotkeys.nextTile': { type: 'hotkey', default: 'Alt+W', label: 'Go to the next tile' },

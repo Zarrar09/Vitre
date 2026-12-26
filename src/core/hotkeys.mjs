@@ -1,6 +1,5 @@
-// Rebindable shortcuts. Combos are strings such as "Alt+Space" or "Mod+Shift+U".
-// Mod means Cmd on macOS and Ctrl elsewhere. Keys are read from KeyboardEvent.code
-// so Alt combos still work on layouts where Alt changes the typed character.
+// Rebindable shortcuts. Combos are strings such as "Alt+Q" or "Mod+Shift+U".
+// Mod means Cmd on macOS and Ctrl elsewhere.
 
 const MODS = ['Mod', 'Ctrl', 'Alt', 'Shift', 'Meta'];
 const CODE_KEYS = {
@@ -25,7 +24,13 @@ export function parseCombo(str, platform = 'linux') {
   return c;
 }
 
+// What is printed on a key, where a layout may have moved it.
+const SIGN = /^[a-z,./;'[\]\\`=-]$/i;
+
+// A letter or sign is the key that has it on it. A layout without it, in another alphabet or with an
+// Alt that types something else, has it where a US keyboard does.
 export function keyFromEvent(e) {
+  if (e.key && SIGN.test(e.key)) return e.key.toUpperCase();
   if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
   if (/^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
   if (/^F([1-9]|1[0-2])$/.test(e.code)) return e.code;

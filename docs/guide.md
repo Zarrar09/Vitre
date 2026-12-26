@@ -174,7 +174,7 @@ The tile under the pointer is the active one, with your accent colour around it.
 | Alt+S | Add a tile |
 | Alt and an arrow | Move the active tile; it changes places with the one there |
 | Alt+W | Go to the next tile |
-| Alt+Shift+S | Take the active page out of the split |
+| Alt+X | Take the active page out of the split |
 
 With two pages, Alt+Up or Alt+Down puts one above the other. Drag a gap to change the sizes, and double click it to make them even. Your tiles and their sizes come back after a restart.
 
@@ -205,11 +205,11 @@ Who says it is always the last line, so nobody can pass for the browser. During 
 
 ![The tab launcher in circle mode](images/launcher.jpg)
 
-Press **Alt+Space** (Ctrl+Alt+Space on Linux, where the desktop uses Alt+Space for the window menu) and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Space then Enter flips between two tabs.
+Press **Alt+Q** and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Q then Enter flips between two tabs.
 
 - **Pick** a tab by clicking it, moving the pointer towards it, using the arrow keys or Tab, or pressing its number (1 to 9).
 - **Type** to search all your tabs. The best match is highlighted.
-- **Press Alt+Space again** to move to the next tab.
+- **Press Alt+Q again** to move to the next tab.
 - **Shift** with Enter or a click puts the tab beside the page you are on, as a tile.
 - **Delete** or middle click closes the highlighted tab without leaving the launcher. While you are typing, Delete edits the text unless the cursor is at the end of it.
 - **Click the plus** in the middle for a new tab. Hold Shift to open it in the background and keep the launcher open.
@@ -297,7 +297,7 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 
 | Action | Default |
 | --- | --- |
-| Open the tab launcher | Alt+Space (Ctrl+Alt+Space on Linux) |
+| Open the tab launcher | Alt+Q |
 | Show or hide the sidebar | Mod+B |
 | Open Vitre settings | Mod+, |
 | Unload the current tab | Mod+Shift+U |

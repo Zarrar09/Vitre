@@ -30,6 +30,16 @@ test('matching uses the physical key so Alt layouts work', () => {
   assert.equal(matches(ev('KeyK', { altKey: true, shiftKey: true }, 'K'), c), false);
 });
 
+test('a letter is the key that has it printed on it, whatever the layout', () => {
+  const q = parseCombo('Alt+Q', 'win'), comma = parseCombo('Mod+,', 'win'), one = parseCombo('Alt+1', 'win');
+  assert.equal(matches(ev('KeyA', { altKey: true }, 'q'), q), true, 'French');
+  assert.equal(matches(ev('KeyQ', { altKey: true }, 'a'), q), false);
+  assert.equal(matches(ev('KeyM', { ctrlKey: true }, ','), comma), true, 'French');
+  assert.equal(matches(ev('Digit1', { altKey: true }, '&'), one), true, 'French');
+  assert.equal(matches(ev('KeyQ', { altKey: true }, '\u0637'), q), true, 'Urdu has no Q: its place');
+  assert.equal(matches(ev('Comma', { ctrlKey: true }, '\u060c'), comma), true, 'nor a comma');
+});
+
 test('normalize and format', () => {
   assert.equal(normalize('Shift+Mod+u', 'win'), normalize('Mod+Shift+U', 'win'));
   assert.equal(formatCombo('Mod+Shift+U', 'mac'), '\u2318\u21e7U');
@@ -59,8 +69,8 @@ test('hold mode fires onRelease when the modifier goes up', () => {
   const { hk } = setup();
   const log = [];
   hk.register('launcher', 'hotkeys.launcher', { onDown: () => log.push('down'), onRelease: () => log.push('up') });
-  hk.handleKeyDown(ev('Space', { altKey: true }));
-  hk.handleKeyDown(ev('Space', { altKey: true, repeat: true }));
+  hk.handleKeyDown(ev('KeyQ', { altKey: true }, 'q'));
+  hk.handleKeyDown(ev('KeyQ', { altKey: true, repeat: true }, 'q'));
   assert.equal(hk.handleKeyUp(ev('KeyX', {}, 'x')), false);
   assert.equal(hk.handleKeyUp(ev('AltLeft', {}, 'Alt')), true);
   assert.deepEqual(log, ['down', 'up']);
@@ -71,10 +81,10 @@ test('conflicts are reported', () => {
   hk.register('launcher', 'hotkeys.launcher');
   hk.register('sidebar', 'hotkeys.sidebar');
   assert.deepEqual(hk.conflicts(), []);
-  s.set('hotkeys.sidebar', 'Alt+Space');
-  assert.deepEqual(hk.conflicts(), [['Alt+Space', ['launcher', 'sidebar']]]);
-  assert.equal(hk.conflictFor('Alt+Space', 'sidebar'), 'launcher');
-  assert.equal(hk.conflictFor('Alt+Q'), null);
+  s.set('hotkeys.sidebar', 'Alt+Q');
+  assert.deepEqual(hk.conflicts(), [['Alt+Q', ['launcher', 'sidebar']]]);
+  assert.equal(hk.conflictFor('Alt+Q', 'sidebar'), 'launcher');
+  assert.equal(hk.conflictFor('Alt+J'), null);
 });
 
 test('suspend stops actions until resumed', () => {

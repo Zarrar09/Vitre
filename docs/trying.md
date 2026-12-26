@@ -23,7 +23,7 @@ To check that you have the right file, ask for its SHA-256 and compare. In Power
 3. **Alt+N** on a page you use a lot pins it to the notch.
 4. Play music or a video, go to another tab, and pause it from the notch.
 5. **Alt+S** puts a second page beside the first.
-6. **Alt+Space** brings your tabs to the pointer. Other shapes for it are under Tabs in the settings.
+6. **Alt+Q** brings your tabs to the pointer. Other shapes for it are under Tabs in the settings.
 7. Stroke the pet on the notch, or feed it.
 8. **Alt+P** opens a pad to write and draw on.
 9. Right click the sidebar and make a second space, then slide over the sidebar with two fingers.
