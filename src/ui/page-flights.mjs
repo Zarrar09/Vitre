@@ -1,5 +1,5 @@
 // What a person takes from the page in front, and where it flies to (flight.mjs): the notch, or the
-// menu button while the sidebar is there. A picture of the page, which the notch says was copied
+// menu button while only the sidebar is there. A picture of the page, which the notch says was copied
 // (issue #303), and a file whose download starts (issue #307). Each has a switch of its own.
 
 import { fileIcon } from '../core/downloads.mjs';
@@ -11,14 +11,14 @@ const FILE_SIZE = 56;
 // vitre: what is mounted, for its dock and its notch. Returns what undoes it.
 export function wirePageFlights({ root, host, settings, motion, vitre, menuBtn }) {
   const { dock, island } = vitre, { screenshots, downloads } = host;
-  const away = () => dock.state === 'hidden';
-  const flight = new Flight({ root, goal: () => (dock.aside ? null : away() ? dock.notch : menuBtn) });
+  const { notch } = dock;
+  const flight = new Flight({ root, goal: () => (dock.aside ? null : dock.showsNotch ? notch : menuBtn) });
   const behind = key => motion.behind(() => settings.get(key));
 
   if (screenshots) {
     const own = behind('motion.screenshots');
     screenshots.onKept(({ way, picture, box }) => {
-      const tells = way === 'copy' && away() && !dock.aside && island.tells;
+      const tells = way === 'copy' && dock.showsNotch && island.tells;
       flight.fly({ what: picture, look: 'picture', box, motion: own }).then(() => {
         if (!tells) return;
         island.copied();

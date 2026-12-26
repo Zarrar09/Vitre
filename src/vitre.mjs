@@ -48,7 +48,7 @@ import { TopBar } from './ui/top-bar.mjs';
 import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/welcome.css'];
 const WELCOMED_KEY = 'state.welcomed';
 
@@ -257,9 +257,9 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   });
   vitre.notice = new Notice({ root });
   // Whether the notch is there and says what happens: not while the sidebar is in its place, nor as only a line.
-  vitre.notchTells = () => vitre.dock.state === 'hidden' && vitre.island.tells;
+  vitre.notchTells = () => vitre.dock.showsNotch && vitre.island.tells;
   // Out of the sidebar while that is there, as there is no notch then.
-  if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.state === 'hidden' ? vitre.dock.notch : vitre.sidebar.el) });
+  if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.showsNotch ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 

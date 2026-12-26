@@ -45,7 +45,7 @@ export class NotchTools {
     const changed = () => this.#events.emit('change');
     this.#unsubs.push(prefs.on(TIMER_KEY, () => { this.#armAlarm(); changed(); }));
     this.#unsubs.push(prefs.on(WATCH_KEY, changed));
-    for (const w of WIDGETS) this.#unsubs.push(settings.on(`notch.${w}`, changed));
+    for (const w of [...WIDGETS, 'clockFace']) this.#unsubs.push(settings.on(`notch.${w}`, changed));
     this.#unsubs.push(model.on('change', () => this.#trackMedia()));
     this.#trackMedia();
     this.#armAlarm();
@@ -66,8 +66,9 @@ export class NotchTools {
   get watch() { return { ...STOPWATCH_OFF, ...(this.#prefs.get(WATCH_KEY, null) ?? {}) }; }
   set watch(w) { this.#prefs.set(WATCH_KEY, w.start || w.banked ? { start: w.start, banked: w.banked } : undefined); }
 
-  // The time as the notch writes it, or null with the clock off.
-  clock(now = this.#now()) { return this.#settings.get('notch.clock') ? clockFace(now) : null; }
+  // The time as the notch shows it (clock-face.mjs), or null with the clock off.
+  clock(now = this.#now()) { return this.#settings.get('notch.clock') ? this.time(now) : null; }
+  time(now = this.#now()) { return { ...clockFace(now), face: this.#settings.get('notch.clockFace') }; }
 
   // What a running tool shows on the resting island, or null.
   activity(now = this.#now()) {
