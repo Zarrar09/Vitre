@@ -1,0 +1,32 @@
+The import counts bookmarks and not the folders and separators around them (issue #343), so the
+number at its end is the one a person had.
+
+--- a/browser/components/migration/MigrationUtils.sys.mjs
++++ b/browser/components/migration/MigrationUtils.sys.mjs
+@@ -795,8 +795,16 @@ class MigrationUtils {
+     return this._importQuantities[type];
+   }
+ 
++  // Vitre: only bookmarks count, not the folders and separators around them.
++  #countBookmarks(items) {
++    const { TYPE_BOOKMARK } = lazy.PlacesUtils.bookmarks;
++    this._importQuantities.bookmarks += items.filter(
++      ({ type = TYPE_BOOKMARK }) => type === TYPE_BOOKMARK
++    ).length;
++  }
++
+   insertBookmarkWrapper(bookmark) {
+-    this._importQuantities.bookmarks++;
++    this.#countBookmarks([bookmark]);
+     let insertionPromise = lazy.PlacesUtils.bookmarks.insert(bookmark);
+     if (!gKeepUndoData) {
+       return insertionPromise;
+@@ -823,7 +831,7 @@ class MigrationUtils {
+     });
+     return insertionPromise.then(
+       insertedItems => {
+-        this._importQuantities.bookmarks += insertedItems.length;
++        this.#countBookmarks(insertedItems);
+         if (gKeepUndoData) {
+           let bmData = gUndoData.get("bookmarks");
+           for (let bm of insertedItems) {

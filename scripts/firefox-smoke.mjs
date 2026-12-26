@@ -54,7 +54,11 @@ function note(text) {
 
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
+// An address that uBlock Origin's own lists stop on any site.
+const ADVERT = '/advanced-ads-layer/public/assets/js/layer.js';
 const PAGES = {
+  [ADVERT]: 'document.title = "The advert came";',
+  '/advert': `<!doctype html><title>Advert</title><script src="${ADVERT}" onerror="document.title = 'No advert'"></script>`,
   // Says what is after the # in its address, and writes what it hears of that in its title.
   '/notify': `<!doctype html><title>Notify</title><script>const heard = [], tell = () => { document.title = 'Notify ' + heard.join(' '); };
     onhashchange = () => { const title = decodeURIComponent(location.hash.slice(1)), said = new Notification(title, { body: 'To be read', tag: title, silent: true });
@@ -596,6 +600,22 @@ async function main() {
       return { rang, sounds, messages, hovered, gap, round, hit, after, left, sidebar: vitre.dock.state };`,
     v => [v.rang === 'alarm' && v.sounds === 1 && v.messages === 0 && v.hovered === 'alarm' && v.gap >= 8 && v.round && v.hit && v.after !== 'alarm' && v.left === 0 && v.sidebar === 'hidden',
       `rang ${v.rang} with ${v.sounds} sound and ${v.messages} messages, under the pointer ${v.hovered}, ${v.gap}px from the edge, round ${v.round}, clickable ${v.hit}, after a click ${v.after}, sidebar ${v.sidebar}`]);
+
+    // From an installer as from the build's own folder (issue #345).
+    if (opts.built) await check('The ad blocker comes along and stops an advert', `
+      const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+      const blocker = await until(() => AddonManager.getAddonByID('uBlock0@raymondhill.net'), 5000);
+      const before = win.gBrowser.selectedTab, tab = win.gBrowser.addTrustedTab('${site}advert');
+      try {
+        win.gBrowser.selectedTab = tab;
+        await until(() => /advert/.test(tab.label), 15000);
+        const count = await until(() => Number(vitre.sidebar.shieldBtn.textContent.trim()), 5000);
+        return { on: !!blocker?.isActive, title: tab.label, count: count || 0 };
+      } finally {
+        win.gBrowser.selectedTab = before;
+        win.gBrowser.removeTab(tab, { animate: false });
+      }`,
+    v => [v.on && v.title === 'No advert' && v.count === 1, `there and on ${v.on}, the page says "${v.title}", the shield counts ${v.count}`], 30000);
 
     // The shield (issue #106) shows what the blocker stopped. A panel of Firefox's that hangs
     // from the sidebar keeps it open, and it folds once the panel closes, even though Firefox
@@ -2056,6 +2076,7 @@ async function main() {
       ${madeFirefox}
       const { OtherFirefoxMigrator } = ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/hosts/firefox/OtherFirefoxMigrator.sys.mjs');
       const { PlacesUtils } = ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs'), { FormHistory } = ChromeUtils.importESModule('resource://gre/modules/FormHistory.sys.mjs');
+      const { MigrationUtils } = ChromeUtils.importESModule('resource:///modules/MigrationUtils.sys.mjs'), counted = MigrationUtils.getImportedCount('bookmarks');
       const result = {}, bread = async () => { const found = []; await PlacesUtils.bookmarks.fetch({ url: 'https://bread.example/' }, b => found.push(b)); return found; };
       const logins = () => Services.logins.searchLoginsAsync({ origin: 'https://shop.example' });
       try {
@@ -2063,7 +2084,7 @@ async function main() {
         const marks = await bread(), parent = marks.length ? await PlacesUtils.bookmarks.fetch(marks[0].parentGuid) : null;
         const page = await PlacesUtils.history.fetch('https://garden.example/', { includeVisits: true });
         Object.assign(result, {
-          marks: marks.length, where: parent?.title + ' in ' + parent?.parentGuid, page: page?.title + ', ' + page?.visits.length + ' visits',
+          marks: marks.length, counted: MigrationUtils.getImportedCount('bookmarks') - counted, where: parent?.title + ' in ' + parent?.parentGuid, page: page?.title + ', ' + page?.visits.length + ' visits',
           logins: (await logins()).map(l => l.username + ': ' + l.password).join(), entries: (await FormHistory.search(['value', 'timesUsed'], { fieldname: 'city' })).map(e => e.value + ' ' + e.timesUsed).join(),
           left: (await IOUtils.getChildren(PathUtils.profileDir)).filter(p => PathUtils.filename(p).startsWith('import')).length,
         });
@@ -2076,8 +2097,8 @@ async function main() {
         await IOUtils.remove(folder, { recursive: true });
       }
       return result;`,
-      v => [v.done && v.marks === 1 && v.where === 'Kitchen in toolbar_____' && v.page === 'Garden, 2 visits' && v.logins === 'robin: correct horse' && v.entries === 'Lahore 3' && v.left === 0,
-        `all done ${v.done}, ${v.marks} bookmark in ${v.where}, ${v.page}, ${v.logins}, ${v.entries}, copies left ${v.left}`]);
+      v => [v.done && v.marks === 1 && (!opts.built || v.counted === 1) && v.where === 'Kitchen in toolbar_____' && v.page === 'Garden, 2 visits' && v.logins === 'robin: correct horse' && v.entries === 'Lahore 3' && v.left === 0,
+        `all done ${v.done}, ${v.marks} bookmark, counted as ${v.counted}, in ${v.where}, ${v.page}, ${v.logins}, ${v.entries}, copies left ${v.left}`]);
 
     if (opts.built) await check('The import dialog lists that Firefox, and grows with what it shows', `
       ${madeFirefox}
@@ -3555,6 +3576,24 @@ async function main() {
         return [v.names.length > 10 && !wrong.length && (!opts.built || (!v.ways.length && found === '"cookies" something, "zoom" something, "vertical tabs" nothing, "firefox labs" nothing')),
           `${v.names.length} left out, ${opts.built ? 'still seen' : 'not called that'}: ${wrong.join(', ') || 'none'}, ways to pages that are left out: ${v.ways.join(', ') || 'none'}, a search finds for ${found}`];
       });
+
+    // What Vitre ships, as the profile of these checks has some of it off by itself.
+    if (opts.built) await check('Mozilla cannot change Vitre from afar', `
+      const shipped = Services.prefs.getDefaultBranch('');
+      return ['extensions.systemAddon.update.enabled', 'nimbus.rollouts.enabled', 'app.shield.optoutstudies.enabled', 'app.normandy.enabled'].filter(name => shipped.getBoolPref(name));`,
+      on => [!on.length, `ways in that are on: ${on.join(', ') || 'none'}`]);
+
+    if (opts.built) await check('The extensions page leads to the settings by the name they have in Vitre', `
+      const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:addons');
+      const way = () => tab.linkedBrowser.contentDocument?.querySelector('#preferencesButton')?.textContent.trim();
+      try {
+        b.selectedTab = tab;
+        return { name: await until(way, 8000) };
+      } finally {
+        b.selectedTab = before;
+        b.removeTab(tab);
+      }`,
+      v => [v.name === 'Browser settings', `called "${v.name}"`]);
 
     await check('A theme made for Firefox changes nothing in Vitre, and can be found again', `
       const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');

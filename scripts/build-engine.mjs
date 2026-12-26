@@ -5,33 +5,41 @@
 //   npm run engine:build -- --from build        resume at a step
 //   npm run engine:build -- --only package      one step
 //   npm run engine:build -- --release           optimised for people to install, which takes hours
+//   npm run engine:build -- --release --repack  pack a release again after a change to Vitre's own files
 //   npm run engine:build -- --mozillabuild D:/mozilla-build   (Windows, default C:/mozilla-build)
 //
 // Steps: fetch, import, bootstrap, build, package, installer (Windows only).
 // On Windows the build is signed when a certificate is configured (see scripts/sign.mjs).
 // On Windows mach runs inside MozillaBuild's shell, which has to be installed first.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SRC, excessPath, objdir } from './engine-lib.mjs';
+import { compiledFrom, isStillCompiledFrom, noteCompiled } from './compiled-from.mjs';
+import { ENGINE, ROOT, SRC, excessPath, objdir } from './engine-lib.mjs';
 import { setExeIcon } from './exe-icon.mjs';
 import { signingConfig, binariesToSign, sign } from './sign.mjs';
 
 export const STEPS = ['fetch', 'import', 'bootstrap', 'build', 'package', 'installer'];
+// For --repack: what is there stays compiled, and only gets the files that go in as they are. It
+// keeps its build number too, by which a profile knows whether the interface it has cached is
+// still right, so nobody may have the release from before.
+export const REPACK = ['import', 'files', 'package', 'installer'];
 
 export function targetFor(platform = process.platform) {
   return { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform] ?? null;
 }
 
 // The steps to run for --from or --only, in order. Throws on unknown names.
-export function stepsToRun({ from, only } = {}, platform = process.platform) {
-  const all = STEPS.filter(s => s !== 'installer' || platform === 'win32');
+export function stepsToRun({ from, only, repack } = {}, platform = process.platform) {
+  const here = s => s !== 'installer' || platform === 'win32', all = STEPS.filter(here);
   for (const name of [from, only]) {
     if (name && !STEPS.includes(name)) throw new Error(`Unknown step ${name}. Steps: ${STEPS.join(', ')}`);
   }
-  if (from && only) throw new Error('Pass --from or --only, not both.');
+  if ([from, only, repack].filter(Boolean).length > 1) throw new Error('Pass one of --from, --only and --repack.');
+  if (repack) return REPACK.filter(here);
   if (only) {
     if (!all.includes(only)) throw new Error(`The ${only} step only runs on Windows.`);
     return [only];
@@ -50,6 +58,7 @@ export function buildOptions(argv, platform = process.platform) {
         from: { type: 'string' },
         only: { type: 'string' },
         release: { type: 'boolean', default: false },
+        repack: { type: 'boolean', default: false },
         mozillabuild: { type: 'string', default: 'C:/mozilla-build' },
       },
     }).values;
@@ -94,16 +103,28 @@ const RELEASE_ENV = { VITRE_RELEASE: '1', MOZ_HEADLESS: '1' };
 // How to start mach with these arguments. On Windows it runs through MozillaBuild's bash,
 // with the environment its start-shell.bat sets up, so the login profile puts MozillaBuild's
 // Python and tools on the path while keeping the Windows path (for Node and git).
-export function machCommand(args, { platform = process.platform, mozillabuild = 'C:/mozilla-build', release = false, env = process.env } = {}) {
+export function machCommand(args, options) {
+  return shellCommand('./mach', args, options);
+}
+
+export function shellCommand(program, args, { platform = process.platform, mozillabuild = 'C:/mozilla-build', release = false, env = process.env } = {}) {
   const target = targetFor(platform);
   const shared = { ...env, MOZCONFIG: `vitre-mozconfigs/${target}`, ...(release ? RELEASE_ENV : {}) };
-  if (platform !== 'win32') return { command: './mach', args, env: shared };
+  if (platform !== 'win32') return { command: program, args, env: shared };
   const dir = mozillabuild.replaceAll('/', '\\').replace(/\\*$/, '\\');
   return {
     command: join(mozillabuild, 'msys2', 'usr', 'bin', 'bash.exe'),
-    args: ['--login', '-c', `./mach ${args.map(quote).join(' ')}`],
+    args: ['--login', '-c', [program, ...args].map(quote).join(' ')],
     env: { ...shared, MOZILLABUILD: dir, MSYSTEM: 'MSYS', MSYS2_PATH_TYPE: 'inherit', CHERE_INVOKING: '1' },
   };
+}
+
+// The files that are not compiled: Vitre's own, prefs and pictures. `mach build faster` does the
+// same, but refuses in a release, which it would first have to measure again. The first command
+// tells the second about files that are new or gone.
+export function filesCommands(obj, { mozbuild = process.env.MOZBUILD_STATE_PATH ?? join(homedir(), '.mozbuild'), ...options } = {}) {
+  const make = (options.platform ?? process.platform) === 'win32' ? join(mozbuild, 'mozmake', 'mozmake.exe').replaceAll('\\', '/') : 'make';
+  return [machCommand(['build-backend', '-b', 'FasterMake'], options), shellCommand(make, ['-C', `${obj}/faster`, '-j8', '-s'], options)];
 }
 
 function quote(arg) {
@@ -131,6 +152,17 @@ export const MEASURED = 'instrumented';
 export function leftovers(objdir) {
   if (!existsSync(objdir)) return [];
   return readdirSync(objdir).filter(name => name !== MEASURED).map(name => join(objdir, name));
+}
+
+// The add-ons of the build that its package does not have. Firefox's list of what to pack is long,
+// and what is not on it is left out without a word (issue #345).
+export function unpackedAddons(dist) {
+  const inside = folder => {
+    const extensions = join(dist, folder, 'distribution', 'extensions');
+    return existsSync(extensions) ? readdirSync(extensions) : [];
+  };
+  const packed = new Set(inside('vitre'));
+  return inside('bin').filter(name => !packed.has(name));
 }
 
 // Files in dist worth reporting once the package and installer steps have run.
@@ -185,11 +217,17 @@ async function main() {
     process.exit(2);
   }
   const obj = objdir(opts), objPath = join(SRC, obj);
+  if (opts.steps.includes('files') && !isStillCompiledFrom(objPath, ENGINE)) {
+    console.error(`What ${obj} was compiled from has changed since, or was never noted. Build it in full, without --repack.`);
+    process.exit(2);
+  }
   try {
     for (const step of opts.steps) {
       if (step === 'fetch') run('fetch', process.execPath, [join(ROOT, 'scripts', 'fetch-engine.mjs')], { cwd: ROOT });
       else if (step === 'import') run('import', process.execPath, [join(ROOT, 'scripts', 'import.mjs')], { cwd: ROOT });
-      else {
+      else if (step === 'files') {
+        for (const { command, args, env } of filesCommands(obj, opts)) run(step, command, args, { cwd: SRC, env });
+      } else {
         const dist = join(objPath, 'dist');
         if (step === 'build') {
           if (opts.release) {
@@ -213,7 +251,11 @@ async function main() {
         }
         if (step === 'installer' && signing) sign([join(objPath, 'browser', 'installer', 'windows', 'instgen', 'setup.exe')], signing);
         const { command, args, env } = machCommand(machArgs, { mozillabuild: opts.mozillabuild, release: opts.release });
+        const source = step === 'build' ? compiledFrom(ENGINE) : null;
         run(step, command, args, { cwd: SRC, env });
+        if (step === 'build') noteCompiled(objPath, source);
+        const missing = step === 'package' ? unpackedAddons(dist) : [];
+        if (missing.length) throw new Error(`The package was made without ${missing.join(', ')}. See browser/installer/package-manifest.in.`);
         if (step === 'installer' && signing) sign([join(SRC, machArgs[machArgs.indexOf('-o') + 1])], signing);
       }
     }
@@ -221,6 +263,7 @@ async function main() {
     console.error(`\n${e.message}`);
     process.exit(1);
   }
+  if (opts.steps.includes('files')) console.log('\nThis has the build number of the release before. If anyone has that one, build in full instead.');
   const files = artifacts(objPath);
   if (files.length) console.log(`\nBuilt:\n${files.map(f => `  ${f}`).join('\n')}`);
 }

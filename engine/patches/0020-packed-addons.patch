@@ -1,0 +1,13 @@
+The add-ons that come with Vitre are packed (issue #345). Firefox packs that folder only in builds
+that Mozilla makes, so the installer left the ad blocker out.
+
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -462,6 +462,5 @@ bin/libfreebl_64int_3.so
+ @BINPATH@/desktop-launcher/desktop-launcher@BIN_SUFFIX@
+ #endif
+ 
+-#if defined(BUILT_BY_MOZILLA)
++; Vitre: the add-ons that come with it, in every build and not only in Mozilla's.
+ @RESPATH@/distribution/*
+-#endif
