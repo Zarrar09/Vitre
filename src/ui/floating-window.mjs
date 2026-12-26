@@ -45,8 +45,8 @@ export class FloatingWindow {
   get isOpen() { return !!this.#box; }
   get #room() {
     const win = this.#el.ownerDocument.defaultView;
-    const top = parseFloat(win.getComputedStyle(this.#el).getPropertyValue('--vt-top-taken')) || 0;
-    return { w: win.innerWidth, h: win.innerHeight, top };
+    const style = win.getComputedStyle(this.#el), taken = what => parseFloat(style.getPropertyValue(`--vt-${what}-taken`)) || 0;
+    return { w: win.innerWidth, h: win.innerHeight, top: taken('top'), corner: { w: taken('corner-w'), h: taken('corner-h') } };
   }
 
   // from: the element it grows out of, or null.
