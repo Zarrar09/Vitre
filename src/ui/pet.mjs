@@ -1,6 +1,7 @@
 // A small pixel pet that lives on top of the notch (issue #120). It walks up and down there, sits,
 // bobs to music, hops when a download or a timer is done, and falls asleep when nothing goes on.
-// A click gives it something to eat, a right click another pet.
+// A click gives it something to eat, a right click another pet, and it likes to be petted: a pointer
+// on it has it close its eyes, and one that goes back and forth gets hearts (issue #302).
 //
 // It stands on whatever the notch is at the time, the pill, its column or a card: the stylesheet
 // (pet.css) anchors it there. Its poses are pictures side by side on one sheet, behind a window
@@ -8,7 +9,7 @@
 
 import { h } from './dom.mjs';
 import { Menu } from './menu.mjs';
-import { PET_NAMES, isHungry, nextMove } from '../core/pet.mjs';
+import { PET_NAMES, Strokes, isHungry, nextMove } from '../core/pet.mjs';
 import { PETS, FOODS, HEART } from './pet-sprites.mjs';
 import { POSES, petImage, thingImage } from './pet-sheet.mjs';
 
@@ -18,8 +19,12 @@ const SIZE = 32;            // of a pose, in pixels: --vt-pet in pet.css
 const FEET = 11;            // from its middle to its feet, which stay on the notch
 const ASKS_MS = 2600;       // how long it shows what it would like
 const HEART_MS = 1100;
+const MOST_HEARTS = 5;      // at once
+const HOP_AFTER = 7;        // strokes, and it hops for joy
+const LET_GO_MS = 450;      // a stroke may go past its sides for this long
 const pose = name => `translateX(${-POSES.indexOf(name) * SIZE}px)`;
 const frames = (...names) => [...names, names[0]].map((name, i) => ({ transform: pose(name), offset: i / names.length, easing: 'steps(1, end)' }));
+const HOP = [{ translate: '0 0', easing: 'cubic-bezier(0.2, 0.8, 0.4, 1)' }, { translate: '0 -9px', easing: 'cubic-bezier(0.6, 0, 0.8, 0.2)' }, { translate: '0 0' }];
 
 export class NotchPet {
   #settings; #prefs; #motion; #now; #island; #model; #root;
@@ -33,6 +38,10 @@ export class NotchPet {
   #asking = 0;
   #ride = null;
   #eating = false;
+  #petted = false;          // the pointer is on it, or was a moment ago
+  #letGo = 0;
+  #strokes = new Strokes();
+  #stroked = 0;             // how often, since the pointer came
   #running = new Set();     // the moves going on, its own and those of its food
 
   // downloads, tools: what it is glad about, optional. island: the notch it lives on.
@@ -55,8 +64,9 @@ export class NotchPet {
     this.el.addEventListener('click', () => this.feed());
     this.el.addEventListener('contextmenu', e => this.#openMenu(e));
     // The column stays open for a pointer that goes up to the pet.
-    this.el.addEventListener('pointerenter', () => { island.hold(true); this.wake(); this.#ask(); });
-    this.el.addEventListener('pointerleave', () => island.hold(false));
+    this.el.addEventListener('pointerenter', () => { island.hold(true); this.wake(); this.#ask(); this.#comfort(); });
+    this.el.addEventListener('pointerleave', () => { island.hold(false); this.#letGo = setTimeout(() => this.#release(), LET_GO_MS); });
+    this.el.addEventListener('pointermove', e => { const way = this.#strokes.at(e.clientX, this.#now()); if (way) this.#stroke(way); });
     island.notch.addEventListener('pointerenter', () => { this.wake(); this.#ask(); });
     this.#unsubs.push(settings.on('notch.pet', () => this.#become(settings.get('notch.pet'))));
     if (downloads) this.#unsubs.push(downloads.on('change', d => { if (d.done) this.cheer(); }));
@@ -75,7 +85,7 @@ export class NotchPet {
     if (this.el.hidden) return;
     this.sheetEl.style.backgroundImage = petImage(PETS[kind]);
     this.wishEl.firstElementChild.style.backgroundImage = thingImage(FOODS[kind]);
-    this.el.title = `Click to feed the ${PET_NAMES[kind].toLowerCase()}, right click for another pet`;
+    this.el.title = `Move back and forth to pet the ${PET_NAMES[kind].toLowerCase()}, click to feed it, right click for another pet`;
     this.el.setAttribute('aria-label', `Feed the ${PET_NAMES[kind].toLowerCase()}`);
     this.wake();
   }
@@ -108,6 +118,7 @@ export class NotchPet {
   }
 
   #move() {
+    if (this.#petted) { this.#wokeAt = this.#now(); this.#soon(ASKS_MS); return; }
     // Out of sight, as while the sidebar is open, it may as well sleep.
     if (!this.el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) { this.#sleep(); return; }
     const move = nextMove({ at: this.#at, reach: this.#reach, awake: this.#now() - this.#wokeAt, music: this.#model.list().some(t => t.audible && !t.muted) });
@@ -151,7 +162,7 @@ export class NotchPet {
     this.#wokeAt = this.#now();
     this.#show('stand');
     this.#stop();
-    this.#play(this.bodyEl, [{ translate: '0 0', easing: 'cubic-bezier(0.2, 0.8, 0.4, 1)' }, { translate: '0 -9px', easing: 'cubic-bezier(0.6, 0, 0.8, 0.2)' }, { translate: '0 0' }], { duration: 380, iterations: 3 });
+    this.#play(this.bodyEl, HOP, { duration: 380, iterations: 3 });
     this.#soon(2000);
   }
 
@@ -162,6 +173,52 @@ export class NotchPet {
     this.#motion.animate(this.wishEl, [{ opacity: 0, scale: '0.4' }, { opacity: 1, scale: '1' }], { spring: 'pop' });
     this.#asking = setTimeout(() => { this.wishEl.hidden = true; }, ASKS_MS);
   }
+
+  // ---- Being petted
+
+  // It stands still for the pointer and closes its eyes.
+  #comfort() {
+    clearTimeout(this.#letGo);
+    if (this.#petted || this.#eating) return;
+    this.#petted = true;
+    this.#stroked = 0;
+    this.#stop();
+    this.#show('blink');
+  }
+
+  #release() {
+    if (!this.#petted) return;
+    this.#petted = false;
+    if (this.#eating) return;
+    this.#show('stand');
+    this.#soon(700);
+  }
+
+  // It leans into the hand.
+  #stroke(way) {
+    if (!this.#petted || this.#eating) return;
+    this.#stroked++;
+    this.#wokeAt = this.#now();
+    if (this.#stroked % HOP_AFTER) this.#play(this.bodyEl, [{ rotate: '0deg', scale: '1 1' }, { rotate: `${way * 7}deg`, scale: '1.07 0.88', offset: 0.45 }, { rotate: '0deg', scale: '1 1' }], { duration: 300, easing: 'ease-in-out' });
+    else this.#play(this.bodyEl, HOP, { duration: 380 });
+    this.#love();
+  }
+
+  // A heart goes up from it, never quite from the same place.
+  async #love() {
+    if (this.bodyEl.querySelectorAll('.vt-pet-heart').length >= MOST_HEARTS) return;
+    const heart = this.#thing(HEART, 'vt-pet-heart');
+    heart.style.marginRight = `${this.#stroked * 7 % 17 - 2}px`;
+    await this.#rise(heart);
+    heart.remove();
+  }
+
+  async #rise(heart) {
+    await this.#play(heart, [{ transform: 'translateY(6px)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: 'translateY(-12px)', opacity: 0 }], { duration: HEART_MS, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' });
+    if (!this.#moves) await new Promise(done => setTimeout(done, HEART_MS));
+  }
+
+  // ---- Food
 
   async feed() {
     if (this.el.hidden || this.#eating) return;
@@ -180,8 +237,7 @@ export class NotchPet {
     await this.#play(food, [{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 960, easing: 'steps(4, end)' });
     food.remove();
     const heart = this.#thing(HEART, 'vt-pet-heart');
-    await this.#play(heart, [{ transform: 'translateY(6px)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: 'translateY(-12px)', opacity: 0 }], { duration: HEART_MS, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' });
-    if (!this.#moves) await new Promise(done => setTimeout(done, HEART_MS));
+    await this.#rise(heart);
     heart.remove();
     this.#eating = false;
     if (this.awake) this.#soon(800);
@@ -241,6 +297,7 @@ export class NotchPet {
 
   dispose() {
     clearTimeout(this.#asking);
+    clearTimeout(this.#letGo);
     this.#rest();
     this.#island.carry(null);
     for (const off of this.#unsubs) off();

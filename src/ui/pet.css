@@ -17,7 +17,7 @@
 
 .vt-pet-walker, .vt-pet-body { display: block; position: absolute; inset: 0; }
 .vt-pet-body.vt-left { transform: scaleX(-1); }
-.vt-pet-body { overflow: visible; clip-path: inset(-40px 0 0 0); }
+.vt-pet-body { overflow: visible; clip-path: inset(-40px 0 0 0); transform-origin: 50% 100%; }
 .vt-pet-sheet { display: block; width: calc(4 * var(--vt-pet)); height: var(--vt-pet); background: 0 0 / 100% 100% no-repeat; }
 .vt-pet-thing { display: block; width: 16px; height: 16px; background: 0 0 / 100% 100% no-repeat; }
 .vt-pet-food { position: absolute; right: 0; bottom: 0; }

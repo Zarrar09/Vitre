@@ -43,7 +43,7 @@ export class AddressBar {
     const strip = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
     strip.className = 'vt-topstrip';
     strip.setAttribute('aria-hidden', 'true');
-    Object.assign(strip.style, { position: 'absolute', top: '0', left: '0', right: '0', height: '6px', zIndex: '5', cursor: 'text' });
+    Object.assign(strip.style, { position: 'absolute', top: '0', left: '0', right: '0', height: '6px', zIndex: '5' });
     root.append(strip);
     this.#strip = strip;
 
@@ -57,7 +57,8 @@ export class AddressBar {
     }, true);
     on(strip, 'pointerenter', () => { this.#hovering = true; this.#later(HOVER_DELAY, () => this.show()); });
     on(strip, 'pointerleave', () => { this.#hovering = false; this.#later(LEAVE_DELAY, () => this.#settle()); });
-    on(strip, 'mousedown', e => { e.preventDefault(); this.show({ focus: true }); });
+    // A click, not the press: the host may move its window by what lies there.
+    on(strip, 'click', () => this.show({ focus: true }));
     on(bar, 'pointerenter', () => { this.#hovering = true; this.#clear(); });
     on(bar, 'pointerleave', () => { this.#hovering = false; this.#later(LEAVE_DELAY, () => this.#settle()); });
 

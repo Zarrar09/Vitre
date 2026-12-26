@@ -2,6 +2,7 @@
 // each state looks is in src/ui/island-states.mjs.
 
 import { notchSections } from './notch-tabs.mjs';
+import { isHeard } from './played-tabs.mjs';
 
 const MOST_TABS = 12;     // in the open column
 const ROW = 42;           // of the open column, gap included
@@ -18,13 +19,12 @@ export function tabsThatFit(tall, widgets) {
 // { kind: 'zoom', percent } for one that was zoomed, { kind: 'opened', ids } for tabs that were
 // opened behind the page.
 // activity: a running tool from NotchTools.activity(), or null.
-// played: ids of tabs that played sound and still have the page that did, oldest first, so
-// a paused tab keeps its place in the playing section and can be played again (issue #115).
+// played: ids of the tabs in the column's playing section, oldest first (played-tabs.mjs).
 export function islandState({ tabs, download = null, note = null, mode = 'all', hovered = false, activity = null, fresh = false, widgets = [], maxTabs = MOST_TABS, played = [] }) {
   if (mode === 'line') return { kind: 'rest' };
   const active = tabs.find(t => t.active) ?? null;
   // A muted tab is as good as paused: the island shows only what can be heard.
-  const audible = tabs.filter(t => t.audible && !t.muted);
+  const audible = tabs.filter(isHeard);
   const playing = (audible.includes(active) ? active : audible[audible.length - 1]) ?? null;
   // Before the column: a finished timer is dismissed with a click, and the column opening under
   // the pointer used to take that click away (issue #130).

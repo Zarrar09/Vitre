@@ -50,10 +50,10 @@ export class PageMenu {
     ];
   }
 
-  // A popup is not split, and Firefox takes no pinned tab into a split.
+  // A popup is not split.
   get #hasRoom() {
     const tab = this.#win.gBrowser.selectedTab;
-    return !!this.#win.vitre.split && !tab.pinned && (tab.splitview?.tabs.length ?? 1) < this.#tabs.tiles.most;
+    return !!this.#win.vitre.split && (tab.splitview?.tabs.length ?? 1) < this.#tabs.tiles.most;
   }
 
   // The rows are made when the menu is first asked for.

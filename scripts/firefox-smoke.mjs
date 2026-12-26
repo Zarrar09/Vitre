@@ -1517,6 +1517,67 @@ async function main() {
         v.offered ? `${v.tiles} looks, ${v.files} files, a Windows cursor ${v.cursor}, back to the system's ${v.back}` : `not offered here, ${v.tiles} tiles shown`]);
 
     // Everyday things to do with a tab (issue #204), as they are pressed in its menu.
+    // Windows takes a press for itself where the window can be moved, so there no button works.
+    // The rule is that of Firefox's display list: every box marked drag, minus every one marked no-drag.
+    // Neither the computed style nor a rule's own property says, so it is read from the rules' text,
+    // the last of which wins.
+    await check('No button of Vitre lies where a press moves the window', `
+      const texts = new Map();
+      const said = rule => { if (!texts.has(rule)) texts.set(rule, rule.style?.cssText.match(/-moz-window-dragging: ([a-z-]+)/)?.[1]); return texts.get(rule); };
+      const lies = () => {
+        const boxes = { drag: [], 'no-drag': [] };
+        for (const el of doc.querySelectorAll('*')) {
+          const kind = win.InspectorUtils.getMatchingCSSRules(el).map(said).filter(Boolean).at(-1);
+          if (boxes[kind] && win.getComputedStyle(el).visibility === 'visible') boxes[kind].push(...el.getClientRects());
+        }
+        const within = (list, x, y) => list.some(r => x >= r.left && x < r.right && y >= r.top && y < r.bottom);
+        const moves = (x, y) => within(boxes.drag, x, y) && !within(boxes['no-drag'], x, y);
+        const buttons = [...vitre.root.querySelectorAll('button, input, [role="button"]')].map(el => ({ el, r: el.getBoundingClientRect() })).filter(({ el, r }) => r.width > 4 && r.height > 4 && el.contains(doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)));
+        return { count: buttons.length, bad: buttons.filter(({ r }) => moves(r.left + r.width / 2, r.top + r.height / 2)).map(({ el }) => el.getAttribute('aria-label') || el.textContent.trim() || el.className), moves };
+      };
+      const seen = {};
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const home = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      const look = (name, wanted = 1) => { const { count, bad } = lies(); seen[name] = count < wanted ? 'only ' + count : bad; };
+      try {
+        gb.selectedTab = home;
+        await until(() => doc.documentElement.dataset.vtHome === '', 3000);
+        const background = lies().moves(win.innerWidth / 2, win.innerHeight - 40);
+        vitre.dock.toggle(); await sleep(700); look('sidebar', 5); vitre.dock.toggle(); await sleep(500);
+        vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
+        vitre.settingsPage.open('about'); await sleep(300);
+        [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
+        await until(() => vitre.welcome?.isOpen, 5000); await sleep(600); look('welcome', 10); await vitre.welcome.close(); await sleep(300);
+        vitre.library.open('history'); await sleep(500); look('library', 1); vitre.library.close(); await sleep(400);
+        return { background, seen };
+      } finally { gb.selectedTab = before; gb.removeTab(home); }`,
+    v => [v.background && Object.values(v.seen).every(bad => Array.isArray(bad) && !bad.length), JSON.stringify(v)]);
+
+    // A page runs to the top of the window, so what moves it comes in there (issue #296).
+    await check('The top of a page moves the window, and gives the page its top back', `
+      const root = doc.documentElement, handle = doc.querySelector('.vt-handle');
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
+      const height = () => handle.getBoundingClientRect().height;
+      const gb = win.gBrowser, before = gb.selectedTab;
+      const page = gb.addTab('data:text/html,<title>Top</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      gb.selectedTab = page;
+      await until(() => !root.hasAttribute('data-vt-home'), 5000);
+      win.gBrowser.selectedBrowser.focus();
+      const x = Math.round(win.innerWidth / 3);
+      move(x, 300); await sleep(600);
+      const rest = height();
+      move(x, 8); move(x, 1);
+      const came = await until(() => root.dataset.vtHandle === 'in', 2000), high = height();
+      move(x, 30); await sleep(700);
+      const stays = root.dataset.vtHandle === 'in' && root.dataset.vtUrlbar === 'shown';
+      move(x, 300);
+      const left = await until(() => !root.dataset.vtHandle && !root.dataset.vtUrlbar, 3000);
+      const after = height();
+      gb.selectedTab = before; gb.removeTab(page);
+      return { rest, came, high, stays, left, after };`,
+    v => [v.rest > 0 && v.rest <= 12 && v.came && v.high >= 48 && v.stays && v.left && v.after <= 12,
+      `${v.rest}px at rest, ${v.high}px when asked for and the address bar with it ${v.stays}, gone again ${v.left}`]);
+
     await check('The welcome opens from the settings, sees each move that is made, and is gone once it is done', `
       const { startup } = vitre.host, card = () => doc.querySelector('.vt-welcome');
       const press = text => { const b = [...card().querySelectorAll('button')].find(el => el.textContent === text); if (!b) throw new Error('no ' + text); b.click(); };
@@ -2061,6 +2122,72 @@ async function main() {
       v => [v.first === 'Library one,Library two,Library one' && v.all === 90 && v.found === 11 && v.removed === 1 && !v.left && v.leftShown === 0,
         `by day ${v.first}, ${v.all} of 90 after scrolling, ${v.found} found, ${v.removed} removed, site left ${v.left}, still shown ${v.leftShown}`]);
 
+    await check('What is silent again leaves the notch, and nothing in it moves but the icon under the pointer', `
+      const { model, island, dock } = win.vitre, gb = win.gBrowser, before = gb.selectedTab, notch = island.notch;
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
+      const items = () => [...notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) > *')];
+      const middle = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      const tab = gb.addTab('data:text/html,<title>Song</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      const sound = on => { tab.toggleAttribute('soundplaying', on); gb._tabAttrModified(tab, ['soundplaying']); };
+      // Resting on what plays would open its card, so the pointer goes on to another icon.
+      const open = async () => {
+        move(700, 300); await sleep(600);
+        move(...middle(notch)); await until(() => island.state === 'peek', 3000);
+        for (let i = 0; i < 12; i++) { move(...middle(notch.querySelector('[data-act="new"]'))); await sleep(60); }
+      };
+      try {
+        await until(() => model.all().some(t => t.title === 'Song'), 5000);
+        const id = model.all().find(t => t.title === 'Song').id, shown = () => items().some(el => el.dataset.tab === id);
+        dock.hide(); await until(() => dock.state === 'hidden', 3000);
+        sound(true); await quietNotch(); await open();
+        const heard = shown();
+        sound(false); await sleep(300);
+        const held = shown();
+        await open();
+        const after = shown(), list = items(), rest = list.map(middle);
+        let moved = 0;
+        for (const el of list) {
+          move(...middle(el)); await sleep(250);
+          list.forEach((other, i) => { const at = middle(other); moved = Math.max(moved, Math.abs(at[0] - rest[i][0]), Math.abs(at[1] - rest[i][1])); });
+        }
+        return { heard, held, after, moved, items: list.length };
+      } finally { gb.selectedTab = before; gb.removeTab(tab); move(700, 300); }`,
+    v => [v.heard && v.held && !v.after && v.items > 3 && v.moved < 0.6, JSON.stringify(v)]);
+    await check('A pinned tab goes into a split itself and back to its place, and a copy is not in the notch', `
+      const { host: { tabs }, model } = win.vitre, gb = win.gBrowser, front = gb.selectedTab;
+      const names = ['One', 'Two', 'Three'], made = names.map(name => gb.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));
+      const id = name => model.all().find(t => t.title === name)?.id;
+      const count = name => gb.tabs.filter(t => t.label === name).length, inNotch = () => model.all().filter(t => t.notch > 0).length;
+      const pins = () => gb.tabs.filter(t => t.pinned).map(t => t.label).join();
+      let copy = null;
+      try {
+        await until(() => names.every(id), 5000);
+        for (const name of ['One', 'Two']) tabs.pin(id(name), true);
+        tabs.setNotch(id('One'), true);
+        const pinned = pins();
+        tabs.split(id('Three'), id('One')); await sleep(500);
+        const split = made[0].splitview === made[2].splitview && !!made[0].splitview, one = count('One'), notch = inNotch();
+        tabs.endSplit(id('One')); await until(() => made[0].pinned, 3000);
+        const back = pins() === pinned && !made[0].splitview;
+        const copied = tabs.duplicate(id('One'));
+        copy = gb.tabs.find(t => tabs.idOf(t) === copied);
+        await until(() => count('One') === 2, 5000); await sleep(300);
+        return { split, one, notch, back, copies: count('One'), after: inNotch() };
+      } finally { gb.selectedTab = front; for (const t of [...made, copy]) if (t) gb.removeTab(t); }`,
+    v => [v.split && v.one === 1 && v.notch === 1 && v.back && v.copies === 2 && v.after === 1, JSON.stringify(v)]);
+    await check('The tick of a finished download goes by itself', `
+      const { island } = win.vitre, { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');
+      const target = PathUtils.join(PathUtils.tempDir, 'vitre-smoke-tick.txt'), list = await Downloads.getList(Downloads.PUBLIC);
+      win.synthesizeMouseEvent('mousemove', 700, 300, {});
+      await quietNotch();
+      const file = await Downloads.createDownload({ source: { url: 'data:text/plain,tick' }, target });
+      try {
+        await list.add(file); await file.start();
+        const came = await until(() => island.state === 'done', 3000), at = win.performance.now();
+        const went = await until(() => island.state !== 'done', 8000);
+        return { came: !!came, went: !!went, seconds: Math.round((win.performance.now() - at) / 100) / 10 };
+      } finally { await list.remove(file); await IOUtils.remove(target, { ignoreAbsent: true }); }`,
+    v => [v.came && v.went && v.seconds > 4 && v.seconds < 6.5, `came ${v.came}, gone after ${v.seconds} s`]);
     // The pet (issue #120) stands on whatever the notch is, and sleeps at no cost.
     await check('The pet stands on the notch, eats, and can be another one', `
       const { pet, island, settings, dock } = win.vitre, had = settings.get('notch.pet'), result = {};
@@ -2084,7 +2211,10 @@ async function main() {
         result.fed = !pet.hungry;
         await until(() => pet.bodyEl.querySelector('.vt-pet-heart'), 4000);
         result.heart = !!pet.bodyEl.querySelector('.vt-pet-heart');
+        await until(() => !pet.bodyEl.querySelector('.vt-pet-thing'), 4000);
         const r = pet.el.getBoundingClientRect();
+        for (const dx of [6, 24, 6, 24, 6]) { win.synthesizeMouseEvent('mousemove', r.x + dx, r.y + 20, {}); await sleep(40); }
+        result.petted = pet.bodyEl.querySelectorAll('.vt-pet-heart').length;
         pet.el.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 10, clientY: r.y + 10 }));
         [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(e => e.textContent === 'Fox')?.click();
         result.other = settings.get('notch.pet');
@@ -2092,8 +2222,8 @@ async function main() {
         result.gone = pet.el.hidden && !pet.awake;
       } finally { island.closeCard(); settings.reset('sidebar.side'); settings.set('notch.pet', had); }
       return result;`,
-      v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.other === 'fox' && v.gone,
-        `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, then a ${v.other}, gone when turned off ${v.gone}`]);
+      v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.petted > 0 && v.other === 'fox' && v.gone,
+        `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, petted ${v.petted}, then a ${v.other}, gone when turned off ${v.gone}`]);
 
     // The pad (issue #112): a window from the notch that keeps what is drawn and written.
     await check('Notes opens from the notch, takes ink and words, and keeps them', `

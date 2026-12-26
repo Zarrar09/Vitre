@@ -1,12 +1,13 @@
 Let the user pick how the cursor looks (issue #168). The pref vitre.cursor.folder names a folder
 of .cur files, each called after the CSS cursor it stands for, and vitre.cursor.size how large
 they are; without them nothing changes. Windows draws the cursor either way, so it costs what
-the system's own does, and a page that sets its own cursor keeps it. The files and the prefs
-come from src/hosts/firefox/cursors.mjs.
+the system's own does, and a page that sets its own cursor keeps it. Over what moves or sizes
+the window Windows puts its own back with every move, so that is answered too (issue #300). The
+files and the prefs come from src/hosts/firefox/cursors.mjs.
 
 --- a/widget/windows/nsWindow.cpp
 +++ b/widget/windows/nsWindow.cpp
-@@ -2966,6 +2966,128 @@
+@@ -2966,6 +2966,158 @@
    }
  }
  
@@ -32,6 +33,36 @@ come from src/hosts/firefox/cursors.mjs.
 +      entry.mCursor = Load(aCursor);
 +    }
 +    return entry.mCursor;
++  }
++
++  // The picked cursor for a part of the window's frame, by what a press there is
++  // to the system, or null. It loads nothing anew: that is for SetCursor(), which
++  // holds on to the one on screen.
++  static HCURSOR GetForFrame(WORD aHitTest, CSSToLayoutDeviceScale aScale) {
++    if (sChanged || NSToIntRound(sSize * aScale.scale) != sPixels) {
++      return nullptr;
++    }
++    switch (aHitTest) {
++      case HTCAPTION:
++      case HTMINBUTTON:
++      case HTMAXBUTTON:
++      case HTCLOSE:
++        return Get(eCursor_standard, aScale);
++      case HTLEFT:
++      case HTRIGHT:
++        return Get(eCursor_ew_resize, aScale);
++      case HTTOP:
++      case HTBOTTOM:
++        return Get(eCursor_ns_resize, aScale);
++      case HTTOPLEFT:
++      case HTBOTTOMRIGHT:
++        return Get(eCursor_nwse_resize, aScale);
++      case HTTOPRIGHT:
++      case HTBOTTOMLEFT:
++        return Get(eCursor_nesw_resize, aScale);
++      default:
++        return nullptr;
++    }
 +  }
 +
 +  // Whether the user picked others since the last Get().
@@ -135,7 +166,7 @@ come from src/hosts/firefox/cursors.mjs.
  static HCURSOR CursorForImage(const nsIWidget::Cursor& aCursor,
                                CSSToLayoutDeviceScale aScale) {
    if (!aCursor.IsCustom()) {
-@@ -3002,7 +3124,8 @@
+@@ -3002,7 +3154,8 @@
  
    mCursor = aCursor;
  
@@ -145,7 +176,7 @@ come from src/hosts/firefox/cursors.mjs.
      // Cursors in windows are global, so even if our mUpdateCursor flag is
      // false we always need to make sure the Windows cursor is up-to-date,
      // since stuff like native drag and drop / resizers code can mutate it
-@@ -3028,7 +3151,10 @@
+@@ -3028,7 +3181,10 @@
    if (cursor) {
      custom = true;
    } else {
@@ -157,3 +188,21 @@ come from src/hosts/firefox/cursors.mjs.
    }
  
    if (!cursor) {
+@@ -5186,6 +5342,17 @@
+       }
+     } break;
+ 
++    // Vitre: over what moves or sizes the window the system puts its own cursor
++    // back with every move, so a picked one flickered there (issue #300).
++    case WM_SETCURSOR: {
++      if (HCURSOR cursor = PickedCursors::GetForFrame(LOWORD(lParam),
++                                                      GetDefaultScale())) {
++        ::SetCursor(cursor);
++        *aRetValue = TRUE;
++        result = true;
++      }
++    } break;
++
+     case WM_NCMOUSEMOVE: {
+       LPARAM lParamClient = lParamToClient(lParam);
+       if (IsSimulatedClientArea(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam))) {

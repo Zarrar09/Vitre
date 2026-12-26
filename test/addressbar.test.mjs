@@ -102,8 +102,7 @@ test('the top edge shows the bar on hover and focuses it on click', async () => 
   ab.strip.dispatchEvent(new Event('pointerleave'));
   await tick(500);
   assert.equal(target.dataset.vtUrlbar, undefined);
-  const down = Object.assign(new Event('mousedown', { cancelable: true }), {});
-  ab.strip.dispatchEvent(down);
+  ab.strip.dispatchEvent(new Event('click'));
   assert.equal(doc.activeElement, input);
   assert.equal(target.dataset.vtUrlbar, 'shown');
 });
