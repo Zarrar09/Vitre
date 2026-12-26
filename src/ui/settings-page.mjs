@@ -9,6 +9,7 @@ import { WIDGET_ICONS } from './notch-tools.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
+import { systemKeeps } from '../core/system-shortcuts.mjs';
 import { exportTheme, importTheme } from '../core/themes.mjs';
 import { CREDITS } from '../core/credits.mjs';
 import { backgroundTiles } from './background-tiles.mjs';
@@ -309,6 +310,7 @@ export class SettingsPage {
         warn.textContent = 'Use Ctrl, Alt or Cmd with a key';
         return;
       }
+      if (systemKeeps(combo, platform)) { warn.textContent = 'Your system keeps that one'; return; }
       try { this.#settings.set(key, combo); } catch { warn.textContent = 'That key cannot be used'; return; }
       stop();
     };
@@ -331,7 +333,7 @@ export class SettingsPage {
         const clash = v && this.#hotkeys?.conflictFor(v, action);
         // Taking over a Firefox shortcut is allowed; say which one, once the user chose it.
         const firefox = v && !this.#settings.isDefault(key) ? browserShortcutFor(v, platform) : null;
-        warn.textContent = clash
+        warn.textContent = systemKeeps(v, platform) ? 'Your system keeps this one' : clash
           ? `Also used by ${this.#settings.schema[`hotkeys.${clash}`]?.label ?? clash}`
           : firefox ? `Replaces Firefox: ${firefox}` : '';
         warn.classList.toggle('vt-st-note', !clash && !!firefox);

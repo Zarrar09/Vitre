@@ -121,16 +121,16 @@ test('numbers snap to the step grid that starts at min and stay in range', () =>
 test('a platform can have its own default', () => {
   const linux = new Settings(new MemoryPrefs(), SCHEMA, { platform: 'linux' });
   const win = new Settings(new MemoryPrefs(), SCHEMA, { platform: 'win' });
-  assert.equal(linux.get('hotkeys.launcher'), 'Ctrl+Alt+Space');
-  assert.equal(win.get('hotkeys.launcher'), 'Alt+Space');
-  assert.equal(linux.isDefault('hotkeys.launcher'), true);
+  assert.equal(linux.get('hotkeys.downloads'), 'Mod+Shift+Y');
+  assert.equal(win.get('hotkeys.downloads'), 'Mod+J');
+  assert.equal(linux.isDefault('hotkeys.downloads'), true);
   // Setting the platform default stores nothing, so it is still a default.
   const prefs = new MemoryPrefs();
   const s = new Settings(prefs, SCHEMA, { platform: 'linux' });
-  s.set('hotkeys.launcher', 'Ctrl+Alt+Space');
-  assert.equal(prefs.get('hotkeys.launcher'), undefined);
-  s.set('hotkeys.launcher', 'Alt+Space');
-  assert.equal(prefs.get('hotkeys.launcher'), 'Alt+Space');
+  s.set('hotkeys.downloads', 'Mod+Shift+Y');
+  assert.equal(prefs.get('hotkeys.downloads'), undefined);
+  s.set('hotkeys.downloads', 'Mod+J');
+  assert.equal(prefs.get('hotkeys.downloads'), 'Mod+J');
 });
 
 test('one pref change emits one key event and one wildcard event', () => {

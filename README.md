@@ -12,7 +12,7 @@ Vitre is a desktop browser made of glass, built on Firefox ESR. It has no tab ba
 | --- | --- |
 | ![The open notch at the edge of the window, with three pinned pages, its tools and a cat on top](docs/images/notch.jpg) | **A notch at the edge.** The sidebar tucks away to a small notch with the pages you pinned, the time, what is playing, a running timer and how far a download is. Point at it and it opens. The cat is optional, and likes fish. |
 | ![Two pages side by side, one by day and one by night](docs/images/split.jpg) | **Pages side by side.** Alt+S splits the window for up to four pages, as in a tiling desktop. The one under the pointer is the active one, and Alt with the arrows moves it. |
-| ![Seven tabs in a circle around the pointer](docs/images/launcher.jpg) | **Tabs at the cursor.** Alt+Space brings your tabs to where the pointer is, as a circle, a ring, a list or cards. |
+| ![Seven tabs in a circle around the pointer](docs/images/launcher.jpg) | **Tabs at the cursor.** Alt+Q brings your tabs to where the pointer is, as a circle, a ring, a list or cards. |
 | ![A pad with a parabola drawn on it, over a page about quadratic equations](docs/images/notes.jpg) | **Notes.** A pad that floats over the page, to draw and write on. |
 | ![The page after a crash: the tabs that were open, and above them a cat in the middle of a jump](docs/images/crash.jpg) | **Even a crash is not so bad.** Your tabs are all there, one key brings them back, and the cat wants to run. |
 
