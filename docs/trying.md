@@ -8,12 +8,12 @@ Windows 10 or 11, 64-bit, and about 400 MB of room.
 
 ## Installing it
 
-1. Download `Vitre-<version>-win64-setup.exe` from the link you were given.
+1. Save `Vitre-<version>-win64-setup.exe`, the file you were given.
 2. Your browser may say that the file is not often downloaded. Keep it.
-3. Open it. Windows shows a blue window, "Windows protected your PC", because Vitre is not signed yet: a certificate for that costs money each year. Press **More info**, then **Run anyway**. Only do this with a file from the link you were given.
+3. Open it. Windows shows a blue window, "Windows protected your PC", because Vitre is not signed yet: a certificate for that costs money each year. Press **More info**, then **Run anyway**. Only do this with a file that comes from the person who makes Vitre.
 4. Vitre opens with a short tour. Everything in it can be skipped.
 
-To check that you have the right file, compare it with `SHA256SUMS` on the download page. In PowerShell: `Get-FileHash .\Vitre-<version>-win64-setup.exe`.
+To check that you have the right file, ask for its SHA-256 and compare. In PowerShell: `Get-FileHash .\Vitre-<version>-win64-setup.exe`.
 
 ## Ten things to try
 
@@ -33,7 +33,7 @@ The [user guide](guide.md) has the rest, with every key.
 ## What is known to be missing
 
 - It is only made for Windows so far.
-- It does not update by itself. It tells you when there is a new version, and you install that over the old one. Your tabs and settings stay.
+- It does not update by itself, and during the trial it cannot tell you about a new version either. You get that the way you got this one, and install it over the old one. Your tabs and settings stay.
 - Films and music that are copy protected, such as Netflix and Spotify, have not been tried yet.
 - There is no syncing with a phone or another computer.
 - **Vitre does not warn you about dangerous websites yet.** Chrome and Firefox do that with a list from Google, which Vitre has no key for so far. Be as careful with links and downloads as you would be without that warning.
@@ -54,7 +54,7 @@ Firefox's usage and crash reports are switched off, and Vitre has none of its ow
 
 What Vitre does ask the internet for by itself:
 
-- **From GitHub:** once a day, whether there is a new version of Vitre. Settings, About turns that off.
+- **From GitHub:** once a day, whether there is a new version of Vitre. During the trial it finds none. Settings, About turns that off.
 - **For uBlock Origin:** its lists of ads and trackers, from the places that keep them, and new versions of it and of your other extensions, from Mozilla.
 - **From Mozilla, as Firefox does:** lists of revoked certificates, harmful extensions and trackers, the icons of search engines, which country you are in, and whether a Wi-Fi wants you to sign in first. A connection stays open for the notifications of websites and for news of those lists.
 - **For video:** the part for calls from Cisco and the one for protected video, such as films, from Google.
