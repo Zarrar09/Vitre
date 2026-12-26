@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { STEPS, stepsToRun, buildOptions, machCommand, artifacts, targetFor, installerArgs, staleResources, leftovers, MEASURED, MOZILLA_STUB } from '../scripts/build-engine.mjs';
+import { STEPS, stepsToRun, buildOptions, filesCommands, machCommand, artifacts, targetFor, installerArgs, staleResources, leftovers, MEASURED, MOZILLA_STUB } from '../scripts/build-engine.mjs';
 import { excessPath, objdir } from '../scripts/engine-lib.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
@@ -16,7 +16,7 @@ test('--from resumes and --only runs one step', () => {
   assert.deepEqual(stepsToRun({ only: 'package' }, 'linux'), ['package']);
   assert.throws(() => stepsToRun({ only: 'installer' }, 'linux'), /only runs on Windows/);
   assert.throws(() => stepsToRun({ from: 'compile' }, 'win32'), /Unknown step compile/);
-  assert.throws(() => stepsToRun({ from: 'build', only: 'package' }, 'win32'), /not both/);
+  assert.throws(() => stepsToRun({ from: 'build', only: 'package' }, 'win32'), /one of/);
 });
 
 test('build options default to the usual MozillaBuild folder', () => {
@@ -101,6 +101,16 @@ test('resource files older than the branding are rebuilt', () => {
   const stale = staleResources(join(dir, 'app'), join(dir, 'branding'));
   assert.deepEqual(stale, [join(dir, 'app', 'vitre.exe.res')]);
   assert.deepEqual(staleResources(join(dir, 'missing'), join(dir, 'branding')), []);
+});
+
+test('a release is packed again without compiling', () => {
+  assert.deepEqual(buildOptions(['--release', '--repack'], 'win32').steps, ['import', 'files', 'package', 'installer']);
+  assert.deepEqual(buildOptions(['--repack'], 'linux').steps, ['import', 'files', 'package']);
+  assert.throws(() => buildOptions(['--repack', '--from', 'build']), /one of/);
+  const line = ({ args }) => args.at(-1);
+  assert.deepEqual(filesCommands('obj-r', { platform: 'win32', mozbuild: 'C:\\Users\\x\\.mozbuild', release: true }).map(line),
+    ['./mach build-backend -b FasterMake', 'C:/Users/x/.mozbuild/mozmake/mozmake.exe -C obj-r/faster -j8 -s']);
+  assert.equal(filesCommands('obj-r', { platform: 'linux', env: {} })[1].command, 'make');
 });
 
 test('a release clears what the last one left, but for the measuring build', () => {
