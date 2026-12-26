@@ -3557,6 +3557,11 @@ async function main() {
           `${v.names.length} left out, ${opts.built ? 'still seen' : 'not called that'}: ${wrong.join(', ') || 'none'}, ways to pages that are left out: ${v.ways.join(', ') || 'none'}, a search finds for ${found}`];
       });
 
+    if (opts.built) await check('Mozilla cannot change Vitre from afar', `
+      const { ExperimentAPI } = ChromeUtils.importESModule('resource://nimbus/ExperimentAPI.sys.mjs');
+      return { addons: Services.prefs.getBoolPref('extensions.systemAddon.update.enabled'), rollouts: ExperimentAPI.rolloutsEnabled, studies: ExperimentAPI.studiesEnabled };`,
+      v => [Object.values(v).every(on => on === false), JSON.stringify(v)]);
+
     if (opts.built) await check('The extensions page leads to the settings by the name they have in Vitre', `
       const b = win.gBrowser, before = b.selectedTab, tab = b.addTrustedTab('about:addons');
       const way = () => tab.linkedBrowser.contentDocument?.querySelector('#preferencesButton')?.textContent.trim();

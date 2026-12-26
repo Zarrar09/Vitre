@@ -81,6 +81,8 @@ pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 // Nor changes to how the browser works that Mozilla rolls out to Firefox from afar.
 pref("nimbus.rollouts.enabled", false);
+// Nor add-ons of Mozilla's own that it can put into a Firefox out there, unasked and unlisted.
+pref("extensions.systemAddon.update.enabled", false);
 
 // Vitre owns the tab UI -----------------------------------------------------------------
 // Home is the window itself with the address bar in the middle (issue #55), so Firefox's

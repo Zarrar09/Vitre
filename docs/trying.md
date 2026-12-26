@@ -50,4 +50,11 @@ Windows Settings, Apps, Vitre, Uninstall. Your tabs and settings are in `%APPDAT
 
 Vitre is built on Firefox ESR and is free software under the [MPL-2.0](../LICENSE), and [uBlock Origin](https://github.com/gorhill/uBlock) comes with it under the GPL-3.0. Mozilla does not make or endorse Vitre.
 
-Firefox's usage and crash reports are switched off, and Vitre has none of its own. What it does ask for by itself: once a day whether GitHub has a new version of Vitre, which can be turned off under Settings, About; and, as in Firefox, updates for extensions and for the lists that block ads and trackers.
+Firefox's usage and crash reports are switched off, and Vitre has none of its own. Mozilla cannot change Vitre from afar either: the ways it has for that in Firefox are off.
+
+What Vitre does ask the internet for by itself:
+
+- **From GitHub:** once a day, whether there is a new version of Vitre. Settings, About turns that off.
+- **For uBlock Origin:** its lists of ads and trackers, from the places that keep them, and new versions of it and of your other extensions, from Mozilla.
+- **From Mozilla, as Firefox does:** lists of revoked certificates, harmful extensions and trackers, the icons of search engines, which country you are in, and whether a Wi-Fi wants you to sign in first. A connection stays open for the notifications of websites and for news of those lists.
+- **For video:** the part for calls from Cisco and the one for protected video, such as films, from Google.
