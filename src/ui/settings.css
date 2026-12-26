@@ -365,7 +365,7 @@
 .vt-st-edge-page .vt-st-pv-short { width: 60%; }
 .vt-st-notch {
   position: absolute; left: var(--vt-notch-gap); translate: 0 -50%; box-sizing: border-box; cursor: grab;
-  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6.5px;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
   width: calc(var(--vt-rest-wide) * var(--vt-notch-thick, 1) / 2); height: calc(var(--vt-rest-tall) / 2);
   border-radius: calc(10px * var(--vt-notch-thick, 1) * var(--vt-notch-round, 1));
   background: #000; color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 4px 12px rgb(0 0 0 / 0.35);
@@ -375,7 +375,8 @@
 .vt-st-notch::before { content: ""; position: absolute; inset: -12px; }   /* easier to take hold of */
 .vt-st-notch:active { cursor: grabbing; scale: 1.06; }
 .vitre .vt-st-notch:focus-visible { outline-offset: 3px; }
-.vt-st-notch-lens { position: absolute; top: 4.5px; width: 3.5px; height: 3.5px; border-radius: 50%; background: #3d4f9c; }
+.vt-st-notch-pins { display: flex; flex-direction: column; gap: 4px; }
+.vt-st-notch-pins > span { width: 7px; height: 7px; border-radius: 2.2px; background: rgb(255 255 255 / 0.55); }
+:is(.vt-st-notch-pins, .vt-st-notch-clock)[hidden] { display: none; }
 .vt-st-notch-clock { display: flex; flex-direction: column; gap: 1.5px; font: 600 7.5px/1 var(--vt-font); font-variant-numeric: tabular-nums; }
-.vt-st-notch-clock[hidden] { display: none; }
 .vt-st-edgerow > .vt-st-help { margin: 8px 0 0; }

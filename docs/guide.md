@@ -78,10 +78,11 @@ By default the sidebar hides itself, leaving a notch at the left edge: a small b
 
 - **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter, and both go a few seconds after the last sound. A call stays quiet there until someone speaks.
 - **Time:** the hour over the minutes, at rest too.
-- **Loading:** the line fills as the current page loads.
+- **Pinned tabs:** the first five are on the notch all the time, and one click goes to one. A bar is beside the one in front, and a dot is at one that something new came in at since you looked, such as mail or a message, when its site says so in its title. Open, the notch says how many. The **Notch** page in settings can take them off, so that they show on hover only.
+- **Loading:** a light runs round the notch while the current page loads.
 - **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick goes away by itself after five seconds, or when you look at your downloads.
 - **Video:** a playing tab's controls have a button at the top right that takes its video out into a small window in front of the others, so you can watch on while you read something else. Press it again to put the video back in its page.
-- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What was playing or downloading stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
+- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What the pointer was on stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
 - **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. Drag one up or down to put it in another place, or, with the keys in the notch, press **Shift** with **Up** or **Down**. To take one off, right click it, or drag it out of the notch.
 - **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
   - **Downloads:** your latest files, to open, find in their folder, stop or try again.

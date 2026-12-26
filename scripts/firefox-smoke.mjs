@@ -2519,6 +2519,47 @@ async function main() {
         return { heard, held, after, moved, items: list.length };
       } finally { gb.selectedTab = before; gb.removeTab(tab); move(700, 300); }`,
     v => [v.heard && v.held && !v.after && v.items > 3 && v.moved < 0.6, JSON.stringify(v)]);
+    await check('Pinned tabs are in sight on the notch at rest, tell of news, take a click and stay under the pointer as it opens', `
+      const { model, island, dock, host, settings } = win.vitre, gb = win.gBrowser, before = gb.selectedTab, notch = island.notch;
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
+      const middle = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      const pins = () => [...notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-island-pin')];
+      const has = selector => pins().map(el => !!el.querySelector(selector) || el.matches(selector)).join();
+      const away = async () => { dock.hide(); move(700, 300); await until(() => island.state === 'rest', 4000); await quietNotch(); await sleep(500); };
+      const tabs = ['Post', 'Room', 'List'].map(title => gb.addTab('data:text/html,<title>' + title + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));
+      try {
+        await until(() => ['Post', 'Room', 'List'].every(title => model.all().some(t => t.title === title)), 8000);
+        await away();
+        const bare = pins().length, tall = notch.offsetHeight;
+        for (const tab of tabs) host.tabs.setNotch(host.tabs.idOf(tab), true);
+        await away();
+        const names = pins().map(el => el.title).join(), grown = notch.offsetHeight - tall;
+        tabs[1].setAttribute('label', '(3) Room'); gb._tabAttrModified(tabs[1], ['label']);
+        const news = await until(() => has('.vt-island-news') === 'false,true,false', 2000);
+        // One press, before the notch has opened.
+        pins()[1].dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
+        const there = await until(() => gb.selectedTab === tabs[1], 2000), sidebar = dock.state;
+        await away();
+        const marks = has('.vt-on') + ' ' + has('.vt-island-news');
+        const [x, y] = middle(pins()[2]), id = pins()[2].dataset.tab;
+        move(x, y); await until(() => island.state === 'peek', 3000); await sleep(1200);
+        const under = doc.elementFromPoint(x, y)?.closest('[data-tab]')?.dataset.tab === id, twice = pins().length;
+        await away();
+        // Sound from a tab that is there already needs no second icon.
+        const sound = on => { tabs[2].toggleAttribute('soundplaying', on); gb._tabAttrModified(tabs[2], ['soundplaying']); };
+        const icons = () => notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-tile').length;
+        host.tabs.setNotch(id, false); sound(true);
+        await until(() => island.state === 'playing', 3000); await sleep(100);
+        const apart = pins().length + '+' + (icons() - pins().length);
+        host.tabs.setNotch(id, true); await sleep(200);
+        const together = pins().length + '+' + (icons() - pins().length);
+        sound(false); await until(() => island.state === 'rest', 25000);
+        settings.set('notch.pins', false);
+        const off = await until(() => pins().length === 0 && notch.dataset.island === 'rest', 2000);
+        return { bare, names, grown, news, there, sidebar, marks, under, twice, apart, together, off, lens: !!notch.querySelector('.vt-island-lens') };
+      } finally { settings.reset('notch.pins'); gb.selectedTab = before; for (const tab of tabs) gb.removeTab(tab); move(700, 300); }`,
+    v => [v.bare === 0 && v.names === 'Post,Room,List' && v.grown > 40 && v.news && v.there && v.sidebar === 'hidden' && v.marks === 'false,true,false false,false,false' && v.under && v.twice === 0 && v.apart === '2+1' && v.together === '3+0' && v.off && !v.lens, JSON.stringify(v)]);
+
     await check('A pinned tab goes into a split itself and back to its place, and a copy is not in the notch', `
       const { host: { tabs }, model } = win.vitre, gb = win.gBrowser, front = gb.selectedTab;
       const names = ['One', 'Two', 'Three'], made = names.map(name => gb.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));

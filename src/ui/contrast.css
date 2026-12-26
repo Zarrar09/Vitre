@@ -50,7 +50,9 @@
 
   /* At rest the notch is a solid pill with a gap around it, to be seen on any page. */
   .vitre > .vt-notch:is([data-island="rest"], [data-island="loading"]) { background-color: CanvasText; box-shadow: 0 0 0 2px Canvas; }
-  .vt-island-lens, .vt-island-fill { background: Canvas; box-shadow: none; }
+  .vt-island-fill { stroke: Canvas; }
+  .vt-notch:is([data-island="rest"], [data-island="loading"]) { --vt-island-ground: CanvasText; }
+  .vt-island-body[data-kind]:is([data-kind="rest"], [data-kind="loading"]) .vt-island-pins { --vt-mark: Canvas; }
 
   /* What paints with the glass colour itself, which has no system colour to take. */
   .vt-island-ghost, .vt-goo-drop { background: Canvas; outline: 1px solid CanvasText; }

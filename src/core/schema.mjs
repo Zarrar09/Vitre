@@ -33,7 +33,7 @@ export const PAGES = [
     { keys: ['sidebar.notch'] },
     { title: 'Shape', notchPicture: true, keys: ['notch.thickness', 'sidebar.notchSize', 'notch.roundness'] },
     { title: 'Notch tabs', keys: ['hotkeys.notchPin', 'notch.jumpKeys'] },
-    { title: 'Widgets', chips: true, keys: ['notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
+    { title: 'On the notch', chips: true, keys: ['notch.pins', 'notch.downloads', 'notch.extensions', 'notch.timer', 'notch.stopwatch', 'notch.clock', 'notch.note'] },
     { keys: ['notch.clockZone', 'notch.pet'] },
   ] },
   { id: 'tabs', label: 'Tabs', icon: 'tabs', about: 'Launcher, spaces, memory', groups: [
@@ -113,6 +113,7 @@ export const SCHEMA = {
   'sidebar.side': { type: 'enum', values: ['left', 'right'], default: 'left', label: 'Side' },
   'sidebar.width': { type: 'number', min: 200, max: 480, step: 4, default: 252, unit: 'px', label: 'Width' },
   'notch.jumpKeys': { type: 'boolean', default: true, label: 'Alt+1 to Alt+5 open notch tabs', help: 'In the order they were pinned. Notch tabs also come right after the last tab in Ctrl+Tab.' },
+  'notch.pins': { type: 'boolean', default: true, label: 'Pinned tabs', help: 'In sight all the time, and not only while the notch is open.' },
   // The notch's widgets (issue #105), shown on hover after the tabs, in this order.
   'notch.downloads': { type: 'boolean', default: true, label: 'Downloads', help: 'Your latest files, to open or find in their folder.' },
   'notch.extensions': { type: 'boolean', default: true, label: 'Extensions', help: 'A list to open your extensions from.' },
@@ -125,7 +126,7 @@ export const SCHEMA = {
   'notch.note': { type: 'boolean', default: true, label: 'Notes', help: 'A pad to write and draw on, in a window of its own.' },
   // src/core/pet.mjs has the pets.
   'notch.pet': { type: 'enum', values: ['none', ...Object.keys(PET_NAMES)], names: { none: 'None', ...PET_NAMES }, default: 'cat', label: 'Pet', help: 'Lives on top of the notch. Click it to feed it.' },
-  'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows sound, loading and downloads, and your pinned tabs on hover. Line keeps it a line.' },
+  'sidebar.notch': { type: 'enum', values: ['all', 'activity', 'line'], default: 'all', label: 'Notch', help: 'All shows your pinned tabs, sound, loading and downloads, and opens on hover. Line keeps it a line.' },
   'sidebar.notchSize': { type: 'enum', values: ['small', 'medium', 'large'], names: { small: 'Short', medium: 'Medium', large: 'Long' }, default: 'small', label: 'Length' },
   'notch.thickness': { type: 'number', min: 80, max: 150, step: 5, default: 100, unit: '%', label: 'Thickness' },
   // Both by dragging the notch in the picture above them (src/ui/notch-picture.mjs).

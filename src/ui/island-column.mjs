@@ -5,9 +5,9 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { formatCombo } from '../core/hotkeys.mjs';
 import { usesOf } from '../core/in-use.mjs';
-import { iconTile, siteIcon } from './site-icon.mjs';
+import { siteIcon } from './site-icon.mjs';
 import { popIn } from './shared-parts.mjs';
-import { clockPart, markDownloads, meter, playingTile } from './island-parts.mjs';
+import { clockPart, markDownloads, meter, newsPart, pinnedTile, playingTile } from './island-parts.mjs';
 import { inUseText, lightsPart, usesPart } from './notch-in-use.mjs';
 
 const nameOf = t => t.title || 'A tab';
@@ -36,7 +36,7 @@ export class IslandColumn {
   }
 
   look(s) {
-    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.container?.colour ?? ''}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}${t.sharing}`).join(',');
+    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.container?.colour ?? ''}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}${t.sharing}${s.news.get(t.id) ?? ''}`).join(',');
     return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.using)}|${list(s.playing)}|${s.widgets.join(',')}`;
   }
 
@@ -50,10 +50,10 @@ export class IslandColumn {
     for (const t of s.pinned) {
       const uses = usesOf(t);
       const title = uses.length ? usesTitle(t, uses) : t.audible ? mediaTitle(t) : t.title || t.url;
-      const on = t.id === s.activeId;
-      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t), t.container?.colour].join('|'), h('span', {
+      const on = t.id === s.activeId, news = s.news.get(t.id);
+      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t), t.container?.colour, news].join('|'), h('span', {
         class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': uses.length ? 'use' : t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
-      }, iconTile(t), lightsPart(uses) ?? (t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null)));
+      }, pinnedTile(t), news ? newsPart(news) : null, lightsPart(uses) ?? (t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null)));
     }
     if (s.pinnable && this.#canPin) {
       // An empty place for the tab in front; with nothing pinned yet it says what it is for.

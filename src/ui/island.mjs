@@ -18,14 +18,15 @@
 
 import { h, measurable } from './dom.mjs';
 import { oncePerFrame } from '../core/frame.mjs';
-import { notchTabs } from '../core/notch-tabs.mjs';
+import { NOTCH_KEYS, notchTabs } from '../core/notch-tabs.mjs';
 import { islandState, tabsThatFit } from '../core/island-state.mjs';
 import { inUse, usesOf } from '../core/in-use.mjs';
 import { PlayedTabs } from '../core/played-tabs.mjs';
+import { TabNews } from '../core/news.mjs';
 import { keepInside, shrinkFor } from '../core/notch-place.mjs';
 import { ISLAND_STATES } from './island-states.mjs';
 import { IslandColumn } from './island-column.mjs';
-import { markDownloads, tellTime } from './island-parts.mjs';
+import { markDownloads, pinsPart, tellTime } from './island-parts.mjs';
 import { inUseText, lightsPart, stopText } from './notch-in-use.mjs';
 import { carryTab } from './island-drag.mjs';
 import { Menu } from './menu.mjs';
@@ -62,7 +63,8 @@ export class NotchIsland {
   #leaveTimer = 0;
   #tick = 0;
   #look = '';            // what is drawn depends on this alone,
-  #lit = '';             // and on what the light is on for
+  #lit = '';             // on what the light is on for
+  #pinsLook = '';        // and on the pinned tabs
   #unsubs = [];
   #card = null;          // { name, view, tab, hover } while a widget's or a tab's card is open
   #dwell = 0;            // the wait before a playing tab under the pointer opens its controls
@@ -71,6 +73,7 @@ export class NotchIsland {
   #pointerY = 0;
   #shift = 0;            // how far the open column is moved, to keep something under the pointer
   #played = new PlayedTabs();   // what is in the playing section
+  #news = new TabNews();        // what came in at the pinned tabs
   #cardLeave = 0;
   #outside = null;
   #cardFrom = { middle: 0, top: 0 };   // the height it was opened from, and where it went
@@ -112,7 +115,7 @@ export class NotchIsland {
     // A new tab is several changes in a row: added, chosen, loading.
     const redraw = oncePerFrame(notch.ownerDocument.defaultView, () => this.#redraw());
     this.#unsubs.push(model.on('change', redraw), redraw.cancel);
-    this.#unsubs.push(settings.on('sidebar.notch', () => this.render()));
+    for (const key of ['sidebar.notch', 'notch.pins']) this.#unsubs.push(settings.on(key, () => this.render()));
     for (const key of ['sidebar.notchSize', 'notch.thickness', 'notch.place', 'notch.pet']) this.#unsubs.push(settings.on(key, () => this.#fit()));
     const win = notch.ownerDocument.defaultView, onResize = () => this.#fit();
     win?.addEventListener?.('resize', onResize);
@@ -452,10 +455,16 @@ export class NotchIsland {
     }, DWELL_MS);
   }
 
+  // The pinned tab that the pointer is on, on the resting notch.
+  #pinUnder() {
+    const pins = [...this.#body?.querySelectorAll('.vt-island-pin') ?? []];
+    return pins.find(el => { const { top, bottom } = el.getBoundingClientRect(); return this.#pointerY >= top && this.#pointerY < bottom; })?.dataset.tab;
+  }
+
   // The column opens with what was on the resting notch still under the pointer, so the music
-  // or the download it came for is right there (issue #161).
-  #keepUnder(was) {
-    const under = this.#states[was]?.under;
+  // or the download it came for is right there (issue #161). held: the pinned tab that was.
+  #keepUnder(was, held) {
+    const under = held ? `.vt-island-tab[data-tab="${CSS.escape(held)}"]` : this.#states[was]?.under;
     const item = under && this.#body.querySelector(under);
     this.#shift = 0;
     if (!item) return;
@@ -495,6 +504,12 @@ export class NotchIsland {
       maxTabs: tabsThatFit(this.#notch.ownerDocument.defaultView?.innerHeight ?? 800, widgets.length),
     });
     state.isPrivate = this.#isPrivate;
+    const pinned = notchTabs(tabs);
+    // The open column has these too, all of them.
+    const shown = state.kind !== 'peek' && this.#settings.get('sidebar.notch') === 'all' && this.#settings.get('notch.pins');
+    state.pins = shown ? pinned.slice(0, NOTCH_KEYS) : [];
+    state.activeId = tabs.find(t => t.active)?.id ?? null;
+    state.news = this.#news.among(pinned);
     // The open column has the tabs themselves, each with its signs.
     const { uses } = inUse(tabs);
     state.lights = state.kind === 'peek' ? [] : uses;
@@ -511,17 +526,25 @@ export class NotchIsland {
     this.#name(uses.length ? `${title.replace(/\.$/, '')}. ${inUseText(uses)}` : title);
     const look = this.#card ? `card|${this.#card.name}` : `${state.kind}|${view.look?.(state) ?? ''}|${state.clock ? 'clock' : ''}`;
     const lit = state.lights.join(), relit = lit !== this.#lit;
-    if (look === this.#look && !relit) return;
+    const pinsLook = state.pins.map(t => [t.id, t.icon || t.url, t.container?.colour, t.id === state.activeId, state.news.has(t.id)]).join('|');
+    if (look === this.#look && !relit) {
+      if (pinsLook !== this.#pinsLook) { this.#pinsLook = pinsLook; this.#showPins(state); }
+      this.#namePins(state);
+      return;
+    }
     this.#look = look;
     this.#lit = lit;
+    this.#pinsLook = pinsLook;
     const was = this.#notch.dataset.island;
     this.#notch.dataset.island = this.#card ? 'card' : state.kind;
     if (this.#card) return;
     if (was !== state.kind || relit || !this.#body) {
+      const held = this.#pinUnder();
       this.#show(state, was !== undefined);
-      if (state.kind === 'peek' && this.#hovered) this.#keepUnder(was); else this.#shift = 0;
+      if (state.kind === 'peek' && this.#hovered) this.#keepUnder(was, held); else this.#shift = 0;
     }
     else if (!view.update?.(this.#body, state)) this.#show(state, false);
+    this.#namePins(state);
     this.#keys.follow();
     this.#fit({ from });
   }
@@ -551,6 +574,30 @@ export class NotchIsland {
     const fill = state.kind === 'rest' && old?.querySelector('.vt-island-fill');
     if (fill) fill.classList.add('vt-island-fill-end'); else this.#fadeOut(old, this.#notch);
     if (arrive) popIn(others(body, travel(places, body, this.#motion, this.#springTo(body.offsetHeight))), this.#motion);
+  }
+
+  // Only the pinned tabs changed: what stays glides to its new place, as it does in the column.
+  #showPins(state) {
+    const pins = this.#body?.querySelector('.vt-island-pins');
+    if (!pins) return;
+    const before = sharedPlaces(this.#body);
+    pins.replaceChildren(...pinsPart(state).childNodes);
+    const fresh = [];
+    for (const [name, { el, x, y }] of sharedPlaces(this.#body)) {
+      const from = before.get(name);
+      if (!from?.size) fresh.push(el);
+      else if (Math.hypot(from.x - x, from.y - y) > 1) this.#motion.animate(el, [{ translate: `${from.x - x}px ${from.y - y}px` }, { translate: '0px 0px' }], { spring: 'island' });
+    }
+    popIn(fresh, this.#motion);
+    this.#fit();
+  }
+
+  // Titles change all the time, and nothing is drawn anew for that.
+  #namePins({ pins }) {
+    for (const el of this.#body?.querySelectorAll('.vt-island-pin') ?? []) {
+      const { title, url } = pins.find(t => t.id === el.dataset.tab) ?? {};
+      if (el.title !== (title || url)) el.title = title || url || '';
+    }
   }
 
   // Something on its way out, kept in the middle of the shape that replaces it while it fades.
