@@ -22,7 +22,7 @@ const MARGIN = 48, SPACE = 28;        // on the sheet: around text put on it, an
 const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squared paper', dots: 'Dotted paper' };
 
 export class PadWindow {
-  #root; #motion; #prefs; #store; #settings; #mac;
+  #root; #motion; #prefs; #store; #look; #mac;
   #id = Math.random().toString(36).slice(2);
   #pad = null;
   #window = null;
@@ -33,11 +33,11 @@ export class PadWindow {
   el = null;                // made when it is first opened
 
   // store: a DocumentHost for the pages.
-  constructor({ root, motion, prefs, settings, store, platform }) {
+  constructor({ root, motion, prefs, look, store, platform }) {
     this.#root = root;
     this.#motion = motion;
     this.#prefs = prefs;
-    this.#settings = settings;
+    this.#look = look;
     this.#store = store;
     this.#mac = platform === 'mac';
     if (store.shared) this.#unsubs.push(prefs.on(HOLDER_KEY, id => { if (id !== this.#id) this.close(); }));
@@ -122,7 +122,7 @@ export class PadWindow {
     const win = this.el.ownerDocument.defaultView, recolour = () => { if (this.isOpen) this.sheet.readColours(this.tray.colours); };
     this.#dark = win.matchMedia('(prefers-color-scheme: dark)');
     this.#dark.addEventListener('change', recolour);
-    this.#unsubs.push(this.#settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) recolour(); }),
+    this.#unsubs.push(this.#look.on('change', recolour),
       () => this.#dark.removeEventListener('change', recolour));
   }
 

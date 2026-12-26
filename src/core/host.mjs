@@ -63,6 +63,7 @@
 //                                           'clear' (see-through), 'frosted' (the system blurs
 //                                           what is behind) or 'solid'. setBackdrop returns the
 //                                           kind in use.
+//   still(): Promise<ImageBitmap>           optional: a picture of the window as it is now
 //   minimize(), toggleMaximize(), close()   optional: the window buttons
 //   maximized: boolean                      full screen counts as maximized; restoring leaves it
 //   fillScreen(): Promise                   optional: takes the window full screen as soon as it is

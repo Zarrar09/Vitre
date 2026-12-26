@@ -28,7 +28,7 @@ const doingRow = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'da
   h('div', { class: 'vt-st-control' }, ...buttons));
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #build;
+  #settings; #look; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #build;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -47,9 +47,11 @@ export class SettingsPage {
   // browserKeys(): opens the host's page for its own shortcuts; without one, no row leads there.
   // panels: what a row can open for more of what it sets, by the name its setting has for it, as
   // { label, icon, toggle(button) }.
+  // look: Look, to know when it is another one.
   // build: { logo, version } of this Vitre, as far as the host knows them.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, browserKeys = null, build = {} }) {
+  constructor({ settings, look = null, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, browserKeys = null, build = {} }) {
     this.#settings = settings;
+    this.#look = look;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
     this.#motion = motion;
@@ -126,6 +128,8 @@ export class SettingsPage {
       this.body.append(section);
     }
     this.#unsubs.push(this.#settings.on('*', ({ key }) => { this.#sync(key); this.#redrawTiles(); }));
+    // The background in use, which the pictures of the window have too, may come a moment later.
+    if (this.#look) this.#unsubs.push(this.#look.on('change', () => { this.#presets?.(); this.#redrawTiles(); }));
     this.#root.append(this.#el);
   }
 

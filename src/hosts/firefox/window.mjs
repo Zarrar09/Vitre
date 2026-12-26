@@ -27,6 +27,12 @@ export class FirefoxWindow {
     return use;
   }
 
+  // A picture of the window as it is now, with the page in it.
+  still() {
+    const { browsingContext, DOMRect, innerWidth, innerHeight, devicePixelRatio } = this.#win;
+    return browsingContext.currentWindowGlobal.drawSnapshot(new DOMRect(0, 0, innerWidth, innerHeight), devicePixelRatio, 'transparent');
+  }
+
   // The window buttons. Closing goes through Firefox, which asks first when several tabs
   // would close.
   minimize() { this.#win.minimize(); }

@@ -49,7 +49,7 @@ export const PAGES = [
   ] },
   { id: 'motion', label: 'Animations', icon: 'motion', about: 'How much moves, and what', groups: [
     { keys: ['motion.mode', 'motion.speed'] },
-    { title: 'What moves', keys: ['motion.tabs', 'motion.screenshots', 'motion.downloads', 'launcher.droplet'] },
+    { title: 'What moves', keys: ['motion.tabs', 'motion.screenshots', 'motion.downloads', 'motion.looks', 'launcher.droplet'] },
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', about: 'Every key, and your own', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
@@ -104,6 +104,7 @@ export const SCHEMA = {
   'motion.tabs': { type: 'boolean', default: true, label: 'Moving tabs', help: 'Tabs make room and glide to their place, in the sidebar and in a split window.' },
   'motion.screenshots': { type: 'boolean', default: true, label: 'Screenshots', help: 'A picture you take of a page flies into the notch.' },
   'motion.downloads': { type: 'boolean', default: true, label: 'Downloads', help: 'A file flies into the notch when its download starts.' },
+  'motion.looks': { type: 'boolean', default: true, label: 'Background and theme', help: 'A new one fades in over the old one.' },
   'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Speed' },
 
   'sidebar.autoHide': { type: 'boolean', default: true, label: 'Hide to a notch', help: 'Folds away when the pointer leaves it.' },
