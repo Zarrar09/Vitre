@@ -55,6 +55,10 @@ function note(text) {
 // A plain web page for the checks that need one, served from here so none of them needs the
 // network. It does not keep the script alive.
 const PAGES = {
+  // Says what is after the # in its address, and writes what it hears of that in its title.
+  '/notify': `<!doctype html><title>Notify</title><script>const heard = [], tell = () => { document.title = 'Notify ' + heard.join(' '); };
+    onhashchange = () => { const title = decodeURIComponent(location.hash.slice(1)), said = new Notification(title, { body: 'To be read', tag: title, silent: true });
+      for (const kind of ['show', 'click', 'close', 'error']) said['on' + kind] = () => { heard.push(title + ':' + kind); tell(); }; };</script>`,
   '/suggest': `<!doctype html><title>Suggest</title><style>* { box-sizing: border-box; margin: 0; } input, button { position: absolute; top: 200px; height: 40px; }</style>
     <input id=field list=words style="left: 300px; width: 200px"><button id=beside style="left: 500px; width: 90px">Go</button>
     <datalist id=words><option>One of a few longer words<option>Two of a few longer words</datalist>`,
@@ -2196,6 +2200,84 @@ async function main() {
       }`,
       v => [v.here === '0000' && v.there === '1111', JSON.stringify(v)]);
 
+    // A page of a site says something with the web's own Notification (issue #332).
+    const NOTIFY = `
+      const { gBrowser } = win, before = gBrowser.selectedTab, { alerts } = vitre.host, { focus } = Services;
+      // A window that was here and is closed again leaves none in front.
+      win.focus();
+      await until(() => focus.activeWindow === win, 4000);
+      const principal = Services.scriptSecurityManager.createContentPrincipalFromOrigin(new URL('${site}').origin);
+      Services.perms.addFromPrincipal(principal, 'desktop-notification', Services.perms.ALLOW_ACTION);
+      const page = gBrowser.addTrustedTab('${site}notify');
+      await until(() => !page.hasAttribute('busy') && page.label.startsWith('Notify'), 8000);
+      const say = what => page.linkedBrowser.loadURI(Services.io.newURI('${site}notify#' + what), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      const heard = what => until(() => page.label.split(' ').includes(what), 4000).then(Boolean);
+      const rowIn = (d, title) => [...d.querySelectorAll('.vt-alert')].find(row => row.querySelector('.vt-alert-title').textContent === title);
+      const putBack = () => { alerts.quiet(0); gBrowser.selectedTab = before; gBrowser.removeTab(page); Services.perms.removeFromPrincipal(principal, 'desktop-notification'); };`;
+
+    await check('What a site has to say comes out of the notch and goes back into it', `
+      ${NOTIFY}
+      const result = {}, el = doc.querySelector('.vt-alerts'), focused = doc.activeElement;
+      try {
+        await quietNotch();
+        say('One');
+        const one = await until(() => rowIn(doc, 'One'), 4000);
+        // The notch grew to tell of the tab that opened behind, and is back at its size by then.
+        await until(() => vitre.island.state === 'rest', 5000);
+        await sleep(600);
+        const box = el.getBoundingClientRect(), notch = vitre.dock.notch.getBoundingClientRect();
+        result.said = [...one.querySelectorAll('.vt-alert-text, .vt-alert-source')].map(e => e.textContent).join(' from ');
+        result.beside = Math.abs(box.left - notch.right - 8) <= 2 && box.top >= 0 && box.bottom <= win.innerHeight;
+        result.focus = doc.activeElement === focused && focus.activeWindow === win;
+        say('Two');
+        await until(() => rowIn(doc, 'Two'), 4000);
+        result.order = [...el.querySelectorAll('.vt-alert-title')].map(e => e.textContent).join(' ');
+        rowIn(doc, 'One').querySelector('.vt-alert-main').click();
+        result.pressed = await heard('One:click') && await heard('One:close') && !rowIn(doc, 'One');
+        rowIn(doc, 'Two').querySelector('[aria-label="Dismiss"]').click();
+        result.dismissed = await heard('Two:close') && !page.label.includes('Two:click') && Boolean(await until(() => el.hidden, 3000));
+        alerts.quiet(60000);
+        say('Three');
+        result.quiet = await heard('Three:show') && await heard('Three:close') && el.hidden;
+        result.menu = await windowMenuHas('Messages are quiet');
+        alerts.quiet(0);
+        result.after = !await windowMenuHas('Messages are quiet');
+        return result;
+      } finally { putBack(); }
+      async function windowMenuHas(label) {
+        win.synthesizeMouseEvent('contextmenu', win.innerWidth / 2, 3, { button: 2 });
+        const menu = await until(() => vitre.root.querySelector('.vt-menu:not([hidden])'), 800), has = Boolean(menu?.textContent.includes(label));
+        menu?.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await until(() => !vitre.root.querySelector('.vt-menu:not([hidden])'), 2000);
+        return has;
+      }`,
+      v => [v.said === `To be read from ${new URL(site).host}` && v.order === 'Two One' && ['beside', 'focus', 'pressed', 'dismissed', 'quiet', 'menu', 'after'].every(k => v[k] === true), JSON.stringify(v)]);
+
+    await check('With another app in front it is in a small window at the corner of the screen', `
+      ${NOTIFY}
+      const cornerOf = () => [...Services.wm.getEnumerator('vitre:alerts')][0], result = {};
+      // Any window that is not the browser's stands for the other app.
+      const other = win.openDialog('about:blank', '_blank', 'chrome,width=120,height=120');
+      try {
+        await until(() => focus.activeWindow && focus.activeWindow !== win, 4000);
+        // Whoever runs this may have asked the system for quiet, and then it is the system's.
+        const { AlertsService } = win.ChromeUtils.importESModule([...doc.scripts].find(s => s.src.endsWith('/firefox/load.js')).src.replace('load.js', 'AlertsService.sys.mjs'));
+        if (AlertsService.isHeldBack) return { heldBack: true };
+        say('Away');
+        const corner = await until(cornerOf, 4000);
+        const row = await until(() => rowIn(corner.document, 'Away'), 4000);
+        await sleep(700);
+        const { screen } = corner, list = corner.document.querySelector('.vt-alerts').getBoundingClientRect();
+        result.fits = Math.abs(list.height - corner.innerHeight) <= 1 && Math.abs(list.width - corner.innerWidth) <= 1;
+        result.at = [screen.availLeft + screen.availWidth - corner.screenX - corner.outerWidth, screen.availTop + screen.availHeight - corner.screenY - corner.outerHeight].join(' ');
+        result.notHere = !rowIn(doc, 'Away');
+        row.querySelector('.vt-alert-main').click();
+        result.pressed = await heard('Away:click') && await heard('Away:close');
+        result.gone = Boolean(await until(() => !cornerOf(), 4000));
+        return result;
+      } finally { other.close(); win.focus(); await until(() => focus.activeWindow === win, 4000); putBack(); }`,
+      v => [v.heldBack || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
+
     // Whatever moves the window is a title bar to Windows, which opens its own menu there unless the
     // event's default is prevented (issue #330).
     await check('A right click beside things opens the menu of the window, wherever it can be moved by', `
@@ -2223,7 +2305,7 @@ async function main() {
           await until(() => tab.linkedBrowser.currentURI.spec === url && !tab.hasAttribute('busy') && doc.documentElement.hasAttribute('data-vt-home') === !url.endsWith('story'), 8000);
           await sleep(200);
           if (url.endsWith('story')) result.strip = await press(win.innerWidth / 2, 3);
-          else result[url.includes('blank') ? 'home' : 'homeOutside'] = await press(...middle(doc.getElementById('tabbrowser-tabbox')));
+          else result[url.includes('blank') ? 'home' : 'homeOutside'] = await press(win.innerWidth / 2, 3) + ' ' + await press(...middle(doc.getElementById('tabbrowser-tabbox')));
         }
         settings.set('sidebar.autoHide', false);
         settings.set('layout.topBar', 'always');
@@ -2239,7 +2321,7 @@ async function main() {
         for (const tab of tabs) gBrowser.removeTab(tab);
       }
       return result;`,
-      v => [Object.keys(v).length === 5 && Object.values(v).every(r => r === 'true true'), `prevented, and with the entries: ${JSON.stringify(v)}`]);
+      v => [Object.keys(v).length === 5 && Object.values(v).every(r => /^true true( true true)?$/.test(r)), `prevented, and with the entries: ${JSON.stringify(v)}`]);
 
     // The pages of a tab (issue #223), from a right click on Back, and the middle button.
     await check('Back lists the pages of the tab, and the middle button opens one in a new tab', `

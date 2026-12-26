@@ -174,6 +174,16 @@
 //                                           after it, and is null at the end
 //   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
 //
+// AlertHost (optional, host.alerts; issue #332)
+//   list: [{ id, title, text, source, picture, isSite, dir, lang, actions }]   what sites have to say in
+//                                           this window, the newest first. source: who says it.
+//                                           actions: [{ action, title }], the site's own buttons
+//   on('change', fn): unsubscribe
+//   hold(on)                                none goes by itself while somebody points at them
+//   open(id, action), close(id)
+//   settings(id), block(id)                 the site's settings, and never again
+//   quiet(ms), quietUntil                   nothing from anybody for a while, and until when that is, or 0
+//
 // ClosedTabHost (optional, host.closedTabs)
 //   on('change', fn): unsubscribe           one was closed, came back or was forgotten
 //   recent(): [{ id, time, icon, pages }]   newest first; pages: [{ url, title }], one for a tab, and

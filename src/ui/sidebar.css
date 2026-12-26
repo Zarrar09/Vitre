@@ -255,7 +255,7 @@
 @keyframes vt-island-fill-end { 60% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
 
 /* Clear glass on glass: the tile every icon here sits on. */
-.vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss, .vt-tool-btn) {
+.vitre :is(.vt-tile, .vt-island-new, .vt-island-widget, .vt-island-watch, .vt-island-tick, .vt-island-dismiss) {
   background: var(--vt-tile); box-shadow: var(--vt-tile-rim); color: var(--vt-text);
 }
 .vt-tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; overflow: hidden; border-radius: 10px; }
@@ -397,7 +397,7 @@
 
 /* A page that fills the screen, such as a video, has nothing of ours over it (issue #189). What is
    opened with a key still shows. */
-.vitre[data-vt-page-fills] > :is(.vt-sidebar, .vt-notch, .vt-island-card, .vt-pet, .vt-notice, .vt-undo, .vt-topstrip, .vt-cornerstrip) { display: none; }
+.vitre[data-vt-page-fills] > :is(.vt-sidebar, .vt-notch, .vt-island-card, .vt-pet, .vt-notice, .vt-undo, .vt-alerts, .vt-topstrip, .vt-cornerstrip) { display: none; }
 
 /* A widget's card, which the pill turns into, in the same glass. */
 .vt-notch[data-island="card"] { visibility: hidden; }
@@ -456,15 +456,6 @@
 .vt-tool-bar { height: 5px; border-radius: 3px; background: color-mix(in srgb, currentcolor 16%, transparent); overflow: hidden; }
 .vt-tool-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--vt-accent); transform-origin: left; transition: transform 900ms linear; }
 .vt-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.vitre .vt-tool-btn {
-  height: 32px; padding: 0 13px; border: 0; border-radius: 16px;
-  font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer;
-  transition: scale var(--vt-pop);
-}
-.vitre .vt-tool-btn:hover { background: var(--vt-tile-lit); }
-.vitre .vt-tool-btn:active { scale: 0.93; }
-.vitre .vt-tool-btn.vt-tool-primary { background: var(--vt-accent); color: var(--vt-accent-contrast); }
-.vitre .vt-tool-btn.vt-tool-primary:hover { background: color-mix(in oklab, var(--vt-accent) 86%, white); }
 .vitre .vt-tool-track {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; margin: -6px; box-sizing: content-box;
   border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
@@ -513,7 +504,7 @@
 .vitre .vt-tool-round:active { scale: 0.92; }
 .vitre .vt-tool-round[data-tool="pause"], .vitre .vt-tool-round[data-tool="play"] { background: var(--vt-accent); color: var(--vt-accent-contrast); }
 .vt-tool-round > .vt-svg { width: 18px; height: 18px; }
-.vitre :is(.vt-tool-btn, .vt-tool-round, .vt-tool-track):focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }
+.vitre :is(.vt-tool-round, .vt-tool-track):focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .vt-island-meter > span, .vt-island-spin, .vt-island-bell, .vt-island-sound { animation: none; }

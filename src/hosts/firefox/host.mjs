@@ -16,6 +16,7 @@ import { FirefoxFiles } from './files.mjs';
 import { FirefoxHistory } from './history.mjs';
 import { LOGO, LOGO_SYMBOL, logoOf } from './icons.mjs';
 import { FirefoxNav } from './nav.mjs';
+import { FirefoxAlerts } from './alerts.mjs';
 import { firefoxNotify } from './notify.mjs';
 import { FirefoxPicks } from './picks.mjs';
 import { requestPointer } from './pointer.mjs';
@@ -39,6 +40,7 @@ export function createFirefoxHost(win) {
   const nav = new FirefoxNav(win);
   const zoom = new FirefoxZoom(win, { usual: () => win.ZoomUI.getGlobalValue() });
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
+  const alerts = new FirefoxAlerts(win);
   const closedTabs = win.SessionStore ? new FirefoxClosedTabs(win, { isPrivate }) : undefined;
   const extensionAsks = new FirefoxExtensionAsks(win);
   let downloads, screenshots;
@@ -78,12 +80,14 @@ export function createFirefoxHost(win) {
       this.bookmarks?.dispose();
       downloads?.dispose();
       closedTabs?.dispose();
+      alerts.dispose();
       extensionAsks.dispose();
       screenshots?.dispose();
     },
     downloads,
     screenshots,
     closedTabs,
+    alerts,
     extensions: new FirefoxExtensions(win),
     extensionAsks,
     files: new FirefoxFiles(win),

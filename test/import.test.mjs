@@ -10,7 +10,7 @@ import { ENGINE } from '../scripts/engine-lib.mjs';
 const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
 
 import { fakeAddons } from './helpers/addons.mjs';
-import { patchedFiles } from './patched-files.mjs';
+import { originals, patchedFiles } from './patched-files.mjs';
 
 const addons = fakeAddons();
 
@@ -29,6 +29,12 @@ function fakeEngine(dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'))) {
   w('other-licenses/7zstub/firefox/7zSD.Win32.sfx', 'stub');
   return dir;
 }
+
+test('two patches of one file give the file as it was before both', () => {
+  const first = '--- a/f\n+++ b/f\n@@ -2,1 +2,3 @@\n two\n+new\n+newer\n';
+  const second = '--- a/f\n+++ b/f\n@@ -1,1 +1,2 @@\n one\n+more\n@@ -7,2 +8,2 @@\n five\n-six\n+SIX\n';
+  assert.deepEqual(originals(first, second), [['f', 'one\ntwo\n//\n//\nfive\nsix\n']]);
+});
 
 test('replaceBlock inserts once and replaces on rerun', () => {
   const a = replaceBlock('x\nanchor\ny', 'one', { anchor: 'anchor' });
