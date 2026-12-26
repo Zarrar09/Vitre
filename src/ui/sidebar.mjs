@@ -258,7 +258,7 @@ export class Sidebar {
   }
 
   #newTab(options) {
-    this.#actions.newTab ? this.#actions.newTab(options) : this.#tabs.open({ url: 'about:newtab', title: 'New Tab', ...options });
+    this.#actions.newTab ? this.#actions.newTab(options) : this.#tabs.open({ url: 'about:newtab', title: 'Home', ...options });
   }
 
   #renderAll() {

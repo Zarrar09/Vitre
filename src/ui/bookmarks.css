@@ -30,7 +30,6 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 20px 4px; align-items: start;
   min-height: 0; padding: 8px 18px 24px; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain;
 }
-.vt-marks-empty { margin: 4px 20px 24px; font-size: 13px; line-height: 1.5; color: var(--vt-text-dim); }
 .vitre .vt-mark {
   display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0;
   position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;

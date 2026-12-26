@@ -12,6 +12,7 @@ import { TileGlide } from './tile-glide.mjs';
 import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
+import { FoundWords } from './found-words.mjs';
 import { quietMenuBar } from './menu-bar.mjs';
 import { importFromBrowser } from './import.mjs';
 import { mainMenu } from './main-menu.mjs';
@@ -151,6 +152,7 @@ function boot() {
     blocker, controls, handle,
     new BarCover({ win, root, bar: urlbar }),
     new FindBarOptions({ win }),
+    new FoundWords({ win, settings: win.vitre.settings }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
     new PanelPlace({ win, root }),
     new SidePanel({ win, settings: win.vitre.settings }),

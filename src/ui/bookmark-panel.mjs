@@ -13,6 +13,7 @@ import { RowGlide } from './row-glide.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon, siteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
+import { EmptyNote } from './empty-note.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
 
@@ -64,12 +65,12 @@ export class BookmarkPanel {
     this.backBtn = h('button', { class: 'vt-marks-back', type: 'button', title: 'Back', 'aria-label': 'Back', onclick: () => this.#goBack() }, icon('back'));
     this.titleEl = h('input', { class: 'vt-marks-title', dir: 'auto', type: 'text', 'aria-label': 'Folder name', spellcheck: 'false', autocomplete: 'off', maxlength: '200' });
     this.gridEl = h('div', { class: 'vt-marks-grid' });
-    this.emptyEl = h('p', { class: 'vt-marks-empty', hidden: true });
+    this.empty = new EmptyNote();
     this.lineEl = h('div', { class: 'vt-marks-line', hidden: true });
     this.searchEl = h('input', { class: 'vt-marks-search', type: 'text', placeholder: 'Find a bookmark', 'aria-label': 'Find a bookmark', spellcheck: 'false', autocomplete: 'off' });
     this.headEl = h('div', { class: 'vt-marks-head', hidden: true }, this.backBtn, this.titleEl);
     this.el = h('div', { class: 'vt-marks vt-glass', role: 'dialog', 'aria-label': 'Bookmarks', tabindex: '-1', hidden: true },
-      h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.headEl, this.gridEl, this.emptyEl, this.lineEl);
+      h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.headEl, this.gridEl, this.empty.el, this.lineEl);
 
     const grid = this.gridEl;
     this.#slides = new RowGlide({ area: grid, rows: ':scope > [data-id]', motion, arrival: { frames: [{ opacity: 0, scale: '0.5' }, { opacity: 1, scale: '1' }], spring: 'pop' } });
@@ -170,8 +171,10 @@ export class BookmarkPanel {
     this.#shown = id;
     this.#fill(items);
     this.gridEl.hidden = !items.length;
-    this.emptyEl.hidden = items.length > 0;
-    this.emptyEl.textContent = this.#found ? 'No bookmark matches.' : model.open ? 'Nothing in here yet.' : 'Press the star on a page to keep it here, or drag a tab onto the bookmark button.';
+    if (items.length) this.empty.hide();
+    else if (this.#found) this.empty.show('search', 'No bookmark matches.');
+    else if (model.open) this.empty.show('folder', 'Nothing in here yet.');
+    else this.empty.show('star', 'Press the star on a page to keep it here, or drag a tab onto the bookmark button.');
     // The way back and the name, which the root needs neither of.
     const folder = this.#found || !model.open ? null : model.find(id);
     this.headEl.hidden = !folder;

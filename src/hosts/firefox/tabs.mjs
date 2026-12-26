@@ -1,7 +1,7 @@
 // The tabs of a window, on top of gBrowser: the host contract's TabHost (src/core/host.mjs).
 
 import { Emitter } from '../../core/emitter.mjs';
-import { isHomePage, browserPage } from '../../core/address.mjs';
+import { HOME_NAME, isHomePage, browserPage } from '../../core/address.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
 import { cornerOnScreen } from './screen.mjs';
@@ -34,6 +34,7 @@ export class FirefoxTabs {
   #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
   #byId = new Map();
   #seq = 0;
+  #blankName;                 // what Firefox calls a new tab, in its language
   #events = new Emitter(...TAB_EVENTS);
   #listeners = [];
 
@@ -112,14 +113,20 @@ export class FirefoxTabs {
     return url.startsWith(READER) ? this.#win.ReaderMode.getOriginalUrl(url) ?? url : url;
   }
 
+  // Whether it is at home with the name Firefox gives every new tab.
+  #isBlank(tab, url) {
+    return isHomePage(url) && tab.label === (this.#blankName ??= this.#gBrowser.tabContainer.emptyTabTitle);
+  }
+
   #info(tab) {
     const browser = tab.linkedBrowser;
     const url = this.#urlOf(tab);
     const own = browserPage(url);
+    const written = url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal);
     return {
       id: this.#id(tab),
       url,
-      title: own?.title ?? tab.label,
+      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : tab.label),
       // Firefox gives about:newtab its logo but the first tab's blank page none, so home
       // tabs go without, and every new tab looks the same (issue #109).
       // The browser's own pages carry Vitre's logo (issue #157).
@@ -138,7 +145,7 @@ export class FirefoxTabs {
       notch: this.#notch.since(tab),
       split: tab.splitview?.splitViewId || 0,
       space: this.#spaces?.spaceOf(tab) ?? '',
-      written: url === 'about:blank' && pageSays(tab, page => page.contentPrincipal?.isContentPrincipal),
+      written,
       away: !!this.#spaces?.isAway(tab),
       container: this.#containers?.of(tab) ?? null,
       picked: !!this.#picks?.has(tab) && !tab.hidden,
