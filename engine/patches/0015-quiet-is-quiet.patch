@@ -1,0 +1,304 @@
+A tab counts as playing only while something can be heard (issue #329). Firefox never listens to what a
+MediaStream carries and takes it for audible as long as it is open, so a tab with a call, a voice note or
+a voice assistant would stay in the notch long after the last word. StreamSoundListener hears it as
+AudioSink hears a decoder. The limit for silence goes from -72 dB to -60 dB: some pages keep a faint
+noise going to hold their audio open.
+
+--- a/dom/media/AudibilityMonitor.h
++++ b/dom/media/AudibilityMonitor.h
+@@ -16,9 +16,10 @@
+ 
+ class AudibilityMonitor {
+  public:
+-  // ≈ 20 * log10(pow(2, 12)), noise floor of 12bit audio
++  // Vitre: was -72, at which a page that keeps its audio open with a faint noise
++  // counts as playing for good (issue #329).
+   const float AUDIBILITY_THRESHOLD =
+-      dom::WebAudioUtils::ConvertDecibelsToLinear(-72.);
++      dom::WebAudioUtils::ConvertDecibelsToLinear(-60.);
+ 
+   AudibilityMonitor(uint32_t aSamplerate, float aSilenceDurationSeconds)
+       : mSamplerate(aSamplerate),
+--- a/dom/media/mediaelement/HTMLMediaElement.cpp
++++ b/dom/media/mediaelement/HTMLMediaElement.cpp
+@@ -6,10 +6,13 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <functional>
+ #include <limits>
+ #include <type_traits>
+ 
+ #include "AudioDeviceInfo.h"
++#include "AudioSampleFormat.h"
++#include "AudioSegment.h"
+ #include "AudioStreamTrack.h"
+ #include "AutoplayPolicy.h"
+ #include "ChannelMediaDecoder.h"
+@@ -772,6 +775,95 @@
+ NS_INTERFACE_MAP_END_INHERITING(DOMMediaStream::TrackListener)
+ 
+ /**
++ * Vitre: hears whether there is sound in an audio track of a MediaStream, as
++ * AudioSink does for a decoder (issue #329). A stream stays open after the last
++ * sound in it, a call's for one, and its tab would count as playing for as long.
++ */
++class StreamSoundListener final : public MediaTrackListener {
++ public:
++  // aChanged is called on the main thread, until Forget().
++  explicit StreamSoundListener(std::function<void()>&& aChanged)
++      : mChanged(std::move(aChanged)) {}
++
++  // These two are for the main thread.
++  bool IsHeard() const { return mHeard; }
++  void Forget() { mChanged = nullptr; }
++
++  // And these for the graph's.
++  void NotifyQueuedChanges(MediaTrackGraph* aGraph, TrackTime aTrackOffset,
++                           const MediaSegment& aQueuedMedia) override {
++    const auto& audio = static_cast<const AudioSegment&>(aQueuedMedia);
++    for (AudioSegment::ConstChunkIterator chunk(audio); !chunk.IsEnded();
++         chunk.Next()) {
++      if (HasSound(*chunk)) {
++        mSilence = 0;
++        Tell(true);
++      } else {
++        mSilence += chunk->GetDuration();
++      }
++    }
++    if (static_cast<float>(mSilence) >
++        static_cast<float>(aGraph->GraphRate()) *
++            StaticPrefs::dom_media_silence_duration_for_audibility()) {
++      Tell(false);
++    }
++  }
++  void NotifyEnded(MediaTrackGraph* aGraph) override { Tell(false); }
++
++ private:
++  // -60 dB. The noise that a call puts in for silence is about there.
++  static constexpr float kSilent = 0.001f;
++
++  template <typename Sample>
++  static bool HasSound(const AudioChunk& aChunk) {
++    const float silent = kSilent / aChunk.mVolume;
++    for (const Sample* channel : aChunk.ChannelData<Sample>()) {
++      for (TrackTime i = 0; i < aChunk.GetDuration(); i++) {
++        if (std::fabs(ConvertAudioSample<float>(channel[i])) > silent) {
++          return true;
++        }
++      }
++    }
++    return false;
++  }
++
++  static bool HasSound(const AudioChunk& aChunk) {
++    if (aChunk.IsNull() || aChunk.IsMuted()) {
++      return false;
++    }
++    switch (aChunk.mBufferFormat) {
++      case AUDIO_FORMAT_S16:
++        return HasSound<int16_t>(aChunk);
++      case AUDIO_FORMAT_FLOAT32:
++        return HasSound<float>(aChunk);
++      default:
++        return false;
++    }
++  }
++
++  void Tell(bool aHeard) {
++    if (aHeard == mTold) {
++      return;
++    }
++    mTold = aHeard;
++    AbstractThread::MainThread()->Dispatch(NS_NewRunnableFunction(
++        "StreamSoundListener::Tell", [self = RefPtr{this}, aHeard] {
++          self->mHeard = aHeard;
++          if (self->mChanged) {
++            self->mChanged();
++          }
++        }));
++  }
++
++  // For the main thread.
++  std::function<void()> mChanged;
++  bool mHeard = false;
++  // For the graph's.
++  bool mTold = false;
++  TrackTime mSilence = 0;
++};
++
++/**
+  * Helper class that manages audio and video outputs for all enabled tracks in a
+  * media element. It also manages calculating the current time when playing a
+  * MediaStream.
+@@ -809,6 +901,7 @@
+     if (mVideoTrack.Ref()) {
+       RemoveTrack(mVideoTrack.Ref()->AsVideoStreamTrack());
+     }
++    StopListening();
+     mWatchManager.Shutdown();
+     mFirstFrameVideoOutput = nullptr;
+     mVideoOutput = nullptr;
+@@ -870,6 +963,7 @@
+                                                 mAudioOutputSink);
+         t->AsAudioStreamTrack()->SetAudioOutputVolume(mAudioOutputKey,
+                                                       mAudioOutputVolume);
++        ListenTo(t);
+       }
+     }
+     // Video attachment is handled by UpdateVideoTrackListeners via mRendering
+@@ -893,6 +987,7 @@
+         t->AsAudioStreamTrack()->RemoveAudioOutput(mAudioOutputKey);
+       }
+     }
++    StopListening();
+     // There is no longer an audio output that needs the device so the
+     // device may not start.  Ensure the promise is resolved.
+     ResolveAudioDevicePromiseIfExists(__func__);
+@@ -987,6 +1082,7 @@
+     if (mRendering) {
+       aTrack->AddAudioOutput(mAudioOutputKey, mAudioOutputSink);
+       aTrack->SetAudioOutputVolume(mAudioOutputKey, mAudioOutputVolume);
++      ListenTo(aTrack);
+     }
+   }
+   void AddTrack(VideoStreamTrack* aTrack) {
+@@ -1006,6 +1102,7 @@
+     MOZ_DIAGNOSTIC_ASSERT(mAudioTracks.Contains(aTrack));
+     if (mRendering) {
+       aTrack->RemoveAudioOutput(mAudioOutputKey);
++      StopListening(aTrack);
+     }
+     mAudioTracks.RemoveElement(aTrack);
+ 
+@@ -1042,6 +1139,9 @@
+ 
+   Watchable<GraphTime>& CurrentGraphTime() { return mGraphTime; }
+ 
++  // Vitre: whether there was sound in one of the audio tracks just now.
++  Watchable<bool>& Heard() { return mHeard; }
++
+   // Set if we're rendering video.
+   const RefPtr<VideoFrameContainer> mVideoContainer;
+ 
+@@ -1051,6 +1151,36 @@
+  private:
+   ~MediaStreamRenderer() { Shutdown(); }
+ 
++  void ListenTo(MediaStreamTrack* aTrack) {
++    auto listener =
++        MakeRefPtr<StreamSoundListener>([this] { UpdateHeard(); });
++    aTrack->AddListener(listener);
++    mSoundListeners.AppendElement(SoundListening{aTrack, std::move(listener)});
++  }
++
++  // aTrack: the one to leave, or null for all of them.
++  void StopListening(MediaStreamTrack* aTrack = nullptr) {
++    mSoundListeners.RemoveElementsBy([aTrack](const SoundListening& aEntry) {
++      if (aTrack && aEntry.mTrack != aTrack) {
++        return false;
++      }
++      aEntry.mListener->Forget();
++      if (aEntry.mTrack) {
++        aEntry.mTrack->RemoveListener(aEntry.mListener);
++      }
++      return true;
++    });
++    UpdateHeard();
++  }
++
++  void UpdateHeard() {
++    bool heard = false;
++    for (const SoundListening& entry : mSoundListeners) {
++      heard |= entry.mListener->IsHeard();
++    }
++    mHeard = heard;
++  }
++
+   void EnsureGraphTimeDummy() {
+     if (mGraphTimeDummy) {
+       return;
+@@ -1163,6 +1293,14 @@
+   // Currently enabled (and rendered) audio tracks.
+   nsTArray<WeakPtr<MediaStreamTrack>> mAudioTracks;
+ 
++  // Vitre: what hears each of them, while they are rendered.
++  struct SoundListening {
++    WeakPtr<MediaStreamTrack> mTrack;
++    RefPtr<StreamSoundListener> mListener;
++  };
++  nsTArray<SoundListening> mSoundListeners;
++  Watchable<bool> mHeard = {false, "MediaStreamRenderer::mHeard"};
++
+   // Currently selected video track. Attachment of VideoOutputs to the track is
+   // deferred to UpdateVideoTrackListeners.
+   Watchable<WeakPtr<MediaStreamTrack>> mVideoTrack = {
+@@ -5234,7 +5372,9 @@
+   // Ensure we have a wake lock if we're playing audibly. This ensures the
+   // device doesn't sleep while playing.
+   bool playing = !mPaused;
+-  bool isAudible = Volume() > 0.0 && !mMuted && mIsAudioTrackAudible;
++  // Vitre: a call keeps the computer awake while nobody speaks, too.
++  bool isAudible =
++      Volume() > 0.0 && !mMuted && (mIsAudioTrackAudible || mSrcStream);
+   // WakeLock when playing audible media.
+   if (playing && isAudible) {
+     CreateAudioWakeLockIfNeeded();
+@@ -5900,9 +6040,8 @@
+     }
+ 
+     SetCapturedOutputStreamsEnabled(true);  // Unmute
+-    // If the input is a media stream, we don't check its data and always regard
+-    // it as audible when it's playing.
+-    SetAudibleState(true);
++    // Vitre: it is audible once there is sound in it, see StreamSoundListener.
++    UpdateSrcStreamHeard();
+   } else {
+     if (mMediaStreamRenderer) {
+       mMediaStreamRenderer->Stop();
+@@ -5923,6 +6062,13 @@
+   mMediaStreamRenderer->SetProgressingCurrentTime(IsPotentiallyPlaying());
+ }
+ 
++void HTMLMediaElement::UpdateSrcStreamHeard() {
++  if (!mMediaStreamRenderer || !mSrcStreamIsPlaying) {
++    return;
++  }
++  SetAudibleState(mMediaStreamRenderer->Heard());
++}
++
+ void HTMLMediaElement::UpdateSrcStreamTime() {
+   MOZ_ASSERT(NS_IsMainThread());
+ 
+@@ -5958,6 +6104,8 @@
+                       &HTMLMediaElement::UpdateSrcStreamReportPlaybackEnded);
+   mWatchManager.Watch(mMediaStreamRenderer->CurrentGraphTime(),
+                       &HTMLMediaElement::UpdateSrcStreamTime);
++  mWatchManager.Watch(mMediaStreamRenderer->Heard(),
++                      &HTMLMediaElement::UpdateSrcStreamHeard);
+   SetVolumeInternal();
+   if (mSink.second) {
+     mMediaStreamRenderer->SetAudioOutputDevice(mSink.second);
+@@ -6009,6 +6157,8 @@
+         &HTMLMediaElement::UpdateSrcStreamReportPlaybackEnded);
+     mWatchManager.Unwatch(mMediaStreamRenderer->CurrentGraphTime(),
+                           &HTMLMediaElement::UpdateSrcStreamTime);
++    mWatchManager.Unwatch(mMediaStreamRenderer->Heard(),
++                          &HTMLMediaElement::UpdateSrcStreamHeard);
+     mMediaStreamRenderer->Shutdown();
+     mMediaStreamRenderer = nullptr;
+   }
+--- a/dom/media/mediaelement/HTMLMediaElement.h
++++ b/dom/media/mediaelement/HTMLMediaElement.h
+@@ -991,6 +991,11 @@
+   void UpdateSrcStreamTime();
+ 
+   /**
++   * Vitre: sound was heard in mSrcStream, or there has been none for a while.
++   */
++  void UpdateSrcStreamHeard();
++
++  /**
+    * Called after a tail dispatch when playback of mSrcStream ended, to comply
+    * with the spec where we must start reporting true for the ended attribute
+    * after the event loop returns to step 1. A MediaStream could otherwise be

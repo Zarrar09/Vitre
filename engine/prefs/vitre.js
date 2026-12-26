@@ -16,6 +16,9 @@
 // Let Firefox unload tabs when the OS reports low memory (off by default on Linux).
 // Vitre's own policy (src/core/unload.mjs) unloads idle tabs before that point.
 pref("browser.tabs.unloadOnLowMemory", true);
+// How long a tab still counts as playing once it is quiet, which the engine takes two seconds to
+// be sure of (default 3000).
+pref("browser.tabs.delayHidingAudioPlayingIconMS", 700);
 
 // History and caches --------------------------------------------------------------
 // Firefox's own sizes stay for the pages kept for instant back and forward

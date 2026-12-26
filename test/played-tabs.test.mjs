@@ -4,7 +4,7 @@ import { PlayedTabs } from '../src/core/played-tabs.mjs';
 
 const tab = (id, props = {}) => ({ id, url: `https://${id}.test/`, audible: false, muted: false, ...props });
 const loud = (id, props) => tab(id, { audible: true, ...props });
-const MINUTE = 60000;
+const SECOND = 1000;
 
 test('a tab that is silent again leaves the notch, and so does a muted one (issue #297)', () => {
   const played = new PlayedTabs();
@@ -13,13 +13,13 @@ test('a tab that is silent again leaves the notch, and so does a muted one (issu
   assert.deepEqual(played.among([tab('a'), loud('b', { muted: true })], { now: 2 }), []);
 });
 
-test('one that was paused in the notch can be played again there for a while', () => {
+test('one that was paused in the notch can be played again there for a moment (issue #329)', () => {
   const played = new PlayedTabs();
   played.among([loud('a')], { now: 0 });
   played.told('a', 'pause', 0);
   assert.deepEqual(played.among([loud('a')], { now: 1000 }), ['a'], 'Firefox is a little late to say that it is silent');
-  assert.deepEqual(played.among([tab('a')], { now: 4 * MINUTE }), ['a']);
-  assert.deepEqual(played.among([tab('a')], { now: 5 * MINUTE }), []);
+  assert.deepEqual(played.among([tab('a')], { now: 19 * SECOND }), ['a']);
+  assert.deepEqual(played.among([tab('a')], { now: 20 * SECOND }), []);
 });
 
 test('once it played again, its next silence is an end like any other', () => {
