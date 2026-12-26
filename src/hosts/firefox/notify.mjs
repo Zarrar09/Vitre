@@ -1,7 +1,8 @@
 import { LOGO } from './icons.mjs';
 
-// A system notification, the way Firefox shows one for a finished download (issue #105).
-export function firefoxNotify(win, { title, body }) {
+// A system notification, the way Firefox shows one for a finished download (issue #105). alerts: the window's.
+export function firefoxNotify(win, alerts, { title, body, inNotch = false }) {
+  if (inNotch && alerts.ringInNotch()) return true;
   try {
     const Ci = win.Ci ?? win.Components.interfaces;
     const Cc = win.Cc ?? win.Components.classes;

@@ -6,7 +6,8 @@
 //   prefs: PrefStore
 //   now(): number            milliseconds, replaceable in tests
 //   platform: 'mac' | 'win' | 'linux'
-//   notify({ title, body })                  optional: a system notification
+//   notify({ title, body, inNotch })         optional: a system notification. What the notch shows
+//                                               by itself (inNotch) only sounds while one is in sight
 //   pointer(): Promise<{ x, y, time } | null>    optional: last pointer position in the
 //                                               root's client coordinates and when it was seen
 //   files: { save(name, text), open() }          optional: native save and open dialogs;

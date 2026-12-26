@@ -256,6 +256,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onClear: () => vitre.notice.hide('release'),
   });
   vitre.notice = new Notice({ root });
+  // Whether the notch is there and says what happens: not while the sidebar is in its place, nor as only a line.
+  vitre.notchTells = () => vitre.dock.state === 'hidden' && vitre.island.tells;
   // Out of the sidebar while that is there, as there is no notch then.
   if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.state === 'hidden' ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();

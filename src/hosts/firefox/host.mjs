@@ -96,7 +96,7 @@ export function createFirefoxHost(win) {
     memory: win.Services.sysinfo.getProperty('memsize') / 2 ** 30,
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),
-    notify: note => firefoxNotify(win, note),
+    notify: note => firefoxNotify(win, alerts, note),
     window: new FirefoxWindow(win),
     startup: new FirefoxStartup(win),
   };

@@ -128,6 +128,8 @@ function chime() {
   try { Cc['@mozilla.org/sound;1'].createInstance(Ci.nsISound).playEventSound(Ci.nsISound.EVENT_NEW_MAIL_RECEIVED); } catch {}
 }
 
+const isQuiet = () => service.manualDoNotDisturb || service.suppressForScreenSharing || AlertsService.quietUntil > 0;
+
 // ---- In place of the system's
 
 const service = {
@@ -141,7 +143,7 @@ const service = {
     from.set(id, { alert, listener });
     // For the site it was shown either way: whether somebody wants quiet is not its business.
     tell(id, 'alertshow');
-    if (service.manualDoNotDisturb || service.suppressForScreenSharing || AlertsService.quietUntil) {
+    if (isQuiet()) {
       tell(id, 'alertfinished', null, 'close');
       from.delete(id);
       return;
@@ -188,6 +190,15 @@ export const AlertsService = {
     if (corner?.win !== win) { win.close(); return; }
     corner.show = show;
     show(stack.list);
+  },
+
+  // For what the notch shows by itself, such as a timer that is done: that needs no message as
+  // well, only its sound. False when there is no notch in sight to show it.
+  ringInNotch() {
+    const win = frontWindow();
+    if (!win || win.document.fullscreenElement || !win.vitre?.notchTells()) return false;
+    if (!isQuiet()) chime();
+    return true;
   },
 
   hold(on) { stack.hold(on); },

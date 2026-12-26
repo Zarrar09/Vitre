@@ -26,5 +26,7 @@ export class FirefoxAlerts {
   get quietUntil() { return this.#shared.quietUntil; }
   quiet(ms) { this.#shared.quiet(ms); }
 
+  ringInNotch() { return this.#shared.ringInNotch(); }
+
   dispose() { this.#detach?.(); }
 }
