@@ -20,7 +20,7 @@ Epics group issues as sub-issues. Milestones track phases.
 
 ## Rules that protect memory use
 
-Low RAM is the top priority, so the UI code follows a few hard rules:
+Speed and security come first, and memory right after them. The UI code follows a few hard rules for it:
 
 - No frameworks and no runtime dependencies.
 - No polling loops. React to events or use a single scheduled timer.
