@@ -18,7 +18,7 @@ function engine() {
 }
 
 test('a patch needs the compiler unless all it changes is packed as it is', () => {
-  assert.equal(needsCompiling(patch('browser/a.sys.mjs', 'toolkit/b.ftl', 'c.css', 'browser/installer/package-manifest.in')), false);
+  assert.equal(needsCompiling(patch('browser/a.sys.mjs', 'toolkit/b.ftl', 'c.css', 'browser/installer/package-manifest.in', 'browser/installer/windows/nsis/a.nsi', 'b.nsh')), false);
   assert.equal(needsCompiling(patch('browser/a.sys.mjs', 'widget/w.cpp')), true);
   assert.equal(needsCompiling(patch('browser/moz.configure')), true);
   assert.equal(needsCompiling(''), true, 'one that cannot be read');

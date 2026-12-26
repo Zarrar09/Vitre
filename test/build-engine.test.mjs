@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os';
 import { STEPS, stepsToRun, buildOptions, filesCommands, machCommand, artifacts, targetFor, installerArgs, staleResources, leftovers, unpackedAddons, MEASURED, MOZILLA_STUB } from '../scripts/build-engine.mjs';
 import { excessPath, objdir } from '../scripts/engine-lib.mjs';
 
-test('every step runs by default, the installer only on Windows', () => {
+test('every step runs by default, the installer and its window only on Windows', () => {
   assert.deepEqual(stepsToRun({}, 'win32'), STEPS);
-  assert.deepEqual(stepsToRun({}, 'linux'), STEPS.filter(s => s !== 'installer'));
+  assert.deepEqual(stepsToRun({}, 'linux'), ['fetch', 'import', 'bootstrap', 'build', 'package']);
 });
 
 test('--from resumes and --only runs one step', () => {
-  assert.deepEqual(stepsToRun({ from: 'build' }, 'win32'), ['build', 'package', 'installer']);
+  assert.deepEqual(stepsToRun({ from: 'build' }, 'win32'), ['build', 'package', 'installer', 'window']);
   assert.deepEqual(stepsToRun({ only: 'package' }, 'linux'), ['package']);
   assert.throws(() => stepsToRun({ only: 'installer' }, 'linux'), /only runs on Windows/);
   assert.throws(() => stepsToRun({ from: 'compile' }, 'win32'), /Unknown step compile/);
@@ -70,14 +70,15 @@ test('mach runs directly elsewhere', () => {
   assert.equal(targetFor('aix'), null);
 });
 
-test('artifacts lists packages and installers from dist', () => {
+test('artifacts lists the package and the installer to give to people, not the one inside it', () => {
   const obj = mkdtempSync(join(tmpdir(), 'vitre-obj-'));
   mkdirSync(join(obj, 'dist', 'install', 'sea'), { recursive: true });
   writeFileSync(join(obj, 'dist', 'vitre-153.9.0.en-US.win64.zip'), '');
-  writeFileSync(join(obj, 'dist', 'notes.txt'), '');
+  for (const name of ['notes.txt', 'vitre-153.9.0.en-US.win64.installer.exe', 'vitre-153.9.0.en-US.win64.xpt_artifacts.zip']) writeFileSync(join(obj, 'dist', name), '');
   writeFileSync(join(obj, 'dist', 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'), '');
+  writeFileSync(join(obj, 'dist', 'install', 'vitre-153.9.0.en-US.win64.setup.exe'), '');
   const names = artifacts(obj).map(f => f.replaceAll('\\', '/').split('/').pop()).sort();
-  assert.deepEqual(names, ['vitre-153.9.0.en-US.win64.installer.exe', 'vitre-153.9.0.en-US.win64.zip']);
+  assert.deepEqual(names, ['vitre-153.9.0.en-US.win64.setup.exe', 'vitre-153.9.0.en-US.win64.zip']);
   assert.deepEqual(artifacts(join(obj, 'missing')), []);
 });
 
@@ -114,13 +115,14 @@ test('resource files older than the branding are rebuilt', () => {
 });
 
 test('a release is packed again without compiling', () => {
-  assert.deepEqual(buildOptions(['--release', '--repack'], 'win32').steps, ['import', 'files', 'package', 'installer']);
+  assert.deepEqual(buildOptions(['--release', '--repack'], 'win32').steps, ['import', 'files', 'package', 'installer', 'window']);
   assert.deepEqual(buildOptions(['--repack'], 'linux').steps, ['import', 'files', 'package']);
   assert.throws(() => buildOptions(['--repack', '--from', 'build']), /one of/);
   const line = ({ args }) => args.at(-1);
   assert.deepEqual(filesCommands('obj-r', { platform: 'win32', mozbuild: 'C:\\Users\\x\\.mozbuild', release: true }).map(line),
-    ['./mach build-backend -b FasterMake', 'C:/Users/x/.mozbuild/mozmake/mozmake.exe -C obj-r/faster -j8 -s']);
-  assert.equal(filesCommands('obj-r', { platform: 'linux', env: {} })[1].command, 'make');
+    ['./mach build-backend -b FasterMake', 'C:/Users/x/.mozbuild/mozmake/mozmake.exe -C obj-r/faster -j8 -s',
+      'C:/Users/x/.mozbuild/mozmake/mozmake.exe -C obj-r/browser/installer/windows -s uninstaller']);
+  assert.deepEqual(filesCommands('obj-r', { platform: 'linux', env: {} }).map(c => c.command), ['./mach', 'make']);
 });
 
 test('a release clears what the last one left, but for the measuring build', () => {

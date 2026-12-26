@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // What a patch may change without a compiler. Anything it does not know counts as compiled.
-const PACKED_AS_IT_IS = /(\.(js|mjs|css|ftl|svg|html|xhtml)|\/package-manifest\.in)$/;
+const PACKED_AS_IT_IS = /(\.(js|mjs|css|ftl|svg|html|xhtml|nsi|nsh)|\/package-manifest\.in)$/;
 const NOTE = 'vitre-compiled-from';
 
 export function needsCompiling(patch) {

@@ -1,0 +1,107 @@
+/* The installer's window (issue #348). The colours, corners and buttons are Vitre's own dark ones
+   from src/ui/glass.css and settings.css, written out: Internet Explorer has no variables. */
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  position: relative; box-sizing: border-box; padding: 26px 36px 24px;
+  background-color: rgb(19, 19, 23);
+  background-image:
+    radial-gradient(420px 260px at 4% 34%, rgba(78, 86, 150, 0.5), rgba(78, 86, 150, 0) 100%),
+    radial-gradient(420px 250px at 100% 100%, rgba(34, 112, 120, 0.42), rgba(34, 112, 120, 0) 100%),
+    radial-gradient(260px 150px at 78% 42%, rgba(128, 72, 116, 0.24), rgba(128, 72, 116, 0) 100%);
+  color: rgb(236, 236, 240); font: 13.5px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  cursor: default; user-select: none; -ms-user-select: none;
+}
+h1, p { margin: 0; }
+h1 { font-size: 25px; line-height: 1.2; font-weight: 600; font-family: "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", sans-serif; }
+p { color: rgba(236, 236, 240, 0.66); }
+[hidden] { display: none !important; }
+
+.head { display: flex; align-items: center; }
+.head > div { flex: 1 1 0%; min-width: 0; }
+.logo { flex: none; width: 64px; height: 64px; margin-right: 18px; }
+#subtitle { margin-top: 3px; }
+[data-stage="work"] #subtitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Groups and rows, as in the settings. */
+#choose { position: relative; margin-top: 46px; }
+.group {
+  position: relative; margin-bottom: 12px; border-radius: 16px;
+  background: rgba(38, 38, 42, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.row { display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 7px 12px 7px 16px; }
+.row + .row { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.text { flex: 1 1 0%; min-width: 0; }
+.mark {
+  flex: none; width: 34px; height: 34px; margin-right: 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); text-align: center;
+}
+.mark svg { width: 18px; height: 18px; margin-top: 8px; fill: currentColor; }
+label[for] { display: block; font-size: 12px; color: rgba(236, 236, 240, 0.66); }
+#folder {
+  box-sizing: border-box; width: 100%; height: 24px; padding: 0; border: 0; outline: 0; background: transparent;
+  color: rgb(236, 236, 240); font: inherit; text-overflow: ellipsis;
+}
+#folder::-ms-clear { display: none; }
+#folder:focus { box-shadow: 0 1px 0 rgb(125, 123, 255); }
+#folder::selection { background: rgb(94, 92, 230); color: #fff; }
+#note { padding: 0 16px 10px 62px; font-size: 12px; }
+#note.wrong { color: rgb(255, 180, 120); }
+#note button { padding: 0; border: 0; background: none; color: rgb(170, 168, 255); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* The box itself is only for the keyboard and for screen readers; the switch beside it is seen. */
+input[type="checkbox"] { position: absolute; opacity: 0; }
+.switch { position: relative; flex: none; width: 40px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); transition: background-color 180ms; }
+.switch::after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 10px;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+:checked + .switch { background: rgb(94, 92, 230); }
+:checked + .switch::after { transform: translateX(16px); }
+.keys input:focus + .switch, .keys .btn:focus, .keys #note button:focus { outline: 2px solid rgb(170, 168, 255); outline-offset: 2px; }
+
+.row > .btn { margin-left: 14px; }
+.btn {
+  flex: none; height: 32px; padding: 0 15px; border: 0; border-radius: 16px; outline: 0; overflow: visible;
+  background: rgba(255, 255, 255, 0.1); color: rgb(236, 236, 240); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.btn:hover { background: rgba(255, 255, 255, 0.16); }
+.btn:active { transform: scale(0.95); }
+.btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+.primary { height: 36px; padding: 0 24px; border-radius: 18px; background: rgb(94, 92, 230); color: #fff; font-size: 13.5px; }
+.primary:hover { background: rgb(113, 111, 236); }
+.primary:disabled:hover { background: rgb(94, 92, 230); }
+
+.foot { position: absolute; left: 36px; right: 36px; bottom: 24px; display: flex; align-items: center; }
+#asks { flex: 1 1 0%; min-width: 0; padding-right: 16px; font-size: 12px; }
+#other { height: 36px; margin-right: 8px; padding: 0 18px; border-radius: 18px; font-size: 13.5px; }
+
+/* The cat of the notch: four pictures side by side, of which one shows. */
+.cat { position: absolute; width: 48px; height: 48px; overflow: hidden; }
+.cat > div { position: absolute; left: 0; top: 0; width: 192px; height: 48px; }
+.cat svg { display: block; width: 192px; height: 48px; }
+.cat[data-pose="step"] > div { left: -48px; }
+.cat[data-pose="blink"] > div { left: -96px; }
+.cat[data-pose="sleep"] > div { left: -144px; }
+#sitting { right: 26px; top: -48px; }
+#walking { bottom: 100%; left: 0; margin-left: -34px; }
+
+#work { display: none; margin-top: 118px; }
+.track { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
+.fill { width: 0; height: 8px; border-radius: 4px; background: rgb(94, 92, 230); }
+#doing { margin-top: 12px; }
+[data-stage="work"] #choose, [data-stage="done"] #choose, [data-stage="failed"] #choose { display: none; }
+[data-stage="work"] #work, [data-stage="done"] #work { display: block; }
+[data-stage="work"] .foot { display: none; }
+[data-stage="done"] .fill { background: rgb(48, 196, 120); }
+
+/* Windows paints its own colours here, and leaves out ours: what was only a colour gets an edge. */
+@media (-ms-high-contrast: active) {
+  .group, .btn, .switch, .track { border: 1px solid; }
+  .switch { width: 38px; height: 22px; }
+  .switch::after { left: 1px; top: 1px; border: 1px solid; box-sizing: border-box; background: windowText; }
+  :checked + .switch, .fill, .primary, .primary:hover { background: highlight; -ms-high-contrast-adjust: none; }
+  .primary, .primary:hover { color: highlightText; }
+  .btn:focus, #folder:focus { outline: 2px solid highlight; }
+  .cat { -ms-high-contrast-adjust: none; }
+}

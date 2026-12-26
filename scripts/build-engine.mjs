@@ -8,7 +8,8 @@
 //   npm run engine:build -- --release --repack  pack a release again after a change to Vitre's own files
 //   npm run engine:build -- --mozillabuild D:/mozilla-build   (Windows, default C:/mozilla-build)
 //
-// Steps: fetch, import, bootstrap, build, package, installer (Windows only).
+// Steps: fetch, import, bootstrap, build, package, and on Windows installer and window. The
+// installer step makes Mozilla's installer, the window step packs that into Vitre's own window.
 // On Windows the build is signed when a certificate is configured (see scripts/sign.mjs).
 // On Windows mach runs inside MozillaBuild's shell, which has to be installed first.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -20,13 +21,15 @@ import { spawnSync } from 'node:child_process';
 import { compiledFrom, isStillCompiledFrom, noteCompiled } from './compiled-from.mjs';
 import { ENGINE, ROOT, SRC, excessPath, objdir } from './engine-lib.mjs';
 import { setExeIcon } from './exe-icon.mjs';
+import { buildWindow, builtInstaller } from './installer-window.mjs';
 import { signingConfig, binariesToSign, sign } from './sign.mjs';
 
-export const STEPS = ['fetch', 'import', 'bootstrap', 'build', 'package', 'installer'];
+export const STEPS = ['fetch', 'import', 'bootstrap', 'build', 'package', 'installer', 'window'];
+const ON_WINDOWS = new Set(['installer', 'window']);
 // For --repack: what is there stays compiled, and only gets the files that go in as they are. It
 // keeps its build number too, by which a profile knows whether the interface it has cached is
 // still right, so nobody may have the release from before.
-export const REPACK = ['import', 'files', 'package', 'installer'];
+export const REPACK = ['import', 'files', 'package', 'installer', 'window'];
 
 export function targetFor(platform = process.platform) {
   return { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform] ?? null;
@@ -34,7 +37,7 @@ export function targetFor(platform = process.platform) {
 
 // The steps to run for --from or --only, in order. Throws on unknown names.
 export function stepsToRun({ from, only, repack } = {}, platform = process.platform) {
-  const here = s => s !== 'installer' || platform === 'win32', all = STEPS.filter(here);
+  const here = s => !ON_WINDOWS.has(s) || platform === 'win32', all = STEPS.filter(here);
   for (const name of [from, only]) {
     if (name && !STEPS.includes(name)) throw new Error(`Unknown step ${name}. Steps: ${STEPS.join(', ')}`);
   }
@@ -121,10 +124,16 @@ export function shellCommand(program, args, { platform = process.platform, mozil
 
 // The files that are not compiled: Vitre's own, prefs and pictures. `mach build faster` does the
 // same, but refuses in a release, which it would first have to measure again. The first command
-// tells the second about files that are new or gone.
+// tells the second about files that are new or gone. On Windows a third makes the uninstaller, which
+// is packed with them.
 export function filesCommands(obj, { mozbuild = process.env.MOZBUILD_STATE_PATH ?? join(homedir(), '.mozbuild'), ...options } = {}) {
-  const make = (options.platform ?? process.platform) === 'win32' ? join(mozbuild, 'mozmake', 'mozmake.exe').replaceAll('\\', '/') : 'make';
-  return [machCommand(['build-backend', '-b', 'FasterMake'], options), shellCommand(make, ['-C', `${obj}/faster`, '-j8', '-s'], options)];
+  const windows = (options.platform ?? process.platform) === 'win32';
+  const make = windows ? join(mozbuild, 'mozmake', 'mozmake.exe').replaceAll('\\', '/') : 'make';
+  return [
+    machCommand(['build-backend', '-b', 'FasterMake'], options),
+    shellCommand(make, ['-C', `${obj}/faster`, '-j8', '-s'], options),
+    ...(windows ? [shellCommand(make, ['-C', `${obj}/browser/installer/windows`, '-s', 'uninstaller'], options)] : []),
+  ];
 }
 
 function quote(arg) {
@@ -165,13 +174,13 @@ export function unpackedAddons(dist) {
   return inside('bin').filter(name => !packed.has(name));
 }
 
-// Files in dist worth reporting once the package and installer steps have run.
+// Files in dist to give to people. Mozilla's installer is inside Vitre's, and not one of them.
 export function artifacts(objdir) {
   const dist = join(objdir, 'dist');
   const found = [];
-  for (const dir of [dist, join(dist, 'install', 'sea')]) {
+  for (const dir of [dist, join(dist, 'install')]) {
     if (!existsSync(dir)) continue;
-    for (const f of readdirSync(dir)) if (/\.(zip|tar\.\w+|dmg|exe|msi)$/.test(f)) found.push(join(dir, f));
+    for (const f of readdirSync(dir)) if (/(?<!\.installer)\.(zip|tar\.\w+|dmg|exe|msi)$/.test(f) && !f.includes('xpt_artifacts')) found.push(join(dir, f));
   }
   return found;
 }
@@ -227,6 +236,11 @@ async function main() {
       else if (step === 'import') run('import', process.execPath, [join(ROOT, 'scripts', 'import.mjs')], { cwd: ROOT });
       else if (step === 'files') {
         for (const { command, args, env } of filesCommands(obj, opts)) run(step, command, args, { cwd: SRC, env });
+      } else if (step === 'window') {
+        console.log(`\n== ${step}`);
+        const built = builtInstaller(join(objPath, 'dist'));
+        buildWindow({ ...built, work: join(objPath, 'vitre-installer-window') });
+        if (signing) sign([built.out], signing);
       } else {
         const dist = join(objPath, 'dist');
         if (step === 'build') {
