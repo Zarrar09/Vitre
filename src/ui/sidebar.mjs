@@ -132,7 +132,7 @@ export class Sidebar {
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
     const tabMotion = motion.behind(() => settings.get('motion.tabs'));
-    this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id]', motion: tabMotion });
+    this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id], .vt-sb-newtab', motion: tabMotion });
     this.#room = new RowRoom({ area: this.el, motion: tabMotion });
     this.#drag = new TabDrag({ area: this.el, glide: this.#glide, motion: tabMotion, hooks: {
       along: id => this.#along(id),
