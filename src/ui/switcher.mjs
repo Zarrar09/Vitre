@@ -4,7 +4,7 @@
 // to the tab used before the current one.
 
 import { switchOrder } from '../core/notch-tabs.mjs';
-import { h } from './dom.mjs';
+import { h, setAttr } from './dom.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { showContainer, showSiteIcon } from './site-icon.mjs';
 
@@ -202,8 +202,7 @@ export class Switcher {
     for (const [id, card] of this.#cards) {
       if (!seen.has(id)) { card.remove(); this.#cards.delete(id); }
     }
-    this.#el.dataset.moreBefore = start > 0 ? 'true' : 'false';
-    this.#el.dataset.moreAfter = start + ids.length < total ? 'true' : 'false';
+    setAttr(this.list, 'data-more', [start > 0 && 'start', start + ids.length < total && 'end'].filter(Boolean).join(' ') || null);
     const cur = this.#model.get(this.#cycle.current);
     this.caption.textContent = cur ? shortAddress(cur.url) : '';
     this.said.textContent = [cur?.title, this.caption.textContent].filter(Boolean).join(', ');

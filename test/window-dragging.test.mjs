@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // Firefox moves the window from every box marked drag minus every box marked no-drag, however
 // they nest (issue #107). A container marked no-drag cancels every handle inside it, which
 // left the window with no handle at all. Only what takes a press may be no-drag.
-const CONTAINERS = ['#vitre-root > *', '.vt-sidebar', '#navigator-toolbox', '#nav-bar', '#vitre-root', '.vt-sb-scroll', '.vt-sb-top', '.vt-sb-bottom'];
+const CONTAINERS = ['#vitre-root > *', '.vt-sidebar', '#navigator-toolbox', '#nav-bar', '#vitre-root', '.vt-sb-middle', '.vt-sb-scroll', '.vt-sb-top', '.vt-sb-bottom'];
 
 function rules(file) {
   const css = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

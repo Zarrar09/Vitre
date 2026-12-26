@@ -14,6 +14,7 @@ import { icon } from './icon.mjs';
 import { showSiteIcon, siteIcon } from './site-icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { EmptyNote } from './empty-note.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { UndoPill } from './undo-pill.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
 
@@ -65,6 +66,7 @@ export class BookmarkPanel {
     this.backBtn = h('button', { class: 'vt-marks-back', type: 'button', title: 'Back', 'aria-label': 'Back', onclick: () => this.#goBack() }, icon('back'));
     this.titleEl = h('input', { class: 'vt-marks-title', dir: 'auto', type: 'text', 'aria-label': 'Folder name', spellcheck: 'false', autocomplete: 'off', maxlength: '200' });
     this.gridEl = h('div', { class: 'vt-marks-grid' });
+    softEdges(this.gridEl);
     this.empty = new EmptyNote();
     this.lineEl = h('div', { class: 'vt-marks-line', hidden: true });
     this.searchEl = h('input', { class: 'vt-marks-search', type: 'text', placeholder: 'Find a bookmark', 'aria-label': 'Find a bookmark', spellcheck: 'false', autocomplete: 'off' });

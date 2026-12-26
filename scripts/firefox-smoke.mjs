@@ -1094,6 +1094,27 @@ async function main() {
       return result;`,
     v => [v.up === 'cab room true' && v.same === 'cab' && v.down === 'abc' && v.off === 'ac faded' && v.playing === 'vt-island-now adc room true' && v.byKey === 'dac at a' && v.last === 'dca' && v.left === 0, JSON.stringify(v)]);
 
+    await check('With more tabs than fit the list fades where it goes on, and New tab stays in view', `
+      const { sidebar, dock } = vitre, docked = dock.state === 'docked', added = [], result = {};
+      const list = sidebar.scrollEl, button = sidebar.el.querySelector('.vt-sb-newtab');
+      const top = el => el.getBoundingClientRect().top, bottom = el => el.getBoundingClientRect().bottom;
+      const say = () => [list.dataset.more ?? 'all of it', win.getComputedStyle(list).maskImage === 'none' ? 'plain' : 'faded',
+        bottom(button) <= top(sidebar.el.querySelector('.vt-sb-bottom')) ? 'in view' : 'gone'].join(', ');
+      try {
+        if (!docked) { dock.toggle(); await sleep(700); }
+        await sleep(200);
+        result.few = say() + (Math.abs(top(button) - bottom(sidebar.listEl.lastElementChild)) < 6 ? ', under the last tab' : ', apart');
+        const principal = Services.scriptSecurityManager.getSystemPrincipal();
+        for (let i = 0; i < 40; i++) added.push(win.gBrowser.addTab('data:text/html,<title>' + i + '</title>', { triggeringPrincipal: principal, skipAnimation: true }));
+        await until(() => list.dataset.more === 'end', 4000); result.many = say();
+        list.scrollTop = 200; await until(() => list.dataset.more === 'start end', 2000); result.middle = say();
+        list.scrollTop = 99999; await until(() => list.dataset.more === 'start', 2000); result.end = say();
+        for (const tab of added.splice(0)) win.gBrowser.removeTab(tab, { animate: false });
+        await until(() => !list.dataset.more, 4000); result.after = say();
+      } finally { for (const tab of added) win.gBrowser.removeTab(tab, { animate: false }); if (!docked) { dock.toggle(); await sleep(500); } }
+      return result;`,
+    v => [v.few === 'all of it, plain, in view, under the last tab' && v.many === 'end, faded, in view' && v.middle === 'start end, faded, in view' && v.end === 'start, faded, in view' && v.after === 'all of it, plain, in view', JSON.stringify(v)]);
+
     // Measured on the settings over a bright photo, which is the least there is under them (issue #312).
     await check('Words in the accent, and on what is chosen, read with every accent', `
       const { settings, settingsPage } = vitre, was = ['appearance.theme', 'appearance.accent'].map(k => [k, settings.get(k)]);

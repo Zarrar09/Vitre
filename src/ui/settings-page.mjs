@@ -18,6 +18,7 @@ import { presetTiles } from './preset-tiles.mjs';
 import { settingControl } from './setting-controls.mjs';
 import { settingsTiles } from './settings-tiles.mjs';
 import { Sheet } from './sheet.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { keepTabIn } from './tab-loop.mjs';
 import { topBarChips } from './top-bar-chips.mjs';
 
@@ -79,6 +80,7 @@ export class SettingsPage {
   #make() {
     this.search = h('input', { class: 'vt-st-search', type: 'search', placeholder: 'Search', 'aria-label': 'Search settings', oninput: () => this.#filter() });
     this.body = h('div', { class: 'vt-st-body' });
+    softEdges(this.body);
     this.title = h('h2', { class: 'vt-st-title', id: 'vt-st-title' });
     this.importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: e => this.#importFile(e) });
     this.status = h('div', { class: 'vt-st-status', role: 'status', 'aria-live': 'polite' });
@@ -93,6 +95,7 @@ export class SettingsPage {
       open: (id, tile) => this.#growFrom(tile, () => this.show(id)),
       state: () => ({ get: key => this.#settings.get(key), backdrop: this.#backdrop, platform: this.#hotkeys?.platform, ...this.#build }),
     });
+    softEdges(this.#tiles.el);
     const nav = h('nav', { class: 'vt-st-nav', 'aria-label': 'Settings pages' },
       this.back,
       h('label', { class: 'vt-st-searchwrap' }, icon('search'), this.search),

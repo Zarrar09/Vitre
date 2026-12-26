@@ -5,6 +5,7 @@
 
 import { listLayout } from '../core/layout.mjs';
 import { flip } from './dom.mjs';
+import { softEdges } from './soft-edges.mjs';
 
 // In CSS pixels, with launcher.css.
 const HEADER = 50;
@@ -14,6 +15,7 @@ const MOST = 60;           // tabs, so that opening stays instant with hundreds;
 
 export class PanelLook {
   #scrolled = null;
+  #hardEdges = null;           // ends the soft ones of the list
   #glide = null;
 
   // parts: the launcher's elements. choose(index): highlights a tab. pointer(): where it is in
@@ -43,6 +45,7 @@ export class PanelLook {
     if (opening) {
       this.wheeling = false;
       stage.scrollTop = 0;
+      this.#hardEdges = softEdges(stage);
       stage.addEventListener('scroll', this.#scrolled, { passive: true });
     }
     const { x, y, width, height } = this.box;
@@ -50,7 +53,6 @@ export class PanelLook {
     for (const el of items) { el.style.transform = ''; stage.append(el); }
     this.#glide?.();
     this.#glide = null;
-    this.#markMore();
   }
 
   highlight(el) {
@@ -83,7 +85,7 @@ export class PanelLook {
     const { panel, stage } = this.parts;
     stage.removeEventListener('scroll', this.#scrolled);
     return this.motion.animate(panel, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.94)' }], { spring: 'snappy', speed: 1.8, fill: 'forwards' })
-      .then(() => { panel.style.transformOrigin = ''; });
+      .then(() => { panel.style.transformOrigin = ''; this.#hardEdges?.(); });
   }
 
   // Scrolls just far enough to show a tab clear of the faded edges.
@@ -94,17 +96,9 @@ export class PanelLook {
     else if (bottom > stage.scrollTop + stage.clientHeight) stage.scrollTop = bottom - stage.clientHeight;
   }
 
-  #markMore() {
-    const { stage } = this.parts;
-    const above = stage.scrollTop > 2, below = stage.scrollTop + stage.clientHeight < stage.scrollHeight - 2;
-    if (above || below) stage.dataset.more = above && below ? 'both' : above ? 'above' : 'below';
-    else delete stage.dataset.more;
-  }
-
   // The wheel moves the tabs under a still pointer, which sends no pointer event: the one that is
   // now under it takes the highlight.
   #onScroll() {
-    this.#markMore();
     this.scrolled?.();
     const { stage } = this.parts, at = this.pointer();
     if (!this.wheeling || !at) return;
