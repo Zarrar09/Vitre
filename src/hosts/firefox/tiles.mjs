@@ -8,6 +8,7 @@
 //
 // A split's sizes are kept with its tabs, so they come back with them.
 
+import { SplitPins } from './split-pins.mjs';
 import { MAX_TILES, tileLayout, gridTracks, moveTile } from '../../core/tiles.mjs';
 
 export const TILES_CHANGED = 'VitreTilesChanged';
@@ -17,7 +18,7 @@ const LAYOUT_KEY = 'vitre-tiles';
 const KEY_STEP = 0.02;
 
 export class FirefoxTiles {
-  #win; #gBrowser; #box; #gaps;
+  #win; #gBrowser; #box; #gaps; #pins;
   #layouts = new WeakMap();   // split view -> its layout
   #offs = [];
 
@@ -25,6 +26,7 @@ export class FirefoxTiles {
     this.#win = win;
     this.#gBrowser = win.gBrowser;
     this.#box = win.document.getElementById('tabbrowser-tabbox');
+    this.#pins = new SplitPins(win);
     this.#gaps = [this.#gap('x'), this.#gap('y')];
     this.#box.append(...this.#gaps);
     // Heard on the window, where Firefox has already noted which split is active.
@@ -46,6 +48,7 @@ export class FirefoxTiles {
     if (tab === other) return;
     if (other.splitview && other.splitview === tab.splitview) { this.use(other); return; }
     this.leave(other);
+    for (const each of [tab, other]) this.#pins.loosen(each);
     const split = tab.splitview;
     if (!split) {
       this.#gBrowser.addTabSplitView([tab, other], { insertBefore: tab });
@@ -221,6 +224,7 @@ export class FirefoxTiles {
 
   dispose() {
     for (const off of this.#offs) off();
+    this.#pins.dispose();
     for (const gap of this.#gaps) gap.remove();
   }
 }

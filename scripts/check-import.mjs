@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
-import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD } from './import.mjs';
+import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD, FIRST_BOOKMARKS, LOAD_TAG, hasBookmarkList } from './import.mjs';
 import { readAddons } from './addons.mjs';
 import { MOZILLA_STUB } from './build-engine.mjs';
 
@@ -19,7 +19,6 @@ const PREFS = 'browser/app/profile/firefox.js';
 const UNOFFICIAL = 'browser/branding/unofficial';
 const BRAND = 'browser/branding/vitre';
 const NSIS_DEFINE = key => new RegExp(`^!define\\s+${key}\\s+"([^"]*)"`, 'm');
-export const BOOT_TAG = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
 
 function listFiles(dir, base = dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(d => {
@@ -56,6 +55,8 @@ export function checkAnchors(engine) {
   }
   read(engine, PREFS, problems);
   read(engine, DISTRIBUTION_BUILD, problems);
+  const bookmarks = read(engine, FIRST_BOOKMARKS, problems);
+  if (bookmarks !== null && !hasBookmarkList(bookmarks)) problems.push(`${FIRST_BOOKMARKS}: no list found, the import empties it`);
   if (!existsSync(join(engine, UNOFFICIAL))) problems.push(`${UNOFFICIAL}: folder not found, the Vitre branding is copied from it`);
   else {
     const nsi = read(engine, `${UNOFFICIAL}/branding.nsi`, problems);
@@ -87,8 +88,8 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
   if (xhtml !== null) {
     const tag = block(xhtml, '<!-- vitre-begin -->', '<!-- vitre-end -->');
     const head = xhtml.indexOf('</head>');
-    if (tag === null || !tag.includes(BOOT_TAG)) problems.push(`${XHTML}: the boot script tag is missing, expected ${BOOT_TAG}`);
-    else if (head !== -1 && xhtml.indexOf(BOOT_TAG) > head) problems.push(`${XHTML}: the boot script tag is after </head>`);
+    if (tag === null || !tag.includes(LOAD_TAG)) problems.push(`${XHTML}: the load script tag is missing, expected ${LOAD_TAG}`);
+    else if (head !== -1 && xhtml.indexOf(LOAD_TAG) > head) problems.push(`${XHTML}: the load script tag is after </head>`);
   }
 
   const prefs = read(engine, PREFS, problems);
@@ -98,6 +99,8 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
     if (mine === null) problems.push(`${PREFS}: no "// vitre-begin" ... "// vitre-end" block`);
     else if (!mine.includes(expected)) problems.push(`${PREFS}: the Vitre prefs block does not match engine/prefs/vitre.js`);
   }
+
+  if (/<a /i.test(read(engine, FIRST_BOOKMARKS, problems) ?? '')) problems.push(`${FIRST_BOOKMARKS}: a new profile would start with bookmarks`);
 
   const distribution = read(engine, DISTRIBUTION_BUILD, problems);
   if (distribution !== null) {

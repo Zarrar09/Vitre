@@ -114,29 +114,55 @@ export class EraserTool {
   stop() { this.#last = null; }
 }
 
-// Goes around things, or presses one, to move, grow, copy or remove them. While they move only
-// the wet canvas does, with them on it.
-export class SelectTool {
-  cursor = 'crosshair';
-  #sheet; #loop = null; #from = null; #by = null; #grows = false;
+// What a press beside everything does while something can be chosen.
+//
+// A loop, and what is in it is chosen.
+export class Loop {
+  #sheet; #way = [];
 
   constructor(sheet) { this.#sheet = sheet; }
+  down(at) { this.#way = [[at.x, at.y]]; }
+  move(way) { for (const p of way) this.#way.push([p.x, p.y]); this.#sheet.showLoop(this.#way); }
+  up() { this.#sheet.choose(itemsIn(this.#sheet.pad.items, this.#way)); this.#sheet.dry(); }
+}
+
+// Takes the paper along.
+export class Pan {
+  #sheet; #from = 0; #top = 0;
+
+  constructor(sheet) { this.#sheet = sheet; }
+  down(at) { this.#from = at.y; this.#top = this.#sheet.scrolled; }
+  move(way) { this.#sheet.scrolled = this.#top - (way.at(-1).y - this.#from) * this.#sheet.scale; }
+  up() {}
+}
+
+// Presses a thing, or what onPaper does, to move, grow, copy or remove what is chosen. A text that
+// is chosen already is written on with another press. While things move only the wet canvas does,
+// with them on it.
+export class SelectTool {
+  #sheet; #onPaper; #off = false; #from = null; #by = null; #grows = false; #again = null;
+
+  constructor(sheet, { cursor, onPaper }) { this.#sheet = sheet; this.#onPaper = onPaper; this.cursor = cursor; }
 
   down(at) {
-    const { sheet } = this, box = sheet.chosenBox;
+    const { sheet } = this;
+    if (sheet.endWriting()) return;
+    const box = sheet.chosenBox, chosen = sheet.chosen;
+    this.#again = null;
     this.#grows = !!box && Math.hypot(at.x - box.r, at.y - box.b) < 16 / sheet.scale;
     if (!this.#grows && !(box && at.x > box.x && at.x < box.r && at.y > box.y && at.y < box.b)) {
       const item = itemAt(sheet.pad.items, at.x, at.y);
       sheet.choose(item ? [item] : []);
-      if (!item) { this.#loop = [[at.x, at.y]]; return; }
-    }
+      this.#off = !item;
+      if (!item) { this.#onPaper.down(at); return; }
+    } else if (chosen.length === 1 && chosen[0].kind === 'text') [this.#again] = chosen;
     this.#from = at;
     this.#by = { dx: 0, dy: 0, k: 1 };
   }
 
   move(way) {
     const at = way.at(-1), { sheet } = this;
-    if (this.#loop) { for (const p of way) this.#loop.push([p.x, p.y]); sheet.showLoop(this.#loop); return; }
+    if (this.#off) { this.#onPaper.move(way); return; }
     if (!this.#from) return;
     const { x, y, r, b } = sheet.chosenBox;
     if (this.#grows) this.#by.k = Math.min(6, Math.max(0.15, Math.hypot(at.x - x, at.y - y) / Math.hypot(r - x, b - y)));
@@ -146,7 +172,7 @@ export class SelectTool {
 
   up() {
     const { sheet } = this;
-    if (this.#loop) { sheet.choose(itemsIn(sheet.pad.items, this.#loop)); sheet.dry(); }
+    if (this.#off) this.#onPaper.up();
     else if (this.#from) {
       const { dx, dy, k } = this.#by;
       if (dx || dy || k !== 1) {
@@ -154,13 +180,14 @@ export class SelectTool {
         sheet.putDown();
         sheet.pad.change(sheet.pad.items.map(i => now.get(i) ?? i));
         sheet.choose([...now.values()]);
-      }
+      } else if (this.#again) { sheet.choose([]); sheet.write(this.#again); }
     }
-    this.#loop = this.#from = null;
+    this.#off = false;
+    this.#from = null;
   }
 
-  stop() { this.#loop = this.#from = null; this.#sheet.putDown(); this.#sheet.dry(); }
-  leave() { this.#sheet.choose([]); }
+  stop() { this.#off = false; this.#from = null; this.#sheet.putDown(); this.#sheet.dry(); }
+  leave() { this.#sheet.endWriting(); this.#sheet.choose([]); }
   get sheet() { return this.#sheet; }
 }
 

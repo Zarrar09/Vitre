@@ -4,31 +4,47 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 
 ## The first start
 
-On its first start Vitre shows a card at the side of the window. The window behind it works the whole time.
+On its first start Vitre shows you around, and you do things rather than read about them. A light and a speech bubble go to each thing and say what it is for, a drawn pointer makes the move, and keys on the screen press themselves until you press the real ones. Once you did it the bubble says a little more, and goes on when there was time to read that. It waits as long as you are trying something out, and **Next** goes on at once. **Show me** does it for you, and **Skip** goes to the next part.
 
-1. **Make it yours:** a look, an accent colour, and whether the tabs tuck away or stay. The window changes as you press.
-2. **Bring your things:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
-3. **Three moves:** the sidebar, the launcher and the address bar, with their keys. Each gets a tick when you have done it.
+1. **Hi. This is Vitre.** All that other browsers show at once. Sweep it away with the pointer, or press Enter, and it goes into the notch.
+2. **Pick your glass:** a look, a background and an accent colour. The window changes as you press.
+3. **The notch:** point at it, keep a page on it, and stroke the pet that lives there.
+4. **In the notch:** a picture is downloaded, with a ring that counts up, and you open it in the list. Your extensions are in a list there as well. The picture is made up: nothing is saved.
+5. **The edge:** bring in your tabs, jump to one with the launcher, and go to an address.
+6. **Sound:** press the sun, which hums, and hush it from the notch.
+7. **Two pages at once:** split the window between two small pages, Day and Night. Point at one to use it, and swap them with the keys.
+8. **Notes:** open them over the page, and draw.
+9. **Settings:** find the gear, and drag the notch to where you like it.
+10. **Make it yours:** the accent, the picture, the glass, the notch, the windows, the icons and the cursor change before your eyes, one after the other. Press any of them to stop that and pick your own. What was only shown is not kept.
+11. **You are set:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
 
-**Skip** or Escape closes it for good. **About** in Vitre settings has the second step as rows, and **Show** next to **Welcome** opens the card again.
+Day and Night are closed again at the end and leave nothing behind, and so is everything else that was opened. What is about the notch is left out where there is none, with a sidebar that stays.
+
+The cross in the bubble goes to the end, and Escape closes the tour for good. **About** in Vitre settings has the last part as rows, and **Show** next to **Welcome** starts it again.
 
 ## The sidebar
 
-![The sidebar docked open](images/sidebar.jpg)
+![The sidebar over the home page](images/sidebar.jpg)
 
 From the top:
 
 - **Back, forward and reload**, and on Windows the window buttons (minimize, maximize and close). While the sidebar is open these replace Firefox's own window buttons.
 - **The address**: the site you are on, with a lock when the connection is secure. Click it to open the address bar.
+- **The shield**, beside the address: how much uBlock Origin blocked on the page. It is built in and works from the start, in private windows too. Click the shield for its panel, where the large button turns it off for the site you are on, if something there does not work; then reload the page.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing, Vitre settings and the browser's own settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, **Vitre settings**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing and the settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the menu's button and the notch show a small mask.
 
 Every button works from the keyboard and has a name for screen readers.
 
 - **Click** a tab to switch to it. **Middle click** or the close button closes it.
-- **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag.
+- **Right click Back or Forward**, or hold it, for the pages the tab was on, to go several back at once. The **middle button** or **Ctrl** with a click on Back, Forward, Reload, Home or a page of that list opens it in a new tab.
+- **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag. Let it go well outside the window and it gets a window of its own.
+- **Drop a link** from a page, or a file from your desktop, between two tabs to open it there. While the sidebar is hidden, hold it at the edge or over the notch and the sidebar comes out. Shift switches to it at once.
+- **Right click** beside the tabs, on home, or on the top bar for a new tab, the last one you closed, a new space, the sidebar and the look.
 - **Right click** a tab, or focus it and press the Menu key or Shift+F10, to reload it, copy it, mute it while it plays, pin it, move it to a new window or another space, unload it, or close it or every other tab. Pinned tabs stay when you close the others.
+- **Several tabs at once:** hold **Ctrl** and click to pick tabs along with the one you are on, or **Shift** to pick all up to one. A right click on one of them then reloads, mutes, pins, unloads, moves or closes them all, or opens up to four **side by side**. Dragging one takes the others along, and **Ctrl+W** closes them together; **Ctrl+Shift+T** has them all back. A click on the page or on a tab ends it. With the keyboard: **Ctrl+Space** and **Shift** with the arrow keys pick, and **Escape** ends it.
+- **Containers** keep a tab's cookies apart from the others, so that two accounts of one site can be open side by side. **Right click New tab** for a new one, or right click a tab and choose **Open in a container…** to open its page again there. A ring in the container's colour goes around the icon wherever the tab shows. **Manage containers…** names them, gives them colours and makes more. Private windows have none.
 - Tabs without a site icon show the first letter of the site on a colour of their own, so they are easy to tell apart.
 - Dimmed tabs with a sleep badge are **unloaded**: they keep their place and history and reload when you select them.
 
@@ -52,16 +68,28 @@ Bookmarks are read when the panel opens and let go when it closes: the folder yo
 
 ### History and downloads
 
-Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y** on Linux), or pick them in the menu at the foot of the sidebar. They share one panel over the page, and the two names at its top switch between them.
+Press **Mod+H** for your history and **Mod+J** for your downloads (**Mod+Shift+Y** on Linux), or pick them in the menu at the foot of the sidebar. They share one panel over the page with the **closed tabs**, and the names at its top switch between them.
 
 ![History, by day](images/library.jpg)
 
 - **Type** to search. History finds pages by title and address, downloads by file name and site.
-- **Click** a page to open it in a new tab, or in place of the home page. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open. Click a file to open it.
-- **The buttons on a row** show while the pointer is on it: remove a page, show a file in its folder, try a download again or stop it. Removing a file from the list leaves the file itself where it is.
+- **Click** a page to open it in a new tab, or in place of the home page. **Ctrl+click** or **middle click** opens it in the background and keeps the panel open. 
+- **Closed tabs** has what you closed lately, newest first. **Click** a tab and it comes back where it was, with the pages behind Back. A window you closed is one row and comes back whole. **Mod+Shift+T** still brings back the last one.
+- **The buttons on a row** show while the pointer is on it.
 - **Right click** a page to copy its address, or to remove everything from that site.
 - **Clear**, beside a day, removes that day. The **three dots** have the last hour, today, all of it, and Firefox's own window for cookies and other data.
 - With the keyboard: the **arrow keys** move, **Enter** opens, **Delete** removes, and **Escape** ends the search, then closes the panel.
+
+**Downloads** have more to them:
+
+![Two files coming in above those that came in today](images/downloads.jpg)
+
+- **Files on their way** are at the top, each with how far it is, how fast, and how long it still takes. The line at the foot of a file shows how its speed went. **Pause** one, or all of them, and go on later from where it stopped. The arrow out of a box opens the file by itself once it is done.
+- **Click** a file to open it. **Drag** one out of the list to drop it into a page, a folder or another app: the panel steps aside while you do. The list in the notch does the same.
+- **The kinds** at the top show only pictures, videos, music, documents, archives or apps. Pictures show themselves in place of an icon.
+- **The buttons on a row** show a file in its folder, take it off the list, which leaves the file where it is, or try again one that broke off. For a file that was held back as harmful, the button asks what to do with it.
+- **Right click** a file to copy its link, to go to the page it came from, or to delete the file itself.
+- **At the foot** is the folder your files go to and how much room it has. Click it to open it, choose another, or be asked each time.
 
 A private window keeps no history and shows only its own downloads. Nothing is read before you open the panel, and long lists come in a part at a time.
 
@@ -69,18 +97,20 @@ A private window keeps no history and shows only its own downloads. Nothing is r
 
 By default the sidebar hides itself, leaving a notch at the left edge: a small black pill, like the island on a phone, that grows only while something is happening. Open, it is the same glass as the sidebar, clear or frosted over your background, and every icon in it is a symbol in one tone on a clear tile.
 
-- **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
+- **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter, and both go a few seconds after the last sound. A call stays quiet there until someone speaks.
 - **Time:** the hour over the minutes, at rest too.
-- **Loading:** the line fills as the current page loads.
-- **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick stays until you look at your downloads.
-- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What was playing or downloading stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
-- **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. To take one off, right click it, or drag it out of the notch.
+- **Pinned tabs:** the first five are on the notch all the time, and one click goes to one. A bar is beside the one in front, and a dot is at one that something new came in at since you looked, such as mail or a message, when its site says so in its title. Open, the notch says how many. The **Notch** page in settings can take them off, so that they show on hover only.
+- **Loading:** a light runs round the notch while the current page loads.
+- **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick goes away by itself after five seconds, or when you look at your downloads.
+- **Video:** a playing tab's controls have a button at the top right that takes its video out into a small window in front of the others, so you can watch on while you read something else. Press it again to put the video back in its page.
+- **Hover:** the notch shows the tabs you pinned to it, and what is playing. Click one to go to it, or + for a new tab. What the pointer was on stays under the pointer, so its controls are right there. Every other tab is in the sidebar.
+- **Pinning a tab:** click the dashed place in the notch, or press **Alt+N**, and the tab you are on goes there. A right click on a tab in the sidebar does the same for that tab. **Alt+1** to **Alt+5** open them in order, and they come back after a restart. Drag one up or down to put it in another place, or, with the keys in the notch, press **Shift** with **Up** or **Down**. To take one off, right click it, or drag it out of the notch.
 - **Widgets:** under those, the hover column ends with small tools. Click one and the notch grows into a card for it:
-  - **Downloads:** your latest files, to open, find in their folder, stop or try again.
-  - **Extensions:** the extensions you have. One click uses one on the page you are on.
-  - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses and Windows shows a notification. Click the notch to dismiss it.
+  - **Downloads:** your latest files, to open, drag out, find in their folder, pause, stop or try again.
+  - **Extensions:** the extensions you have. One click uses one on the page you are on. Some have a panel beside the page, such as a tab tree: it opens on the side of the window where the sidebar is not, and you make it wider by dragging the gap beside it. For one that has a button too, the panel is at the end of its row. When one of them waits for you, a dot is on this button and on the one in the sidebar, and a small notice says it once: an update that asks for a new permission, an extension that another program has added, or those you brought from another browser. They are at the top of the list, and one click shows what is asked for.
+  - **Timer:** set any time by turning the wheels, dragging them or typing, then Start or Enter. The times you used last are one click away. While it runs, the notch shows a ring with the time left. When it ends, the notch pulses with a sound. If you are in another app, or have no notch, a message tells you. Click the notch to dismiss it.
   - **Stopwatch:** start, pause and reset. While it runs, the notch shows the time so far.
-  - **Clock:** the time itself, in the notch. Click it for the date, and a second time zone if you choose one.
+  - **Clock:** the time itself, in the notch, in digits or with hands. Click it for the date, and a second time zone if you choose one.
   - **Notes:** a pad to write and draw on, in a window of its own. See below.
 
   Choose which ones show on the **Notch** page in settings. Downloads, Extensions, Timer, Notes and Clock are on at first. A right click on one takes it off the notch. A timer keeps running across windows and restarts.
@@ -99,6 +129,7 @@ It hides again shortly after the pointer leaves, but not while a menu is open, a
 
 - **Pens:** a pen that swells with pressure or thins with speed, a marker, a highlighter and an eraser. Each remembers its own colour and thickness; the wavy line at the end of the tray changes the thickness. The other end of a pen that has one erases.
 - **Text:** press the T, then press where the words go. Press them again to change them.
+- **Pointer:** a plain cursor. Press a thing to pick it up and move it, press a text twice to change it, and drag the paper to go up and down.
 - **Select:** press a thing, or draw a loop around several. Drag to move them, pull the corner to change their size, or copy or delete them.
 - **Copy and paste:** Mod+C, Mod+X and Mod+V work with ink, text and pictures, and with other apps. Mod+Z and Mod+Y undo and redo.
 - **Pages:** + adds one, and arrows show up to go through them. The menu has lined, squared and dotted paper, and copies, clears or deletes the page.
@@ -107,13 +138,13 @@ There is nothing to save: what is on the pad stays until you clear it. It is kep
 
 **The pet.** A small pixel cat lives on top of the notch. It walks about, bobs to music, hops when a download or a timer is done, and falls asleep when nothing goes on. When it is hungry it shows what it would like as you come near: **click** it to feed it. It never comes to harm if you forget. **Right click** it for a dog, a fox, a unicorn, a frog or a ghost, or for no pet at all; the Notch page in settings has the same choice. Asleep, it costs nothing.
 
-On the Notch page in settings, **Notch** chooses what it shows: All (the default), Activity (sound, loading and downloads, and hovering opens the sidebar as before), or Line (just the line). Under **Shape** you set how thick, long and round it is, and the picture there shows where it sits: drag the notch in it along the edge, or away from the edge, and the real one goes with it. A double click puts it back in the middle. Wherever it sits, it opens inside the window. None of it costs anything while nothing is happening. Under Sidebar on the Layout page, **Side** moves the sidebar, its notch and the edge you push against to the right of the window.
+On the Notch page in settings, **Shows** chooses what is on it: Everything (the default), Activity (sound, loading and downloads, and hovering opens the sidebar as before), or Just a line. With **Stay beside the sidebar** it does not make way for the sidebar, and moves aside for it instead. Under **Place and shape** you set how thick, long and round it is, and the picture there shows where it sits: drag the notch in it up or down, away from the edge or over to the other side, and the real one goes with it. Lines over the window show the height and the distance meanwhile, and the middle. **Put it back** undoes all of that. Wherever it sits, it opens inside the window. None of it costs anything while nothing is happening. The sidebar and the edge you push against are always on the notch's side; **Side** on the Layout page changes that too.
 
-Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card is Vitre's background, and the sidebar is glass over it. The window is never see-through, so other apps and the desktop never show in it. Pick the **Background** in settings: one of Vitre's own (Vitre, Aurora, Dusk or Tide, each with a light and a dark version that follow the theme), a colour, or a photo of your own. A photo is copied into your profile, so it stays if you move the original; only the latest one is kept. With **Glass** set to Clear (the default) the background shows sharp under a faint sheet; Frosted blurs it. **Liquid edges** (on by default) bends the background at the rounded edges of the glass, the way thick crystal bends light, under a bright rim and a soft light that follows the pointer. It is drawn once and kept while nothing changes, and a hidden sidebar holds none of it. **Tint** adds a light or dark veil for busy photos. With Transparency set to Reduced, every surface is solid.
+Whenever the sidebar is open, the page slides aside as a rounded card, so the sidebar never covers what you are reading. Around the card is Vitre's background, and the sidebar is glass over it. The window is never see-through, so other apps and the desktop never show in it. Pick the **Background** in settings: one of Vitre's own (Vitre, Aurora, Dusk or Tide, each with a light and a dark version that follow the theme), **Mist**, a picture of mountains at dawn, a colour, or a photo of your own. A photo is copied into your profile, so it stays if you move the original; only the latest one is kept. With **Glass** set to Clear (the default) the background shows sharp under a faint sheet; Frosted blurs it. **Liquid edges** (on by default) bends the background at the rounded edges of the glass, the way thick crystal bends light, under a bright rim and a soft light that follows the pointer. It is drawn once and kept while nothing changes, and a hidden sidebar holds none of it. **Tint** adds a light or dark veil for busy photos. With Transparency set to Reduced, every surface is solid.
 
 ## The address bar
 
-There is no toolbar either: the page starts at the top of the window, and nothing of Firefox's toolbar shows. Extensions and the menu are at the foot of the sidebar. While the sidebar is open its top row has the window buttons, and you move the window by dragging that row. While it is folded away, the window buttons appear when you point at the top right corner, and you drag the window by the gap at their left.
+There is no toolbar either: the page starts at the top of the window, and nothing of Firefox's toolbar shows. Extensions and the menu are at the foot of the sidebar. While the sidebar is open its top row has the window buttons, and you move the window by dragging that row. While it is folded away, the window buttons appear when you point at the top right corner, over whatever is open there, and you drag the window by the gap at their left. In a window that fills the screen, a press in the very corner closes it.
 
 The address bar comes in over the top of the page when you want it:
 
@@ -121,6 +152,16 @@ The address bar comes in over the top of the page when you want it:
 - rest the pointer on the top edge of the window, or click it.
 
 Everything Firefox's address bar does still works there: suggestions, search, site information and permissions. It leaves again once you go to a page, when you press **Escape** (the first Escape closes the suggestions), or when the pointer that brought it in moves away. Under Layout in settings, **Address bar** set to Always keeps a toolbar that is always visible instead, and Keyboard only leaves out the top edge so only the keys bring the bar in. **Address bar position** can bring it in at the centre or the bottom of the window instead of the top; at the bottom, the suggestions open upward and the edge to rest the pointer on is the bottom one.
+
+Pressed while it is empty, it lists the sites you visit most. There are no adverts and no trending searches in it, in any country. A search goes to the engine you picked with your words and nothing that tells which browser sent them, apart from what every browser says of itself.
+
+### Tabs opened behind the page
+
+A link opened with **Ctrl** or the middle button waits behind the page. While the sidebar is hidden the notch shows its icon for a moment, with how many there are when you open several in a row. Press it to go to the last one, or leave it and it folds away by itself. Rest the pointer on it and the notch opens as always.
+
+### Zoom
+
+**Ctrl** with **+**, **-** or the wheel makes the page larger or smaller, and it is remembered for that site. The notch shows how far for a moment, and while a page is zoomed the sidebar has it at the end of the address. Press either to go back to the usual size, or press **Ctrl+0**.
 
 ### Home
 
@@ -150,7 +191,7 @@ The tile under the pointer is the active one, with your accent colour around it.
 | Alt+S | Add a tile |
 | Alt and an arrow | Move the active tile; it changes places with the one there |
 | Alt+W | Go to the next tile |
-| Alt+Shift+S | Take the active page out of the split |
+| Alt+X | Take the active page out of the split |
 
 With two pages, Alt+Up or Alt+Down puts one above the other. Drag a gap to change the sizes, and double click it to make them even. Your tiles and their sizes come back after a restart.
 
@@ -166,21 +207,32 @@ A space is a set of tabs of its own, for work, school or anything you want to ke
 
 Pinned tabs, and the notch, are the same in every space. Search finds the tabs of all of them. **Ctrl+Tab** stays in the space you are in; **Ctrl+Tab goes through** under Tabs in settings makes it go through all of them. Your spaces come back after a restart.
 
+## Messages from sites
+
+A site you allowed to, a chat or a calendar for example, can tell you something. While you are in Vitre its message comes out of the notch as a card and folds back after six seconds. While you are in another app the same card is at the corner of the screen, with the sound your system has for mail. Up to three are under one another.
+
+- **Press** a message to go to its page. Buttons of the site's own, such as Reply, are under it.
+- **Point** at the messages and they stay for as long as you do.
+- **The cross** puts one away. **The dots** beside it have **Quiet for an hour**, **Turn off** for that site, and its **Settings**.
+- While it is quiet, a right click beside things, on the top bar for example, has an entry that says until when. Press it to let messages in again.
+
+Who says it is always the last line, so nobody can pass for the browser. During a video on the full screen, and while Windows is set to do not disturb, messages go to Windows, which keeps them for you. **Messages** on the Notch page in settings, under **On the notch**, gives all of them to your system.
+
 ## The tab launcher
 
 ![The tab launcher in circle mode](images/launcher.jpg)
 
-Press **Alt+Space** (Ctrl+Alt+Space on Linux, where the desktop uses Alt+Space for the window menu) and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Space then Enter flips between two tabs.
+Press **Alt+Q** and your most recently used tabs appear around the pointer. The tab you used before the current one is already highlighted, so Alt+Q then Enter flips between two tabs.
 
 - **Pick** a tab by clicking it, moving the pointer towards it, using the arrow keys or Tab, or pressing its number (1 to 9).
 - **Type** to search all your tabs. The best match is highlighted.
-- **Press Alt+Space again** to move to the next tab.
+- **Press Alt+Q again** to move to the next tab.
 - **Shift** with Enter or a click puts the tab beside the page you are on, as a tile.
 - **Delete** or middle click closes the highlighted tab without leaving the launcher. While you are typing, Delete edits the text unless the cursor is at the end of it.
 - **Click the plus** in the middle for a new tab. Hold Shift to open it in the background and keep the launcher open.
 - **Escape** or a click outside closes the launcher.
 
-With **Launcher shortcut** set to Hold (Settings, Tabs), keep Alt held while you aim and release it to switch.
+With **Its key** under **Tab launcher** set to Hold (Settings, Tabs), keep Alt held while you aim and release it to switch.
 
 It has four looks, under Settings, Tabs, **Tab launcher**:
 
@@ -189,7 +241,7 @@ It has four looks, under Settings, Tabs, **Tab launcher**:
 - **List** is a panel beside the pointer with every tab's title and site. It scrolls with the wheel and follows the highlight.
 - **Cards** shows a picture of each page. The pictures are drawn only while the launcher is open and thrown away when it closes. A tab that has been unloaded to save memory shows its icon instead, because drawing it would mean loading it again.
 
-The circle and the ring open like a drop of water. `vitre.launcher.droplet` in `about:config` turns that off, and so does reduced motion.
+The circle and the ring open like a drop of water. **Tab launcher** on the Animations page in settings turns that off, and so does reduced motion.
 
 ## Search
 
@@ -206,13 +258,15 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 ![Vitre settings](images/settings.jpg)
 
-Open settings from the menu at the bottom of the sidebar or with **Mod+,**. They open on a tile for each page, with a picture of how it is set now: your theme, where your sidebar and notch are, your launcher, your shortcuts. Press one to open that page. There the pages are listed on the left, and **Settings** above them goes back to the tiles. The search field finds a setting on any page. Every change applies immediately.
+Open settings with the gear at the foot of the sidebar or with **Mod+,**. They open on a tile for each page, with a picture of how it is set now: your theme, where your sidebar and notch are, your launcher, your shortcuts. Press one to open that page. There the pages are listed on the left, and **Settings** above them goes back to the tiles. The search field finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), [Vitre's icons and your own](#icons), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, animations, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
-- **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), [Vitre's icons and your own](#icons), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
+- **Layout:** the sidebar (hide to a notch, open at the window edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), the [top bar](#the-top-bar) and what is on it, and the folder the bookmarks panel starts in.
+- **Notch:** what it shows, where it sits and its shape, what is on it, its clock, and the pet.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
-- **Window:** whether windows open full screen, the [top bar](#the-top-bar) and what is on it, whether the active tile of a split window follows the pointer, and the keys of a split window.
-- **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
+- **Windows:** whether the page in use follows the pointer in a split window, what moves a page there with the arrow keys, and whether new windows open full screen.
+- **Animations:** how much moves (Full, Reduced, which only fades, or Off), how fast, and a switch for each of the larger ones: tabs that make room and glide when you move them, screenshots and downloads that fly into the notch, a new background or theme that fades in, and the tab launcher's drops. Every menu opens out of the pointer, the page's own ones too. Your system's reduced motion setting is always respected.
+- **Shortcuts:** every key of Vitre's. Click one and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 - **About:** release notices, [the first steps](#the-first-start), settings and theme files to move your settings between machines or share the look, and resetting everything.
 
 Fine tuning, such as the glass blur and opacity, the sidebar's hide delay and the launcher's geometry, is set by the presets rather than shown as controls. It still travels in a settings file.
@@ -229,9 +283,15 @@ To give a site an icon of your own, right click its tab and choose **Icon for th
 
 ### Firefox's own pages
 
-**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window and the pages for a site that cannot be reached follow your theme, accent, background and corners.
+**Browser settings** in the sidebar's menu opens Firefox's settings, for privacy, passwords, languages and the rest that Vitre leaves to it. They, the extensions page, your passwords, the print window, page info (`Ctrl+I`), the window that puts a picture on your desktop, the bookmarks library and the pages for a site that cannot be reached follow your theme, accent, background and corners. What would do nothing in Vitre is not in them: Firefox's tab bar, sidebar and themes, and the data it can send to Mozilla, which is off.
+
+How many trackers were blocked, by day and by kind, is under **Privacy** there: follow the link to the protections dashboard.
 
 To bring bookmarks, passwords and history over from another browser, open **About** in Vitre settings and press **Import…** next to **From another browser**. You choose the browser and what to take from it.
+
+**From Firefox** come your bookmarks with their folders and icons, the history of the last 180 days, saved passwords, what you typed in forms, and your extensions. It can stay open meanwhile, and nothing in it changes. What Vitre has already is not added a second time. If Firefox asks you for a **primary password**, the passwords stay behind, because only you can open them: in Firefox, open **Passwords**, choose **Export passwords** from the menu there, and pick that file in the same dialog with **Passwords from CSV file**. Delete the file afterwards, as anyone can read it. If **Saved passwords** is missing from the list without a primary password, start Firefox once in a recent version, and it is there the next time.
+
+Your **extensions** are downloaded from Mozilla's site, so Mozilla is asked for them by name, and only when their box is ticked. They bring no settings of their own along. One that is off in Firefox, that is not on that site or that Vitre has already is left out. Once they are here a notice says so, and **Add** turns them on. Without an answer they are added at the next start; to leave them out, press the cross at the end of their row under **Extensions** in the notch.
 
 Websites are told whether you picked light or dark, and the ones with a dark version follow. To have websites the other way round, choose it in Browser settings under **Appearance**.
 
@@ -239,13 +299,23 @@ Websites are told whether you picked light or dark, and the ones with a dark ver
 
 On Windows, Appearance has five cursors besides the system's own: black, white, glass, a dot that opens up over a link, and pixels. Each has its own arrow, hand, text bar and resize arrows, in three sizes. Windows draws them like any other cursor, so they are as fast, and they show on pages too; a page that sets its own cursor keeps it. Your cursor outside Vitre stays as it is.
 
+## After a crash
+
+If Vitre closes by accident, or the computer loses power, the next start shows what was open. **Enter** brings all of it back: windows, tabs, spaces, splits and what was pinned. Take the tick off a tab first if you think its page was the reason; it is left out then. **Start fresh** leaves everything behind, and going back in that tab returns to the list.
+
+![The tabs that were open, and above them a cat in the middle of a jump](images/crash.jpg)
+
+Above the list your pet waits to run. **Space** or a click makes it jump over the notches, and longer the longer you hold it. Every notch and every bite it catches is a point, and your best run is remembered. Nothing moves until you press.
+
+When only one page crashes, its tab says so and the others go on. **Load it again** opens it anew.
+
 ## Shortcuts
 
 Mod is Cmd on macOS and Ctrl on Windows and Linux.
 
 | Action | Default |
 | --- | --- |
-| Open the tab launcher | Alt+Space (Ctrl+Alt+Space on Linux) |
+| Open the tab launcher | Alt+Q |
 | Show or hide the sidebar | Mod+B |
 | Open Vitre settings | Mod+, |
 | Unload the current tab | Mod+Shift+U |
@@ -259,6 +329,8 @@ Mod is Cmd on macOS and Ctrl on Windows and Linux.
 
 **Ctrl+Tab** goes through your tabs most recently used first. A quick press flips between the last two tabs. Keep Ctrl held and press Tab again to step further back, add Shift to step the other way, and let go of Ctrl to switch; a small panel shows the tabs while Ctrl is held, and Escape cancels. To keep Firefox's strip order instead, set **Ctrl+Tab order** to Firefox under Tabs in settings.
 
+To change one, press it under **Shortcuts** in settings and type the new keys. **Every other shortcut** there leads to those of the browser itself, such as `Ctrl+T` and `Ctrl+P`, which are changed the same way. Where both have the same keys, Vitre's win.
+
 Inside the launcher:
 
 | Key | Action |
@@ -270,6 +342,12 @@ Inside the launcher:
 | Mod+Enter | New tab (Shift for background) |
 | Delete | Close the highlighted tab (with the cursor at the end of the filter) |
 | Escape | Close the launcher |
+
+**F6** goes round the window: from the page to the address bar, to the tabs, and back to the page. With the sidebar away it leads to the notch, where **Enter** opens the sidebar at the current tab.
+
+On the notch, **Up** and **Down** open it and go through what is in it: your pinned tabs, what is playing, the timer and the rest. **Enter** presses one, the **Menu** key or **Shift+F10** opens its menu, and **Escape** folds the notch again.
+
+In the settings, History and downloads, Bookmarks and the notch's cards, **Tab** and **Shift+Tab** go round inside, and **Escape** closes them.
 
 Inside the sidebar, with a tab focused:
 
@@ -285,7 +363,7 @@ Inside the sidebar, with a tab focused:
 
 ## Memory
 
-Vitre unloads tabs you are not using after 20 minutes, and keeps at most 10 tabs loaded, least recently used first. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
 
 ## New releases
 

@@ -1,6 +1,8 @@
 // Tab unload policy. Unload what the user is not using, never what they care about.
 // selectUnloads() is a pure function; UnloadScheduler applies it with one timer and no polling.
 
+const FRESH_MS = 5 * 60_000;
+
 // A loading tab is left alone until its page has loaded: the browser only keeps a page for
 // an unloaded tab once it has arrived, so unloading a tab still on its way to its first page
 // would leave it blank. When the load ends the tab changes and the policy runs again.
@@ -8,9 +10,16 @@ export function isProtected(tab, { protectPinned = true } = {}) {
   return tab.active || tab.beside || tab.loading || tab.audible || tab.sharing || tab.hasFormInput || (protectPinned && tab.pinned);
 }
 
+// How many tabs may stay loaded on a computer with that much memory: with a few hundred megabytes
+// a tab, about half of it. The other half is for everything else.
+export const roomFor = gigabytes => Math.max(10, Math.round(gigabytes / 4) * 10);
+
 // Returns ids to unload, least recently used first.
+// maxLoaded: how many may stay loaded, 0 for any number. freshMs: a tab used less than this ago
+// stays even over that number: with more tabs in use than fit, each switch would load a page again
+// (issue #226).
 // skip: ids that are loaded but must not be picked, such as tabs the browser refused to unload.
-export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, protectPinned = true, skip = null }) {
+export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, freshMs = 0, protectPinned = true, skip = null }) {
   const loaded = tabs.filter(t => !t.discarded);
   const candidates = loaded
     .filter(t => !isProtected(t, { protectPinned }) && !skip?.has(t.id))
@@ -22,7 +31,7 @@ export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, protect
   if (maxLoaded > 0) {
     let count = loaded.length - out.size;
     for (const t of candidates) {
-      if (count <= maxLoaded) break;
+      if (count <= maxLoaded || now - t.lastAccessed < freshMs) break;
       if (out.has(t.id)) continue;
       out.add(t.id);
       count--;
@@ -31,12 +40,15 @@ export function selectUnloads(tabs, { now, unloadAfterMs, maxLoaded = 0, protect
   return candidates.filter(t => out.has(t.id)).map(t => t.id);
 }
 
-// Milliseconds until the next loaded, unprotected tab crosses the idle limit, or null if none.
-export function nextCheckDelay(tabs, { now, unloadAfterMs, protectPinned = true, skip = null }) {
+// Milliseconds until the next loaded, unprotected tab may be unloaded, or null if none. That is when
+// it crosses the idle limit, or with too many loaded, when it is no longer fresh.
+export function nextCheckDelay(tabs, { now, unloadAfterMs, maxLoaded = 0, freshMs = 0, protectPinned = true, skip = null }) {
+  const over = freshMs > 0 && maxLoaded > 0 && tabs.filter(t => !t.discarded).length > maxLoaded;
+  const stays = over ? Math.min(unloadAfterMs, freshMs) : unloadAfterMs;
   let soonest = Infinity;
   for (const t of tabs) {
     if (t.discarded || isProtected(t, { protectPinned }) || skip?.has(t.id)) continue;
-    soonest = Math.min(soonest, t.lastAccessed + unloadAfterMs - now);
+    soonest = Math.min(soonest, t.lastAccessed + stays - now);
   }
   return soonest === Infinity ? null : Math.max(1000, Math.ceil(soonest));
 }
@@ -45,14 +57,16 @@ export function nextCheckDelay(tabs, { now, unloadAfterMs, protectPinned = true,
 // unload prompt). A refused tab is left alone until it is used again, which is when its
 // lastAccessed changes. Without this the timer would fire every second for that tab.
 export class UnloadScheduler {
-  #model; #settings; #now; #timers;
+  #model; #settings; #now; #timers; #room;
   #timer = null;
   #unsubs = [];
   #pending = false;
   #refused = new Map(); // id -> lastAccessed when the browser refused
   #leaving = new Set(); // ids being unloaded: the browser saves a tab first, which takes a moment
 
-  constructor({ model, settings, now = () => Date.now(), timers = globalThis }) {
+  // memory: the computer's, in gigabytes.
+  constructor({ model, settings, memory = 8, now = () => Date.now(), timers = globalThis }) {
+    this.#room = roomFor(memory);
     this.#model = model;
     this.#settings = settings;
     this.#now = now;
@@ -63,10 +77,12 @@ export class UnloadScheduler {
   }
 
   #opts() {
+    const most = this.#settings.get('memory.maxLoaded');
     return {
       now: this.#now(),
       unloadAfterMs: this.#settings.get('memory.unloadAfter') * 60_000,
-      maxLoaded: this.#settings.get('memory.maxLoaded'),
+      // A number someone chose holds to the letter.
+      ...(most ? { maxLoaded: most } : { maxLoaded: this.#room, freshMs: FRESH_MS }),
       protectPinned: this.#settings.get('memory.protectPinned'),
     };
   }

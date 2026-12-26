@@ -1,0 +1,5 @@
+/* The window as it was, while it fades into its new look (look-fade.mjs). */
+.vitre > .vt-look-was {
+  position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; overflow: hidden; background: none; pointer-events: none;
+}

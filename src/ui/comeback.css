@@ -1,0 +1,57 @@
+/* After Vitre closed by accident (issue #333, comeback.mjs), and the strip the pet runs on
+   (notch-run.mjs). */
+.vt-comeback-page { display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; background: var(--vt-bg); background-attachment: fixed; color: var(--vt-text); font: 13.5px/1.45 var(--vt-font); }
+.vitre .vt-comeback { display: flex; flex-direction: column; width: min(640px, 100%); max-height: calc(100vh - 48px); box-sizing: border-box; padding: 24px; border-radius: 28px; }
+.vt-comeback > h1 { flex: none; margin: 24px 4px 0; font-size: 26px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.vt-comeback > p { flex: none; margin: 8px 4px 18px; color: var(--vt-text-dim); }
+
+.vt-cb-list { flex: 0 1 auto; min-height: 76px; max-height: 236px; padding: 8px; overflow: hidden auto; border-radius: 18px; background: var(--vt-group); scrollbar-width: thin; }
+.vt-cb-window { padding: 8px 8px 4px; color: var(--vt-text-dim); font-size: 12px; font-weight: 500; }
+.vt-cb-tab { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border-radius: 10px; cursor: pointer; content-visibility: auto; contain-intrinsic-height: 34px; }
+.vt-cb-tab:hover { background: var(--vt-hover); }
+.vt-cb-tab > img { width: 18px; height: 18px; border-radius: 4px; }
+.vt-cb-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-cb-site { flex: none; max-width: 40%; overflow: hidden; color: var(--vt-text-dim); font-size: 12px; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+.vt-cb-tab:has(input:not(:checked)) > :is(img, .vt-cb-title) { opacity: 0.5; }
+
+.vt-cb-box { position: relative; display: grid; flex: none; width: 18px; height: 18px; }
+.vitre .vt-cb-box > input { grid-area: 1 / 1; width: 18px; height: 18px; margin: 0; appearance: none; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--vt-text-dim); cursor: pointer; transition: background-color 140ms, box-shadow 140ms; }
+.vitre .vt-cb-box > input:checked { background: var(--vt-accent); box-shadow: none; }
+.vt-cb-box > .vt-svg { grid-area: 1 / 1; place-self: center; width: 14px; height: 14px; color: var(--vt-accent-contrast); pointer-events: none; scale: 1; transition: scale 200ms var(--vt-pop); }
+.vt-cb-box > input:not(:checked) + .vt-svg { scale: 0; }
+
+.vt-cb-foot { display: flex; align-items: center; gap: 10px; flex: none; margin-top: 20px; }
+.vitre .vt-cb-foot > .vt-tool-btn { height: 42px; padding: 0 22px; border-radius: 21px; font-size: 13.5px; }
+.vt-cb-count { margin-inline-start: auto; color: var(--vt-text-dim); }
+.vitre .vt-cb-all { padding: 6px 10px; border: 0; border-radius: var(--vt-radius-pill); background: none; color: var(--vt-text-dim); cursor: pointer; }
+.vitre .vt-cb-all:hover { background: var(--vt-hover); color: var(--vt-text); }
+
+/* The strip: a sky by the theme, a shelf of glass, and black notches on it. */
+.vitre .vt-run {
+  --vt-sky: linear-gradient(#7fb4ee, #b9d8f6 55%, #fbdcc4); --vt-run-far: url("run-day.svg"); --vt-run-ink: #17304d; --vt-shelf: linear-gradient(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.4));
+  position: relative; display: block; flex: none; width: 100%; height: 196px; padding: 0; overflow: clip; border: 0; border-radius: 18px;
+  background: var(--vt-sky); color: var(--vt-run-ink); font: inherit; cursor: pointer; user-select: none; touch-action: manipulation;
+}
+.vt-run > span { position: absolute; }
+/* Drawn once and repeated, so it can go by without an end. */
+.vt-run-sky { inset: 0 auto 26px 0; width: 300%; background: var(--vt-run-far) 0 0 / 592px 170px repeat-x; }
+.vt-run-shelf { inset: auto 0 0; height: 26px; border-top: 1px solid rgb(255 255 255 / 0.75); background: var(--vt-shelf), rgb(120 150 200 / 0.5); }
+.vt-run-pet, .vt-run-food, .vt-run-notch { left: 0; bottom: 27px; will-change: transform; }
+.vt-run-pet { transform: translateX(56px); }
+.vt-run-pet > span { display: block; width: 48px; height: 48px; background: 0 0 / 192px 48px no-repeat; transform-origin: 50% 100%; }
+.vt-run-food { background: 0 0 / 100% 100% no-repeat; }
+.vt-run-notch { border-radius: 13px 13px 0 0; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18); }
+.vt-run-score { top: 13px; left: 16px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.vt-run-score > b { display: inline-block; font-weight: 600; }
+.vt-run-hint { top: 13px; right: 16px; font-size: 12.5px; }
+.vitre .vt-run:focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 3px; }
+/* Night with the dark theme, chosen or the computer's. */
+.vitre[data-vt-theme="dark"] .vt-run { --vt-sky: linear-gradient(#1d1d45, #34306b 60%, #4f427f); --vt-run-far: url("run-night.svg"); --vt-run-ink: #e9e8ff; --vt-shelf: linear-gradient(rgb(190 160 240 / 0.3), rgb(150 120 210 / 0.1)); }
+@media (prefers-color-scheme: dark) {
+  .vitre:not([data-vt-theme="light"]) .vt-run { --vt-sky: linear-gradient(#1d1d45, #34306b 60%, #4f427f); --vt-run-far: url("run-night.svg"); --vt-run-ink: #e9e8ff; --vt-shelf: linear-gradient(rgb(190 160 240 / 0.3), rgb(150 120 210 / 0.1)); }
+}
+
+@media (max-height: 640px) {
+  .vitre .vt-run { height: 150px; }
+  .vt-comeback > h1 { margin-top: 16px; font-size: 22px; }
+}

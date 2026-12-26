@@ -1,0 +1,9 @@
+/* The windows Firefox's settings open over themselves (own-pages.mjs, issue #252). What own-pages.css
+   gives a page they have too, but for the ground: the frame around them is a card, and they are its
+   inside. A few of them the browser's window opens as well. There dialogs.mjs has put its glass
+   around them, and marked them. */
+
+@media not (forced-colors) {
+  :root { background: var(--vt-page-card) !important; }
+  :root[data-vt-theme] { background: none !important; }
+}

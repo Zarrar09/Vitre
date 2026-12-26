@@ -20,7 +20,7 @@
   font: inherit; font-size: 18px;
 }
 .vt-sr-input::placeholder { color: var(--vt-text-dim); }
-.vitre .vt-sr-input:focus-visible { box-shadow: none; outline: none; }
+.vitre .vt-sr-input:focus-visible { outline: none; }
 .vt-sr-results { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 4px 14px 14px; }
 .vt-sr-heading { margin: 14px 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; color: var(--vt-text-dim); }
 .vt-sr-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }

@@ -1,12 +1,11 @@
 // The backgrounds to pick from in the settings (issue #100): Vitre's own, each drawn as it looks
-// in this theme, then a colour of your own and a photo. The colour's tile is the native colour
+// in this theme, its pictures, then a colour of your own and a photo. The colour's tile is the native colour
 // input itself, under its swatch, so a click opens the picker directly.
 
+import { GLOWS, SCENES } from '../core/backgrounds.mjs';
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
-
-// Vitre's own, in glass.css as --vt-bg-<name>.
-const OWN = { vitre: 'Vitre', aurora: 'Aurora', dusk: 'Dusk', tide: 'Tide' };
+import { sceneUrl } from './scenes.mjs';
 
 // Gives the tiles, a line that says what went wrong with a photo, and update(), which marks the
 // one in use. files: the host's, for a photo; without it none is offered.
@@ -17,8 +16,11 @@ export function backgroundTiles({ settings, files }) {
   const name = text => h('span', { class: 'vt-st-preset-name', text });
   const tile = (kind, label, swatch, onclick) => h('button', { class: 'vt-st-bg', type: 'button', 'data-bg': kind, 'aria-pressed': 'false', onclick }, swatch, name(label));
 
-  const own = Object.entries(OWN).map(([kind, label]) =>
-    tile(kind, label, h('span', { class: 'vt-st-bg-swatch', style: { background: `var(--vt-bg-${kind})` } }), () => use(kind)));
+  const own = Object.entries({ ...GLOWS, ...SCENES }).map(([kind, label]) => {
+    const scene = sceneUrl(kind);
+    const look = scene ? { backgroundImage: `url("${scene}")` } : { background: `var(--vt-bg-${kind})` };
+    return tile(kind, label, h('span', { class: 'vt-st-bg-swatch', style: look }), () => use(kind));
+  });
 
   const input = h('input', {
     type: 'color', class: 'vt-st-bg-input', 'aria-label': 'Background colour', onclick: () => use('colour'),

@@ -1,41 +1,51 @@
-/* Vitre inside the Firefox browser window. */
+/* Vitre inside the Firefox browser window. From the page up: Firefox's own parts (up to 4), Vitre
+   (10), and Firefox's toolbar (20), so that nothing ever lies over the window's buttons (issue #355).
+   They compare as they are all in Firefox's body, which is a stack of its own (boot.mjs). */
 #vitre-root {
   position: fixed;
   left: 0; right: 0;
   z-index: 10;
   pointer-events: none;
 }
-/* Over the toolbar while settings, search, bookmarks or the launcher is open (boot.mjs). The address
-   bar is a popover in Firefox's top layer, above any z-index, so it steps out instead. */
-:root[vitre][data-vt-overlay] #vitre-root { z-index: 30; }
-:root[vitre][data-vt-overlay] #urlbar { visibility: hidden !important; }
-/* What a window of Vitre's covers of the bar is cut out of it (bar-cover.mjs). */
-:root[vitre] #urlbar:not([focused]) { clip-path: var(--vt-bar-cut, none); }
+/* The address bar is in Firefox's top layer, in front of everything, so it steps out while settings,
+   search, bookmarks or the launcher is open (boot.mjs). */
+:root[vitre][data-vt-overlay="open"] #urlbar { visibility: hidden !important; }
+:root[vitre][data-vt-overlay] #urlbar:not([focused]) { opacity: 0 !important; pointer-events: none !important; }
+/* What Vitre has over the bar is cut out of it (bar-cover.mjs). */
+:root[vitre] #urlbar { clip-path: var(--vt-bar-cut, none); }
 /* Moving the window (issue #107). Firefox moves it from every box marked drag minus every box
    marked no-drag, however they nest, and the property does not inherit. So containers keep
    the default, which counts for neither, and only what takes a press is no-drag: a no-drag
-   container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the
-   window controls' pill, and at home the window's background, which is all there is. */
+   container would cancel every handle inside it. Handles: the sidebar (sidebar.css), the top
+   bar (top-bar.css), the window controls' pill, the strip at the top of a page
+   (window-handle.mjs), and at home the window's background, which is all there is. */
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { -moz-window-dragging: drag; }
-#vitre-root > :is(.vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-undo, .vt-marks, .vt-library, .vt-pad, .vt-split, .vt-popover, .vt-search, .vt-settings),
-:root[vitre] :is(#urlbar-container, #urlbar) { -moz-window-dragging: no-drag; }
-#vitre-root > .vt-sidebar,
-#vitre-root > .vt-notch,
-#vitre-root > .vt-island-card:not([hidden]),
-#vitre-root > .vt-pet,
-#vitre-root > .vt-launcher:not([hidden]),
-#vitre-root > .vt-menu,
-#vitre-root > .vt-notice,
-#vitre-root > .vt-topbar:not([hidden]),
-#vitre-root > .vt-undo,
-#vitre-root > .vt-marks,
-#vitre-root > .vt-library,
-#vitre-root > .vt-pad,
-#vitre-root > .vt-welcome,
-#vitre-root > .vt-split:not([hidden]),
-#vitre-root > .vt-popover,
-#vitre-root > .vt-search,
-#vitre-root > .vt-settings { pointer-events: auto; }
+:root[vitre] :is(#urlbar-container, #urlbar), #vitre-root .vt-sw-panel { -moz-window-dragging: no-drag; }
+/* Not while the bar is away: it keeps its place in the middle of the strip at the top. */
+:root[vitre][data-vt-addressbar="auto"]:not([data-vt-urlbar="shown"]) :is(#urlbar-container, #urlbar) { -moz-window-dragging: default; }
+/* What of Vitre's layer takes a press. Those that are no handle keep it from moving the window
+   too: at home they lie over one (issue #295). */
+#vitre-root > :is(.vt-sidebar, .vt-notch, .vt-island-card, .vt-pet, .vt-launcher, .vt-menu, .vt-notice, .vt-topbar, .vt-undo, .vt-marks,
+  .vt-library, .vt-pad, .vt-split, .vt-popover, .vt-search, .vt-settings):not([hidden]) {
+  pointer-events: auto;
+  &:not(.vt-sidebar, .vt-topbar) { -moz-window-dragging: no-drag; }
+}
+#vitre-root :is(.vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
+/* The strip at the top of a page. In a window that can be sized, the first 8 pixels do that. */
+.vt-handle {
+  position: absolute; inset: 0 0 auto; z-index: 4; height: 6px; -moz-window-dragging: drag;
+}
+:root[sizemode="normal"] .vt-handle { height: 12px; }
+.vt-handle::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 84px; opacity: 0; transition: opacity 220ms ease-out; pointer-events: none;
+  background: linear-gradient(rgb(var(--vt-glass-rgb) / 0.62), rgb(var(--vt-glass-rgb) / 0.3) 45%, transparent);
+}
+:root[vitre][data-vt-handle="in"]:not([data-vt-topbar]) .vt-handle { height: 52px; pointer-events: auto; }
+:root[vitre][data-vt-handle="in"]:not([data-vt-topbar]) .vt-handle::before { opacity: 1; }
+/* On the strip the pointer is still where it brought the address bar in from. */
+:root[vitre][data-vt-handle="in"]:not([data-vt-addressbar-at="bottom"]) .vt-topstrip { height: 52px !important; }
+/* Where the top is one already, or all of the screen is the page's. */
+:root[vitre]:is([data-vt-home], [data-vt-addressbar="always"], [data-vt-topbar="always"], [inDOMFullscreen]) .vt-handle { display: none; }
 
 /* Firefox's own parts take the accent too when one is picked (issue #110): the address bar's
    focus ring and caret, and the focus rings and primary buttons of its panels and menus. */
@@ -49,6 +59,7 @@
     --toolbarbutton-icon-fill-attention: var(--vt-user-accent);
   }
   :root[vitre]:is([data-vt-accent], [data-vt-own~="windows-highlight"]) #urlbar-input { caret-color: var(--vt-user-accent); }
+  :root[vitre] #urlbar-input::selection { background-color: color-mix(in srgb, var(--vt-user-accent, var(--vt-text)) 34%, transparent); color: inherit; }
   /* Its suggestions: the addresses, else in Firefox's own blue, and the row that is chosen or
      pointed at, which is lit as the current tab in the sidebar is. */
   :root[vitre] #urlbar {
@@ -81,9 +92,8 @@
 /* It has the top edge, so the address bar comes in from there no more: its title opens that. The
    window's buttons go when the bar has them, and else come in at their corner as always. */
 :root[vitre][data-vt-topbar]:not([data-vt-addressbar-at="bottom"]) .vt-topstrip,
-:root[vitre][data-vt-topbar-has~="window"] .vt-cornerstrip { display: none; }
-:root[vitre][data-vt-topbar] .vt-cornerstrip { z-index: 18 !important; }
-/* They are in a layer under Vitre's, so the end of the bar is cut away for them. */
+:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"], [data-vt-topbar-has~="window"]) .vt-cornerstrip { display: none; }
+/* The end of the bar is cut away for them. */
 :root[vitre][data-vt-controls="shown"]:not([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) .vt-topbar { clip-path: inset(0 140px 0 0); }
 :root[vitre][data-vt-topbar="auto"][data-vt-controls="shown"]:not([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) .vt-topbar { clip-path: inset(0 140px 0 0 round var(--vt-radius)); }
 
@@ -171,48 +181,81 @@
   opacity: 0 !important;
   pointer-events: none !important;
 }
+/* Nor does the Tab key stop at them. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(toolbartabstop:not(#urlbar-container toolbartabstop), #urlbar ~ toolbartabstop) { display: none !important; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar-customization-target { justify-content: flex-end; }
 /* Only what can be seen takes the pointer: the address bar while it is in, and the window
    controls. Everything else here lies over the page, and would take its clicks (issue #128). */
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container { pointer-events: auto; }
 
-/* The window controls: a small glass pill that fades in under the pointer at the top corner. */
+/* The window controls: a small glass pill that fades in under the pointer at the top corner. What is
+   seen is painted by the boxes inside (::before), so that a button can take a press further than it
+   is seen to reach. */
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container {
   --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-cover)));
-  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg) !important;
-  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow);
-}
-:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container {
+  --vt-reach-top: 0px;
+  --vt-reach-end: 0px;
+  position: relative;
   opacity: 0;
   transition: opacity 160ms ease-out;
   align-self: center;
   margin-inline-start: 6px;
-  border-radius: var(--vt-radius-sm);
-  overflow: hidden;
   /* The padding is a handle for moving the window, since there is no title bar. */
   padding-inline-start: 10px;
   -moz-window-dragging: drag;
 }
+:root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container::before {
+  content: ""; position: absolute; inset-block: var(--vt-reach-top) 0; inset-inline: 0 var(--vt-reach-end);
+  border-radius: var(--vt-radius-sm);
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg);
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow);
+}
+/* Where the window fills the screen they are pressed at its very edge too, and the last one in its
+   corner, where the pointer stops by itself. In any other window it is sized from there. */
+:root[vitre][data-vt-addressbar="auto"]:is([sizemode="maximized"], [sizemode="fullscreen"]) #nav-bar .titlebar-buttonbox-container {
+  --vt-reach-top: 9px;
+  --vt-reach-end: 6px;
+  margin-block-start: calc(-1 * var(--vt-reach-top));
+  margin-inline-end: calc(-1 * var(--vt-reach-end));
+}
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within),
 :root[vitre][data-vt-addressbar="auto"][data-vt-controls="shown"] #nav-bar .titlebar-buttonbox-container { opacity: 1; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
-  padding-block: 8px !important;
-  padding-inline: 14px !important;
+  --vt-face: transparent;
+  padding: var(--vt-reach-top) 0 0 !important;
+  background: none !important;
+  &::before { padding: 8px 14px; background: var(--vt-face); }
+  &:hover { --vt-face: var(--toolbarbutton-background-color-hover); }
+  &:hover:active { --vt-face: var(--toolbarbutton-background-color-active); }
+  &.titlebar-close {
+    padding-inline-end: var(--vt-reach-end) !important;
+    &::before { border-start-end-radius: var(--vt-radius-sm); border-end-end-radius: var(--vt-radius-sm); }
+    &:hover { --vt-face: hsl(355 86% 49%); }
+    &:hover:active { --vt-face: hsl(355 82% 69%); }
+  }
+  @media (prefers-contrast) {
+    &:is(:hover, :hover:active) { --vt-face: SelectedItem !important; }
+  }
 }
+/* In a toolbar that always shows they are as high as it is, up to the edge. */
+:root[vitre][data-vt-addressbar="always"] #nav-bar .titlebar-buttonbox-container { margin-block: -4px; }
+/* Windows of Vitre's own keep out of there (floating-window.mjs): their own X is at the top right. */
+:root[vitre][data-vt-addressbar="auto"] { --vt-corner-w-taken: 146px; --vt-corner-h-taken: 36px; }
 /* Out of the way until the pointer reaches their corner of the top edge (window-controls.mjs),
    and while the sidebar, which has its own, is open (issue #84). Windows goes on treating the
    last place a window button was painted as that button, hidden or not, so they are painted
-   a pixel wide instead of hidden. */
+   a pixel wide instead of hidden. Nor may the box around them be without a pointer: Firefox does
+   not paint what is clear and takes none. They themselves are, for what is behind that pixel. */
 :root[vitre][data-vt-addressbar="auto"]:is(:not([data-vt-home]), [data-vt-topbar]):not([data-vt-controls="shown"]) #nav-bar .titlebar-buttonbox-container,
 :root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"], [data-vt-topbar-has~="window"]) #nav-bar .titlebar-buttonbox-container {
-  opacity: 0;
+  opacity: 0 !important;
   padding: 0;
   -moz-window-dragging: default;
 }
 :root[vitre][data-vt-addressbar="auto"]:is(:not([data-vt-home]), [data-vt-topbar]):not([data-vt-controls="shown"]) #nav-bar .titlebar-button,
 :root[vitre]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"], [data-vt-topbar-has~="window"]) #nav-bar .titlebar-button {
   width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important;
-  padding: 0 !important; margin: 0 !important; overflow: hidden;
+  padding: 0 !important; margin: 0 !important; overflow: hidden; pointer-events: none;
 }
 
 /* The address bar itself floats in at the top centre. */
@@ -222,7 +265,8 @@
   position: fixed !important;
   top: 6px;
   inset-inline: 0;
-  width: min(720px, 56vw) !important;
+  --vt-bar-width: min(720px, 56vw);
+  width: var(--vt-bar-width) !important;
   margin: 0 auto !important;
 }
 :root[vitre][data-vt-addressbar="auto"] #urlbar {
@@ -234,6 +278,7 @@
   translate: 0 -14px;
   pointer-events: none;
 }
+:root[vitre][data-vt-urlbar="away"] #urlbar { transition: none; }
 :root[vitre][data-vt-addressbar="auto"] .urlbar-background {
   box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow) !important;
 }
@@ -241,6 +286,23 @@
   :root[vitre][data-vt-addressbar="auto"] #urlbar { transition: none; }
 }
 #vitre-root > :is(.vt-topstrip, .vt-cornerstrip):not([hidden]) { pointer-events: auto; }
+
+/* In a narrow window it makes way for a sidebar that stays (issue #213) and for an extension's
+   panel on the other side (issue #217), as far as that takes. */
+:root[vitre] { --vt-room-left: 0px; --vt-room-right: 0px; --vt-room-notch: 56px; }
+:root[vitre][data-vt-side-panel]:not([data-vt-side="right"]) { --vt-room-left: var(--vt-room-notch); }
+:root[vitre][data-vt-side-panel][data-vt-side="right"] { --vt-room-right: var(--vt-room-notch); }
+:root[vitre][data-vt-sidebar="docked"]:not([data-vt-side="right"]) { --vt-room-left: var(--vt-sidebar-room, 0px); }
+:root[vitre][data-vt-sidebar="docked"][data-vt-side="right"] { --vt-room-right: var(--vt-sidebar-room, 0px); }
+:root[vitre][data-vt-side-panel]:not([data-vt-side="right"]) { --vt-room-right: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
+:root[vitre][data-vt-side-panel][data-vt-side="right"] { --vt-room-left: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
+:root[vitre]:is([data-vt-sidebar="docked"], [data-vt-side-panel])[data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
+  --vt-bar-fits: min(var(--vt-bar-width), 100vw - var(--vt-room-left) - var(--vt-room-right) - 16px);
+  width: var(--vt-bar-fits) !important;
+  margin: 0 !important;
+  inset-inline: auto;
+  left: clamp(var(--vt-room-left), 50vw - var(--vt-bar-fits) / 2, 100vw - var(--vt-room-right) - var(--vt-bar-fits));
+}
 
 /* Placement (issue #57). The hidden address bar can come in at the centre of the window. */
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="centre"] #urlbar-container { top: 26vh; }
@@ -259,9 +321,10 @@
 }
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="bottom"]:not([data-vt-urlbar="shown"]) #urlbar { translate: 0 14px; }
 
-/* The address bar and its suggestions follow Vitre's theme where it differs from the system's. */
-:root[vitre][data-vt-theme="light"] #urlbar { color-scheme: light; }
-:root[vitre][data-vt-theme="dark"] #urlbar { color-scheme: dark; }
+/* The toolbar, the address bar and its suggestions follow Vitre's theme where it differs from the system's. */
+:root[vitre] #navigator-toolbox { color: var(--vt-text); }
+:root[vitre][data-vt-theme="light"] :is(#navigator-toolbox, #urlbar) { color-scheme: light; }
+:root[vitre][data-vt-theme="dark"] :is(#navigator-toolbox, #urlbar) { color-scheme: dark; }
 /* And windows with colours of their own (part-colours.css): Firefox has its text from these. */
 :root[vitre][data-vt-own~="windows-light"] :is(#urlbar, findbar, menupopup, panel, tooltip) { color-scheme: light !important; }
 :root[vitre][data-vt-own~="windows-dark"] :is(#urlbar, findbar, menupopup, panel, tooltip) { color-scheme: dark !important; }
@@ -279,18 +342,9 @@
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] #urlbar-container {
   --vt-bar-width: min(640px, 70vw);
   top: calc(46vh - 24px);
-  width: var(--vt-bar-width) !important;
 }
-/* It makes way for the welcome beside it, as far as that takes (src/ui/welcome.mjs). */
-@media (min-width: 900px) {
-  :root[vitre][data-vt-welcome][data-vt-addressbar="auto"][data-vt-addressbar-at="home"]:not([data-vt-split]) #urlbar-container {
-    inset-inline: auto;
-    left: max(16px, min(50vw - var(--vt-bar-width) / 2, 100vw - var(--vt-welcome-width) - var(--vt-bar-width)));
-  }
-  :root[vitre][data-vt-welcome="left"][data-vt-addressbar="auto"][data-vt-addressbar-at="home"]:not([data-vt-split]) #urlbar-container {
-    left: min(100vw - var(--vt-bar-width) - 16px, max(50vw - var(--vt-bar-width) / 2, var(--vt-welcome-width)));
-  }
-}
+/* It steps out while the tour is there, which has the start page behind it at its beginning and end. */
+:root[vitre][data-vt-welcome][data-vt-addressbar-at="home"] #urlbar { visibility: hidden !important; }
 :root[vitre][data-vt-addressbar-at="home"] #urlbar:not([open]) > .urlbar-background {
   border-radius: calc(var(--vt-radius-pill) * 1.4) !important;
 }
@@ -331,6 +385,9 @@
   color: var(--vt-text-dim, rgb(128 128 128));
   pointer-events: none;
 }
+
+/* These lead to Mozilla: its help and feedback for Firefox, not for Vitre, and its services (issue #214). */
+:root[vitre] :is(#menu_openFirefoxView, #menu_openHelp, #help_reportBrokenSite, #feedbackPage, #helpSwitchDevice) { display: none !important; }
 
 /* Firefox's menu bar, which F10 brings in (menu-bar.mjs): a strip of the same glass, as wide as
    its menus, over the page or above the toolbar. The window's buttons are where they always are. */
@@ -400,6 +457,8 @@
     transition: outline-color 140ms;
   }
   > .split-view-panel-active.deck-selected > .browserContainer { outline-color: var(--vt-user-accent, var(--vt-text)); }
+  /* At home (tile-home.mjs) it is a pane of glass. The empty page stays under it, for the pointer. */
+  > [data-vt-at-home] > .browserContainer { background: var(--vt-glass-tint) !important; > .browserStack { opacity: 0; } }
 }
 #tabbrowser-tabbox[data-vt-tiles="2"] > #tabbrowser-tabpanels > :is([column="0"], [column="1"]),
 #tabbrowser-tabbox[data-vt-tiles="3"] > #tabbrowser-tabpanels > [column="0"] { grid-row-end: span 2 !important; }

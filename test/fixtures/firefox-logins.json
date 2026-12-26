@@ -1,0 +1,18 @@
+{
+  "about": "What a Firefox profile keeps its logins with. Everything in it is made up for the tests.",
+  "salt": "Bs6h9GbNah26z3K+OxFI3JMayJY=",
+  "key": {
+    "id": "+AAAAAAAAAAAAAAAAAAAAQ==",
+    "locked": "MIGhMG0GCSqGSIb3DQEFDTBgMEEGCSqGSIb3DQEFDDA0BCCS131muA4i4vkPSYAl3Gor1pVuZMyhf10sSQoZ85F2IQIBAQIBIDAKBggqhkiG9w0CCTAbBglghkgBZQMEASoEDnGWY5I+BO5PlVzpgoVoBDD48xSlg+eUQiZvhcjx20JX6Wi4KZ7LaDiZDux+LeYl59O+asz/buzPOJ7l4HbHAl4="
+  },
+  "withPrimaryPassword": {
+    "salt": "J4QJy6JNGKB8A4XRMvz2RPEw0EJuJtw9Dqd4AstP7Z9BPmhNhbAE4s5hzJiKI1xI",
+    "key": {"id": "+AAAAAAAAAAAAAAAAAAAAQ==", "locked": "MIGiMG4GCSqGSIb3DQEFDTBhMEIGCSqGSIb3DQEFDDA1BCC6W/3SbbAwn2OcTeZYn2BZzc9kIbCPE/hWbBRsmErmdQICJxACASAwCgYIKoZIhvcNAgkwGwYJYIZIAWUDBAEqBA73twaBucYECF6xgqbStAQwDXud+YAX2yWDZiUfQhJrKSnAzUjJkT0ypRqrbsaN6M+CCHzEWn1425XjaxuOFnrv"}
+  },
+  "values": {
+    "robin": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBCK/pAe0TKlc4TebEEzFTk3BBA3EmpuGf4mkqQFRdq7lGCW",
+    "correct horse": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBDHmgpyiN2CMxX2GeSgrLtABBBFDDfCldtv9TBykukWqP6b",
+    "pässwörd ٣": "MEMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBCqiBZQMuXuRBT4b9LumhEABBD7rz25vdvej/TKYX5shK2r",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "MGMEEPgAAAAAAAAAAAAAAAAAAAEwHQYJYIZIAWUDBAEqBBAIzmF/X4xo+0xJ2rIIetj+BDCmtt3Ah3c/kCZsoq9UKDQoxN2HsYoAam3+ZsKVOgBI7wDCWwiOHm+fa042gU6YgbY="
+  }
+}

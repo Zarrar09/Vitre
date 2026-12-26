@@ -64,6 +64,9 @@ test('over a photo, glass counts with both black and white behind it', () => {
   settings.set('appearance.background', 'photo');
   assert.equal(hardToRead(settings, 'notch', true), true);
   assert.equal(themeTone(settings, 'notch', false), 'dark', 'its own glass over a photo is smoked');
+  settings.set('appearance.background', 'mist');
+  assert.equal(hardToRead(settings, 'notch', true), true, 'a picture that comes with Vitre counts the same');
+  assert.equal(themeTone(settings, 'notch', false), 'dark');
 });
 
 test('they go with a theme file', () => {

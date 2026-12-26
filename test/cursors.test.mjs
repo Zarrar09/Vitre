@@ -52,7 +52,7 @@ function setup(values = {}) {
   const ctx = new Proxy({}, { get: (_, k) => (k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
   const cursors = {
     current: null,
-    async use(name, files) { log.push(`use ${name}`); await null; this.current = name; this.files = files; },
+    async use(name, draw) { log.push(`use ${name}`); await null; this.current = name; this.files = draw(); },
     async clear() { log.push('clear'); this.current = null; },
     resize(px) { this.px = px; },
   };

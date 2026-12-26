@@ -7,7 +7,11 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { FloatingPanel } from './floating-panel.mjs';
 import { RowList } from './row-list.mjs';
+import { EmptyNote } from './empty-note.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { EndWatch } from './end-watch.mjs';
+import { FileDrag } from './file-drag.mjs';
+import { RowGlide } from './row-glide.mjs';
 import { Menu } from './menu.mjs';
 
 const TYPING_MS = 90;       // after the last key, until it searches
@@ -17,33 +21,39 @@ export class LibraryPanel {
   #views; #root;
   #panel;
   #view = null;
+  #left = null;             // the view that was shown before
   #days = new Map();        // a day's start -> { el, rows }
   #off = null;
   #typing = 0;
   #end = null;              // an EndWatch while it is open
   #menu = null;
+  #glide;
+  #searching = false;       // what comes is another list, not one that changed
 
   // views: { id: view }, in the order of their tabs.
   constructor({ views, motion, root }) {
     this.#views = views;
     this.#root = root;
-    this.tabs = Object.values(views).map(v => h('button', { class: 'vt-lib-tab', type: 'button', role: 'tab', 'data-view': v.id, onclick: () => this.#choose(v.id) }, icon(v.glyph), h('span', { text: v.name })));
+    this.tabs = Object.values(views).map(v => h('button', { class: 'vt-lib-tab', type: 'button', role: 'tab', title: v.name, 'aria-label': v.name, 'data-view': v.id, onclick: () => this.#choose(v.id) }, icon(v.glyph), h('span', { text: v.name })));
     this.searchEl = h('input', { class: 'vt-marks-search', type: 'text', spellcheck: 'false', autocomplete: 'off' });
     this.moreBtn = h('button', { class: 'vt-tool-icon', type: 'button', title: 'Clear and more', 'aria-label': 'Clear and more', 'aria-haspopup': 'menu', onclick: () => this.#openBelow(this.moreBtn, this.#view.choices()) }, icon('more'));
-    this.emptyEl = h('p', { class: 'vt-marks-empty', hidden: true });
+    this.empty = new EmptyNote();
     this.endEl = h('div', { class: 'vt-lib-end' });
     this.bodyEl = h('div', { class: 'vt-lib-body', role: 'tabpanel' }, this.endEl);
+    softEdges(this.bodyEl);
     this.el = h('div', { class: 'vt-library vt-glass', role: 'dialog', tabindex: '-1', hidden: true },
       h('div', { class: 'vt-lib-head' },
-        h('div', { class: 'vt-lib-tabs', role: 'tablist' }, this.tabs), h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.moreBtn,
+        h('div', { class: 'vt-lib-tabs', role: 'tablist', 'aria-label': 'Lists' }, this.tabs), h('div', { class: 'vt-marks-bar' }, icon('search'), this.searchEl), this.moreBtn,
         h('button', { class: 'vt-tool-icon', type: 'button', title: 'Close', 'aria-label': 'Close', onclick: () => this.close() }, icon('close'))),
-      this.emptyEl, this.bodyEl);
+      this.empty.el, this.bodyEl);
     this.#panel = new FloatingPanel(this.el, motion, {
       close: () => this.close({ restore: false }),
       escape: e => this.#onEscape(e),
       holds: target => !!target.closest('.vt-menu'),
       gone: () => this.#clear(),
     });
+    this.#glide = new RowGlide({ area: this.bodyEl, rows: '.vt-list-row', motion });
+    new FileDrag(this.el, { take: (target, data) => this.#take(target, data), gone: () => this.close({ restore: false }) });
 
     this.searchEl.addEventListener('input', () => {
       clearTimeout(this.#typing);
@@ -96,7 +106,11 @@ export class LibraryPanel {
     this.searchEl.value = '';
     this.moreBtn.hidden = !view.choices;
     for (const tab of this.tabs) tab.setAttribute('aria-selected', String(tab.dataset.view === id));
-    this.#off = view.list.on('change', () => this.#render());
+    const offs = [view.list.on('change', () => this.#render()), view.list.on('move', () => view.top?.draw())];
+    this.#off = () => { for (const off of offs) off(); };
+    if (view.bar) this.empty.el.before(view.bar);
+    if (view.foot) this.bodyEl.after(view.foot);
+    if (view.top) this.bodyEl.prepend(view.top.el);
     view.start?.();
     return this.#search('');
   }
@@ -106,37 +120,46 @@ export class LibraryPanel {
     this.#off?.();
     this.#off = null;
     this.#view?.stop?.();
+    this.#left = this.#view;
     this.#view = null;
   }
 
+  // What the last view brought along goes with its rows: on closing, once the panel is out of sight.
   #clear() {
+    for (const el of [this.#left?.bar, this.#left?.foot, this.#left?.top?.el]) el?.remove();
+    this.#left = null;
     for (const { el } of this.#days.values()) el.remove();
     this.#days.clear();
-    this.emptyEl.hidden = true;
+    this.empty.hide();
   }
 
   async #search(query) {
     const { list } = this.#view;
+    this.#searching = true;
     await list.search(query).catch(e => console.error('Vitre library:', e));
     if (this.#view?.list === list && list.query === query.trim()) this.bodyEl.scrollTop = 0;
   }
 
   #render() {
-    const { list, row, ofDay, empty } = this.#view, held = this.#heldRow();
+    const { list, row, ofDay, glyph, empty, top, glides } = this.#view, held = this.#heldRow(), added = [];
+    if (glides && !this.#searching) this.#glide.hold(); else this.#glide.drop();
+    top?.draw();
     const starts = new Set(list.days.map(d => d.start));
     for (const [start, { el }] of this.#days) if (!starts.has(start)) { el.remove(); this.#days.delete(start); }
-    let at = this.bodyEl.firstElementChild;
+    let at = top ? top.el.nextElementSibling : this.bodyEl.firstElementChild;
     for (const day of list.days) {
       let shown = this.#days.get(day.start);
       if (!shown) this.#days.set(day.start, shown = this.#makeDay(day, ofDay));
-      shown.rows.set(day.items, row);
+      added.push(...shown.rows.set(day.items, row));
       if (shown.clear) shown.clear.hidden = !!list.query;   // it is about the whole day, not what matches
       if (shown.el === at) at = at.nextElementSibling;
       else this.bodyEl.insertBefore(shown.el, at);
     }
-    const none = !list.days.length;
-    this.emptyEl.hidden = !none || !list.ended;
-    this.emptyEl.textContent = list.query ? `Nothing matches \u201c${list.query}\u201d.` : empty;
+    if (glides && !this.#searching) for (const el of added) this.#glide.arrive(el);
+    this.#searching = false;
+    if (!list.isEmpty || !list.ended) this.empty.hide();
+    else if (list.query) this.empty.show('search', `Nothing matches \u201c${list.query}\u201d.`);
+    else this.empty.show(glyph, empty);
     this.#giveBack(held);
     if (!list.ended) this.#end?.again();
   }
@@ -203,7 +226,13 @@ export class LibraryPanel {
 
   #itemAt(target) {
     for (const { rows } of this.#days.values()) { const item = rows.itemAt(target); if (item) return item; }
-    return null;
+    return this.#view?.top?.itemAt(target) ?? null;
+  }
+
+  // Puts what a row stands for into a drag. Returns its tile, or null.
+  #take(target, data) {
+    const item = this.#itemAt(target);
+    return item && this.#view.drag?.(item, data) ? target.closest('.vt-list-row').querySelector('.vt-list-tile') : null;
   }
 
   #onContextMenu(e) {
@@ -217,11 +246,13 @@ export class LibraryPanel {
 
   #openBelow(button, items) {
     const box = button.getBoundingClientRect();
-    this.#openMenu(items.map(it => (it.ask ? { ...it, run: () => this.#openBelow(button, it.ask) } : it)), box.right, box.bottom + 6, button, { before: true });
+    this.#openMenu(items, box.right, box.bottom + 6, button, { before: true });
   }
 
+  // An entry with something to ask first opens that in its place.
   #openMenu(items, x, y, returnFocus, options) {
-    (this.#menu ??= new Menu(this.#root)).open(items, x, y, { returnFocus, label: this.#view.name, ...options });
+    const asked = items.map(it => (it?.ask ? { ...it, run: () => this.#openMenu(it.ask, x, y, returnFocus, options) } : it));
+    (this.#menu ??= new Menu(this.#root)).open(asked, x, y, { returnFocus, label: this.#view.name, ...options });
   }
 
   dispose() {

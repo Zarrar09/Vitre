@@ -26,14 +26,16 @@ export class TileBar {
   // The pages slide when the sidebar opens, and are only in place once that is done.
   async #settle() {
     this.#measure();
+    if (!this.#split) return;
     await Promise.allSettled(this.#box.getAnimations().map(a => a.finished));
     this.#measure();
   }
 
+  get #split() { return this.#tiles.shown.length > 1; }
+
   #measure = () => {
-    const shown = this.#tiles.shown.length > 1;
-    this.#root.toggleAttribute('data-vt-split', shown);
-    if (!shown) return;
+    this.#root.toggleAttribute('data-vt-split', this.#split);
+    if (!this.#split) return;
     const panel = this.#win.document.getElementById(this.#win.gBrowser.selectedTab.linkedPanel);
     const box = panel.getBoundingClientRect();
     const values = { left: box.left, top: box.top, width: box.width, height: box.height, below: this.#win.innerHeight - box.bottom };

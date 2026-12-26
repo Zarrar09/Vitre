@@ -29,6 +29,8 @@
     translate: 0 14px;
     transition-delay: 0s, 0s, 160ms;
   }
+  /* The first time in a tab, when Firefox has only just made it. */
+  @starting-style { opacity: 0; translate: 0 14px; }
   &[noanim] { transition-duration: 0s; transition-delay: 0s; }
 }
 :root[vitre][data-vt-theme="light"] findbar { color-scheme: light; }

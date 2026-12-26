@@ -36,15 +36,25 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 | `prefs` | get, set and observe values under the `vitre.` prefix |
 | `now()` | clock used by the memory policy, replaceable in tests |
 | `release` | optional: this build's version and the latest Vitre release, for the release notice |
+| `alerts` | optional: what sites have to say: the list for this window, open, close, hold, quiet for a while, and change events |
 | `bookmarks` | optional: the browser's bookmarks, one folder at a time, insert, rename, move, remove with undo, search, open in a tab, and change events |
 | `history` | optional: search visited pages, best first; read them by day, a part at a time, and remove them |
 | `spaces` | optional: separate sets of tabs: list, switch, add, rename, remove |
+| `containers` | optional: tabs with cookies of their own: the list, and where they are managed |
 
 `harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto Firefox: it only puts the parts together, and each part of the contract is a file beside it (`tabs.mjs`, `bookmarks.mjs`, `downloads.mjs` and so on). `boot.mjs` starts it all in a window: it makes the host, mounts the interface, and gives what is left of Firefox's own window (its menus, find bar, dialogs and address bar) to small classes that fit it in.
 
 A split window is made of small parts: `src/core/tiles.mjs` has the rules (which tile goes where, what moving one does), `src/hosts/firefox/tiles.mjs` applies them on top of Firefox's split view, `tile-focus.mjs` makes the tile under the pointer the active one, `tile-bar.mjs` puts the address bar over it, and `src/ui/split-picker.mjs` asks which tab goes in.
 
+A right click where nothing else is opens the window's own menu (`src/ui/window-menu.mjs`). Whatever moves the window has to have one, by preventing the event's default: Windows takes such a place for its title bar and opens the menu of Restore, Move and Close there.
+
+Picking several tabs is split the same way: `src/hosts/firefox/picks.mjs` puts Firefox's own picking behind the host's `pick`, `pickTo`, `pickNone` and `closePicked`, `src/ui/tab-picks.mjs` has the keys, `picked-menu.mjs` what can be done to all of them, and `tab-drag.mjs` moves one row or many. A place a tab can be dragged to gets all of them as the third argument of `take`.
+
 Spaces, the separate sets of tabs, are made the same way: `src/core/spaces.mjs` has the list and what can be done with it, `src/core/swipe.mjs` reads a touchpad swipe out of wheel events, `src/hosts/firefox/spaces.mjs` hides the tabs of the spaces that are not on screen and saves all of it with the session, and `src/ui/space-switcher.mjs` is the row in the sidebar. `TabModel.list()` has the tabs of the space on screen, and `all()` those of every space.
+
+What sites have to say goes the same way: `src/core/alerts.mjs` has the rules (how long one stays, and which makes way), `src/hosts/firefox/AlertsService.sys.mjs` stands once for the whole browser where Firefox looks for the system's service for messages, and decides whether one is Vitre's to show and where, `alerts.mjs` beside it is what one window sees of that, and `src/ui/alert-list.mjs` draws them. The list is used twice: by `src/ui/notch-alerts.mjs` out of the notch, and by `src/hosts/firefox/alert-window`, a small window of its own for the corner of the screen, which has a `boot.mjs` as a browser window does. What every window of Vitre's own needs, the styles, the settings, the motion and the look, is put on it by `dress()` in `src/dress.mjs`.
+
+Pages of Vitre's can stand in for Firefox's own: `engine/page-overrides.json` has Firefox's address and the file here, and both the import and the profile for trying things out make chrome manifest lines of it. There are two (issue #333). `src/hosts/firefox/comeback` is the page after a crash: `src/core/comeback.mjs` reads the saved session and leaves out what is not wanted, `src/ui/comeback.mjs` is the list, and the game above it is `src/core/notch-run.mjs` (the rules, without a clock or a picture, so they can be tested) and `src/ui/notch-run.mjs` (the strip that draws them). `src/hosts/firefox/tab-fell` is what a tab shows whose page crashed. It is as powerless as a website, and asks for what it needs by the functions Firefox gives to that address.
 
 The optional top bar is made only while it is on: `src/core/top-bar.mjs` has what can be on it and in which order, `src/ui/top-bar-items.mjs` makes each item (a new one is a name in the first and a function in the second), `src/ui/top-bar.mjs` puts them together, `src/ui/edge-reveal.mjs` brings the bar in from the top edge, and `src/ui/top-bar-chips.mjs` is its row in the settings. The host only makes room for it, by the attributes the bar sets.
 
@@ -52,8 +62,8 @@ The optional top bar is made only while it is on: `src/core/top-bar.mjs` has wha
 
 `engine/firefox.json` pins the Firefox ESR version. Two paths load Vitre into Firefox:
 
-- **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads the entry module into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
-- **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load it. This is the release path.
+- **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads `src/hosts/firefox/load.js` into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
+- **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load the same `load.js`. This is the release path.
 
 ## How the code is written
 
@@ -72,19 +82,36 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a state of the notch | an object in `src/ui/island-states.mjs` | the rules in `src/core/island-state.mjs` |
 | a launcher look | a class with the members of `PanelLook` in `src/ui/launcher-list.mjs` | the map in `src/ui/launcher.mjs`, the setting in `src/core/schema.mjs` |
 | a widget for the notch | its card in `src/ui/notch-tools.mjs` | `WIDGETS` in `src/core/notch-tools.mjs`, a setting `notch.<name>` |
+| a card of the notch about a tab | a function like `src/ui/notch-media.mjs`, from the parts of `notch-tab-parts.mjs` | `TAB_CARDS` in `src/ui/notch-tools.mjs`; what opens it has that name as its `data-act` |
 | a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
 | a kind of control for one | a function in `src/ui/setting-controls.mjs` | `CONTROLS` there, by the setting's type |
-| a step of the welcome | an object in `src/ui/welcome-steps.mjs` | the list at its top |
+| a chapter of the tour on the first start | a function in a file of `src/ui/tour` that gives it, with its tasks: where each thing is, how to see that it was done, how to do it for someone, and what is said about it | the list in `src/ui/tour/chapters.mjs`, which says what a task can have |
+| a move that its drawn pointer shows | an object of `GESTURES` in `src/core/tour-gestures.mjs`: where the pointer is after each part of it | the `gesture` of a task |
+| a page for the tour to show things on | a page in `src/ui/pages`, shown by `TourPages` | the `page` of a chapter |
+| a page in place of one of Firefox's | a folder in `src/hosts/firefox` with an `index.html` that names what it loads in full, `chrome://vitre/content/...` | `engine/page-overrides.json` |
 | a page of settings | an entry of `PAGES` in `src/core/schema.mjs` | its tile's picture in `src/ui/settings-pictures.mjs` |
 | an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
+| a list that keeps one of its rows in view | a `RowFollow` (`src/ui/row-follow.mjs`), told when the row may be another one | nothing |
+| a list that scrolls | call `softEdges(list)` (`src/ui/soft-edges.mjs`) on what scrolls, and it fades where it goes on | nothing |
+| how a menu of Firefox's own opens | `OPENING` in `src/hosts/firefox/menu-motion.mjs`, for all of them; Vitre's own are `.vt-menu` in `sidebar.css` | nothing |
+| something that flies into the notch | its look in `LOOKS` of `src/ui/flight.mjs` | what sets it off, in `src/ui/page-flights.mjs`, with a switch among the `motion.` settings |
+| a place a tab can be dragged to | an object with `target`, `showTarget`, `clearTarget` and `take`, like `src/ui/tile-drop.mjs` | `sidebar.dropPlaces`, in `src/vitre.mjs` |
 | something a picture is chosen for | a subject in `src/ui/picture-subjects.mjs` for the one picker | whoever opens the picker |
+| a code to leave out of searches | its name in `src/hosts/firefox/search-less.mjs` | nothing |
+| something to leave out of Firefox's settings | its name in `LEFT_OUT` of `src/hosts/firefox/settings-less.mjs` | nothing |
 | something only the browser can do | an optional part of the contract in `src/core/host.mjs` | a file in `src/hosts/firefox`, and `host.mjs` there |
+
+**What the look decides is read when the look says so.** A setting changes at once and the look a moment later, as a new background or theme fades in. Whoever reads colours off the window listens to `change` of `src/ui/look.mjs`, not to the setting.
 
 **One front for many parts (facade).** The interface knows the browser only as the host, and the browser knows the interface only as what `mount()` returns.
 
 **The hard part is pure.** Rules, layouts and physics are functions in `src/core` that take values and return values, so they are tested without a page. A view asks them and draws the answer. What needs a real window is checked by `scripts/firefox-smoke.mjs` ([building.md](building.md)).
 
+**Measuring is the dear part.** `offsetWidth`, `getBoundingClientRect`, `getComputedStyle` and `getAnimations` make the browser lay out the whole window on the spot when anything changed since the last time, some 5 to 15 ms each. What reacts to changes and measures therefore goes through `oncePerFrame` (`src/core/frame.mjs`), what writes attributes that others watch uses `setAttr` and `setHidden` (`src/ui/dom.mjs`), which leave alone what is so already, and nothing is measured before the styles are in (`measurable`). Without these, Vitre held up the window for about 36 ms with every tab switch; with them, for one or two (issue #226).
+
 **New windows are made of the shared parts**: the glass of `glass.css`, `FloatingPanel` over the page, `Sheet` over the whole window, `Popover` from a button, `RowList`, `Menu` and the tiles of `site-icon.mjs`, which take a site (`{ url, title, icon }`) and know the icon it was given, so they match without trying. Draw with the tokens of `glass.css` and never with a colour of your own: people can give each part of the window its colours (`part-colours.css`), and the tokens are what those change.
+
+**The focus is an outline.** `glass.css` gives it to everything, and shadows are left to the look of a control. One that shows it on a part of itself, such as a tile with a picture, takes the outline off itself and puts it there.
 
 ## Memory budget
 
@@ -96,7 +123,7 @@ Speed and security come first and memory right after them. The browser engine do
 | No polling loops | Idle CPU wakeups cost battery and keep pages warm |
 | Keyed DOM updates | Rebuilding lists churns memory and causes jank |
 | Animate only `transform` and `opacity` | Stays on the compositor, no layout or paint. The one exception is the notch, a small box that nothing else is laid out by, which springs its width and height |
-| Lazy surfaces | The settings page and the launcher DOM are created on first use. The welcome is shown once, so its code and styles are only loaded then |
+| Lazy surfaces | The settings page and the launcher DOM are created on first use. The tour is shown once, so its code and styles are only loaded then |
 
 Targets (measured by `npm run bench:memory`, issue #39): the Vitre chrome adds under 5 MB over stock Firefox, and with default unloading a 20 tab session uses at least 30 percent less memory than stock Firefox ESR.
 

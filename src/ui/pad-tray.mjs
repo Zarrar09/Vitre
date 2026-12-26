@@ -4,7 +4,7 @@
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
-import { COLOURS, STEPS } from '../core/pad-kit.mjs';
+import { COLOURS, STEPS, TOOLS } from '../core/pad-kit.mjs';
 import { PENS } from './ink-painter.mjs';
 
 // Drawn in one tone, 34 by 72, going on below the edge of the window, a part at a time: b is
@@ -15,8 +15,8 @@ const DRAWN = {
   highlighter: [['b', 'M7 32c0-3 3-4 3-7v-2h14v2c0 3 3 4 3 7v40H7z'], ['t', 'M11.5 23v-8.5L22.5 8v15z'], ['d', 'M10 23h14v2.5H10z'], ['t', 'M7 42h20v7H7z']],
   eraser: [['b', 'M8 32h18v40H8z'], ['e', 'M8 32V16c0-5 3-8 9-8s9 3 9 8v16z'], ['d', 'M8 30h18v4.5H8z']],
 };
-const NAMES = { ...Object.fromEntries(Object.entries(PENS).map(([id, { name }]) => [id, name])), eraser: 'Eraser', select: 'Select', text: 'Text' };
-const GLYPHS = { select: 'lasso', text: 'text' };
+const NAMES = { ...Object.fromEntries(Object.entries(PENS).map(([id, { name }]) => [id, name])), point: 'Pointer', eraser: 'Eraser', select: 'Select', text: 'Text' };
+const GLYPHS = { point: 'cursor', select: 'lasso', text: 'text' };
 const COLOUR_NAMES = { ink: 'Ink', accent: 'Accent', red: 'Red', yellow: 'Yellow', green: 'Green', blue: 'Blue' };
 
 function drawing(viewBox) {
@@ -50,7 +50,7 @@ export class PadTray {
   constructor({ kit }) {
     this.#kit = kit;
     const tool = (id, inside, cls) => h('button', { class: cls, type: 'button', role: 'radio', title: NAMES[id], 'aria-label': NAMES[id], 'data-tool': id, onclick: () => kit.pick(id) }, inside);
-    this.tools = [...Object.keys(DRAWN).map(id => tool(id, instrument(id), 'vt-pad-tool')), ...Object.keys(GLYPHS).map(id => tool(id, icon(GLYPHS[id]), 'vt-tool-icon'))];
+    this.tools = TOOLS.map(id => (DRAWN[id] ? tool(id, instrument(id), 'vt-pad-tool') : tool(id, icon(GLYPHS[id]), 'vt-tool-icon')));
     this.swatches = COLOURS.map(id => h('button', { class: 'vt-pad-swatch', type: 'button', role: 'radio', title: COLOUR_NAMES[id], 'aria-label': COLOUR_NAMES[id], 'data-colour': id, onclick: () => kit.colour(id) }));
     this.stepBtn = h('button', { class: 'vt-tool-icon vt-pad-step', type: 'button', onclick: () => kit.nextStep() }, squiggle());
     this.el = h('div', { class: 'vt-pad-tray' },

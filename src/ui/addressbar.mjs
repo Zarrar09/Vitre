@@ -5,7 +5,9 @@
 //   data-vt-addressbar="auto" | "always"   follows the layout.addressBar setting, unless the window
 //                                          is one where the bar is always there
 //   data-vt-addressbar-at="top" | "centre" | "bottom" | "home"   where the bar comes in
-//   data-vt-urlbar="shown"                 set while the bar is in (auto mode only)
+//   data-vt-urlbar="shown"                 set while the bar is in (auto mode only), and "away" once a
+//                                          start page was left: out of sight without a fade, as
+//                                          its place there is gone
 //   data-vt-home                           set on a start page, where the bar stays in,
 //                                          large, in the middle of the window (issue #55)
 //
@@ -28,6 +30,8 @@ export class AddressBar {
   #strip; #shown = false; #hovering = false; #home = false;
   #timer = null; #offs = [];
 
+  get bar() { return this.#bar; }
+
   constructor({ settings, root, target, bar, input, always = false, popupOpen = () => false, busy = () => false, leave = () => input.blur() }) {
     this.#s = settings;
     this.#root = root;
@@ -43,7 +47,7 @@ export class AddressBar {
     const strip = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
     strip.className = 'vt-topstrip';
     strip.setAttribute('aria-hidden', 'true');
-    Object.assign(strip.style, { position: 'absolute', top: '0', left: '0', right: '0', height: '6px', zIndex: '5', cursor: 'text' });
+    Object.assign(strip.style, { position: 'absolute', top: '0', left: '0', right: '0', height: '6px', zIndex: '5' });
     root.append(strip);
     this.#strip = strip;
 
@@ -57,7 +61,8 @@ export class AddressBar {
     }, true);
     on(strip, 'pointerenter', () => { this.#hovering = true; this.#later(HOVER_DELAY, () => this.show()); });
     on(strip, 'pointerleave', () => { this.#hovering = false; this.#later(LEAVE_DELAY, () => this.#settle()); });
-    on(strip, 'mousedown', e => { e.preventDefault(); this.show({ focus: true }); });
+    // A click, not the press: the host may move its window by what lies there.
+    on(strip, 'click', () => this.show({ focus: true }));
     on(bar, 'pointerenter', () => { this.#hovering = true; this.#clear(); });
     on(bar, 'pointerleave', () => { this.#hovering = false; this.#later(LEAVE_DELAY, () => this.#settle()); });
 
@@ -78,12 +83,16 @@ export class AddressBar {
     this.#home = on;
     this.#place();
     if (on) { this.#target.dataset.vtHome = ''; this.show(); }
-    else { delete this.#target.dataset.vtHome; this.#later(0, () => this.#settle()); }
+    else {
+      delete this.#target.dataset.vtHome;
+      if (this.auto && this.#shown) this.#target.dataset.vtUrlbar = 'away';
+      this.#later(0, () => this.#settle());
+    }
   }
 
   show({ focus = false } = {}) {
     this.#clear();
-    if (this.auto && !this.#shown) {
+    if (this.auto) {
       this.#shown = true;
       this.#target.dataset.vtUrlbar = 'shown';
     }
@@ -97,7 +106,7 @@ export class AddressBar {
     this.#clear();
     if (!this.#shown) return;
     this.#shown = false;
-    delete this.#target.dataset.vtUrlbar;
+    if (this.#target.dataset.vtUrlbar === 'shown') delete this.#target.dataset.vtUrlbar;
   }
 
   toggle() { if (this.shown && this.auto) this.hide(); else this.show({ focus: true }); }
@@ -138,8 +147,8 @@ export class AddressBar {
   }
 
   #settle() {
-    if (!this.#shown || this.#home || this.#hovering || this.#hasFocus() || this.#busy()) return;
-    this.hide();
+    if (!this.#shown) return;
+    if (this.#home || this.#hovering || this.#hasFocus() || this.#busy()) this.show(); else this.hide();
   }
 
   #later(ms, fn) {

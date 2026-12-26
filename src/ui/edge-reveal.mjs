@@ -1,6 +1,6 @@
 // Brings a bar in from the top edge of the window when the pointer asks for it there, in the way
 // the sidebar is asked for at its edge (edge-reach.mjs), and takes it out again a moment after the
-// pointer has left it. With the keyboard inside it stays.
+// pointer has left it. With the keyboard inside, or while it is held, it stays.
 
 import { EdgeReach } from '../core/edge-reach.mjs';
 import { pointerIn } from './dom.mjs';
@@ -10,7 +10,7 @@ const NEAR_PX = 6;        // this far under the bar is still on it
 const AWAY = 'translateY(-150%)';
 
 export class EdgeReveal {
-  #el; #motion; #win;
+  #el; #motion; #win; #held;
   #reach = new EdgeReach(() => this.#show());
   #shown = false;
   #leave = null;          // the timer from when the pointer left
@@ -18,7 +18,9 @@ export class EdgeReveal {
   #onAway = () => { this.#reach.reset(); this.#leaveSoon(); };
   #onFocusOut = () => this.#leaveSoon();
 
-  constructor({ el, motion }) {
+  // held(): whether something of the bar's is open, such as a menu.
+  constructor({ el, motion, held = () => false }) {
+    this.#held = held;
     this.#el = el;
     this.#motion = motion;
     this.#win = el.ownerDocument.defaultView;
@@ -46,7 +48,7 @@ export class EdgeReveal {
 
   async #hide() {
     this.#leave = null;
-    if (this.#el.querySelector(':focus-visible')) return;
+    if (this.#held() || this.#el.querySelector(':focus-visible')) return;
     this.#shown = false;
     this.#reach.reset();
     try { await this.#motion.play(this.#el, [{ transform: 'none' }, { transform: AWAY }], { spring: 'snappy' })?.finished; } catch { return; }

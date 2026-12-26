@@ -14,14 +14,14 @@
 //   wheel(event)                                  optional
 //   hold()                                        optional: called before the tabs change
 
-import { h, pointerIn } from './dom.mjs';
+import { h, pointerIn, setAttr } from './dom.mjs';
 import { icon } from './icon.mjs';
-import { showSiteIcon } from './site-icon.mjs';
+import { showContainer, showSiteIcon } from './site-icon.mjs';
 import { DialLook, DIALS } from './launcher-dial.mjs';
 import { ListLook } from './launcher-list.mjs';
 import { CardsLook } from './launcher-cards.mjs';
 import { Droplet } from './droplet.mjs';
-import { siteOf } from '../core/address.mjs';
+import { isHomePage, siteOf } from '../core/address.mjs';
 import { rankTabs } from '../core/fuzzy.mjs';
 
 const KEYS_SHOWN = 9;      // 1 to 9 pick a tab
@@ -53,7 +53,7 @@ export class Launcher {
     this.#motion = motion;
     this.#root = root;
     this.#getPointer = getPointer;
-    this.newTab = newTab ?? (({ background } = {}) => this.#tabs.open({ url: 'about:newtab', title: 'New Tab', background }));
+    this.newTab = newTab ?? (({ background } = {}) => this.#tabs.open({ url: 'about:newtab', title: 'Home', background }));
     this.isOpen = false;
 
     // Remember the last pointer position and when it was seen. Passive, a few numbers only.
@@ -61,7 +61,10 @@ export class Launcher {
     const onMove = e => { this.#pointer = { ...pointerIn(win, e), time: Date.now() }; };
     win.addEventListener('pointermove', onMove, { passive: true });
     this.#unsubs.push(() => win.removeEventListener('pointermove', onMove));
-    this.#unsubs.push(model.on('change', diff => { if (this.ready && (diff.removed.length || diff.added.length)) this.#refresh(); }));
+    this.#unsubs.push(model.on('change', diff => {
+      if (this.ready && (diff.removed.length || diff.added.length)) this.#refresh();
+      else if (this.isOpen) for (const id of diff.changed) this.#redraw(model.get(id));
+    }));
     // The look can change while it is open.
     this.#unsubs.push(settings.on('launcher.layout', () => { if (this.ready) this.#show({ entering: false }); }));
   }
@@ -69,6 +72,7 @@ export class Launcher {
   // True once the launcher is on screen and accepting input.
   get ready() { return this.isOpen && this.#ready; }
   get element() { return this.#el; }
+  get panel() { return this.isOpen ? this.#parts?.panel ?? null : null; }
   get items() { return this.#items; }
   get index() { return this.#index; }
   setIndex(i) { this.#highlight(i); }
@@ -275,6 +279,16 @@ export class Launcher {
     this.#highlight(this.#index, { force: true });
   }
 
+  // A tab got its title or its icon, as one does that was still loading: the same place, drawn again.
+  #redraw(tab) {
+    const i = this.#shown.findIndex(shown => shown.id === tab?.id);
+    if (i < 0 || !this.#items[i]) return;
+    if (this.#shown[i].title !== tab.title) this.#marks.delete(tab.id);   // they were for the old one
+    this.#shown[i] = tab;
+    this.#fillItem(this.#items[i], tab, i);
+    if (i === this.#index) this.#write(tab);
+  }
+
   // Candidates, narrowed and ranked by what is typed. Run again on every refresh, so tabs closed
   // or opened while searching are reflected.
   #found() {
@@ -298,23 +312,36 @@ export class Launcher {
 
   #fillItem(el, tab, i) {
     showSiteIcon(el.querySelector('.vt-ln-icon'), tab);
-    if (this.#el.dataset.layout === 'cards') showSiteIcon(el.querySelector('.vt-ln-page-icon'), tab);
-    setMarked(el.querySelector('.vt-ln-label'), tab.title || tab.url, this.#marks.get(tab.id));
-    el.querySelector('.vt-ln-host').textContent = siteOf(tab.url);
+    showContainer(el.querySelector('.vt-tile'), tab);
+    if (this.#el.dataset.layout === 'cards') {
+      showSiteIcon(el.querySelector('.vt-ln-page-icon'), tab);
+      el.toggleAttribute('data-home', isHomePage(tab.url) && !tab.written);
+    }
+    const title = tab.title || tab.url, site = siteOf(tab.url);
+    setMarked(el.querySelector('.vt-ln-label'), title, this.#marks.get(tab.id));
+    el.querySelector('.vt-ln-host').textContent = site;
+    // Not every look draws the words, and a screen reader would read the close button with them.
+    setAttr(el, 'aria-label', [title, site].filter(Boolean).join(', '));
     el.dataset.index = String(i);
     if (i < KEYS_SHOWN && !this.#query) el.dataset.key = String(i + 1); else delete el.dataset.key;
     el.classList.toggle('vt-active-tab', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);
   }
 
+  // The words in the middle of the dial and under the cards.
+  #write(tab) {
+    const { typed, title, host, name, none } = this.#parts;
+    typed.textContent = this.#query;
+    title.textContent = name.textContent = tab ? tab.title || tab.url : none.textContent;
+    host.textContent = tab ? siteOf(tab.url) : '';
+  }
+
   #highlight(i, { force = false } = {}) {
-    const { input, typed, title, host, name } = this.#parts;
+    const { input } = this.#parts;
     const tab = this.#shown[i];
     // Pointer aim calls this on every move; do no DOM work when nothing changes.
     if (i === this.#index && !force) return;
-    typed.textContent = this.#query;
-    title.textContent = name.textContent = tab ? tab.title || tab.url : this.#parts.none.textContent;
-    host.textContent = tab ? siteOf(tab.url) : '';
+    this.#write(tab);
     if (!tab) { input.removeAttribute('aria-activedescendant'); return; }
     this.#index = i;
     this.#items.forEach((el, j) => {

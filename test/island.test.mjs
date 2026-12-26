@@ -24,8 +24,9 @@ test('a download shows its progress, then a tick, ahead of sound', () => {
   assert.deepEqual(islandState({ tabs, download: { active: 1, progress: 0.64, done: false } }), { kind: 'download', progress: 0.64 });
   assert.equal(islandState({ tabs, fresh: true }).fresh, true, 'a finished file shows beside the sound');
   assert.equal(islandState({ tabs: [tab('a', { active: true })], fresh: true }).kind, 'done', 'and by itself until it is looked at');
-  assert.equal(islandState({ tabs, saved: true }).kind, 'saved', 'a page just bookmarked');
-  assert.equal(islandState({ tabs, saved: true, hovered: true }).kind, 'peek', 'but not over the open column');
+  assert.equal(islandState({ tabs, note: { kind: 'saved' } }).kind, 'saved', 'a page just bookmarked');
+  assert.equal(islandState({ tabs, note: { kind: 'saved' }, hovered: true }).kind, 'peek', 'but not over the open column');
+  assert.deepEqual(islandState({ tabs, note: { kind: 'zoom', percent: 120 }, hovered: true }), { kind: 'zoom', percent: 120 }, 'a zoom stays, to be clicked (issue #216)');
   assert.equal(islandState({ tabs, download: { active: 0, progress: null, done: false } }).kind, 'playing');
 });
 
@@ -96,12 +97,21 @@ test('a finished timer stays in view under the pointer, so a click can dismiss i
   assert.deepEqual(s, { kind: 'alarm', length: 60000 });
 });
 
+test('a tab that was opened behind the page shows until somebody goes there (issue #245)', () => {
+  const [a, b, c] = [tab('a', { active: true }), tab('b'), tab('c')], note = { kind: 'opened', ids: ['b', 'c'] };
+  assert.deepEqual(islandState({ tabs: [a, b, c], note }), { kind: 'opened', tab: c, count: 2 }, 'the last one, with how many there are');
+  assert.equal(islandState({ tabs: [a, b, c], note, hovered: true }).kind, 'opened', 'it stays, to be clicked');
+  assert.equal(islandState({ tabs: [a, b], note }).tab, b, 'without one that was closed');
+  assert.equal(islandState({ tabs: [{ ...b, active: true }], note }).kind, 'rest', 'nor the one in front');
+});
+
 test('every state has a look of its own (issue #113)', () => {
   const active = tab('a', { active: true });
   const kinds = [
     islandState({ tabs: [active] }), islandState({ tabs: [tab('a', { active: true, loading: true })] }),
     islandState({ tabs: [tab('a', { audible: true })] }), islandState({ tabs: [active], download: { active: 1, progress: 0.5 } }),
-    islandState({ tabs: [active], fresh: true }), islandState({ tabs: [active], saved: true }),
+    islandState({ tabs: [active], fresh: true }), ...['saved', 'copied', 'zoom'].map(kind => islandState({ tabs: [active], note: { kind } })),
+    islandState({ tabs: [active, tab('b')], note: { kind: 'opened', ids: ['b'] } }),
     ...['alarm', 'timer', 'stopwatch'].map(kind => islandState({ tabs: [active], activity: { kind, remaining: 1000, elapsed: 1000, length: 2000 } })),
   ].map(s => s.kind);
   assert.deepEqual(kinds.toSorted(), Object.keys(ISLAND_STATES).toSorted(), 'and none that no rule leads to');

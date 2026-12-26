@@ -24,8 +24,9 @@ test('home is a new tab, the home page or a blank tab, not a private window page
 test('the short address is the site and path, and home has none of its own', () => {
   assert.equal(shortAddress('https://www.example.com/'), 'example.com');
   assert.equal(shortAddress('https://en.wikipedia.org/wiki/Cat?x=1#top'), 'en.wikipedia.org/wiki/Cat');
-  assert.equal(shortAddress('chrome://browser/content/blanktab.html'), 'Home');
-  assert.equal(shortAddress(''), 'Home');
+  assert.equal(shortAddress('chrome://browser/content/blanktab.html'), 'Start page');
+  assert.equal(shortAddress('chrome://browser/content/vitre/ui/pages/day.html'), 'Vitre');
+  assert.equal(shortAddress(''), 'Start page');
   assert.equal(shortAddress('about:config'), 'Vitre');
   assert.equal(shortAddress('not an address'), 'not an address');
 });

@@ -9,26 +9,40 @@ import { WIDGET_ICONS } from './notch-tools.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { comboFromEvent, formatCombo } from '../core/hotkeys.mjs';
 import { browserShortcutFor } from '../core/browser-shortcuts.mjs';
+import { systemKeeps } from '../core/system-shortcuts.mjs';
 import { exportTheme, importTheme } from '../core/themes.mjs';
 import { CREDITS } from '../core/credits.mjs';
 import { backgroundTiles } from './background-tiles.mjs';
 import { cursorTiles } from './cursor-tiles.mjs';
 import { notchPicture } from './notch-picture.mjs';
+import { petRow } from './pet-tiles.mjs';
 import { presetTiles } from './preset-tiles.mjs';
 import { settingControl } from './setting-controls.mjs';
 import { settingsTiles } from './settings-tiles.mjs';
 import { Sheet } from './sheet.mjs';
+import { softEdges } from './soft-edges.mjs';
+import { keepTabIn } from './tab-loop.mjs';
 import { topBarChips } from './top-bar-chips.mjs';
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
+// A row with buttons that do something, where others have a setting.
+const doing = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
+const doingRow = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'data-search': `${label} ${help}`.toLowerCase() },
+  h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: label }), h('div', { class: 'vt-st-help', text: help })),
+  h('div', { class: 'vt-st-control' }, ...buttons));
+
+// Pages that change faster than this follow a key that is held down.
+const HELD_MS = 180;
 
 export class SettingsPage {
-  #settings; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #build;
+  #settings; #look; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #build;
   #el = null;
   #controls = new Map();
   #unsubs = [];
   #sheet = null;
   #page = null;        // the id of the page that is shown, none on the tiles
+  #mark = null;        // behind that page in the list
+  #slides = [];
+  #slidAt = 0;
   #tiles = null;
   #tilesDue = false;
   #presets = null;     // both draw their tiles as they are set now
@@ -39,11 +53,14 @@ export class SettingsPage {
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
   // start: the rows for a new browser, from startRows() (start-rows.mjs).
   // cursors: whether the host can change the cursor; without that it is not offered.
+  // browserKeys(): opens the host's page for its own shortcuts; without one, no row leads there.
   // panels: what a row can open for more of what it sets, by the name its setting has for it, as
   // { label, icon, toggle(button) }.
+  // look: Look, to know when it is another one.
   // build: { logo, version } of this Vitre, as far as the host knows them.
-  constructor({ settings, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, build = {} }) {
+  constructor({ settings, look = null, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, browserKeys = null, build = {} }) {
     this.#settings = settings;
+    this.#look = look;
     this.#pages = pages;
     this.#hotkeys = hotkeys;
     this.#motion = motion;
@@ -54,6 +71,7 @@ export class SettingsPage {
     this.#openUrl = openUrl;
     this.#start = start;
     this.#cursors = cursors;
+    this.#browserKeys = browserKeys;
     this.#build = build;
   }
 
@@ -64,12 +82,14 @@ export class SettingsPage {
   #make() {
     this.search = h('input', { class: 'vt-st-search', type: 'search', placeholder: 'Search', 'aria-label': 'Search settings', oninput: () => this.#filter() });
     this.body = h('div', { class: 'vt-st-body' });
+    softEdges(this.body);
     this.title = h('h2', { class: 'vt-st-title', id: 'vt-st-title' });
     this.importInput = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: e => this.#importFile(e) });
     this.status = h('div', { class: 'vt-st-status', role: 'status', 'aria-live': 'polite' });
     this.navItems = this.#pages.map(p => h('button', {
       class: 'vt-st-navitem', type: 'button', 'data-page': p.id, title: p.label, onclick: () => this.show(p.id),
     }, icon(p.icon), h('span', { text: p.label })));
+    this.#mark = h('span', { class: 'vt-st-navmark' });
     this.back = h('button', { class: 'vt-st-brand', type: 'button', onclick: () => this.home() }, icon('back'), h('span', { text: 'Settings' }));
     this.header = h('header', { class: 'vt-st-header' }, this.title);
     this.#tiles = settingsTiles({
@@ -77,6 +97,7 @@ export class SettingsPage {
       open: (id, tile) => this.#growFrom(tile, () => this.show(id)),
       state: () => ({ get: key => this.#settings.get(key), backdrop: this.#backdrop, platform: this.#hotkeys?.platform, ...this.#build }),
     });
+    softEdges(this.#tiles.el);
     const nav = h('nav', { class: 'vt-st-nav', 'aria-label': 'Settings pages' },
       this.back,
       h('label', { class: 'vt-st-searchwrap' }, icon('search'), this.search),
@@ -90,9 +111,9 @@ export class SettingsPage {
       h('div', { class: 'vt-st-backdrop', onclick: () => this.close() }), panel);
     this.panel = panel;
     this.#sheet = new Sheet({ el: this.#el, panel, motion: this.#motion, from: 'translateY(2%) scale(0.97)' });
+    keepTabIn(panel);
     this.#el.addEventListener('keydown', e => {
-      if (e.key === 'Tab') this.#trapFocus(e);
-      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.classList?.contains('vt-st-navitem')) this.#stepNav(e);
     });
 
     const schema = this.#settings.schema;
@@ -100,13 +121,15 @@ export class SettingsPage {
       const section = h('section', { class: 'vt-st-page', 'data-page': page.id, 'aria-label': page.label },
         h('h3', { class: 'vt-st-pagehead', text: page.label }));
       for (const group of page.groups) {
-        if ((group.cursors && !this.#cursors) || (group.start && !this.#start?.els.length)) continue;
+        if ((group.cursors && !this.#cursors) || (group.start && !this.#start?.els.length) || (group.browserKeys && !this.#browserKeys)) continue;
         let rows;
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.cursors) rows = [this.#cursorRow(), this.#row('appearance.cursorSize', schema['appearance.cursorSize'])];
+        else if (group.pets) rows = [this.#ownRow(petRow)];
         else if (group.start) rows = this.#start.els;
         else if (group.files) rows = this.#fileRows();
+        else if (group.browserKeys) rows = [this.#browserKeysRow()];
         else if (group.credits) rows = this.#creditRows();
         else if (group.chips) rows = [this.#chipsRow(group, schema)];
         else rows = group.keys.filter(k => schema[k] && !schema[k].hidden).map(k => this.#row(k, schema[k]));
@@ -118,11 +141,31 @@ export class SettingsPage {
       this.body.append(section);
     }
     this.#unsubs.push(this.#settings.on('*', ({ key }) => { this.#sync(key); this.#redrawTiles(); }));
+    // The background in use, which the pictures of the window have too, may come a moment later.
+    if (this.#look) this.#unsubs.push(this.#look.on('change', () => { this.#presets?.(); this.#redrawTiles(); }));
     this.#root.append(this.#el);
   }
 
   // Shows one page, as if picked in the list on the left.
-  show(id) { this.#turnTo((this.#pages.find(page => page.id === id) ?? this.#pages[0]).id); }
+  show(id) {
+    const before = this.isOpen ? this.#place() : null;
+    this.#turnTo((this.#pages.find(page => page.id === id) ?? this.#pages[0]).id);
+    if (before?.page) this.#slideFrom(before);
+  }
+
+  #place() { return { page: this.#page, y: this.#mark.getBoundingClientRect().y }; }
+
+  // The mark in the list slides to the page that is shown now, and the page comes in from the side
+  // it lies on in the list. Not when an arrow key is held down: then the pages just follow it.
+  #slideFrom({ page, y }) {
+    const now = this.#place();
+    if (now.page === page) return;
+    this.#motion.play(this.#mark, [{ translate: `0 ${y - now.y}px` }, { translate: '0 0' }], { spring: 'snappy' });
+    const held = performance.now() - this.#slidAt < HELD_MS, side = Math.sign(now.y - y) * 16;
+    this.#slidAt = performance.now();
+    for (const slide of this.#slides) slide?.cancel();
+    this.#slides = held ? [] : [this.title, this.body].map(el => this.#motion.play(el, [{ opacity: 0, translate: `0 ${side}px` }, { opacity: 1, translate: '0 0' }], { spring: 'snappy' }));
+  }
 
   // Shows the tiles, with the focus on the one of the page it comes from.
   home() {
@@ -140,8 +183,9 @@ export class SettingsPage {
     this.back.disabled = !id;
     this.search.value = '';
     for (const item of this.navItems) {
-      if (item.dataset.page === id) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
+      if (item.dataset.page !== id) { item.removeAttribute('aria-current'); continue; }
+      item.setAttribute('aria-current', 'page');
+      item.prepend(this.#mark);
     }
     if (!id) this.#tiles.update();
     this.#filter();
@@ -175,18 +219,19 @@ export class SettingsPage {
 
   // Settings and theme files, and starting over.
   #fileRows() {
-    const row = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'data-search': `${label} ${help}`.toLowerCase() },
-      h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: label }), h('div', { class: 'vt-st-help', text: help })),
-      h('div', { class: 'vt-st-control' }, ...buttons));
-    const btn = (text, onclick, extra = '') => h('button', { class: `vt-st-btn${extra}`, type: 'button', text, onclick });
     return [
-      row('Settings file', 'Every setting, to keep or to move to another computer.',
-        btn('Export', () => this.#export()), btn('Import', () => this.#import(null))),
-      row('Theme file', 'Just the look, to share.',
-        btn('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), btn('Import', () => this.#import('theme'))),
-      row('Reset all settings', 'Back to how Vitre came.', btn('Reset', () => this.#resetAll(), ' vt-st-danger')),
+      doingRow('Settings file', 'Every setting, to keep or to move to another computer.',
+        doing('Export', () => this.#export()), doing('Import', () => this.#import(null))),
+      doingRow('Theme file', 'Just the look, to share.',
+        doing('Export', () => this.#download(exportTheme(this.#settings), 'vitre-theme.json', 'Theme exported')), doing('Import', () => this.#import('theme'))),
+      doingRow('Reset all settings', 'Back to how Vitre came.', doing('Reset', () => this.#resetAll(), ' vt-st-danger')),
       this.status,
     ];
+  }
+
+  #browserKeysRow() {
+    return doingRow('Every other shortcut', 'New tab, print, zoom, back and the rest of the browser.',
+      doing('Change', () => { this.close(); this.#browserKeys(); }));
   }
 
   // What Vitre is built with, each with its licence and source.
@@ -265,6 +310,7 @@ export class SettingsPage {
         warn.textContent = 'Use Ctrl, Alt or Cmd with a key';
         return;
       }
+      if (systemKeeps(combo, platform)) { warn.textContent = 'Your system keeps that one'; return; }
       try { this.#settings.set(key, combo); } catch { warn.textContent = 'That key cannot be used'; return; }
       stop();
     };
@@ -287,7 +333,7 @@ export class SettingsPage {
         const clash = v && this.#hotkeys?.conflictFor(v, action);
         // Taking over a Firefox shortcut is allowed; say which one, once the user chose it.
         const firefox = v && !this.#settings.isDefault(key) ? browserShortcutFor(v, platform) : null;
-        warn.textContent = clash
+        warn.textContent = systemKeeps(v, platform) ? 'Your system keeps this one' : clash
           ? `Also used by ${this.#settings.schema[`hotkeys.${clash}`]?.label ?? clash}`
           : firefox ? `Replaces Firefox: ${firefox}` : '';
         warn.classList.toggle('vt-st-note', !clash && !!firefox);
@@ -306,7 +352,7 @@ export class SettingsPage {
     const { els, note, update } = backgroundTiles({ settings: this.#settings, files: this.#files });
     this.#backgrounds = update;
     update();
-    return h('div', { class: 'vt-st-bgrow', 'data-search': 'background wallpaper photo picture image colour color vitre aurora dusk tide' },
+    return h('div', { class: 'vt-st-bgrow', 'data-search': 'background wallpaper photo picture image colour color vitre aurora dusk tide mist mountains' },
       h('div', { class: 'vt-st-bgs', role: 'group', 'aria-label': 'Background' }, ...els), note);
   }
 
@@ -326,7 +372,7 @@ export class SettingsPage {
 
   // A row of a module of its own, which says what settings it shows.
   #ownRow(make) {
-    const { el, update, keys } = make(this.#settings, this.#motion);
+    const { el, update, keys } = make(this.#settings, this.#motion, this.#root);
     for (const key of keys) this.#unsubs.push(this.#settings.on(key, update));
     return el;
   }
@@ -429,16 +475,6 @@ export class SettingsPage {
     this.status.textContent = applied.length
       ? `Imported ${applied.length} setting${applied.length === 1 ? '' : 's'}${rejected.length ? `, skipped ${rejected.length}` : ''}`
       : `That file is not a Vitre ${mode === 'theme' ? 'theme' : 'settings file'}`;
-  }
-
-  // The panel is modal: Tab and Shift+Tab cycle inside it.
-  #trapFocus(e) {
-    const items = [...this.panel.querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
-    if (!items.length) return;
-    const first = items[0], last = items.at(-1);
-    const active = this.#root.ownerDocument.activeElement;
-    if (e.shiftKey && (active === first || !this.panel.contains(active))) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && (active === last || !this.panel.contains(active))) { e.preventDefault(); first.focus(); }
   }
 
   #resetAll() {

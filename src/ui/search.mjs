@@ -6,6 +6,7 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { Sheet } from './sheet.mjs';
+import { softEdges } from './soft-edges.mjs';
 import { showSiteIcon } from './site-icon.mjs';
 import { shortAddress } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
@@ -41,6 +42,7 @@ export class SearchLauncher {
   #build() {
     const id = `vt-sr-${++launchers}`;
     this.list = h('div', { class: 'vt-sr-results', role: 'listbox', id: `${id}-list`, 'aria-label': 'Results' });
+    softEdges(this.list);
     this.input = h('input', {
       class: 'vt-sr-input', type: 'search', autocomplete: 'off', spellcheck: 'false',
       placeholder: 'Search tabs, bookmarks and history', 'aria-label': 'Search tabs, bookmarks and history',

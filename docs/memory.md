@@ -44,10 +44,12 @@ The four speculative prefs (`network.predictor.enabled`, `network.prefetch-next`
 Prefs alone cannot stop memory growing with every open tab. Vitre unloads tabs the user is not using ([src/core/unload.mjs](../src/core/unload.mjs)):
 
 - A tab idle longer than **Unload after** (20 minutes by default) is unloaded.
-- When more than **Most loaded tabs** (10 by default) are loaded, the least recently used ones are unloaded first.
+- When more tabs are loaded than there is room for, the least recently used ones are unloaded first. The room goes by the computer's memory, ten tabs for each 4 GB, and a tab used in the last five minutes stays in any case. A number of your own for **Most loaded tabs** (`vitre.memory.maxLoaded`) holds to the letter.
 - Never unloaded: the active tab, pinned tabs (unless turned off), tabs playing audio, tabs using the camera, microphone or screen sharing, tabs with unsaved form input, and tabs whose page is still loading (until it has loaded).
 
 An unloaded tab keeps its place, title and history and reloads when selected. It is shown dimmed in the sidebar and the launcher.
+
+Until issue #226 the limit was 10 tabs on every computer. With more than that in use, each switch loaded a page again, which is the one thing a limit must not do. The results below are from that time.
 
 This is where Vitre's saving comes from (see the results below). Its cost is the reload: in the runs below, switching to an unloaded tab took 90 to 170 ms for a local test page and about 240 ms for a live one, against under 10 ms for a loaded tab. Both settings can be changed or turned off.
 

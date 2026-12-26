@@ -3,23 +3,24 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { importInto, replaceBlock, setNsisDefines, INSTALLER_BRANDING } from '../scripts/import.mjs';
 import { ENGINE } from '../scripts/engine-lib.mjs';
 
 const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
 
 import { fakeAddons } from './helpers/addons.mjs';
-import { patchedFiles } from './patched-files.mjs';
+import { originals, patchedFiles } from './patched-files.mjs';
 
 const addons = fakeAddons();
 
-function fakeEngine() {
-  const dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'));
+function fakeEngine(dir = mkdtempSync(join(tmpdir(), 'vitre-engine-'))) {
   const w = (p, s) => { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), s); };
   w('browser/base/jar.mn', 'browser.jar:\n        content/browser/browser.xhtml  (content/browser.xhtml)\n');
   w('browser/base/content/browser.xhtml', '<html><head><title/></head><body/></html>\n');
   w('browser/app/profile/firefox.js', 'pref("a", 1);\n');
   w('browser/app/distribution/moz.build', 'DIST_SUBDIR = ""\n');
+  w('browser/base/content/default-bookmarks.html', '<h1>B</h1>\n<dl><p>\n  <dl><p><a href="https://www.mozilla.org/">M</a></dl><p>\n</dl>\n</body>\n');
   for (const [path, text] of patchedFiles()) w(path, text);
   w('browser/branding/unofficial/configure.sh', 'MOZ_APP_DISPLAYNAME=Nightly\n');
   w('browser/branding/unofficial/default16.png', 'png');
@@ -28,6 +29,12 @@ function fakeEngine() {
   w('other-licenses/7zstub/firefox/7zSD.Win32.sfx', 'stub');
   return dir;
 }
+
+test('two patches of one file give the file as it was before both', () => {
+  const first = '--- a/f\n+++ b/f\n@@ -2,1 +2,3 @@\n two\n+new\n+newer\n';
+  const second = '--- a/f\n+++ b/f\n@@ -1,1 +1,2 @@\n one\n+more\n@@ -7,2 +8,2 @@\n five\n-six\n+SIX\n';
+  assert.deepEqual(originals(first, second), [['f', 'one\ntwo\n//\n//\nfive\nsix\n']]);
+});
 
 test('replaceBlock inserts once and replaces on rerun', () => {
   const a = replaceBlock('x\nanchor\ny', 'one', { anchor: 'anchor' });
@@ -57,10 +64,13 @@ test('import copies UI, patches browser files and is idempotent', () => {
   const jar = readFileSync(join(dir, 'browser/base/jar.mn'), 'utf8');
   assert.equal(jar.match(/vitre-begin/g).length, 1);
   assert.ok(jar.includes('content/browser/vitre/vitre.mjs  (content/vitre/vitre.mjs)'));
-  assert.ok(existsSync(join(dir, 'browser/base/content/vitre/hosts/firefox/boot.mjs')));
+  assert.ok(jar.includes('% override chrome://browser/content/aboutSessionRestore.xhtml chrome://vitre/content/hosts/firefox/comeback/index.html\n'));
+  assert.ok(jar.includes('% content vitre %content/browser/vitre/ contentaccessible=yes\n'));
+  for (const file of ['load.js', 'boot.mjs']) assert.ok(existsSync(join(dir, 'browser/base/content/vitre/hosts/firefox', file)));
   const xhtml = readFileSync(join(dir, 'browser/base/content/browser.xhtml'), 'utf8');
-  assert.equal(xhtml.match(/boot\.mjs/g).length, 1);
-  assert.ok(xhtml.indexOf('boot.mjs') < xhtml.indexOf('</head>'));
+  assert.equal(xhtml.match(/load\.js/g).length, 1);
+  assert.ok(xhtml.indexOf('load.js') < xhtml.indexOf('</head>'));
+  assert.equal(readFileSync(join(dir, 'browser/base/content/default-bookmarks.html'), 'utf8'), '<h1>B</h1>\n<dl><p>\n</dl>\n</body>\n');
   const prefs = readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8');
   assert.ok(prefs.startsWith('pref("a", 1);'));
   assert.ok(prefs.includes(readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').trim()));
@@ -75,6 +85,22 @@ test('import copies UI, patches browser files and is idempotent', () => {
   assert.ok(!nsi.includes('Mozilla Developer Preview'));
   // The unofficial branding is left as it was.
   assert.equal(readFileSync(join(dir, 'browser/branding/unofficial/branding.nsi'), 'utf8'), NSI);
+});
+
+test('patches go into a tree that a repository around it ignores, and it gets none of its own', () => {
+  const around = mkdtempSync(join(tmpdir(), 'vitre-around-'));
+  spawnSync('git', ['init', '-q'], { cwd: around });
+  writeFileSync(join(around, '.gitignore'), 'src/\n');
+  mkdirSync(join(around, 'src'));
+  const dir = fakeEngine(join(around, 'src')), said = [];
+  const { patches } = importInto(dir, { addons, log: line => said.push(line) });
+  assert.ok(patches > 0);
+  assert.equal(said.filter(line => line.startsWith('patch: ')).length, patches);
+  const [[path, text]] = patchedFiles();
+  assert.notEqual(readFileSync(join(dir, path), 'utf8'), text, 'the file is really patched');
+  importInto(dir, { addons, log: line => said.push(line) });
+  assert.equal(said.filter(line => line.endsWith('already applied')).length, patches);
+  assert.ok(!existsSync(join(dir, '.git')), "Mozilla's build would ask it for the date of a commit");
 });
 
 test('setNsisDefines changes only the named defines and refuses missing ones', () => {

@@ -1,8 +1,10 @@
 // Helpers shared by the dev loader and the memory benchmark: installing the autoconfig
 // loader into a Firefox folder, preparing a profile, and finding the Firefox binary.
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { dirname, join } from 'node:path';
 import { ROOT, ENGINE } from './engine-lib.mjs';
+import { pageOverrides } from './page-overrides.mjs';
 
 // On macOS the folder is Firefox.app/Contents/Resources and the binary lives in MacOS.
 // A Vitre build names its binary vitre.
@@ -24,9 +26,10 @@ export function removeLoader(firefoxDir) {
   rmSync(join(firefoxDir, 'defaults', 'pref', 'config-prefs.js'), { force: true });
 }
 
-// Vitre's engine prefs as user prefs, for a profile used with stock Firefox.
+// Vitre's engine prefs as user prefs, for a profile used with stock Firefox. A user's own value
+// goes over what Firefox sets by itself, so there is nothing to lock.
 export function vitreUserPrefs() {
-  return readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').replace(/^pref\(/gm, 'user_pref(');
+  return readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8').replace(/^pref\((.*?)(?:, locked)?\);/gm, 'user_pref($1);');
 }
 
 // Copies the UI into <profile>/chrome/vitre/src and maps chrome://vitre/ to it.
@@ -40,7 +43,7 @@ export function installUi(profile) {
   rmSync(join(dir, 'src'), { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   cpSync(join(ROOT, 'src'), join(dir, 'src'), { recursive: true });
-  writeFileSync(join(dir, 'chrome.manifest'), 'content vitre src/\n');
+  writeFileSync(join(dir, 'chrome.manifest'), `${pageOverrides('src/').join('\n')}\n`);
   return dir;
 }
 
@@ -65,4 +68,20 @@ export const QUIET_PREFS = [
 // to wait; without this the process tree cannot be found or closed.
 export function launchArgs(profile, extra = []) {
   return ['-profile', profile, '-no-remote', ...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...extra];
+}
+
+// Starts the browser for a script. A build leaves the file browser/.purgecaches: the first
+// start after it renews the stored copy of the interface in its own profile and removes the
+// file, and every other profile would keep an older interface (issue #292). So while a script's
+// browser runs the file is put back, for the profile people really use.
+export function startBrowser(exe, args, options) {
+  const marker = join(dirname(exe), 'browser', '.purgecaches');
+  const rebuilt = existsSync(marker);
+  const child = spawn(exe, args, options);
+  if (rebuilt) {
+    const putBack = () => { if (!existsSync(marker)) writeFileSync(marker, ''); };
+    const watch = setInterval(putBack, 500).unref();
+    child.once('exit', () => { clearInterval(watch); putBack(); });
+  }
+  return child;
 }

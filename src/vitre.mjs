@@ -1,18 +1,20 @@
 // Vitre entry point. Both the dev harness and the Firefox chrome call mount().
 
-import { Settings } from './core/settings.mjs';
-import { SCHEMA, SCHEMA_VERSION, MIGRATIONS, PAGES } from './core/schema.mjs';
-import { Motion } from './core/motion.mjs';
+import { dress, loadStyles } from './dress.mjs';
+import { PAGES } from './core/schema.mjs';
 import { TabModel } from './core/tabs.mjs';
-import { applyTheme, clearTheme } from './ui/theme.mjs';
+import { OpenedBehind } from './core/opened-behind.mjs';
+import { StagedDownloads } from './core/staged-downloads.mjs';
 import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
 import { NotchPet } from './ui/pet.mjs';
 import { SplitPicker } from './ui/split-picker.mjs';
+import { LinkDrop } from './ui/link-drop.mjs';
 import { TileDrop } from './ui/tile-drop.mjs';
+import { WindowDrop } from './ui/window-drop.mjs';
 import { registerTileKeys } from './ui/tile-keys.mjs';
-import { alignGlass } from './ui/glass-align.mjs';
+import { WindowMenu, windowItems } from './ui/window-menu.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
 import { downloadsCard, extensionsCard } from './ui/notch-lists.mjs';
 import { GlassLens } from './ui/lens.mjs';
@@ -28,42 +30,28 @@ import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
 import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
-import { PARTS, partColours } from './core/part-colours.mjs';
+import { setSymbols } from './ui/site-icon.mjs';
 import { UpdateChecker } from './core/updates.mjs';
-import { UpdateNotice } from './ui/update-notice.mjs';
+import { Notice } from './ui/notice.mjs';
+import { NotchAlerts } from './ui/notch-alerts.mjs';
+import { askEntries, sayExtensionAsks } from './ui/extension-asks.mjs';
 import { Switcher } from './ui/switcher.mjs';
 import { Search } from './core/search.mjs';
 import { SearchLauncher } from './ui/search.mjs';
 import { LibraryPanel } from './ui/library-panel.mjs';
 import { libraryViews } from './ui/library-views.mjs';
 import { PadWindow } from './ui/pad-window.mjs';
+import { areaKeys } from './ui/area-keys.mjs';
 import { keysToPage } from './ui/page-focus.mjs';
 import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { TopBar } from './ui/top-bar.mjs';
+import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
-const WELCOME_STYLES = ['ui/welcome.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/downloads.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
+const WELCOME_STYLES = ['ui/tour/tour.css', 'ui/confetti.css'];
 const WELCOMED_KEY = 'state.welcomed';
-
-// Resolves once every sheet is in, or has failed: the rest of Vitre shows either way.
-export function loadStyles(doc = document, base = import.meta.url, paths = STYLES) {
-  const added = [];
-  for (const path of paths) {
-    const href = new URL(path, base).href;
-    if (doc.querySelector(`link[data-vitre="${path}"]`)) continue;
-    const link = doc.createElementNS('http://www.w3.org/1999/xhtml', 'link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    link.dataset.vitre = path;
-    added.push(linkLoaded(link));
-    doc.head?.append(link) ?? doc.documentElement.append(link);
-  }
-  return Promise.all(added);
-}
-
-export const linkLoaded = link => new Promise(done => { link.onload = link.onerror = () => done(); });
 
 // host: see src/core/host.mjs. root: element that holds the Vitre UI.
 // content: element that holds web content, offset when the sidebar is docked.
@@ -75,60 +63,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Nothing shows, or can be measured, before it has its styles: the notch used to take the
   // width of the window for its own and sweep across it at startup (issue #150).
   root.style.display = 'none';
-  const styled = Promise.all([styles ? loadStyles(root.ownerDocument) : null, hostStyles]);
-  root.classList.add('vitre');
+  const styled = Promise.all([styles ? loadStyles(root.ownerDocument, STYLES) : null, hostStyles]);
+  const { settings, motion, look, undress } = dress(root, { host, targets: themeTargets });
+  const model = new TabModel(host.tabs), unsubs = [];
 
-  const settings = new Settings(host.prefs, SCHEMA, { version: SCHEMA_VERSION, migrations: MIGRATIONS, platform: host.platform });
-  const motion = new Motion({ mode: settings.get('motion.mode'), speed: settings.get('motion.speed') });
-  const model = new TabModel(host.tabs);
-
-  for (const el of themeTargets) el.classList.add('vitre-tokens');
-  const theme = () => {
-    const values = {
-      theme: settings.get('appearance.theme'),
-      accent: settings.get('appearance.accent'),
-      blur: settings.get('appearance.blur'),
-      opacity: settings.get('appearance.opacity'),
-      radius: settings.get('appearance.radius'),
-      transparency: settings.get('appearance.transparency'),
-      tint: settings.get('appearance.tint'),
-      icons: settings.get('appearance.siteIcons'),
-      parts: Object.fromEntries(Object.keys(PARTS).map(part => [part, partColours(settings, part)])),
-      background: {
-        kind: settings.get('appearance.background'),
-        color: settings.get('appearance.backgroundColor'),
-        image: host.files?.imageUrl?.(settings.get('appearance.backgroundImage')) ?? null,
-      },
-    };
-    for (const el of [root, ...themeTargets]) applyTheme(el, values);
-    backdrop();
-  };
-  // How the glass over Vitre's background looks (issues #86 and #100): clear or frosted,
-  // or solid with reduced transparency.
-  const reducedQuery = root.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-transparency: reduce)');
-  const backdrop = () => {
-    if (!host.window) return;
-    const t = settings.get('appearance.transparency');
-    const reduced = t === 'reduced' || (t === 'system' && !!reducedQuery?.matches);
-    root.dataset.vtBackdrop = host.window.setBackdrop(reduced ? 'solid' : settings.get('appearance.sidebarGlass'));
-  };
-  reducedQuery?.addEventListener?.('change', backdrop);
-  theme();
-  root.dataset.vtMotion = motion.effective;
-  const unsubs = [
-    settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) theme(); }),
-    settings.on('motion.mode', v => { motion.mode = v; }),
-    settings.on('motion.speed', v => { motion.speed = v; }),
-    // Also follows the OS reduced motion setting while running.
-    motion.onChange(effective => { root.dataset.vtMotion = effective; }),
-    alignGlass(root),
-  ];
-
-  const vitre = { host, root, content, settings, motion, model };
-  vitre.unloader = new UnloadScheduler({ model, settings, now: host.now });
+  const vitre = { host, root, content, settings, look, motion, model };
+  vitre.unloader = new UnloadScheduler({ model, settings, memory: host.memory, now: host.now });
   const files = host.files ?? null;
   // Which icons are drawn, and the ones given to sites (issue #59). They are part of how Vitre is
   // set up, so a private window has them too, but it writes down no site.
+  setSymbols(host.symbols);
   vitre.icons = new IconSet({ settings, prefs: host.prefs, store: host.documents?.('vitre-icons', { ofSettings: true }) ?? new MemoryDocuments(), doc: root.ownerDocument });
   // The small panels to choose things in are made when they are first asked for.
   const choose = (anchor, subject) => (vitre.picturePicker ??= new PicturePicker({ motion, root })).toggle(anchor, subject);
@@ -142,20 +86,27 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
   // The pad to write and draw on (issue #112).
-  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, settings, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform,
-    onPlace: box => actions.windowPlaced?.('pad', box) });
+  vitre.pad = new PadWindow({ root, motion, prefs: host.prefs, look, store: host.documents?.('vitre-pad') ?? new MemoryDocuments(), platform: host.platform });
   const windowControls = typeof host.window?.minimize === 'function' ? host.window : null;
-  const newTab = () => (actions.newTab ? actions.newTab() : host.tabs.open({}));
-  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
+  const newTab = options => (actions.newTab ? actions.newTab(options) : host.tabs.open(options));
+  const resetZoom = host.zoom ? () => host.zoom.reset() : null;
+  const keyOf = id => (settings.schema[`hotkeys.${id}`] ? `hotkeys.${id}` : null);
+  // A right click where nothing else is (issue #330).
+  const itemsOfWindow = () => windowItems({ host, settings, open: { tab: () => newTab(), settings: page => vitre.settingsPage.open(page) } });
+  vitre.windowMenu = host.window?.single ? null : new WindowMenu({ root, items: itemsOfWindow, isHome: actions.isHome });
+  const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, containers: host.containers ?? null, isPrivate: host.isPrivate, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
+      windowItems: itemsOfWindow,
+      resetZoom,
+      extensionAsks: () => (host.extensionAsks ? askEntries(host.extensionAsks) : []),
       split: id => vitre.split?.open(id),
-      choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
+      choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
-      ].map(({ id, name, open }) => ({ label: name, keys: formatCombo(settings.get(`hotkeys.${id}`), host.platform), run: () => open(sidebar.menuBtn) })),
+      ].map(({ id, name, open }) => ({ label: name, keys: keyOf(id) ? formatCombo(settings.get(keyOf(id)), host.platform) : '', run: () => open(sidebar.menuBtn) })),
       ...actions,
     } });
   root.append(sidebar.el);
@@ -163,17 +114,19 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.dock = new SidebarDock({ sidebar, root, content, settings, motion });
   // Crystal glass: the background bends at the sidebar's edges (issue #48).
   vitre.lens = root.ownerDocument?.defaultView?.ResizeObserver ? new GlassLens({ panel: sidebar.el, settings, motion }) : null;
+  // The files that the notch shows, among which the tour can put one of its own.
+  const downloads = host.downloads?.recent ? new StagedDownloads(host.downloads, { now: host.now }) : host.downloads ?? null;
   // The notch's widgets (issue #105): a timer, a stopwatch, a clock, media and the way to the pad.
   vitre.notchTools = new NotchTools({ prefs: host.prefs, settings, model, tabs: host.tabs, now: host.now, notify: host.notify ?? null, lists: {
-    ...(host.downloads?.recent ? { downloads: on => downloadsCard({ downloads: host.downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
-    ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, openAll: actions.openExtensions, ...on }) } : {}),
+    ...(downloads?.recent ? { downloads: on => downloadsCard({ downloads, openAll: () => vitre.library.open('downloads', { from: vitre.dock.notch }), ...on }) } : {}),
+    ...(host.extensions ? { extensions: on => extensionsCard({ extensions: host.extensions, asks: host.extensionAsks ?? null, openAll: actions.openExtensions, ...on }) } : {}),
   } });
-  vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads: host.downloads ?? null, settings,
-    tools: vitre.notchTools, motion,
-    actions: { newTab, panelOpenFrom: actions.panelOpenFrom,
+  vitre.island = vitre.dock.island = new NotchIsland({ notch: vitre.dock.notch, model, tabs: host.tabs, downloads, settings,
+    tools: vitre.notchTools, motion, isPrivate: host.isPrivate,
+    actions: { newTab, resetZoom, focusPage: () => host.window?.focusPage?.(), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
-  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads: host.downloads ?? null, tools: vitre.notchTools, now: host.now });
+  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads, tools: vitre.notchTools, now: host.now });
 
   // A page that fills the screen, such as a video, has all of it (issue #189). So has the one page
   // of a site's popup, where there are no tabs to look after (issue #201).
@@ -195,6 +148,25 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     if (vitre.dock.state === 'hidden') vitre.island.saved(); else sidebar.saved();
   }));
 
+  unsubs.push(wirePageFlights({ root, host, settings, motion, vitre, menuBtn: sidebar.menuBtn }));
+
+  // A tab was opened behind the page: the notch says so while the sidebar, which has it, is away.
+  const behind = new OpenedBehind(model);
+  behind.on('open', ids => { if (vitre.dock.state === 'hidden') vitre.island.opened(ids); });
+  unsubs.push(() => behind.dispose());
+
+  // How far the page in front is zoomed (issue #216): the sidebar says so for as long as it is, and
+  // the notch for a moment when somebody zooms while the sidebar is away.
+  if (host.zoom) {
+    const zoomed = ({ byHand = false } = {}) => {
+      const state = host.zoom.state();
+      sidebar.setZoom(state);
+      if (byHand && vitre.dock.state === 'hidden') vitre.island.zoomed(state.percent);
+    };
+    unsubs.push(host.zoom.on('change', zoomed));
+    zoomed();
+  }
+
   const launcher = new Launcher({ model, settings, motion, root, getPointer: host.pointer, newTab: actions.newTab });
   vitre.launcher = launcher;
 
@@ -206,7 +178,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     onRelease: () => { if (launcher.isOpen && settings.get('launcher.trigger') === 'hold') launcher.pick(); },
   });
   if (sidebar.bookmarks) hotkeys.register('bookmarks', 'hotkeys.bookmarks', { onDown: () => sidebar.bookmarks.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : sidebar.bookmarksBtn }) });
-  for (const id of Object.keys(library)) hotkeys.register(id, `hotkeys.${id}`, { onDown: () => vitre.library.toggle(id) });
+  for (const id of Object.keys(library).filter(keyOf)) hotkeys.register(id, keyOf(id), { onDown: () => vitre.library.toggle(id) });
   hotkeys.register('pad', 'hotkeys.pad', { onDown: () => vitre.pad.toggle({ from: vitre.dock.state === 'hidden' ? vitre.dock.notch : null }) });
   hotkeys.register('settings', 'hotkeys.settings', { onDown: () => vitre.settingsPage.toggle() });
   if (host.spaces) {
@@ -219,8 +191,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   if (host.tabs.split && !host.window?.single) {
     vitre.split = new SplitPicker({ root, model, tabs: host.tabs, motion });
     registerTileKeys({ hotkeys, settings, model, tabs: host.tabs, picker: vitre.split, root });
-    if (content) sidebar.tileDrop = new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs });
+    if (content) sidebar.dropPlaces.push(new TileDrop({ root, content, sidebar: sidebar.el, model, tabs: host.tabs }));
   }
+  if (host.tabs.moveToWindow && !host.window?.single) sidebar.dropPlaces.push(new WindowDrop({ win: root.ownerDocument.defaultView, model, tabs: host.tabs }));
+  if (host.droppedLinks) vitre.linkDrop = new LinkDrop({ root, sidebar, dock: vitre.dock, links: host.droppedLinks });
   // Tabs pinned to the notch (issue #115): a shortcut pins the current one, Alt+1 to Alt+5
   // open them in the order they were pinned.
   hotkeys.register('notchPin', 'hotkeys.notchPin', { when: () => !!host.tabs.setNotch, onDown: () => { const tab = model.active(); if (tab) host.tabs.setNotch(tab.id, !(tab.notch > 0)); } });
@@ -253,16 +227,18 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  // The welcome (issue #205) is loaded when it is wanted, and gone again once it is closed.
+  // The tour of the first start (issues #205 and #354) is loaded when it is wanted, and gone again
+  // once it is closed.
   let disposed = false;
   vitre.welcome = null;
   const startParts = { startup: host.startup ?? null, importFromBrowser: actions.importFromBrowser ?? null };
   const openWelcome = async () => {
-    const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, import.meta.url, WELCOME_STYLES)]);
+    const [{ Welcome }] = await Promise.all([import('./ui/tour/welcome.mjs'), styles && loadStyles(root.ownerDocument, WELCOME_STYLES)]);
     if (disposed) return;
     vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
-      parts: { ...startParts, settings, platform: host.platform, addressBar: addressBar?.bar, cheer: () => vitre.pet.cheer() },
-      onPlace: box => actions.windowPlaced?.('welcome', box),
+      parts: { ...startParts, settings, platform: host.platform, files, motion, model, tabs: host.tabs,
+        island: vitre.island, tools: vitre.notchTools, pet: vitre.pet, dock: vitre.dock, launcher, addressBar: vitre.addressBar, picker: vitre.split ?? null, pad: vitre.pad, settingsPage: vitre.settingsPage,
+        downloads: downloads?.stage ? downloads : null, extensions: host.extensions ?? null, cursors: !!host.cursors },
       onClose: () => {
         vitre.welcome?.dispose();
         vitre.welcome = null;
@@ -271,27 +247,36 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.welcome.open();
   };
 
-  vitre.settingsPage = new SettingsPage({ settings, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
-    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, panels, build: { logo: host.logo, version: host.release?.version } });
+  vitre.settingsPage = new SettingsPage({ settings, look, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
+    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
+  vitre.openWelcome = openWelcome;
 
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
 
   vitre.updates = new UpdateChecker({
     settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
-    onFound: release => vitre.notice.show(release),
-    onClear: () => vitre.notice.hide(),
+    onFound: ({ version, url }) => vitre.notice.show('release', { text: `Vitre ${version} is out`, action: 'See release',
+      run: () => host.tabs.open({ url }), later: () => vitre.updates.dismiss(version) }),
+    onClear: () => vitre.notice.hide('release'),
   });
-  vitre.notice = new UpdateNotice({
-    root,
-    openRelease: url => host.tabs.open({ url }),
-    onDismiss: version => vitre.updates.dismiss(version),
-  });
+  vitre.notice = new Notice({ root });
+  // Whether the notch is there and says what happens: not while the sidebar is in its place, nor as only a line.
+  vitre.notchTells = () => vitre.dock.showsNotch && vitre.island.tells;
+  // Out of the sidebar while that is there, as there is no notch then.
+  if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.showsNotch ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
+  if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.
   vitre.addressBar = addressBar ? new AddressBar({ settings, root, always: !!host.window?.single, ...addressBar }) : null;
+  if (host.window?.focusPage) {
+    const toBar = () => vitre.addressBar.show({ focus: true });
+    // Home has no page to go to: the bar is what is there.
+    const toPage = () => { if (addressBar && model.home()) toBar(); else host.window.focusPage(); };
+    unsubs.push(areaKeys({ root, bar: addressBar?.bar ?? null, dock: vitre.dock, go: { bar: toBar, page: toPage } }));
+  }
   // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
   // still loading its first page passes through about:blank, which is not home.
   const home = () => vitre.addressBar?.setHome(!!model.home());
@@ -325,10 +310,12 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     disposed = true;
     for (const u of unsubs) u();
     vitre.welcome?.dispose();
+    vitre.windowMenu?.dispose();
     vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
     vitre.notice.dispose();
+    vitre.alerts?.dispose();
     hotkeys.detach();
     vitre.unloader.dispose();
     vitre.settingsPage.dispose();
@@ -343,7 +330,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.library.dispose();
     vitre.pad.dispose();
     vitre.split?.dispose();
-    sidebar.tileDrop?.dispose();
+    vitre.linkDrop?.dispose();
     vitre.pet.dispose();
     vitre.island.dispose();
     vitre.notchTools.dispose();
@@ -351,15 +338,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.dock.dispose();
     sidebar.dispose();
     model.dispose();
-    settings.dispose();
-    motion.dispose();
-    for (const el of [root, ...themeTargets]) clearTheme(el);
-    for (const el of themeTargets) el.classList.remove('vitre-tokens');
-    delete root.dataset.vtMotion;
     delete root.dataset.vtSidebar;
-    delete root.dataset.vtBackdrop;
-    reducedQuery?.removeEventListener?.('change', backdrop);
-    root.classList.remove('vitre');
+    undress();
   };
   Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
   return vitre;

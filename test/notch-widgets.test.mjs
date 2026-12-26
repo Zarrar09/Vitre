@@ -58,6 +58,7 @@ test('a timer that ends tells the island and notifies once, shared through prefs
   assert.equal(tools.activity().kind, 'alarm');
   assert.equal(notes.length, 1);
   assert.equal(notes[0].title, 'Timer done');
+  assert.equal(notes[0].inNotch, true, 'the notch shows it already');
   assert.equal(prefs.get(TIMER_KEY).notified, true);
   assert.ok(changes > 0);
   tools.dismissAlarm();

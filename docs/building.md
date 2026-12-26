@@ -55,12 +55,30 @@ It runs these steps in order and stops at the first one that fails:
 | `build` | `mach build` with `vitre-mozconfigs/<platform>` |
 | `package` | `mach package`: a zip on Windows, a tarball on Linux, in `engine/src/obj-vitre/dist` |
 | `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea`, from a copy of Mozilla's self extracting stub with Vitre's icon |
+| `window` | Windows only: packs that setup program into Vitre's own window, `obj-vitre/dist/install/*.setup.exe`, which is the one for people. The window is [a page](../engine/installer/page) and [a small program](../engine/installer/window.nsi) around it. For work on it, `--only window` takes seconds |
 
-`--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
+`--release` makes the build that people install: optimised across files at link time, and by a recording of a run of the browser, which takes two builds ([release](../engine/mozconfigs/release)). It goes into a folder of its own, `obj-r`, so the quick build for development stays as it is. `--release --repack` packs that again within minutes when only files changed that are not compiled: Vitre's own, prefs, pictures and patches of scripts, styles and the installer. It is for what turns up while a release is being tried. The build number stays, by which a profile knows whether the interface it has cached is still right, so once anyone has a release, the next one is built in full. `--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
+
+It takes 86 minutes on half the threads of a Ryzen 7 7800X3D, and is worth them. Measured on 2026-12-22 with the same Vitre in both builds, next to stock Firefox of the same version (milliseconds, without a window, middle of each run):
+
+| | Development | Release | Stock Firefox |
+| --- | --- | --- | --- |
+| A page builds 9,000 cells | 57 | 38 | 34 |
+| It lays them out 24 times | 534 | 297 | 273 |
+| It reads them from HTML | 24 | 14 | 14 |
+| JSON | 27 | 20 | 19 |
+| Text and regular expressions | 33 | 26 | 25 |
+| Drawing on a canvas | 14 | 11 | 11 |
+| A new window | 155 | 129 | 79 |
+| Start until the tabs are there | 479 | 446 | 358 |
+
+A tab switch takes 9 to 12 ms in both. So judge speed by a release build only. Pages are nearly as fast there as in Firefox, whose build also covers its Rust code. What is left in the last two rows is mostly Vitre's own window.
+
+Keep the repository in a short folder on Windows: `engine\src` may be at most 48 characters long for `--release` and 57 without. Firefox's deepest files would otherwise pass the 259 characters that `make` can open, and the script says so before it starts.
 
 The first full build on a Ryzen 7 7800X3D with 32 GB of RAM (2026-12-11) took 99 minutes for the bootstrap, almost all of it downloads, then 30 minutes to compile, 2 minutes to package and 1 minute for the installer. Later builds skip the bootstrap, and `mach build` only rebuilds what changed. The program icons are the exception: mach does not see a changed icon, so the build step deletes the resource files that hold them whenever the branding is newer. The source tree and build need about 40 GB of disk, the toolchains a few more. The package is about 125 MB and the installer about 85 MB.
 
-Check a build with the smoke test. `--built` installs nothing, because the UI and prefs are part of the build, and adds a check that the build carries Vitre's name, prefs, boot script and profile folder:
+Check a build with the smoke test. `--built` installs nothing, because the UI and prefs are part of the build, and adds a check that the build carries Vitre's name, prefs, load script and profile folder:
 
 ```
 node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
@@ -89,7 +107,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 1. `npm run engine:pin -- <version>` reads that version's `SHA256SUMS` from archive.mozilla.org and rewrites `engine/firefox.json` (version, channel, source URL, SHA-256 and checksum list). It stops without changing anything if the version is not published or its source is not listed.
 2. `npm run engine:fetch` downloads and verifies the new source, then `npm run engine:import` copies Vitre into it.
-3. `node scripts/check-import.mjs` checks the result: the boot script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
+3. `node scripts/check-import.mjs` checks the result: the load script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
 4. Rebase anything in `engine/patches` and check the Firefox host adapter against API changes in `gBrowser`.
 
 ### Watching for new releases

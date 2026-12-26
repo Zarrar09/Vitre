@@ -1,12 +1,25 @@
-// The notch open: a column of the tabs pinned to it, what plays and the chosen widgets. It is one
+// The notch open: a column of the tabs pinned to it, what is in use, what plays and the chosen widgets. It is one
 // of the notch's states, with the same parts as the others (island-states.mjs).
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { formatCombo } from '../core/hotkeys.mjs';
-import { iconTile, siteIcon } from './site-icon.mjs';
+import { usesOf } from '../core/in-use.mjs';
+import { siteIcon } from './site-icon.mjs';
 import { popIn } from './shared-parts.mjs';
-import { clockPart, markDownloads, meter, playingTile } from './island-parts.mjs';
+import { clockPart } from './clock-face.mjs';
+import { markDownloads, meter, newsPart, pinnedTile, playingTile } from './island-parts.mjs';
+import { inUseText, lightsPart, usesPart } from './notch-in-use.mjs';
+
+const nameOf = t => t.title || 'A tab';
+const mediaTitle = t => `${nameOf(t)}: play, pause, skip`;
+const usesTitle = (t, uses) => `${nameOf(t)}: ${inUseText(uses).toLowerCase()}`;
+
+// Where something is seen: one that made room for a tab, or was carried, is beside its own place.
+const shownAt = el => {
+  const [x = 0, y = 0] = el.style.translate.split(' ').map(parseFloat).filter(Number.isFinite);
+  return { x, top: el.offsetTop + y };
+};
 
 export class IslandColumn {
   #settings; #tools; #motion; #canPin; #hasBookmarks;
@@ -24,23 +37,24 @@ export class IslandColumn {
   }
 
   look(s) {
-    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}`).join(',');
-    return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.playing)}|${s.widgets.join(',')}`;
+    const list = tabs => tabs.map(t => `${t.id}:${t.icon}:${t.container?.colour ?? ''}:${t.audible ? 1 : 0}${t.muted ? 'm' : ''}${t.sharing}${s.news.get(t.id) ?? ''}`).join(',');
+    return `${s.activeId}|${list(s.pinned)}|${s.pinnable?.id ?? ''}|${list(s.using)}|${list(s.playing)}|${s.widgets.join(',')}|${s.clock?.face ?? ''}`;
   }
 
   // Sections (issue #115): tabs pinned to the notch with a slot for the current one, + and
-  // bookmarks, then what plays, then the widgets. A playing tab opens its controls; any other
-  // goes to it.
+  // bookmarks, then what is in use and what plays, then the widgets. Those two open their
+  // controls; any other tab is gone to.
   parts(s) {
     const items = [];
     const add = (key, look, el) => { this.#drawn.set(el, { key, look }); items.push(el); };
     const rule = name => add(`rule:${name}`, '', h('span', { class: 'vt-island-rule', 'aria-hidden': 'true' }));
     for (const t of s.pinned) {
-      const title = t.audible ? `${t.title || 'A tab'}: play, pause, skip` : t.title || t.url;
-      const on = t.id === s.activeId;
-      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t)].join('|'), h('span', {
-        class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
-      }, iconTile(t), t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null));
+      const uses = usesOf(t);
+      const title = uses.length ? usesTitle(t, uses) : t.audible ? mediaTitle(t) : t.title || t.url;
+      const on = t.id === s.activeId, news = s.news.get(t.id);
+      add(`tab:${t.id}`, [on, t.audible, title, siteIcon(t), t.container?.colour, news].join('|'), h('span', {
+        class: `vt-island-tab${on ? ' vt-on' : ''}`, 'data-act': uses.length ? 'use' : t.audible ? 'media' : 'tab', 'data-tab': t.id, title,
+      }, pinnedTile(t), news ? newsPart(news) : null, lightsPart(uses) ?? (t.audible ? h('span', { class: 'vt-island-sound', 'aria-hidden': 'true' }) : null)));
     }
     if (s.pinnable && this.#canPin) {
       // An empty place for the tab in front; with nothing pinned yet it says what it is for.
@@ -52,10 +66,15 @@ export class IslandColumn {
     if (items.length) rule('pins');
     add('new', '', h('span', { class: 'vt-island-new', 'data-act': 'new', title: 'New tab' }, icon('plus')));
     if (this.#hasBookmarks) add('bookmarks', '', h('span', { class: 'vt-island-new', 'data-act': 'bookmarks', title: 'Bookmarks' }, icon('bookmark')));
-    if (s.playing.length) rule('playing');
+    if (s.using.length || s.playing.length) rule('playing');
+    for (const t of s.using) {
+      const uses = usesOf(t), title = usesTitle(t, uses);
+      add(`use:${t.id}`, [t.icon || t.url, title].join('|'), h('span', { class: 'vt-island-now', 'data-act': 'use', 'data-tab': t.id, title },
+        ...playingTile(t, usesPart(uses))));
+    }
     for (const t of s.playing) {
       const on = t.audible && !t.muted;
-      const title = `${t.title || 'A tab'}: play, pause, skip`;
+      const title = mediaTitle(t);
       add(`now:${t.id}`, [on, t.icon || t.url, title].join('|'), h('span', { class: on ? 'vt-island-now' : 'vt-island-now vt-paused', 'data-act': 'media', 'data-tab': t.id, title },
         ...playingTile(t, on ? meter() : h('span', { class: 'vt-island-paused' }, icon('pause')))));
     }
@@ -64,7 +83,7 @@ export class IslandColumn {
       // The clock is the time itself, at the foot, in place of an icon.
       const face = s.widgets.includes('clock') ? s.clock : null;
       for (const w of s.widgets) if (w !== 'clock') add(`widget:${w}`, '', h('span', { class: 'vt-island-widget', 'data-act': 'widget', 'data-widget': w, title: this.#tools.label(w) }, icon(this.#tools.iconFor(w))));
-      if (face) add('widget:clock', '', h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockPart(face)));
+      if (face) add('widget:clock', face.face, h('span', { class: 'vt-island-clockbtn', 'data-act': 'widget', 'data-widget': 'clock', title: 'Clock' }, clockPart(face)));
       const downloads = items.find(el => el.dataset.widget === 'downloads');
       if (downloads) markDownloads(downloads, s.downloads);
     }
@@ -74,7 +93,7 @@ export class IslandColumn {
   // After a change in the tabs: what is the same stays the same element, what moved glides to its
   // new place and only what is new pops in.
   update(body, s) {
-    const old = new Map([...body.children].map(el => [this.#drawn.get(el)?.key, { el, top: el.offsetTop }]));
+    const old = new Map([...body.children].map(el => [this.#drawn.get(el)?.key, { el, ...shownAt(el) }]));
     const fresh = [];
     const next = this.parts(s).map(el => {
       const { key, look } = this.#drawn.get(el), was = old.get(key);
@@ -86,8 +105,9 @@ export class IslandColumn {
     const shift = (body.offsetHeight - tall) / 2;
     for (const el of next) {
       const was = old.get(this.#drawn.get(el).key);
-      const by = was ? was.top + shift - el.offsetTop : 0;
-      if (Math.abs(by) > 1) this.#motion?.animate(el, [{ translate: `0px ${by}px` }, { translate: '0px 0px' }], { spring: 'island' });
+      el.style.translate = '';
+      const x = was ? was.x : 0, y = was ? was.top + shift - el.offsetTop : 0;
+      if (Math.hypot(x, y) > 1) this.#motion?.animate(el, [{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], { spring: 'island' });
     }
     popIn(fresh, this.#motion);
     return true;

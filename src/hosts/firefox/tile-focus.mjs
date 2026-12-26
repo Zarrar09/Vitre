@@ -5,6 +5,8 @@
 // and leaves things as they are while something is being typed in the browser itself, a button is
 // held, or a menu is open.
 
+import { inWindow } from './in-window.mjs';
+
 const REST_MS = 90;
 
 export class TileFocus {
@@ -24,7 +26,7 @@ export class TileFocus {
     // Firefox also reports a move when the page under a still pointer changes.
     if (e.screenX === this.#last.x && e.screenY === this.#last.y) return;
     this.#last = { x: e.screenX, y: e.screenY };
-    const panel = e.target.closest?.('.split-view-panel-active');
+    const panel = inWindow(this.#win, e.target)?.closest?.('.split-view-panel-active');
     const tab = panel && !e.buttons ? tabs.find(t => t.linkedPanel === panel.id) : null;
     if (tab === this.#waiting) return;
     this.#forget();

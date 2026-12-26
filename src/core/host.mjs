@@ -6,7 +6,8 @@
 //   prefs: PrefStore
 //   now(): number            milliseconds, replaceable in tests
 //   platform: 'mac' | 'win' | 'linux'
-//   notify({ title, body })                  optional: a system notification
+//   notify({ title, body, inNotch })         optional: a system notification. What the notch shows
+//                                               by itself (inNotch) only sounds while one is in sight
 //   pointer(): Promise<{ x, y, time } | null>    optional: last pointer position in the
 //                                               root's client coordinates and when it was seen
 //   files: { save(name, text), open() }          optional: native save and open dialogs;
@@ -19,12 +20,19 @@
 //     pickSiteIcon()                           optional: { svg: text }, { photo: a small WebP as a
 //                                               data: address } or null
 //   logo                                       optional: the address of Vitre's logo
+//   symbols: Map(address -> SVG text)          optional: icons that have a one-tone drawing of
+//                                               their own, so that none is made from their pixels
 //   release: { version, latest() }               optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
+//   droppedLinks: { accepts(event), open(event) }   optional: whether a drag has links or files to
+//                                               open; opens them and resolves to the tabs' ids
 //   spaces: SpaceHost                            optional: separate sets of tabs in the window
+//   containers: ContainerHost                    optional: tabs with cookies of their own
 //   history: HistoryHost                         optional: the pages that were visited
+//   closedTabs: ClosedTabHost                    optional: the tabs and windows closed lately
 //   copy(text)                                  optional: puts text on the clipboard
+//   memory: number                              optional: the computer's, in gigabytes
 //   isPrivate: boolean                          optional: the window keeps nothing of what is done
 //   documents(folder, { ofSettings }): DocumentHost   optional: small files of Vitre's own, kept
 //                                               between sessions. Those of a private window go
@@ -33,12 +41,14 @@
 //   window: WindowHost                          optional: the browser window
 //   nav: NavHost                                 optional: back, forward, reload and home for the
 //                                               active tab
+//   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
-//   use(name, files): Promise               keeps a set and puts it in use; files is a Map of a
-//                                           CSS cursor's name to the bytes of its .cur file
+//   use(name, draw): Promise                keeps a set and puts it in use; draw() gives a Map of a
+//                                           CSS cursor's name to the bytes of its .cur file, and is
+//                                           not asked where another window does it for this one
 //   resize(px)                              the side of a cursor, in CSS pixels
 //   clear(): Promise                        back to the system's own
 //
@@ -54,6 +64,7 @@
 //                                           'clear' (see-through), 'frosted' (the system blurs
 //                                           what is behind) or 'solid'. setBackdrop returns the
 //                                           kind in use.
+//   still(): Promise<ImageBitmap>           optional: a picture of the window as it is now
 //   minimize(), toggleMaximize(), close()   optional: the window buttons
 //   maximized: boolean                      full screen counts as maximized; restoring leaves it
 //   fillScreen(): Promise                   optional: takes the window full screen as soon as it is
@@ -64,18 +75,40 @@
 //   on('change', fn): unsubscribe           after any of these changes
 //
 // NavHost
-//   back(), forward(), reload(), home()
+//   back(e), forward(e), reload(e), home(e)  e: the click it was asked for with, if any. With Ctrl
+//                                           or the middle button it opens in a new tab
+//   pages(): [{ step, title, url, icon }]   the active tab's, newest first. step: how far on from
+//                                           the one it is on, which is 0
+//   go(step, e)                             to one of them
 //   state(): { canGoBack, canGoForward }    for the active tab
 //   on('change', fn): unsubscribe           when state() may have changed
 //
+// ZoomHost
+//   state(): { percent, zoomed }            zoomed: whether that is not the usual size
+//   reset()                                 back to the usual size
+//   on('change', fn): unsubscribe           fn({ byHand }): the person zoomed, and it did not just
+//                                           come with the page or the tab
+//
 // TabHost
 //   list(): TabInfo[]                       in display order, pinned first
-//   open({ url, background, index, pinned }): id
-//   close(id)
-//   closeOthers(id)                         optional: every other tab on the list that is not pinned
+//   open({ url, background, index, pinned, container }): id   container: the id of one
+//   openIn(id, container): id | null        optional: the tab's page once more, next to it, in a
+//                                           container, or with null in none
+//   close(id, { forget })                forget: not among the closed tabs afterwards
+//   closeOthers(id)                         optional: every other tab on the list that is not pinned,
+//                                           nor picked with it
 //   reload(id), duplicate(id): id | null    optional; a copy goes next to it, in the background
 //   setMuted(id, on)                        optional
-//   moveToWindow(id)                        optional: to a window of its own, with all of its split
+//   stopSharing(id)                         optional: ends its use of the camera, the microphone and
+//                                           the screen, and it has to ask before it goes on
+//   moveToWindow(id, at)                    optional: to a window of its own, with all of its split
+//                                           and those picked with it; at: { x, y } on the screen,
+//                                           where it was let go
+//   pick(id, on)                            optional, with the three after it: picks a tab along
+//                                           with the one in front, or takes it out again
+//   pickTo(id, { add })                     every tab from the last one picked to this one, and
+//                                           with add those picked before too
+//   pickNone(), closePicked()               going to a tab gives up what is picked as well
 //   activate(id)
 //   move(id, index)
 //   pin(id, pinned)
@@ -84,11 +117,13 @@
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
-//   pauseMedia(id)                          optional: pauses what the tab is playing
 //   mediaAction(id, 'play' | 'pause' | 'previous' | 'next')   optional
 //   mediaInfo(id): { title, artist, playing } | null  optional: what the page says is
 //                                           playing, and whether it is (null when unknown)
 //   canSetVolume, setVolume(id, 0..1)      optional: the volume of what the tab plays
+//   videoPlace(id): 'page' | 'window' | null   optional: where the video it plays is, in its page or
+//                                           in a small window of its own; null for none
+//   moveVideo(id)                           optional: from the one to the other
 //   split(id, otherId | null)              optional: shows another tab, or a new one, in a tile
 //                                           beside id; up to four (issue #49)
 //   leaveSplit(id), endSplit(id)            takes one tab out of its split, or all of them
@@ -98,25 +133,53 @@
 //                                           layout (src/core/tiles.mjs), and how many fit
 //   setNotch(id, on)                        optional: pins the tab to the notch or takes it
 //                                           off; kept through a restart (issue #115)
+//   placeInNotch(id, before)                puts it, pinned or not, right before another tab
+//                                           there, or with null after the last (issue #316)
 //
 // DownloadHost (optional, host.downloads)
+//   on('start', fn): unsubscribe            fn({ name }): one began in this window
 //   on('change', fn): unsubscribe           fn({ active, progress, done }): downloads running,
 //                                           how far along they are together (0 to 1, or null
 //                                           when unknown), and done once when the last one
 //                                           finishes well
-//   on('list', fn): unsubscribe             something in the list changed; only asked for while
-//                                           the list shows
-//   recent(limit, { check, query }): Promise<DownloadInfo[]>   the latest files, newest first,
-//                                           those of earlier sessions too; check looks whether
-//                                           each file is still there; query: words to look for
-//   open(id)  show(id)  cancel(id)  retry(id)   show selects the file in its folder
+//   on('list', fn): unsubscribe             something in the list changed: one came, went, stopped
+//                                           or goes on
+//   on('move', fn): unsubscribe             those running got further, a few times a second
+//   underWay(): DownloadInfo[]              those running or paused, the one that began last first
+//   recent(limit, { check, query, kind }): Promise<DownloadInfo[]>   the latest files, newest
+//                                           first, those of earlier sessions too; check looks
+//                                           whether each file is still there; query: words to look
+//                                           for; kind: one of FILE_KINDS (src/core/downloads.mjs)
+//   open(id)  show(id)                      show selects the file in its folder
+//   pause(id)  retry(id)  cancel(id)        retry also goes on with one that is paused
+//   openWhenDone(id, on)                    opens it by itself once it is done
+//   keepAfterAll(id): Promise               asks about one that was held back, and does as told
 //   remove(id), clear(): Promise            take one off the list, or all that are over; the
 //                                           files stay
-//   openFolder()                            where files are saved
+//   deleteFile(id): Promise                 the file itself, and what the list and history know
+//   hasPicture(name)                        whether a file of that name could show itself
+//   picture(id): Promise<Element | null>    a small square picture of it, for the caller to keep
+//   drag(id, dataTransfer): boolean         puts the file into a drag that has begun
+//   folder(): Promise                       { name, path, free, asks }: where files are saved, the
+//                                           bytes free there or null, and whether each one is
+//                                           asked about
+//   openFolder()  chooseFolder(): Promise  askEachTime(on)
 //
 // DownloadInfo
-//   { id, name, url, time, size, loaded, total, canRetry, state }
+//   { id, name, url, page, time, size, loaded, total, state }   page: where it came from, or ''
 //   state: 'running' 'paused' 'done' 'missing' 'failed' 'cancelled' 'blocked'
+//   speed, movedAt, trail                   bytes a second, when it last got further, and how
+//                                           fast it was along the way (src/core/speed-trail.mjs)
+//   why                                     why it failed: 'source', 'target' or ''
+//   opens  canPause  canRetry  canKeep      whether it opens when done, and what can be done
+//
+// ScreenshotHost (optional, host.screenshots; issue #303)
+//   onKept(fn)                              fn({ way: 'copy' | 'save', picture, box }) after a
+//                                           picture of a page was copied or saved: a small copy of
+//                                           it as an element, and where it is in the window. It
+//                                           returns true when it says itself that it was copied,
+//                                           which the browser then does not
+//   saving: boolean                         one is on its way to the disk, a download as any other
 //
 // HistoryHost (optional, host.history)
 //   kept: boolean                           false in a private window, which keeps none
@@ -129,17 +192,51 @@
 //                                           after it, and is null at the end
 //   remove(url), removeSite(host), removeBetween(from, to): Promise   for good
 //
+// AlertHost (optional, host.alerts; issue #332)
+//   list: [{ id, title, text, source, picture, isSite, dir, lang, actions }]   what sites have to say in
+//                                           this window, the newest first. source: who says it.
+//                                           actions: [{ action, title }], the site's own buttons
+//   on('change', fn): unsubscribe
+//   hold(on)                                none goes by itself while somebody points at them
+//   open(id, action), close(id)
+//   settings(id), block(id)                 the site's settings, and never again
+//   quiet(ms), quietUntil                   nothing from anybody for a while, and until when that is, or 0
+//
+// ClosedTabHost (optional, host.closedTabs)
+//   on('change', fn): unsubscribe           one was closed, came back or was forgotten
+//   recent(): [{ id, time, icon, pages }]   newest first; pages: [{ url, title }], one for a tab, and
+//                                           for a window all it had, the one in front first
+//   reopen(id)                              brings it back where it was, with the pages behind it
+//   forget(id), forgetAll()
+//
 // ExtensionHost (optional, host.extensions)
-//   list(): [{ id, name, icon, badge, enabled, hasOptions }]   those allowed in this window, as
+//   list(): [{ id, name, icon, badge, enabled, hasOptions, hasPanel }]   those allowed in this window, as
 //                                           they are for the tab in front
 //   run(id, anchor): 'popup' | 'ran' | ''   what the extension's own button does; a popup hangs
 //                                           from anchor
 //   options(id)
+//   togglePanel(id)                         its panel beside the page. run() does this too for one
+//                                           that has no button
+//
+// ExtensionAskHost (optional, host.extensionAsks; issue #279)
+//   list: [{ id, kind, name, icon, count }]   what waits for a yes. kind: 'update' for one that asks for a
+//                                           new permission, 'added' for one from another program, or
+//                                           'imported' for all of those brought from another browser,
+//                                           which has a count in place of a name and an icon
+//   on('change', fn): unsubscribe           fn({ fresh }) with those that are new, to be said once
+//   answer(id)                              shows what is asked for, or adds those that were brought
+//   refuse(id)                              leaves out those that were brought
 //
 // SpaceHost (optional, host.spaces; issue #164)
 //   list: [{ id, name }], current: id
 //   switchTo(id), add(name): id | null, rename(id, name), remove(id)
 //   on('change', fn): unsubscribe           after any of it changed
+//
+// ContainerHost (optional, host.containers; issue #221)
+//   list: [{ id, name, colour }]
+//   asked: whether New tab asks for the container first
+//   on('change', fn): unsubscribe           after one was made, changed or removed
+//   manage()                                shows where they are made, named and removed
 //
 // StartupHost (optional, host.startup; issue #205)
 //   first: boolean                          this is the first start of a new profile
@@ -149,7 +246,9 @@
 //                                           leave it to the user; both say whether it is
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked, container }
+//   container is the { id, name, colour } the tab is in, or null.
+//   picked is true while several tabs are picked and this is one of them; the one in front always is.
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
 //   true while that space is not on screen.
 //   split is the number of the split the tab is in, or 0; beside is true while the tab is on
@@ -158,6 +257,8 @@
 //   written is true for a blank page that belongs to the page that opened it, which puts its own
 //   content there: a receipt to print. It is no start page, though its address is one.
 //   notch is when the tab was pinned to the notch, 0 when it is not.
+//   sharing names what its page uses now, of camera, microphone and screen, with a space between;
+//   'paused' while a call has them all switched off, and '' for a page that uses none.
 //
 // BookmarkHost
 //   roots: { toolbar, menu, other }         folder ids of the built in roots
@@ -188,6 +289,7 @@
 //   on(key, fn): unsubscribe                called with the new value
 
 import { Emitter } from './emitter.mjs';
+import { movedInNotch } from './notch-tabs.mjs';
 
 export const TAB_EVENTS = ['open', 'close', 'update', 'move', 'activate'];
 
@@ -259,7 +361,7 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: false, hasFormInput: false,
+      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: '', hasFormInput: false,
       lastAccessed: this.#now(), notch: 0,
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);
@@ -290,7 +392,33 @@ export class MockTabs {
     }
   }
 
-  closeOthers(id) { for (const t of [...this.#tabs]) if (t.id !== id && !t.pinned) this.close(t.id); }
+  closeOthers(id) {
+    const { picked } = this.get(id) ?? {};
+    for (const t of [...this.#tabs]) if (t.id !== id && !t.pinned && !(picked && t.picked)) this.close(t.id);
+  }
+
+  #lastPicked = null;
+  #setPicked(ids) {
+    const picked = ids.size > 1 ? ids : new Set();
+    for (const t of this.#tabs) if (!!t.picked !== picked.has(t.id)) this.patch(t.id, { picked: picked.has(t.id) });
+  }
+
+  pick(id, on) {
+    const front = this.#tabs.find(t => t.active)?.id, ids = new Set(this.#tabs.filter(t => t.picked).map(t => t.id));
+    if (on) { ids.add(front).add(id); this.#lastPicked = id; } else ids.delete(id);
+    if (!ids.has(front) && ids.size) this.activate([...ids].at(-1));
+    this.#setPicked(ids);
+  }
+
+  pickTo(id, { add = false } = {}) {
+    const order = this.#tabs.map(t => t.id);
+    const from = this.get(this.#lastPicked)?.picked ? this.#lastPicked : this.#tabs.find(t => t.active)?.id;
+    const [a, b] = [order.indexOf(from), order.indexOf(id)].sort((x, y) => x - y);
+    this.#setPicked(new Set([...(add ? this.#tabs.filter(t => t.picked).map(t => t.id) : []), ...order.slice(a, b + 1)]));
+  }
+
+  pickNone() { this.#lastPicked = null; this.#setPicked(new Set()); }
+  closePicked() { for (const t of this.#tabs.filter(x => x.picked)) this.close(t.id); }
   reload() { /* there is no page here to load */ }
   setMuted(id, muted) { this.patch(id, { muted }); }
 
@@ -312,6 +440,7 @@ export class MockTabs {
     tab.discarded = false;
     tab.lastAccessed = this.#now();
     this.#events.emit('activate', { ...tab });
+    this.pickNone();
   }
 
   move(id, index) {
@@ -341,7 +470,8 @@ export class MockTabs {
     return true;
   }
 
-  pauseMedia(id) { this.patch(id, { audible: false }); }
+  stopSharing(id) { this.patch(id, { sharing: '' }); }
+
   mediaAction(id, action) {
     if (action === 'pause') this.patch(id, { audible: false });
     else if (action === 'play') this.patch(id, { audible: true });
@@ -352,10 +482,17 @@ export class MockTabs {
   get canSetVolume() { return true; }
   setVolume(id, volume) { (this.volumes ??= {})[id] = volume; return true; }
 
+  videoPlace(id) { return this.videos?.[id] ?? null; }
+  moveVideo(id) { if (this.videos?.[id]) this.videos[id] = this.videos[id] === 'page' ? 'window' : 'page'; }
+
   setNotch(id, on) {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab || (tab.notch > 0) === on) return;
     this.patch(id, { notch: on ? this.#now() : 0 });
+  }
+
+  placeInNotch(id, before) {
+    for (const [tab, notch] of movedInNotch(this.#tabs, id, before, this.#now())) this.patch(tab, { notch });
   }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.
@@ -554,6 +691,22 @@ function wordsOf(query) { return String(query ?? '').toLowerCase().split(/\s+/).
 
 // In memory back and forward for MockTabs: each tab keeps the addresses it has shown.
 // go(url) loads an address in the active tab, as following a link would.
+export class MockClosedTabs {
+  #items = [];
+  #events = new Emitter('change');
+  #nextId = 1;
+  reopened = [];
+
+  // item: { time, pages }, closed after those before it.
+  close(item) { this.#items.unshift({ id: this.#nextId++, icon: '', ...item }); this.#events.emit('change'); }
+
+  recent() { return [...this.#items]; }
+  reopen(id) { this.reopened.push(id); this.forget(id); }
+  forget(id) { this.#items = this.#items.filter(item => item.id !== id); this.#events.emit('change'); }
+  forgetAll() { this.#items = []; this.#events.emit('change'); }
+  on(type, fn) { return this.#events.on(type, fn); }
+}
+
 export class MockNav {
   #tabs; #home;
   #events = new Emitter('change');
@@ -566,7 +719,8 @@ export class MockNav {
     tabs.on('close', ({ id }) => this.#stacks.delete(id));
   }
 
-  go(url) {
+  // The tab goes to a page, as when a link was pressed.
+  visit(url) {
     const tab = this.#active();
     if (!tab) return;
     const stack = this.#stack(tab);
@@ -578,7 +732,16 @@ export class MockNav {
   back() { this.#step(-1); }
   forward() { this.#step(1); }
   reload() { /* there is no page here to load */ }
-  home() { this.go(this.#home); }
+  home() { this.visit(this.#home); }
+
+  pages() {
+    const tab = this.#active();
+    if (!tab) return [];
+    const { urls, at } = this.#stack(tab);
+    return urls.map((url, i) => ({ step: i - at, title: url, url, icon: '' })).reverse();
+  }
+
+  go(step) { this.#step(step); }
 
   state() {
     const tab = this.#active();

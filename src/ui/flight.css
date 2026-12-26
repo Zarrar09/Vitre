@@ -1,0 +1,17 @@
+/* What is on its way from the page into the notch (flight.mjs). Over everything but what has to be
+   answered. */
+.vitre > .vt-flight { position: absolute; z-index: 60; pointer-events: none; will-change: translate; }
+.vt-flight > div, .vt-flight-card { width: 100%; height: 100%; }
+.vt-flight-card { position: relative; overflow: hidden; }
+.vt-flight-flash { position: absolute; inset: 0; background: #fff; }
+
+.vt-flight[data-look="picture"] .vt-flight-card { background: #fff; box-shadow: 0 24px 70px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.5); }
+.vt-flight[data-look="picture"] canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+/* A file is a tile of glass with the sign of its kind. */
+.vt-flight[data-look="file"] .vt-flight-card {
+  display: grid; place-items: center; border-radius: 18px; color: var(--vt-text);
+  background: linear-gradient(rgb(var(--vt-glass-rgb) / 0.78) 0 0), var(--vt-bg);
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), 0 12px 30px rgb(0 0 0 / 0.28);
+}
+.vt-flight[data-look="file"] .vt-svg { width: 26px; height: 26px; }

@@ -17,12 +17,12 @@ import { SHEET, boundsOfAll } from '../core/ink.mjs';
 const PLACE_KEY = 'state.padPlace';
 const HOLDER_KEY = 'state.padIn';     // the window that has the pad open: they share its pages
 const NOTE_KEY = 'state.notchNote';   // the short note the notch had before there was a pad
-const FIRST = { w: 580, h: 860 }, MIN = { w: 460, h: 380 };
+const FIRST = { w: 580, h: 860 }, MIN = { w: 504, h: 380 };
 const MARGIN = 48, SPACE = 28;        // on the sheet: around text put on it, and above it
 const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squared paper', dots: 'Dotted paper' };
 
 export class PadWindow {
-  #root; #motion; #prefs; #store; #settings; #mac; #onPlace;
+  #root; #motion; #prefs; #store; #look; #mac;
   #id = Math.random().toString(36).slice(2);
   #pad = null;
   #window = null;
@@ -33,19 +33,19 @@ export class PadWindow {
   el = null;                // made when it is first opened
 
   // store: a DocumentHost for the pages.
-  // onPlace(box | null): told where it is each time it moves, and null once it goes.
-  constructor({ root, motion, prefs, settings, store, platform, onPlace = () => {} }) {
+  constructor({ root, motion, prefs, look, store, platform }) {
     this.#root = root;
     this.#motion = motion;
     this.#prefs = prefs;
-    this.#settings = settings;
+    this.#look = look;
     this.#store = store;
-    this.#onPlace = onPlace;
     this.#mac = platform === 'mac';
     if (store.shared) this.#unsubs.push(prefs.on(HOLDER_KEY, id => { if (id !== this.#id) this.close(); }));
   }
 
   get isOpen() { return !!this.#pad; }
+  // What is on the page that shows.
+  get items() { return this.#pad?.items ?? []; }
 
   toggle(options) { return this.isOpen ? this.close() : this.open(options); }
 
@@ -118,14 +118,13 @@ export class PadWindow {
     this.el = h('div', { class: 'vt-pad', role: 'dialog', 'aria-label': 'Notes', tabindex: '-1', hidden: true }, this.headEl, this.bodyEl, this.tray.el);
     this.#root.append(this.el);
     this.#window = new FloatingWindow({ el: this.el, head: this.headEl, motion: this.#motion, min: MIN, first: FIRST,
-      place: { get: () => this.#prefs.get(PLACE_KEY, null), set: box => this.#prefs.set(PLACE_KEY, box) },
-      onMove: this.#onPlace });
+      place: { get: () => this.#prefs.get(PLACE_KEY, null), set: box => this.#prefs.set(PLACE_KEY, box) } });
     this.el.addEventListener('keydown', e => this.#onKey(e));
 
     const win = this.el.ownerDocument.defaultView, recolour = () => { if (this.isOpen) this.sheet.readColours(this.tray.colours); };
     this.#dark = win.matchMedia('(prefers-color-scheme: dark)');
     this.#dark.addEventListener('change', recolour);
-    this.#unsubs.push(this.#settings.on('*', ({ key }) => { if (key.startsWith('appearance.')) recolour(); }),
+    this.#unsubs.push(this.#look.on('change', recolour),
       () => this.#dark.removeEventListener('change', recolour));
   }
 
@@ -162,7 +161,7 @@ export class PadWindow {
   // What was pasted can be moved right away.
   #choose(items) {
     if (!items.length) return;
-    this.kit.pick('select');
+    this.kit.pick('point');
     this.sheet.choose(items);
   }
 

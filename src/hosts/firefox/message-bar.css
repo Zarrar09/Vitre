@@ -1,0 +1,80 @@
+/* What Firefox has to say about a page or the network (popups it blocked, a page that hangs, a sign-in
+   that is needed): a small glass card for each at the top edge of the page (issue #229), the partner
+   of the find bar at its foot. Firefox has them in its toolbar, which floats over the page here. */
+
+:root[vitre] #notifications-toolbar {
+  --vt-messages-width: min(640px, 100vw - var(--vt-messages-left, var(--vt-room-left)) - var(--vt-room-right) - var(--vt-gap) * 4);
+  position: fixed;
+  top: calc(var(--vt-gap) * 2);
+  left: var(--vt-messages-left, var(--vt-room-left));
+  right: var(--vt-room-right);
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  transition: translate 180ms var(--vt-ease), opacity 160ms ease-out;
+}
+/* They wait behind what lies over the page: settings, the launcher, the first start and the like. */
+:root[vitre]:is([data-vt-overlay], [data-vt-welcome]) #notifications-toolbar { opacity: 0; pointer-events: none; & * { pointer-events: none; } }
+/* A sidebar that only looks in pushes the page aside, and them with it. */
+:root[vitre][data-vt-sidebar="peek"]:not([data-vt-side="right"]) #notifications-toolbar { --vt-messages-left: var(--vt-sidebar-room, 0px); }
+/* Under what else is at the top: the top bar, the toolbar when it stays, the address bar while it is in. */
+:root[vitre][data-vt-topbar="always"] #notifications-toolbar { top: calc(var(--vt-topbar-height) + var(--vt-gap) * 2); }
+:root[vitre][data-vt-addressbar="always"] #notifications-toolbar { top: calc(var(--vt-gap) * 7); }
+:root[vitre][data-vt-addressbar="always"] #navigator-toolbox { z-index: 5; }   /* else the page is in front */
+:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="top"][data-vt-urlbar="shown"] #notifications-toolbar { translate: 0 40px; }
+/* A narrow window has no room for them beside its buttons. */
+@media (max-width: 960px) {
+  :root[vitre]:is([data-vt-home], [data-vt-controls="shown"]) #notifications-toolbar { translate: 0 40px; }
+}
+
+:root[vitre] .notificationbox-stack { overflow: visible; }
+:root[vitre] notification-message {
+  --vt-glass-tint: rgb(var(--vt-glass-rgb) / max(var(--vt-glass-opacity), var(--vt-glass-floor), var(--vt-glass-cover), 0.82));
+  --message-bar-icon-color: var(--vt-text-dim);
+  --message-bar-container-padding-inline: 14px 6px;
+  --link-color: var(--vt-accent-text);
+  --link-color-hover: var(--vt-text);
+  --button-background-color-ghost-hover: var(--vt-hover);
+  --button-background-color-ghost-active: var(--vt-selected);
+  pointer-events: auto;
+  -moz-window-dragging: no-drag;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: var(--vt-messages-width);
+  margin: 0 auto 6px;
+  border: 0;
+  border-radius: calc(var(--vt-radius-pill) * 1.15);
+  color: var(--vt-text);
+  color-scheme: inherit;
+  font: 13px/1.4 var(--vt-font);
+  background: linear-gradient(var(--vt-glass-tint), var(--vt-glass-tint)), var(--vt-bg);
+  box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low), var(--vt-glass-shadow);
+  transition: opacity 180ms ease-out, translate 260ms var(--vt-ease), margin-top 180ms ease-out;
+  @starting-style { opacity: 0; translate: 0 -14px; }
+
+  /* Firefox's coloured edge. */
+  &::before { content: none; }
+  &[type="warning"] { --message-bar-icon-color: var(--icon-color-warning); }
+  &[type="critical"] { --message-bar-icon-color: var(--icon-color-critical); }
+
+  & .notification-button-container { margin-block: 5px; }   /* for when it is on a line of its own */
+  & .notification-button {
+    appearance: none;
+    min-width: 0; min-height: 28px; margin: 0; padding: 3px 12px;
+    border: 0; border-radius: var(--vt-radius-pill);
+    font: 600 12.5px/1.4 var(--vt-font); color: var(--vt-text); background: color-mix(in srgb, currentcolor 11%, transparent);
+    &:hover { background: color-mix(in srgb, currentcolor 19%, transparent); }
+    &:focus-visible { outline: none; box-shadow: var(--vt-focus); }
+    &.primary { color: var(--vt-accent-contrast); background: var(--vt-accent); }
+    &.primary:hover { background: color-mix(in oklab, var(--vt-accent) 88%, black); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[vitre] :is(#notifications-toolbar, notification-message) { transition: none; }
+}
+@media (forced-colors) {
+  :root[vitre] notification-message { background: Canvas; color: CanvasText; box-shadow: 0 0 0 1px CanvasText; }
+}

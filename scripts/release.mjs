@@ -13,7 +13,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
-import { ROOT, SRC } from './engine-lib.mjs';
+import { ROOT, SRC, objdir } from './engine-lib.mjs';
 import { signatureStatus } from './sign.mjs';
 import { parseVersion } from '../src/core/updates.mjs';
 
@@ -27,8 +27,10 @@ export function builtVersion(applicationIni, builtPrefs) {
   return full;
 }
 
+// The installer is called the same in every release: GitHub's address for a file of the latest release
+// (releases/latest/download/<name>) then always leads to the newest one, and the README links to it.
 export function releaseNames(version) {
-  return { installer: `Vitre-${version}-win64-setup.exe`, zip: `Vitre-${version}-win64.zip` };
+  return { installer: 'Vitre-setup.exe', zip: `Vitre-${version}-win64.zip` };
 }
 
 // The format sha256sum -c reads: hash, two spaces, name.
@@ -46,11 +48,11 @@ export function hashFile(path) {
 // The installer and zip the build made, for this version of the engine.
 export function buildOutputs(dist, engineVersion) {
   const zips = readdirSync(dist).filter(f => f.startsWith(`vitre-${engineVersion}.`) && /\.win64\.zip$/.test(f));
-  const sea = join(dist, 'install', 'sea');
-  const installers = existsSync(sea) ? readdirSync(sea).filter(f => f.startsWith(`vitre-${engineVersion}.`) && f.endsWith('.installer.exe')) : [];
+  const install = join(dist, 'install');
+  const installers = existsSync(install) ? readdirSync(install).filter(f => f.startsWith(`vitre-${engineVersion}.`) && f.endsWith('.setup.exe')) : [];
   if (zips.length !== 1) throw new Error(`Expected one vitre-${engineVersion} zip in ${dist}, found ${zips.length}. Run npm run engine:build.`);
-  if (installers.length !== 1) throw new Error(`Expected one vitre-${engineVersion} installer in ${sea}, found ${installers.length}. Run npm run engine:build.`);
-  return { zip: join(dist, zips[0]), installer: join(sea, installers[0]) };
+  if (installers.length !== 1) throw new Error(`Expected one vitre-${engineVersion} installer in ${install}, found ${installers.length}. Run npm run engine:build.`);
+  return { zip: join(dist, zips[0]), installer: join(install, installers[0]) };
 }
 
 export function publishArgs(version, files, notesFile, target) {
@@ -65,9 +67,9 @@ function git(...args) {
 
 async function main() {
   const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false } } });
-  const dist = join(SRC, 'obj-vitre', 'dist');
+  const dist = join(SRC, objdir({ release: true }), 'dist');
   const ini = join(dist, 'bin', 'application.ini');
-  if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build first.`);
+  if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build -- --release first.`);
   const iniText = readFileSync(ini, 'utf8');
   const version = builtVersion(iniText, readFileSync(join(dist, 'bin', 'browser', 'defaults', 'preferences', 'firefox.js'), 'utf8'));
   const engineVersion = /^Version=(.+)$/m.exec(iniText)[1].trim();

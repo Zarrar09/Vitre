@@ -11,7 +11,7 @@
 .vt-ip-pack:hover > .vt-ip-examples { scale: 1.03; }
 .vt-ip-pack:has(:checked) { color: var(--vt-accent-text); font-weight: 600; }
 .vt-ip-pack:has(:checked) > .vt-ip-examples { color: var(--vt-text); box-shadow: 0 0 0 2px var(--vt-accent); }
-.vt-ip-pack:has(:focus-visible) > .vt-ip-examples { box-shadow: var(--vt-focus); }
+.vt-ip-pack:has(:focus-visible) > .vt-ip-examples { outline: 2px solid var(--vt-accent); outline-offset: 2px; }     /* around the ring of the chosen one */
 .vt-ip-examples > .vt-svg { width: 20px; height: 20px; }
 
 .vt-ip-own { display: flex; flex-direction: column; gap: 8px; }

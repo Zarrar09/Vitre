@@ -1,0 +1,17 @@
+A single tab that is restored is told of like any other (issue #333)
+
+With vertical tabs Firefox makes a new tab for the one in front when it restores a window, and tells
+of new tabs only when there are several. Of a single one nobody hears: the session store does not
+notice when its page crashes, and "Load it again" does nothing.
+
+--- a/browser/components/tabbrowser/content/tabbrowser.js
++++ b/browser/components/tabbrowser/content/tabbrowser.js
+@@ -4647,7 +4647,7 @@
+         this.removeTab(leftoverTab);
+       }
+ 
+-      if (tabs.length > 1 || !tabs[0].selected) {
++      if (tabs.length > 1 || tabToSelect || !tabs[0].selected) {
+         this._updateTabsAfterInsert();
+         TabBarVisibility.update();
+ 

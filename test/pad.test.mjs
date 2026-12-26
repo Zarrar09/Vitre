@@ -182,6 +182,33 @@ test('pages are found again when the list of them is lost', async () => {
   assert.equal(again.items.length, 1);
 });
 
+test('what is drawn before the page was read is kept, and joins what is there', async () => {
+  const store = new MemoryDocuments();
+  const before = new Pad({ store });
+  await before.open();
+  before.setPaper('dots');
+  before.add(line(0, 0, 10, 0));
+  await before.flush();
+  // The disk is busy: nothing is read until it is let go.
+  let letGo;
+  const held = new Promise(r => { letGo = r; }), slow = {
+    read: async name => { await held; return store.read(name); }, names: async () => { await held; return store.names(); },
+    write: (name, value) => store.write(name, value), remove: name => store.remove(name),
+  };
+  const pad = new Pad({ store: slow }), opening = pad.open();
+  pad.add(line(0, 20, 10, 20));
+  pad.add(line(0, 40, 10, 40));
+  assert.equal(pad.items.length, 2, 'it is on the sheet at once');
+  const kept = pad.flush();             // closed before it was read
+  assert.deepEqual((await store.read('pages')).ids, [before.pageId], 'the list of pages was not written over');
+  letGo();
+  await Promise.all([opening, kept]);
+  assert.deepEqual([pad.items.length, pad.paper, pad.pageId], [3, 'dots', before.pageId]);
+  assert.equal((await store.read(`page-${pad.pageId}`)).items.length, 3);
+  pad.undo();
+  assert.equal(pad.items.length, 1);
+});
+
 test('the kit keeps a colour and a thickness for each tool', () => {
   const prefs = new MemoryPrefs(), kit = new PadKit({ prefs });
   let changes = 0;

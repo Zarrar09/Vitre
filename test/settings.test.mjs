@@ -103,10 +103,20 @@ test('the settings pages show each setting once, and only real ones', () => {
       seen.add(key);
     }
   }
-  // The pages stay short: the point of the redesign.
+  // The pages stay short: the point of the redesign. Only the shortcuts are a list to look things up in.
+  const rowsOf = group => (group.chips ? 1 : group.keys?.length ?? 0);
   for (const page of PAGES) {
-    const rows = page.groups.reduce((n, g) => n + (g.chips ? 1 : g.keys?.length ?? 0), 0);
-    assert.ok(rows <= 9, `${page.label} has ${rows} rows`);
+    const rows = page.groups.reduce((n, g) => n + rowsOf(g), 0);
+    assert.ok(rows <= 9 || page.id === 'shortcuts', `${page.label} has ${rows} rows`);
+    for (const group of page.groups) assert.ok(rowsOf(group) <= 5, `${page.label}, ${group.title} has ${rowsOf(group)} rows`);
+  }
+});
+
+test('every key is on the page for shortcuts, and what explains a setting is one short line', () => {
+  const { groups } = PAGES.find(page => page.id === 'shortcuts'), there = groups.flatMap(g => g.keys ?? []);
+  for (const [key, def] of Object.entries(SCHEMA)) {
+    if (def.type === 'hotkey') assert.ok(there.includes(key), `${key} is on it`);
+    assert.ok((def.help ?? '').length <= 56, `${key} explains itself in ${def.help?.length} characters`);
   }
 });
 
@@ -121,16 +131,16 @@ test('numbers snap to the step grid that starts at min and stay in range', () =>
 test('a platform can have its own default', () => {
   const linux = new Settings(new MemoryPrefs(), SCHEMA, { platform: 'linux' });
   const win = new Settings(new MemoryPrefs(), SCHEMA, { platform: 'win' });
-  assert.equal(linux.get('hotkeys.launcher'), 'Ctrl+Alt+Space');
-  assert.equal(win.get('hotkeys.launcher'), 'Alt+Space');
-  assert.equal(linux.isDefault('hotkeys.launcher'), true);
+  assert.equal(linux.get('hotkeys.downloads'), 'Mod+Shift+Y');
+  assert.equal(win.get('hotkeys.downloads'), 'Mod+J');
+  assert.equal(linux.isDefault('hotkeys.downloads'), true);
   // Setting the platform default stores nothing, so it is still a default.
   const prefs = new MemoryPrefs();
   const s = new Settings(prefs, SCHEMA, { platform: 'linux' });
-  s.set('hotkeys.launcher', 'Ctrl+Alt+Space');
-  assert.equal(prefs.get('hotkeys.launcher'), undefined);
-  s.set('hotkeys.launcher', 'Alt+Space');
-  assert.equal(prefs.get('hotkeys.launcher'), 'Alt+Space');
+  s.set('hotkeys.downloads', 'Mod+Shift+Y');
+  assert.equal(prefs.get('hotkeys.downloads'), undefined);
+  s.set('hotkeys.downloads', 'Mod+J');
+  assert.equal(prefs.get('hotkeys.downloads'), 'Mod+J');
 });
 
 test('one pref change emits one key event and one wildcard event', () => {
@@ -151,4 +161,32 @@ test('a background photo is only ever a file name Vitre made, never a path or an
   }
   assert.equal(SCHEMA['appearance.background'].default, 'vitre');
   assert.equal(SCHEMA['appearance.transparency'].default, 'full', 'glass by default, whatever the system says');
+});
+
+test('what is tried on is seen everywhere and stored nowhere', () => {
+  const { prefs, s: settings } = make(), told = [];
+  settings.set('appearance.accent', '#ff375f');
+  settings.on('*', ({ key, value }) => told.push([key, value]));
+  settings.tryOn({ 'appearance.accent': '#30d158', 'notch.thickness': 140 });
+  assert.equal(settings.get('appearance.accent'), '#30d158');
+  assert.deepEqual(settings.export().values, { 'appearance.accent': '#ff375f' });
+  assert.equal(prefs.get('notch.thickness'), undefined);
+  // The next look takes the place of this one, and what stays the same is not told again.
+  settings.tryOn({ 'notch.thickness': 140 });
+  settings.tryOn();
+  assert.equal(settings.get('notch.thickness'), settings.defaultOf('notch.thickness'));
+  assert.deepEqual(told, [['appearance.accent', '#30d158'], ['notch.thickness', 140], ['appearance.accent', '#ff375f'], ['notch.thickness', 100]]);
+  assert.throws(() => settings.tryOn({ 'notch.thickness': 'thick' }), TypeError);
+});
+
+test('what is set while it is tried on is kept, and told also when it was the same before', () => {
+  const { s: settings } = make(), told = [];
+  settings.tryOn({ 'appearance.iconPack': 'filled', 'notch.thickness': 140 });
+  settings.on('appearance.iconPack', value => told.push(value));
+  settings.set('appearance.iconPack', 'outline');
+  assert.deepEqual(told, ['outline']);
+  settings.set('appearance.iconPack', 'twotone');
+  settings.tryOn();
+  assert.equal(settings.get('appearance.iconPack'), 'twotone');
+  assert.deepEqual(told, ['outline', 'twotone']);
 });

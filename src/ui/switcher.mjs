@@ -4,9 +4,9 @@
 // to the tab used before the current one.
 
 import { switchOrder } from '../core/notch-tabs.mjs';
-import { h } from './dom.mjs';
+import { h, setAttr } from './dom.mjs';
 import { shortAddress } from '../core/address.mjs';
-import { showSiteIcon } from './site-icon.mjs';
+import { showContainer, showSiteIcon } from './site-icon.mjs';
 
 // How long Ctrl must stay down before the overlay appears.
 export const SHOW_DELAY = 150;
@@ -120,6 +120,7 @@ export class Switcher {
     if (this.#shown) {
       this.#shown = false;
       this.#el.hidden = true;
+      this.said.textContent = '';                      // so the same tab is said again next time
       this.#el.getAnimations?.().forEach(a => a.cancel());
     }
   }
@@ -134,9 +135,11 @@ export class Switcher {
 
   #build() {
     this.list = h('div', { class: 'vt-sw-list', role: 'listbox', 'aria-label': 'Recent tabs' });
-    this.caption = h('div', { class: 'vt-sw-caption', 'aria-live': 'polite' });
+    this.caption = h('div', { class: 'vt-sw-caption', 'aria-hidden': 'true' });
+    // The focus stays in the page, so a screen reader is told of each tab in words.
+    this.said = h('div', { class: 'vt-visually-hidden', role: 'status' });
     this.#el = h('div', { class: 'vt-switcher', hidden: true },
-      h('div', { class: 'vt-sw-panel vt-glass' }, this.list, this.caption));
+      h('div', { class: 'vt-sw-panel vt-glass' }, this.list, this.caption, this.said));
     // Clicking a card switches to it, for a pointer user who opened the overlay by keyboard.
     this.#el.addEventListener('mousedown', e => e.preventDefault());
     this.#el.addEventListener('click', e => {
@@ -186,6 +189,7 @@ export class Switcher {
         this.#cards.set(id, card);
       }
       showSiteIcon(card.querySelector('img'), tab);
+      showContainer(card.firstChild, tab);
       const title = tab.title || tab.url || 'New tab';
       card.lastChild.textContent = title;
       card.title = title;
@@ -198,10 +202,10 @@ export class Switcher {
     for (const [id, card] of this.#cards) {
       if (!seen.has(id)) { card.remove(); this.#cards.delete(id); }
     }
-    this.#el.dataset.moreBefore = start > 0 ? 'true' : 'false';
-    this.#el.dataset.moreAfter = start + ids.length < total ? 'true' : 'false';
+    setAttr(this.list, 'data-more', [start > 0 && 'start', start + ids.length < total && 'end'].filter(Boolean).join(' ') || null);
     const cur = this.#model.get(this.#cycle.current);
     this.caption.textContent = cur ? shortAddress(cur.url) : '';
+    this.said.textContent = [cur?.title, this.caption.textContent].filter(Boolean).join(', ');
   }
 
   dispose() {

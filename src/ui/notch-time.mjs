@@ -5,6 +5,7 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { wheelPicker } from './wheel-picker.mjs';
+import { hands, numerals, setHands, setNumerals } from './clock-face.mjs';
 import {
   TIMER_OFF, STOPWATCH_OFF, timerView, timerStart, timerPause, timerResume, timerAdd,
   stopwatchView, stopwatchStart, stopwatchPause, clockText, lengthText, timeParts, partsTime,
@@ -17,6 +18,12 @@ const SECOND = 1000, MINUTE = 60 * SECOND;
 const button = (label, run, cls = '') => h('button', { type: 'button', class: `vt-tool-btn ${cls}`.trim(), 'data-tool': label, onclick: e => { e.stopPropagation(); run(); } }, h('span', { text: label }));
 const card = (name, glyph, title, ...parts) => h('div', { class: `vt-tool vt-tool-wide vt-tool-${name}` },
   h('div', { class: 'vt-tool-head' }, icon(glyph), h('span', { text: title })), ...parts);
+
+// Time in large numerals, and how to set it.
+function bigTime() {
+  const face = numerals(), el = h('div', { class: 'vt-tool-big', role: 'timer' }, face);
+  return { el, set: text => setNumerals(face, text) };
+}
 
 // A ring that empties. set(part): 0 to 1.
 function ring() {
@@ -36,10 +43,10 @@ function ring() {
 // Off, three wheels and a few times one click away; running, a ring around what is left.
 export function timerCard(tools) {
   const now0 = () => tools.now();
-  const big = h('div', { class: 'vt-tool-big', role: 'timer' });
+  const big = bigTime();
   const sub = h('div', { class: 'vt-tool-sub' });
   const dial = ring();
-  const running = h('div', { class: 'vt-dial' }, dial.el, h('div', { class: 'vt-dial-text' }, big, sub));
+  const running = h('div', { class: 'vt-dial' }, dial.el, h('div', { class: 'vt-dial-text' }, big.el, sub));
 
   const start = ms => { if (ms > 0) tools.startTimer(ms); };
   const picked = () => partsTime(wheels.map(w => w.value));
@@ -70,8 +77,8 @@ export function timerCard(tools) {
     const timer = tools.timer;
     const view = timerView(timer, now);
     if (view.status !== 'off') {
-      big.textContent = clockText(view.remaining, { ceil: true });
-      big.classList.toggle('vt-long', view.remaining >= 60 * MINUTE);
+      big.set(clockText(view.remaining, { ceil: true }));
+      big.el.classList.toggle('vt-long', view.remaining >= 60 * MINUTE);
       sub.textContent = view.status === 'running' ? `Ends ${clock.format(timer.end)}` : view.status === 'paused' ? 'Paused' : `${lengthText(view.length)} is up`;
       dial.set(view.length ? view.remaining / view.length : 0);
     }
@@ -85,13 +92,13 @@ export function timerCard(tools) {
 }
 
 export function stopwatchCard(tools) {
-  const big = h('div', { class: 'vt-tool-big', role: 'timer' });
+  const big = bigTime();
   const controls = h('div', { class: 'vt-tool-row vt-tool-even' });
-  const el = card('stopwatch', 'timer', 'Stopwatch', h('div', { class: 'vt-tool-face' }, big), controls);
+  const el = card('stopwatch', 'timer', 'Stopwatch', h('div', { class: 'vt-tool-face' }, big.el), controls);
   let shown = '';
   const update = (now = tools.now()) => {
     const view = stopwatchView(tools.watch, now);
-    big.textContent = clockText(view.elapsed);
+    big.set(clockText(view.elapsed));
     if (shown === view.status) return;
     shown = view.status;
     const reset = button('Reset', () => { tools.watch = STOPWATCH_OFF; });
@@ -104,19 +111,22 @@ export function stopwatchCard(tools) {
 
 // zone(): the second time zone to show, or ''.
 export function clockCard(tools, zone) {
-  const big = h('div', { class: 'vt-tool-big' });
+  const big = bigTime(), face = hands({ ticks: true });
   const date = h('div', { class: 'vt-tool-sub' });
   const other = h('div', { class: 'vt-tool-zone' });
-  const el = card('clock', 'clock', 'Clock', h('div', { class: 'vt-tool-face' }, big, date), other);
+  const el = card('clock', 'clock', 'Clock', h('div', { class: 'vt-tool-face' }, big.el, face, date), other);
   const write = (options, now) => new Intl.DateTimeFormat(undefined, options).format(now);
   const update = (now = tools.now()) => {
-    big.textContent = write({ hour: 'numeric', minute: '2-digit' }, now);
+    const time = tools.time(now), round = time.face === 'hands';
+    big.el.hidden = round;
+    face.hidden = !round;
+    if (round) setHands(face, time); else big.set(write({ hour: 'numeric', minute: '2-digit' }, now));
     date.textContent = write({ weekday: 'long', day: 'numeric', month: 'long' }, now);
     const timeZone = zone();
     other.hidden = !timeZone;
     if (!timeZone) return;
     try {
-      other.replaceChildren(h('span', { text: timeZone.split('/').pop().replaceAll('_', ' ') }), h('span', { text: write({ hour: 'numeric', minute: '2-digit', timeZone }, now) }));
+      other.replaceChildren(h('span', { text: timeZone.split('/').pop().replaceAll('_', ' ') }), numerals(write({ hour: 'numeric', minute: '2-digit', timeZone }, now)));
     } catch { other.hidden = true; }
   };
   update();

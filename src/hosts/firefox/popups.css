@@ -33,8 +33,31 @@
 :root[vitre] menupopup :is(menu, menuitem)[_moz-menuactive][disabled] { background-color: transparent; }
 :root[vitre] menupopup :is(menu, menuitem)[disabled] { color: var(--vt-text); opacity: 0.4; }
 :root[vitre] menupopup menuseparator { padding: 4px 6px; }
+:root[vitre] menupopup menuseparator[collapsed="true"] { display: none; }   /* Firefox leaves its room */
 :root[vitre] menupopup .menu-accel { margin-inline: 28px 0; font-size: 11.5px; color: var(--vt-text-dim); }
 :root[vitre] menupopup .menu-icon { margin-top: 0; margin-inline-end: 10px; }
+
+/* The list of a site's <select> (issue #239). One without colours of its own is a menu of Vitre's,
+   where Firefox gives the page's theme and a tile behind what is off. */
+:root[vitre][data-vt-theme="light"] #ContentSelectDropdown > menupopup:not([customoptionstyling]) { color-scheme: light !important; }
+:root[vitre][data-vt-theme="dark"] #ContentSelectDropdown > menupopup:not([customoptionstyling]) { color-scheme: dark !important; }
+:root[vitre] #ContentSelectDropdown > menupopup:not([customoptionstyling]) > menuitem[disabled] { background-color: transparent !important; color: var(--vt-text) !important; }
+/* One with the site's colours has its rows in those: Vitre's text might not show on them. */
+:root[vitre] #ContentSelectDropdown > menupopup[customoptionstyling] {
+  > menuitem[_moz-menuactive]:not([disabled]) { background-color: color-mix(in srgb, var(--panel-text-color) 14%, transparent); color: inherit; }
+  > menuitem[disabled] { color: inherit; opacity: 0.6; }
+}
+
+/* What a form offers: what was typed before, passwords, a site's own suggestions (issue #238).
+   Rows of a menu, and at least as wide as one; what Firefox makes wider stays wider. */
+:where(:root[vitre]) #PopupAutoComplete::part(content) { min-width: 180px; }
+:root[vitre] #PopupAutoComplete > richlistbox {
+  padding: 6px;
+  font-size: 13px;
+  > richlistitem { border-radius: var(--vt-radius-sm); padding-inline: 8px; color: var(--vt-text); }
+  > richlistitem > .ac-title { font: inherit; }
+  > richlistitem[originaltype~="datalist-first"] { border-top-color: var(--vt-separator); }
+}
 
 /* The page's menu (page-menu.mjs): Vitre's icons in the text colour, and room for one in front
    of every row, so all the words start at one line. */
@@ -58,8 +81,17 @@
   > .menuitem-iconic > .menu-icon { box-sizing: content-box; width: 18px; height: 18px; padding: 0; margin: 8px 0; mask-size: 18px; }
 }
 
-/* What a site asks (questions.mjs). The place is a point for the card to hang from. */
-.vt-question-place { position: absolute; width: 1px; height: 0; pointer-events: none; }
+/* A short note that something was done, such as that a password was saved. Firefox has it white on blue. */
+:root[vitre] #confirmation-hint {
+  --panel-text-color: var(--vt-text);
+  --panel-border-color: transparent;
+  --panel-padding: 8px 14px 8px 10px;
+  font-size: 13px;
+}
+:root[vitre] #confirmation-hint #confirmation-hint-checkmark-image { fill: var(--vt-text); }
+
+/* What a site asks. It hangs from a line beside the notch, as other panels do (panel-place.mjs). */
+.vt-panel-place { position: absolute; height: 0; pointer-events: none; }
 :root[vitre] .popup-notification-panel {
   --panel-border-radius: var(--vt-radius-lg);
   --panel-padding: 18px;
@@ -150,4 +182,13 @@
   font: 600 13px/1.4 var(--vt-font); color: var(--vt-text); background: var(--vt-selected);
   &:hover { background: color-mix(in srgb, currentcolor 18%, transparent); }
   &:focus-visible { outline: none; box-shadow: var(--vt-focus); }
+}
+
+/* The two buttons of the tool for screenshots, which Firefox hangs from its toolbar. The rest of it
+   is drawn over the page (engine patch 0014). */
+:root[vitre] screenshots-buttons {
+  top: 12px; inset-inline-end: 12px; padding: 8px;
+  border-radius: var(--vt-radius-lg);
+  background: linear-gradient(rgb(var(--vt-glass-rgb) / 0.86), rgb(var(--vt-glass-rgb) / 0.86)), var(--vt-bg); color: var(--vt-text);
+  box-shadow: inset 0 0 0 1px var(--vt-glass-rim-low), 0 14px 40px rgb(0 0 0 / 0.28);
 }

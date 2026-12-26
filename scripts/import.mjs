@@ -6,13 +6,17 @@
 //
 // Then build:  MOZCONFIG=vitre-mozconfigs/<windows|macos|linux> ./mach build
 import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
 import { bundledAddons, fetchAddons } from './addons.mjs';
 // The pref that lists the built-in add-ons allowed in private windows.
 import { PRIVATE_ADDONS_PREF } from '../src/hosts/firefox/addons.mjs';
+import { pageOverrides } from './page-overrides.mjs';
+
+// What loads Vitre into a browser window.
+export const LOAD_TAG = '<script defer="defer" src="chrome://browser/content/vitre/hosts/firefox/load.js"></script>';
 
 const BEGIN = '# vitre-begin';
 const END = '# vitre-end';
@@ -27,6 +31,12 @@ export function replaceBlock(text, block, { begin = BEGIN, end = END, anchor, af
   const at = after ? i + anchor.length : i;
   return `${text.slice(0, at)}${after ? '\n' : ''}${wrapped}${after ? '' : '\n'}${text.slice(at)}`;
 }
+
+// The bookmarks of a new profile. Firefox's are links to Mozilla's sites; Vitre's has none.
+export const FIRST_BOOKMARKS = 'browser/base/content/default-bookmarks.html';
+const BOOKMARK_LIST = /<dl><p>[\s\S]*<\/dl>/;
+export const hasBookmarkList = html => BOOKMARK_LIST.test(html);
+export const withoutBookmarks = html => html.replace(BOOKMARK_LIST, '<dl><p>\n</dl>');
 
 // Installer strings. The unofficial branding Vitre starts from calls the product "Mozilla
 // Developer Preview" by mozilla.org. Only these defines change; the rest of branding.nsi
@@ -82,15 +92,14 @@ export function importInto(engine, { log = console.log, addons } = {}) {
   const now = new Date();
   for (const file of files) utimesSync(join(dest, file), now, now);
   const jarPath = join(engine, 'browser', 'base', 'jar.mn');
-  const entries = files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`).join('\n');
+  const entries = [...files.map(f => `        content/browser/vitre/${f}  (content/vitre/${f})`), ...pageOverrides('%content/browser/vitre/').map(line => `% ${line}`)].join('\n');
   writeFileSync(jarPath, replaceBlock(readFileSync(jarPath, 'utf8'), entries, { anchor: 'browser.jar:', file: 'browser/base/jar.mn' }));
   log(`ui: ${files.length} files into browser/base/content/vitre`);
 
-  // 2. Load the boot module from browser.xhtml.
+  // 2. Load it from browser.xhtml.
   const xhtml = join(engine, 'browser', 'base', 'content', 'browser.xhtml');
-  const tag = '<script type="module" src="chrome://browser/content/vitre/hosts/firefox/boot.mjs"></script>';
-  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), tag, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
-  log('ui: boot module added to browser.xhtml');
+  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), LOAD_TAG, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
+  log('ui: load script added to browser.xhtml');
 
   // 3. Default prefs appended to firefox.js.
   const prefsPath = join(engine, 'browser', 'app', 'profile', 'firefox.js');
@@ -99,6 +108,10 @@ export function importInto(engine, { log = console.log, addons } = {}) {
     `\n\n// Built-in add-ons that also run in private windows (engine/addons.json).\npref("${PRIVATE_ADDONS_PREF}", "${privateIds}");`;
   writeFileSync(prefsPath, replaceBlock(readFileSync(prefsPath, 'utf8'), prefs, { begin: '// vitre-begin', end: '// vitre-end' }));
   log('prefs: merged into browser/app/profile/firefox.js');
+
+  const bookmarks = join(engine, FIRST_BOOKMARKS);
+  writeFileSync(bookmarks, withoutBookmarks(readFileSync(bookmarks, 'utf8')));
+  log(`bookmarks: none for a new profile, in ${FIRST_BOOKMARKS}`);
 
   // 4. Branding: unofficial branding with the Vitre overlay on top.
   const brand = join(engine, 'browser', 'branding', 'vitre');
@@ -126,15 +139,16 @@ export function importInto(engine, { log = console.log, addons } = {}) {
   writeFileSync(distribution, replaceBlock(readFileSync(distribution, 'utf8'), `FINAL_TARGET_FILES.distribution.extensions += [\n${listed}]`));
   log(`add-ons: ${addons.map(a => `${a.name} ${a.version}`).join(', ') || 'none'} into browser/app/distribution/extensions`);
 
-  // 7. Patches, in name order. A nested git repo lets git apply work inside the ignored tree.
+  // 7. Patches, in name order. Git must not see Vitre's own repository around the tree, which
+  //    ignores it, or it would leave the patches out. The tree gets none of its own either:
+  //    Mozilla's build would ask that one for the date of a commit (issue #228).
   const patches = existsSync(join(ENGINE, 'patches')) ? readdirSync(join(ENGINE, 'patches')).filter(f => f.endsWith('.patch')).sort() : [];
   if (patches.length) {
-    if (!existsSync(join(engine, '.git'))) spawnSync('git', ['init', '-q'], { cwd: engine });
+    const git = (...args) => spawnSync('git', args, { cwd: engine, encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(resolve(engine)) } });
     for (const p of patches) {
       const file = join(ENGINE, 'patches', p);
-      const check = spawnSync('git', ['apply', '--reverse', '--check', file], { cwd: engine });
-      if (check.status === 0) { log(`patch: ${p} already applied`); continue; }
-      const r = spawnSync('git', ['apply', file], { cwd: engine, encoding: 'utf8' });
+      if (git('apply', '--reverse', '--check', file).status === 0) { log(`patch: ${p} already applied`); continue; }
+      const r = git('apply', file);
       if (r.status !== 0) throw new Error(`Patch ${p} failed:\n${r.stderr}`);
       log(`patch: ${p}`);
     }

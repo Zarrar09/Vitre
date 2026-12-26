@@ -1,0 +1,12 @@
+/* What a list says while there is nothing in it (empty-note.mjs). */
+.vt-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 26px 40px 34px; color: var(--vt-text-dim); text-align: center;
+}
+.vt-empty-sign {
+  display: grid; place-items: center; width: 60px; height: 60px; border-radius: 20px;
+  background: var(--vt-hover); box-shadow: inset 0 0 0 1px var(--vt-glass-rim-low);
+}
+.vt-empty-sign > .vt-svg { width: 27px; height: 27px; }
+.vt-empty > p { max-width: 330px; margin: 0; font-size: 13px; line-height: 1.5; text-wrap: balance; }
+.vt-empty[hidden] { display: none; }

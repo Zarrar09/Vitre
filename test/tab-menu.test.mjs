@@ -74,3 +74,30 @@ test('groups have a line between them, and none where there is nothing', () => {
   assert.deepEqual(grouped(null, [1, false, 2], [], [null], [3]), [1, 2, 'separator', 3]);
   assert.deepEqual(grouped(undefined, []), []);
 });
+
+const CONTAINERS = { list: [{ id: '1', name: 'Personal', colour: '#37adff' }, { id: '2', name: 'Work', colour: '#ff9f00' }], manage() {} };
+
+test('a page can be opened again in another container, or in none', () => {
+  const { tabs, ids, opened, labels, press } = setup();
+  const into = [], containers = CONTAINERS, places = () => opened.at(-1).filter(i => i && i !== 'separator');
+  assert.ok(!labels(ids[0]).includes('Open in a container\u2026'), 'nothing without containers');
+  tabs.openIn = (id, container) => into.push([id, container]);
+  press(ids[0], 'Open in a container\u2026', { containers });
+  assert.deepEqual(places().map(i => i.label), ['Personal', 'Work', 'Manage containers\u2026']);
+  places()[1].run();
+  tabs.patch(ids[0], { container: containers.list[1] });
+  press(ids[0], 'Open in a container\u2026', { containers });
+  assert.deepEqual(places().map(i => [i.label, !!i.disabled]), [['Personal', false], ['Work', true], ['No container', false], ['Manage containers\u2026', false]]);
+  places()[2].run();
+  assert.deepEqual(into, [[ids[0], '2'], [ids[0], null]]);
+  tabs.patch(ids[0], { url: 'about:addons' });
+  assert.ok(!labels(ids[0], { containers }).includes('Open in a container\u2026'), 'the browser\'s own pages have no cookies');
+});
+
+test('a tab that uses the camera can be stopped from its menu, by the names of what it uses (issue #240)', () => {
+  const { tabs, ids, labels, press } = setup();
+  assert.ok(!labels(ids[1]).some(l => l.startsWith('Stop')));
+  tabs.patch(ids[1], { sharing: 'camera microphone' });
+  press(ids[1], 'Stop the camera and microphone');
+  assert.equal(tabs.get(ids[1]).sharing, '');
+});

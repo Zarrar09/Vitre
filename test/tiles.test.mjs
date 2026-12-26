@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIRECTIONS, MAX_TILES, tileCells, tileArea, tileBeside, tileDrop, tileLayout, moveTile, gridTracks } from '../src/core/tiles.mjs';
+import { DIRECTIONS, MAX_TILES, tileCells, tileArea, tileBeside, tileAreas, tileDrop, tileLayout, tileShift, moveTile, gridTracks } from '../src/core/tiles.mjs';
 
 const covered = cells => cells.reduce((sum, c) => sum + c.rows * c.cols, 0);
 
@@ -82,4 +82,13 @@ test('the areas of the tiles fill the window without a gap', () => {
     const whole = tileCells(count, stacked).map(c => tileArea(c, { x: 0.3, y: 0.7 })).reduce((sum, a) => sum + a.width * a.height, 0);
     assert.ok(Math.abs(whole - 1) < 1e-9, `${count} tiles`);
   }
+});
+
+test('a tile glides from its old place, and is never stretched to its new size (issue #303)', () => {
+  const two = tileAreas(2, tileLayout()), three = tileAreas(3, tileLayout());
+  assert.deepEqual(tileShift(two[0], two[1]), { x: -0.5, y: 0, scale: 1 });
+  assert.deepEqual(tileShift(three[1], three[1]), { x: 0, y: 0, scale: 1 });
+  const larger = tileShift(three[1], three[0]), smaller = tileShift({ left: 0, top: 0, width: 1, height: 1 }, three[2]);
+  assert.ok(larger.scale >= 0.9 && larger.scale < 1);
+  assert.ok(smaller.scale > 1 && smaller.scale <= 1.06);
 });

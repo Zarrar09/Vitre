@@ -88,10 +88,15 @@ export function nextTick(ms, { ceil = false } = {}) {
   return Math.max(50, Math.min(1000, into || 1000));
 }
 
-// The hour over the minutes, in the hours people use here: 12 or 24.
+// The hour and the minutes, in the hours people use here, 12 or 24, and how far round the hands of
+// a clock are, in degrees.
 let faceFormat = null;
 export function clockFace(now) {
   faceFormat ??= new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   const part = type => faceFormat.formatToParts(now).find(p => p.type === type)?.value ?? '';
-  return { hour: part('hour').padStart(2, '0'), minute: part('minute').padStart(2, '0') };
+  const at = new Date(now), minutes = at.getMinutes();
+  return {
+    hour: part('hour').padStart(2, '0'), minute: part('minute').padStart(2, '0'),
+    turns: { hour: (at.getHours() % 12) * 30 + minutes / 2, minute: minutes * 6 },
+  };
 }

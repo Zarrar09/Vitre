@@ -14,7 +14,7 @@ function setup({ rows = 5, left = 0, mode = 'full' } = {}) {
   } });
   const list = Array.from({ length: rows }, (_, i) => make(i));
   const win = { innerWidth: 1000, innerHeight: 400, requestAnimationFrame: fn => frames.push(fn) };
-  const motion = { effective: mode, animate: (row, frames) => moves.push([row.name, frames[0].transform]) };
+  const motion = { effective: mode, animate: (row, frames) => moves.push([row.name, frames[0].transform ?? 'pops in']) };
   const glide = new RowGlide({ area: { ownerDocument: { defaultView: win }, querySelectorAll: () => list }, rows: '.row', motion });
   return { list, moves, glide, make, draw: () => { for (const fn of frames.splice(0)) fn(); }, get measured() { return measured; } };
 }
@@ -66,4 +66,14 @@ test('with less motion rows are in their places at once, and another space bring
   other.glide.drop();
   other.draw();
   assert.deepEqual(other.moves, []);
+});
+
+test('a row that is in another list now pops in there (issue #303)', () => {
+  const t = setup({ rows: 3 });
+  t.glide.hold();
+  const [row] = t.list.splice(2, 1);
+  row.parentElement = {};
+  t.list.unshift(row);
+  t.draw();
+  assert.deepEqual(t.moves, [[2, 'pops in'], [0, 'translate(0px, -40px)'], [1, 'translate(0px, -40px)']]);
 });

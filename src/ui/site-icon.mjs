@@ -19,6 +19,7 @@ const KEEP = 200;
 const LARGEST = 1.8;         // a small mark on a plate is enlarged this much at most
 const XHTML = 'http://www.w3.org/1999/xhtml';
 const glyphs = new Map();    // icon address -> { src, tone } of the symbol, or null when it has none
+const symbols = new Map();   // the same, for icons that came with a one-tone drawing of their own
 const reading = new Map();   // icon address -> a promise of the same, while it is worked out
 const shown = new WeakMap();   // <img> -> the site it stands for
 let given = new Map();       // site -> address of the icon someone gave it
@@ -38,15 +39,36 @@ export function showSiteIcon(img, site) {
   if (img.getAttribute('src') === src) return;
   img.setAttribute('src', src);
   if (coloured.has(src)) { mark(img, undefined); return; }
-  mark(img, glyphs.get(src));
-  if (!glyphs.has(src)) read(src, img.ownerDocument).then(glyph => { if (img.getAttribute('src') === src) mark(img, glyph); });
+  const glyph = symbols.get(src) ?? glyphs.get(src);
+  mark(img, glyph);
+  if (glyph === undefined) read(src, img.ownerDocument).then(glyph => { if (img.getAttribute('src') === src) mark(img, glyph); });
+}
+
+// drawn: the one-tone drawings the host has for icons of its own, as address -> SVG text.
+export function setSymbols(drawn = new Map()) {
+  for (const [src, svg] of drawn) symbols.set(src, { src: svgSource(svg), tone: null });
 }
 
 // The icon on a clear glass tile.
 export function iconTile(site) {
   const img = h('img', { alt: '', draggable: 'false' });
   showSiteIcon(img, site);
-  return h('span', { class: 'vt-tile' }, img);
+  const tile = h('span', { class: 'vt-tile' }, img);
+  showContainer(tile, site);
+  return tile;
+}
+
+// The container a tab is in, as a ring in its colour around the icon (issue #221). holder: the
+// element around the icon, which glass.css or the view itself puts the ring on.
+export function showContainer(holder, { container } = {}) {
+  if ((holder.dataset.container ?? '') === (container?.colour ?? '')) return;
+  if (container) {
+    holder.dataset.container = container.colour;
+    holder.style.setProperty('--vt-container', container.colour);
+  } else {
+    delete holder.dataset.container;
+    holder.style.removeProperty('--vt-container');
+  }
 }
 
 // The icons given to sites, by site, as given-icons.mjs has them. Those on screen follow.

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Windows draws this with what is left of Internet Explorer 11, on every Windows 10 and 11.
+     Its newest mode has to be asked for. No newer CSS or JavaScript than that knows. -->
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>Vitre Installer</title>
+<link rel="stylesheet" href="window.css">
+</head>
+<body data-stage="choose">
+  <div class="head">
+    <img class="logo" src="vitre.png" alt="">
+    <div>
+      <h1 id="title">Install Vitre</h1>
+      <p id="subtitle" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <form id="choose">
+    <div class="cat" id="sitting"><div>{{cat}}</div></div>
+    <div class="group">
+      <div class="row">
+        <span class="mark">{{folder}}</span>
+        <div class="text">
+          <label for="folder">Folder</label>
+          <input id="folder" type="text" spellcheck="false" autocomplete="off" aria-describedby="note">
+        </div>
+        <button type="button" id="browse" class="btn">Change</button>
+      </div>
+      <p id="note" role="status"></p>
+    </div>
+    <div class="group">
+      <label class="row"><span class="text">Shortcut on the desktop</span><input id="desktop" type="checkbox" checked><span class="switch"></span></label>
+      <label class="row"><span class="text">Shortcut in the Start menu</span><input id="start" type="checkbox" checked><span class="switch"></span></label>
+    </div>
+  </form>
+
+  <div id="work">
+    <div class="track" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="title">
+      <div class="fill" id="fill"></div>
+      <div class="cat" id="walking"><div>{{cat}}</div></div>
+    </div>
+    <p id="doing"></p>
+  </div>
+
+  <div class="foot">
+    <p id="asks"></p>
+    <button type="button" id="other" class="btn"></button>
+    <button type="button" id="main" class="btn primary"></button>
+  </div>
+  <script src="window.js"></script>
+</body>
+</html>

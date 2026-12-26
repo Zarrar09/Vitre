@@ -20,6 +20,43 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// A drawing of one shape or line. Without a viewBox it is in the pixels of where it is.
+export function drawn(d, viewBox = null) {
+  const [svg, path] = ['svg', 'path'].map(tag => document.createElementNS('http://www.w3.org/2000/svg', tag));
+  if (viewBox) svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return svg;
+}
+
+// Whether el can be measured. Vitre is kept out of sight until its styles are in (vitre.mjs), and
+// asking before that only has the window laid out for nothing.
+export const measurable = el => el.closest('.vitre')?.style.display !== 'none';
+
+// Where a child is without its transforms: a row that steps aside is still asked about its own place.
+export function restingBox(el) {
+  const parent = el.parentElement, from = parent.getBoundingClientRect(), inside = el.offsetParent === parent;
+  const left = from.left + el.offsetLeft - (inside ? parent.scrollLeft - parent.clientLeft : parent.offsetLeft);
+  const top = from.top + el.offsetTop - (inside ? parent.scrollTop - parent.clientTop : parent.offsetTop);
+  return { left, top, width: el.offsetWidth, height: el.offsetHeight, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
+}
+
+// How far down in a list something is by the layout, whatever moves it and however far the list is
+// scrolled.
+export function placeIn(list, el) {
+  return el.offsetTop - (el.offsetParent === list ? 0 : list.offsetTop + list.clientTop);
+}
+
+// Writes an attribute, or with null takes it away, only where that changes something: what watches
+// an element is told of every write, also of the value that was there.
+export function setAttr(el, name, value) {
+  if (el.getAttribute(name) === value) return;
+  if (value === null) el.removeAttribute(name); else el.setAttribute(name, value);
+}
+
+export const setHidden = (el, hidden) => setAttr(el, 'hidden', hidden ? '' : null);
+
 // Whether a dialog that has to be answered first lies over the window of el, such as one of the
 // browser's own. Its keys come by here on their way, and are not for what is behind it.
 export const behindDialog = el => !!el.ownerDocument.querySelector('dialog:modal');

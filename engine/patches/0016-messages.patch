@@ -1,0 +1,55 @@
+The window with what sites have to say (issue #332, src/hosts/firefox/alert-window). Windows rounds its
+corners as it does those of its own windows, so it can be opaque. And nsIAlertsService.isFullscreen,
+by which Vitre knows that Windows holds messages back, is true for do not disturb as well.
+
+--- a/widget/windows/nsWindow.cpp
++++ b/widget/windows/nsWindow.cpp
+@@ -1194,6 +1194,14 @@
+   // that we have a mWnd.
+   mDefaultScale = -1.0;
+ 
++  if (mIsAlert) {
++    // Vitre: Windows rounds the corners of a window of messages as it does those
++    // of its own, so that it needs no see-through pixels (issue #332).
++    const DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUND;
++    ::DwmSetWindowAttribute(mWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
++                            sizeof corner);
++  }
++
+   if (mIsRTL) {
+     DWORD dwAttribute = TRUE;
+     DwmSetWindowAttribute(mWnd, DWMWA_NONCLIENT_RTL_LAYOUT, &dwAttribute,
+--- a/widget/windows/ToastNotification.cpp
++++ b/widget/windows/ToastNotification.cpp
+@@ -843,9 +843,30 @@
+   return NS_OK;
+ }
+ 
++// Vitre: whether Windows is set to do not disturb, which it tells since Windows
++// 11 (issue #332).
++static bool HoldsMessagesBack() {
++  ComPtr<IToastNotificationManagerStatics5> manager;
++  ComPtr<IToastNotificationManagerForUser> forUser;
++  ComPtr<IToastNotificationManagerForUser3> forUser3;
++  ToastNotificationMode mode = ToastNotificationMode_Unrestricted;
++  return SUCCEEDED(GetActivationFactory(
++             HStringReference(
++                 RuntimeClass_Windows_UI_Notifications_ToastNotificationManager)
++                 .Get(),
++             &manager)) &&
++         SUCCEEDED(manager->GetDefault(&forUser)) &&
++         SUCCEEDED(forUser.As(&forUser3)) &&
++         SUCCEEDED(forUser3->get_NotificationMode(&mode)) &&
++         mode != ToastNotificationMode_Unrestricted;
++}
++
+ NS_IMETHODIMP
+ ToastNotification::IsFullscreen(bool* aRetVal) {
+-  *aRetVal = false;
++  *aRetVal = HoldsMessagesBack();
++  if (*aRetVal) {
++    return NS_OK;
++  }
+ 
+   QUERY_USER_NOTIFICATION_STATE state{QUNS_ACCEPTS_NOTIFICATIONS};
+   if (FAILED(SHQueryUserNotificationState(&state))) {

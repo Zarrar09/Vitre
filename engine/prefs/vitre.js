@@ -16,6 +16,9 @@
 // Let Firefox unload tabs when the OS reports low memory (off by default on Linux).
 // Vitre's own policy (src/core/unload.mjs) unloads idle tabs before that point.
 pref("browser.tabs.unloadOnLowMemory", true);
+// How long a tab still counts as playing once it is quiet, which the engine takes two seconds to
+// be sure of (default 3000).
+pref("browser.tabs.delayHidingAudioPlayingIconMS", 700);
 
 // History and caches --------------------------------------------------------------
 // Firefox's own sizes stay for the pages kept for instant back and forward
@@ -25,6 +28,11 @@ pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.sessionhistory.max_entries", 25);
 // Remember fewer closed tabs for undo (default 25). Each keeps its session data in memory.
 pref("browser.sessionstore.max_tabs_undo", 10);
+
+// After a crash -------------------------------------------------------------------
+// Always ask what to bring back (default 1: the first time everything opens again without a word).
+// A page that brings Vitre down would do it again, and Enter is enough to have it all back.
+pref("browser.sessionstore.max_resumed_crashes", 0);
 // Cap decoded image memory at 512 MB (default 2 GB or a quarter of RAM, whichever is less).
 // Only reached on image heavy pages; images past the cap are decoded again when shown.
 pref("image.mem.surfacecache.max_size_kb", 524288);
@@ -73,6 +81,8 @@ pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 // Nor changes to how the browser works that Mozilla rolls out to Firefox from afar.
 pref("nimbus.rollouts.enabled", false);
+// Nor add-ons of Mozilla's own that it can put into a Firefox out there, unasked and unlisted.
+pref("extensions.systemAddon.update.enabled", false);
 
 // Vitre owns the tab UI -----------------------------------------------------------------
 // Home is the window itself with the address bar in the middle (issue #55), so Firefox's
@@ -85,15 +95,18 @@ pref("browser.newtabpage.enabled", false);
 pref("browser.privateWindowSeparation.enabled", false);
 pref("browser.newtab.preload", false);
 pref("browser.startup.homepage", "about:blank");
-// Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar.
-pref("sidebar.revamp", false);
-pref("sidebar.verticalTabs", false);
+// Firefox's own sidebar and vertical tabs would duplicate Vitre's sidebar, and leave an empty column
+// beside it. Locked, so that neither a synced nor an imported profile turns them on (issue #243).
+pref("sidebar.revamp", false, locked);
+pref("sidebar.verticalTabs", false, locked);
 pref("browser.tabs.firefox-view", false);
+// Nor names for the groups of its tab bar, from a language model it would download (issue #243).
+pref("browser.tabs.groups.smart.enabled", false);
 // Allow userChrome style overrides for users who customise beyond Vitre settings.
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
 // notice compares this build's version, with this revision, to the latest release.
-pref("vitre.revision", "0");
+pref("vitre.revision", "2");
 
 // Menus and panels ------------------------------------------------------------------
 // Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.
@@ -112,6 +125,14 @@ pref("browser.netError.illustration.enabled", false);
 pref("browser.settings-redesign.promo.dismissed", true);
 // Nor a page that offers Mozilla's other products as if they were Vitre's.
 pref("browser.preferences.moreFromMozilla", false);
+// Nor offers of its mail service in email fields (issue #214).
+pref("signon.firefoxRelay.feature", "disabled");
+// Nor on the page that counts blocked trackers (issue #250): a "Vitre for phones", which are Firefox's
+// apps, the password service, which has a page of its own here, and in some countries a VPN.
+pref("browser.contentblocking.report.show_mobile_app", false);
+pref("browser.contentblocking.report.lockwise.enabled", false);
+pref("browser.contentblocking.report.hide_vpn_banner", true);
+pref("browser.vpn_promo.enabled", false);
 // The extensions page has the user's extensions, without suggestions fetched from Mozilla each time.
 pref("extensions.getAddons.showPane", false);
 pref("extensions.htmlaboutaddons.recommendations.enabled", false);
@@ -125,6 +146,20 @@ pref("browser.bookmarks.editDialog.confirmationHintShowCount", 3);
 // Address bar -----------------------------------------------------------------------
 // The bar sits in the middle of the window at home, so its suggestions have half of it.
 pref("browser.urlbar.maxRichResults", 8);
+// No adverts in it (issue #214). Firefox switches its Suggest service on, sponsored results
+// included, once it knows that the user is in one of some countries, and sets a list of sites to
+// begin with the same way. What is locked stays as it is here.
+pref("browser.urlbar.quicksuggest.enabled", false, locked);
+pref("browser.urlbar.suggest.quicksuggest.all", false, locked);
+pref("browser.urlbar.suggest.quicksuggest.sponsored", false, locked);
+// Empty, it has the sites the user visits most: not what is searched for in the country, which
+// would be asked for each time, nor sites chosen by Mozilla.
+pref("browser.urlbar.trending.featureGate", false);
+pref("browser.topsites.contile.enabled", false);
+pref("browser.topsites.useRemoteSetting", false);
+pref("browser.newtabpage.activity-stream.default.sites", "", locked);
+// And no headings between the results. One of them is "Firefox Suggest".
+pref("browser.urlbar.groupLabels.enabled", false);
 
 // Alt begins most of Vitre's shortcuts, so pressing it alone does not bring Firefox's menu bar in
 // over the page (issue #201). F10 does.

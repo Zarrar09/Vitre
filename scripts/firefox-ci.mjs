@@ -65,7 +65,7 @@ export function smokeOptions(argv, env = {}) {
   if (!(timeout > 0)) throw new Error(`--timeout must be a number of seconds, not ${v.timeout}`);
   const [part, parts] = (/^([1-9]\d?)\/([1-9]\d?)$/.exec(v.part) ?? []).slice(1).map(Number);
   if (!(part <= parts)) throw new Error(`--part must be like 2/4, not ${v.part}`);
-  return { firefox: resolve(firefox), headless: v.headless, built: v.built, shots: v.shots ? resolve(v.shots) : null, port, timeout, part, parts, only: v.only.toLowerCase() };
+  return { firefox: resolve(firefox), headless: v.headless, built: v.built, shots: v.shots ? resolve(v.shots) : null, port, timeout, part, parts, only: v.only.toLowerCase().split('|').filter(Boolean) };
 }
 
 // Options for fetch-firefox.mjs.

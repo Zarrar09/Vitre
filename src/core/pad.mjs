@@ -1,10 +1,12 @@
 // The pad's pages (issue #112): which there are, what is on the one that is open, its past for
 // undo, and keeping all of it without being asked. There is nothing to save: what changed goes
-// to the store a moment later, one file a page, and only that page's.
+// to the store a moment later, one file a page, and only that page's. The pad can be drawn on
+// before its page was read, which takes a while when the disk is busy: that joins the page then,
+// and nothing is written before it.
 //
 // store: a DocumentHost (src/core/host.mjs).
-// 'change' says { before, after, part } when the open page holds something else, and { page: true }
-// when another page is open.
+// 'change' says { before, after, part } when the open page holds something else, { page: true }
+// when another page is open, and { page: true, first: true } when the first one was read.
 
 import { Emitter } from './emitter.mjs';
 import { pack, unpack } from './ink.mjs';
@@ -19,8 +21,11 @@ export class Pad extends Emitter {
   #store; #makeId; #first;
   #ids = [];
   #at = 0;
-  #paper = 'plain';
+  #paper = null;            // until one was chosen or read
   #pages = new Map();       // id -> { id, items, undo, redo }, of those that were opened
+  #early = [];              // what was put on the page before it was read
+  #opened = null;           // a promise, from open() on
+  #ready = false;
   #dirty = new Set();       // what has to be kept: ids, and PAGES for the list of them
   #timer = 0;
 
@@ -32,24 +37,28 @@ export class Pad extends Emitter {
     this.#first = first;
   }
 
-  get items() { return this.#page?.items ?? []; }
+  get items() { return this.#page?.items ?? this.#early; }
   get pageId() { return this.#ids[this.#at]; }
   get place() { return { at: this.#at, count: this.#ids.length }; }
-  get paper() { return this.#paper; }
+  get paper() { return this.#paper ?? PAPERS[0]; }
   get canUndo() { return !!this.#page?.undo.length; }
   get canRedo() { return !!this.#page?.redo.length; }
   get #page() { return this.#pages.get(this.pageId); }
 
-  async open() {
+  open() { return this.#opened = this.#open(); }
+
+  async #open() {
     const kept = await this.#store.read(PAGES);
     // Without the list, such as after a crash, the pages that are there are what there is.
     const ids = kept?.ids ?? (await this.#store.names()).filter(n => n.startsWith('page-')).map(n => n.slice(5));
     this.#ids = ids.length ? ids : [this.#makeId()];
     this.#at = Math.min(kept?.at ?? 0, this.#ids.length - 1);
-    this.#paper = PAPERS.includes(kept?.paper) ? kept.paper : 'plain';
+    this.#paper ??= PAPERS.includes(kept?.paper) ? kept.paper : null;
     await this.#read(this.pageId);
+    this.#ready = true;
     if (!ids.length) for (const item of this.#first()) this.add(item);
-    this.emit('change', { page: true });
+    if (this.#early.length) this.change([...this.items, ...this.#early]);
+    this.emit('change', { page: true, first: true });
   }
 
   async #read(id) {
@@ -75,8 +84,9 @@ export class Pad extends Emitter {
   // down, so that it is undone with it. part: the part of the sheet that looks different, from
   // one who knows it better than by the items that are not the same.
   change(items, { join = false, part = null } = {}) {
-    const page = this.#page, before = page.items;
+    const page = this.#page, before = this.items;
     if (items === before) return;
+    if (!page) { this.#early = items; this.emit('change', { before, after: items, part }); return; }
     if (!join) page.undo.push(before);
     if (page.undo.length > PAST) page.undo.shift();
     page.redo.length = 0;
@@ -101,6 +111,7 @@ export class Pad extends Emitter {
 
   // A picture's data, kept beside the page; returns the name an item has it under.
   async addPicture(data) {
+    await this.#opened;
     const name = `picture-${this.pageId}-${this.#makeId()}`;
     await this.#store.write(name, { data });
     return name;
@@ -117,6 +128,7 @@ export class Pad extends Emitter {
 
   // After the last one; an empty last page is new enough.
   async newPage() {
+    await this.#opened;
     await this.#read(this.#ids.at(-1));
     if (this.#pages.get(this.#ids.at(-1)).items.length) this.#ids.push(this.#makeId());
     await this.go(this.#ids.length - 1);
@@ -130,18 +142,19 @@ export class Pad extends Emitter {
     this.emit('change', { page: true });
   }
 
-  // The open page goes for good. The last one left is only emptied.
+  // The open page goes for good, once the one that takes its place is there. The last one left is
+  // only emptied.
   async removePage() {
-    const id = this.pageId;
-    for (const name of await this.#store.names()) if (name === `page-${id}` || name.startsWith(`picture-${id}-`)) await this.#store.remove(name);
+    const id = this.pageId, next = this.#ids[this.#at + 1] ?? this.#ids[this.#at - 1] ?? this.#makeId();
+    await this.#read(next);
     this.#pages.delete(id);
     this.#dirty.delete(id);
-    this.#ids.splice(this.#at, 1);
-    if (!this.#ids.length) this.#ids.push(this.#makeId());
-    this.#at = Math.min(this.#at, this.#ids.length - 1);
-    await this.#read(this.pageId);
+    this.#ids = this.#ids.filter(other => other !== id);
+    if (!this.#ids.length) this.#ids.push(next);
+    this.#at = this.#ids.indexOf(next);
     this.#keepSoon(PAGES);
     this.emit('change', { page: true });
+    for (const name of await this.#store.names()) if (name === `page-${id}` || name.startsWith(`picture-${id}-`)) await this.#store.remove(name);
   }
 
   // ---- Keeping it
@@ -153,11 +166,13 @@ export class Pad extends Emitter {
     this.#timer = setTimeout(() => this.flush(), SAVE_MS);
   }
 
-  // Now, as when the pad closes. The writes are asked for before this returns.
+  // Now, as when the pad closes. The writes are asked for before this returns, but for a pad that
+  // is still being read.
   flush() {
     clearTimeout(this.#timer);
+    if (!this.#ready) return Promise.resolve(this.#opened).then(() => (this.#ready ? this.flush() : null));
     const writes = [...this.#dirty].map(what => (what === PAGES
-      ? this.#store.write(PAGES, { ids: this.#ids, at: this.#at, paper: this.#paper })
+      ? this.#store.write(PAGES, { ids: this.#ids, at: this.#at, paper: this.paper })
       : this.#store.write(`page-${what}`, { items: this.#pages.get(what).items.map(pack) })));
     this.#dirty.clear();
     return Promise.all(writes);

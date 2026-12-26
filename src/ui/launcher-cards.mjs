@@ -78,12 +78,13 @@ export class CardsLook extends PanelLook {
     return new Promise(done => (win.requestIdleCallback ? win.requestIdleCallback(done, { timeout: IDLE_WAIT_MS }) : done()));
   }
 
-  // The first card in view, or a row away from it, that has no picture yet.
+  // The first card in view, or a row away from it, that has no picture yet. Vitre's home needs none:
+  // launcher.css knows what it looks like.
   #next() {
     if (this.#opening) return null;
     const { stage } = this.parts;
     const top = stage.scrollTop - GRID.card.height, bottom = stage.scrollTop + stage.clientHeight + GRID.card.height;
-    return this.#items.find(el => !el.dataset.picture && el.offsetTop + el.offsetHeight > top && el.offsetTop < bottom);
+    return this.#items.find(el => !el.dataset.picture && !('home' in el.dataset) && el.offsetTop + el.offsetHeight > top && el.offsetTop < bottom);
   }
 
   async #drawOne(el) {

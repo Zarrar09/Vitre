@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { builtVersion, releaseNames, sha256sums, buildOutputs, publishArgs, hashFile } from '../scripts/release.mjs';
@@ -16,7 +16,9 @@ test('the version comes from the build, with its Vitre revision', () => {
 });
 
 test('release files have stable names and sha256sum checksums', async () => {
-  assert.deepEqual(releaseNames('153.9.0-1'), { installer: 'Vitre-153.9.0-1-win64-setup.exe', zip: 'Vitre-153.9.0-1-win64.zip' });
+  assert.deepEqual(releaseNames('153.9.0-1'), { installer: 'Vitre-setup.exe', zip: 'Vitre-153.9.0-1-win64.zip' });
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes(`/releases/latest/download/${releaseNames('1.0').installer}`), 'the README leads to the newest installer');
   assert.equal(sha256sums([{ name: 'a.zip', hash: 'ab' }, { name: 'b.exe', hash: 'cd' }]), 'ab  a.zip\ncd  b.exe\n');
   const dir = mkdtempSync(join(tmpdir(), 'vitre-rel-'));
   writeFileSync(join(dir, 'abc'), 'abc');
@@ -28,12 +30,12 @@ test('the build outputs are found for this engine version only', () => {
   mkdirSync(join(dist, 'install', 'sea'), { recursive: true });
   writeFileSync(join(dist, 'vitre-153.9.0.en-US.win64.zip'), '');
   writeFileSync(join(dist, 'vitre-153.8.0.en-US.win64.zip'), '');
-  writeFileSync(join(dist, 'vitre-153.9.0.en-US.win64.installer.exe'), '');
-  assert.throws(() => buildOutputs(dist, '153.9.0'), /one vitre-153.9.0 installer/);
   writeFileSync(join(dist, 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'), '');
+  assert.throws(() => buildOutputs(dist, '153.9.0'), /one vitre-153.9.0 installer/);
+  writeFileSync(join(dist, 'install', 'vitre-153.9.0.en-US.win64.setup.exe'), '');
   assert.deepEqual(buildOutputs(dist, '153.9.0'), {
     zip: join(dist, 'vitre-153.9.0.en-US.win64.zip'),
-    installer: join(dist, 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'),
+    installer: join(dist, 'install', 'vitre-153.9.0.en-US.win64.setup.exe'),
   });
   assert.throws(() => buildOutputs(dist, '154.0'), /one vitre-154.0 zip/);
 });

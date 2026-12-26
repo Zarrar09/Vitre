@@ -48,6 +48,9 @@
   --vt-track: rgb(0 0 0 / 0.16);
   /* A grouped list on a glass panel, and the hairline between its rows. */
   --vt-group: rgb(118 118 128 / 0.08);
+  /* It worked: a file that came in. */
+  --vt-good: #30b850;
+  --vt-good-text: #1c7634;
   --vt-separator: rgb(0 0 0 / 0.08);
 
   --vt-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -74,9 +77,10 @@
 .vitre, .vitre-tokens, .vitre > :is(.vt-sidebar, .vt-notch, .vt-island-card), .vitre .vt-glass {
   --vt-accent: var(--vt-user-accent, var(--vt-text));
   --vt-accent-contrast: var(--vt-user-accent-contrast, var(--vt-accent-contrast-neutral));
-  /* As text on glass: the accent drawn toward the text colour, so it is lighter on dark glass
-     and deeper on light, and reads as well as the text does. */
-  --vt-accent-text: color-mix(in oklab, var(--vt-accent) 72%, var(--vt-text));
+  /* As text on glass: more of the text colour than of the accent, so it is light enough on dark
+     glass and deep enough on light for any accent, and then as strong a colour as it was before
+     (issue #312). */
+  --vt-accent-text: oklch(from color-mix(in oklab, var(--vt-accent) 38%, var(--vt-text)) l calc(c * 2.1) h);
   /* Behind what is chosen, and around it. */
   --vt-accent-soft: color-mix(in srgb, var(--vt-accent) 18%, transparent);
   --vt-accent-ring: color-mix(in srgb, var(--vt-accent) 60%, transparent);
@@ -128,6 +132,8 @@
     --vt-raise: rgb(255 255 255 / 0.16);
     --vt-track: rgb(255 255 255 / 0.18);
     --vt-group: rgb(255 255 255 / 0.045);
+    --vt-good: #30d158;
+    --vt-good-text: #5fdd80;
     --vt-separator: rgb(255 255 255 / 0.08);
     --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
     --vt-bg-aurora: radial-gradient(80% 65% at 0% 0%, rgb(26 150 124 / 0.62), transparent 65%), radial-gradient(70% 60% at 100% 18%, rgb(112 72 206 / 0.55), transparent 65%), radial-gradient(90% 70% at 45% 112%, rgb(28 96 180 / 0.6), transparent 65%), rgb(11 15 25);
@@ -153,6 +159,8 @@
   --vt-raise: rgb(255 255 255 / 0.16);
   --vt-track: rgb(255 255 255 / 0.18);
   --vt-group: rgb(255 255 255 / 0.045);
+  --vt-good: #30d158;
+  --vt-good-text: #5fdd80;
   --vt-separator: rgb(255 255 255 / 0.08);
   --vt-bg-vitre: radial-gradient(70% 60% at 8% 0%, rgb(78 86 150 / 0.55), transparent 70%), radial-gradient(60% 60% at 96% 100%, rgb(34 112 120 / 0.42), transparent 70%), radial-gradient(45% 40% at 78% 8%, rgb(128 72 116 / 0.28), transparent 70%), rgb(19 19 23);
   --vt-bg-aurora: radial-gradient(80% 65% at 0% 0%, rgb(26 150 124 / 0.62), transparent 65%), radial-gradient(70% 60% at 100% 18%, rgb(112 72 206 / 0.55), transparent 65%), radial-gradient(90% 70% at 45% 112%, rgb(28 96 180 / 0.6), transparent 65%), rgb(11 15 25);
@@ -164,12 +172,14 @@
 /* A site's icon as a symbol in the text colour (site-icon.mjs). The icon itself is moved out
    of its box, and the text colour shows through the symbol's shape. */
 .vitre:not([data-vt-icons="colour"]) img.vt-glyph:not(.vt-own-colours),
-.vitre[data-vt-theme="light"] img.vt-glyph[data-vt-tone="light"], .vitre[data-vt-theme="dark"] img.vt-glyph[data-vt-tone="dark"] {
+.vitre[data-vt-theme="light"] img.vt-glyph[data-vt-tone="light"], .vitre[data-vt-theme="dark"] img.vt-glyph[data-vt-tone="dark"],
+.vitre > .vt-notch:is([data-island="rest"], [data-island="loading"]) img.vt-glyph[data-vt-tone] {
   border-radius: 0; object-position: -999px 0;
   background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat;
 }
 /* In the sites' own colours too, an icon that is all in the tone of the glass is a symbol: white
-   on light glass, as many sites' are for a computer set to dark, or black on dark (issue #163). */
+   on light glass, as many sites' are for a computer set to dark, or black on dark (issue #163).
+   The notch at rest is black in both. */
 @media (prefers-color-scheme: light) {
   .vitre:not([data-vt-theme="dark"]) img.vt-glyph[data-vt-tone="light"] { border-radius: 0; object-position: -999px 0; background: currentcolor; mask: var(--vt-glyph) center / contain no-repeat; }
 }
@@ -232,8 +242,10 @@
    launcher.mjs). */
 .vitre .vt-closing, .vitre .vt-closing * { pointer-events: none !important; }
 
-/* Shared controls */
-.vitre button { font: inherit; color: inherit; }
+/* Shared controls. A button has the text around it, unless its own style says otherwise: the
+   selector weighs as little as can be, so that one class is enough for that. */
+:where(.vitre) button { font: inherit; color: inherit; }
+.vt-svg { fill: currentcolor; flex: none; }
 .vt-icon-button {
   display: inline-grid; place-items: center;
   width: 28px; height: 28px; padding: 0;
@@ -241,6 +253,17 @@
   background: transparent; cursor: pointer;
 }
 .vt-icon-button:hover { background: var(--vt-hover); }
+/* A button with a word on it: clear glass, and the accent for the one that matters. */
+.vitre .vt-tool-btn {
+  height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: var(--vt-tile); box-shadow: var(--vt-tile-rim);
+  color: var(--vt-text); font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer; transition: scale var(--vt-pop);
+}
+.vitre .vt-tool-btn:hover { background: var(--vt-tile-lit); }
+.vitre .vt-tool-btn:active { scale: 0.93; }
+.vitre .vt-tool-btn:disabled { opacity: 0.45; pointer-events: none; }
+.vitre .vt-tool-btn.vt-tool-primary { background: var(--vt-accent); color: var(--vt-accent-contrast); }
+.vitre .vt-tool-btn.vt-tool-primary:hover { background: color-mix(in oklab, var(--vt-accent) 86%, white); }
+.vitre .vt-tool-btn:focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }
 /* Window buttons (window-buttons.mjs): bare glyphs that light up under the pointer, close in red. */
 .vt-winbtns { display: flex; align-items: center; gap: 2px; }
 .vitre .vt-winbtn {
@@ -252,7 +275,10 @@
 .vt-winbtn > .vt-svg { width: 14px; height: 14px; }
 /* Back, forward and reload stand in the row they are put in. */
 .vt-pagebtns { display: contents; }
-.vitre :focus-visible { outline: none; box-shadow: var(--vt-focus); }
+/* Where the keyboard is. An outline, as many controls have a shadow of their own, and .vitre twice
+   so none of them has to think of it. One that shows it on a part of itself takes it off. */
+.vitre.vitre :focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 0; }
+.vitre.vitre [role="dialog"]:focus-visible { outline: none; }     /* a window holds the focus until something in it does */
 .vt-visually-hidden {
   position: absolute !important; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
@@ -274,3 +300,6 @@
   background: var(--vt-accent); color: var(--vt-accent-contrast); cursor: pointer;
 }
 .vt-notice-action:hover { filter: brightness(1.08); }
+
+/* The icon of a tab in a container (issue #221), on any tile it is shown on. */
+:is(.vt-tile, .vt-sw-tile)[data-container] { outline: 1.5px solid var(--vt-container); outline-offset: 1.5px; }

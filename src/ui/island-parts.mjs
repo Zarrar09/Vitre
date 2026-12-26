@@ -1,9 +1,11 @@
 // What the notch's states (island-states.mjs) and its open column (island-column.mjs) are drawn
-// with: the clock, the ring of a timer or a download, a playing tab and its meter.
+// with: the ring of a timer or a download, a playing tab and its meter. The time is drawn by
+// clock-face.mjs.
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { clockText } from '../core/notch-tools.mjs';
+import { numerals } from './clock-face.mjs';
 import { iconTile } from './site-icon.mjs';
 
 // The time left on the resting island: m:ss, or h:mm past an hour.
@@ -18,6 +20,40 @@ export function playingTile(tab, under = meter()) {
   const tile = iconTile(tab);
   tile.dataset.shared = `playing:${tab.id}`;
   return [tile, under];
+}
+
+// The tabs pinned to the notch, on it at rest: in the order and with the marks they have in the open
+// column, so that they only move apart as it opens (issue #331).
+export function pinsPart({ pins, activeId, news }) {
+  return h('span', { class: 'vt-island-pins' }, ...pins.map(tab => {
+    const tile = pinnedTile(tab);
+    if (news.has(tab.id)) tile.append(newsPart());   // on the icon, which it goes along with
+    return h('span', { class: `vt-island-pin${tab.id === activeId ? ' vt-on' : ''}`, 'data-act': 'tab', 'data-tab': tab.id }, tile);
+  }));
+}
+
+export function pinnedTile(tab) {
+  const tile = iconTile(tab);
+  tile.dataset.shared = `pin:${tab.id}`;
+  return tile;
+}
+
+// Something new came in at a tab. With a number it says how much.
+export const newsPart = (count = 0) => h('span', { class: 'vt-island-news', text: count ? (count > 99 ? '99+' : String(count)) : '' });
+
+// A page that loads: a light that runs round the pill.
+export function rim() {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), light = document.createElementNS(NS, 'rect');
+  svg.setAttribute('class', 'vt-island-rim');
+  light.setAttribute('class', 'vt-island-fill');
+  light.setAttribute('pathLength', '100');
+  svg.append(light);
+  return svg;
+}
+
+// The icon of a tab that was just opened behind the page, with how many were.
+export function openedTile(tab, count) {
+  return [iconTile(tab), h('span', { class: 'vt-island-added' }, count > 1 ? `${count}` : icon('plus'))];
 }
 
 export function meter() {
@@ -42,22 +78,12 @@ export function ring(progress, glyph, text) {
   };
   svg.append(circle('vt-island-track'), circle('vt-island-arc', arc(progress ?? 0.25)));
   const out = [h('span', { class: 'vt-island-dial' }, svg, glyph)];
-  if (text) out.push(h('span', { class: 'vt-island-time', text }));
+  if (text) out.push(timePart(text));
   return out;
 }
 
-// The time, hours over minutes.
-export function clockPart(face) {
-  return face && h('span', { class: 'vt-island-clock', 'data-shared': 'clock' }, h('span', { text: face.hour }), h('span', { text: face.minute }));
-}
-
-// Sets the clocks of a body to a time, in the elements they have.
-export function tellTime(body, { hour, minute }) {
-  for (const { children: [hours, minutes] } of body?.querySelectorAll('.vt-island-clock') ?? []) {
-    if (hours.textContent !== hour) hours.textContent = hour;
-    if (minutes.textContent !== minute) minutes.textContent = minute;
-  }
-}
+// How long a timer has left or a stopwatch has run.
+export const timePart = text => h('span', { class: 'vt-island-time' }, numerals(text));
 
 // A download as a phone shows one: a blue ring around how much is done, then a green one
 // around a tick (issue #161).

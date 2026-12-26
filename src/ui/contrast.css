@@ -50,25 +50,63 @@
 
   /* At rest the notch is a solid pill with a gap around it, to be seen on any page. */
   .vitre > .vt-notch:is([data-island="rest"], [data-island="loading"]) { background-color: CanvasText; box-shadow: 0 0 0 2px Canvas; }
-  .vt-island-lens, .vt-island-fill { background: Canvas; box-shadow: none; }
+  .vt-island-fill { stroke: Canvas; }
+  .vt-notch:is([data-island="rest"], [data-island="loading"]) { --vt-island-ground: CanvasText; }
+  .vt-island-body[data-kind]:is([data-kind="rest"], [data-kind="loading"]) .vt-island-pins { --vt-mark: Canvas; }
 
   /* What paints with the glass colour itself, which has no system colour to take. */
   .vt-island-ghost, .vt-goo-drop { background: Canvas; outline: 1px solid CanvasText; }
   .vt-island-sound { box-shadow: 0 0 0 2px Canvas; }
+  .vt-island-body[data-kind] .vt-island-lights > span { background: CanvasText; }
+  .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) .vt-island-lights > span { background: Canvas; }
+  .vt-island-tab > .vt-island-lights { background: Canvas; }
+  [data-use] > .vt-svg { color: CanvasText; }
   .vitre .vt-mark-ghost > .vt-tile { background: var(--vt-selected); }
   .vitre .vt-tool-btn.vt-tool-danger { color: CanvasText; }
 
   /* What is chosen has a line around it as well as a fill. */
-  .vitre :is(.vt-tab.vt-active, .vt-sr-item.vt-selected, .vt-sw-card.vt-highlight, .vt-st-seg input:checked + span),
+  .vitre :is(.vt-tab.vt-active, .vt-tab.vt-picked, .vt-sr-item.vt-selected, .vt-sw-card.vt-highlight, .vt-st-seg input:checked + span),
   .vt-launcher .vt-ln-spot { outline: 2px solid SelectedItem; outline-offset: -2px; }
 
   /* Nothing is faint. Grey is for what cannot be pressed and for tabs that are unloaded. */
-  .vitre :is(.vt-winbtn, .vt-bar-button, .vt-sb-star, .vt-sb-shield, .vt-sb-address-icon, .vt-sb-newtab, .vt-tab-state) { opacity: 1; }
+  .vitre :is(.vt-winbtn, .vt-bar-button, .vt-sb-address-btn, .vt-sb-address-icon, .vt-sb-newtab, .vt-tab-state) { opacity: 1; }
   .vitre :is(.vt-sb-pill:disabled, .vt-menu-item[disabled], .vt-tab.vt-discarded),
   .vitre :is(.vt-tab.vt-discarded .vt-tab-icon, .vt-ln-item.vt-discarded .vt-ln-icon, .vt-sw-card.vt-discarded .vt-sw-icon) { opacity: 1; color: GrayText; }
 
   /* Half a pixel is a hint of an edge. Here it has to be a line. */
   .vt-st-group:not(.vt-st-group-bare), .vt-st-bg-swatch, .vt-st-preview { box-shadow: inset 0 0 0 1px CanvasText; }
+
+  /* These have a line at all times, so the focus is a stronger one. */
+  .vitre :is(.vt-tab:is(.vt-active, .vt-picked), .vt-st-tile):focus-visible, .vitre .vt-st-seg input:focus-visible + span { outline: 4px solid SelectedItem; }
+
+  /* The settings' first screen. Its pictures keep their own colours, and so their own background. */
+  .vitre .vt-st-tile { outline: 1px solid CanvasText; }
+  .vt-st-tile-picture > .vt-st-preview { background: var(--vt-bg); }
+  .vt-st-pic-keys kbd { background: Canvas; box-shadow: 0 0 0 1px CanvasText; }
+
+  /* A file on its way is on no card that could be seen, so it has a line around it. */
+  .vitre .vt-list-row:is([data-state="running"], [data-state="paused"], [data-state="landed"]) { outline: 1px solid CanvasText; outline-offset: -1px; }
+
+  /* A list that goes on is cut off, not faded. */
+  [data-more] { mask-image: none; }
+
+  /* The tour: its ring, its keys that go down, and the pet that was picked. */
+  .vt-tour { --vt-tour-ring: Highlight; }
+  .vitre .vt-tour-card { outline: 2px solid CanvasText; }
+  .vt-tour-tail { display: none; }
+  .vt-tour-dots > span { background: GrayText; }
+  .vt-tour-dots > [data-on] { background: Highlight; }
+  .vt-cap > span { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .vt-cap[data-held] > span { background: Highlight; color: HighlightText; }
+  .vitre .vt-pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 3px Highlight; }
+
+  /* The page after a crash. It is in a tab, where Firefox puts in the system's colours itself and
+     leaves out every line that is a shadow; here it is done by the rules above, as in a window. */
+  .vt-comeback-page { forced-color-adjust: none; }
+  .vitre .vt-run { background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
+  .vt-run-sky { display: none; }
+  .vt-run-shelf { border-top-color: CanvasText; background: none; }
+  .vt-run-notch { background: CanvasText; }
 
   /* Controls: lines for the tracks, and knobs that show on and off. */
   .vt-st-switch, .vt-st-segmented, .vitre :is(.vt-st-hotkey, .vt-st-select) { box-shadow: inset 0 0 0 1px CanvasText; }

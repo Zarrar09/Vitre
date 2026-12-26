@@ -11,23 +11,22 @@ import { Leaving } from './leaving.mjs';
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
 
 export class FloatingWindow {
-  #el; #motion; #min; #first; #place; #onMove; #leaving;
+  #el; #motion; #min; #first; #place; #leaving;
   #box = null;
   #drag = null;             // { x, y, box, edge } from a press until it is let go
-  #onResize = () => this.#put(this.#box);
+  #refit = () => this.#put(this.#box);   // the room it is in changed
+  #barWatch = null;
 
   // el: the window, already in the root and hidden. head: what it is moved by.
   // min, first: { w, h }, its smallest size and the one it has at first, at the right.
   // sizable: whether it can be sized from its edges.
   // place: { get(), set(box) }, where it was left.
-  // onMove(box | null): told where it is, and that it is gone.
-  constructor({ el, head, motion, min, first, sizable = true, place, onMove = () => {} }) {
+  constructor({ el, head, motion, min, first, sizable = true, place }) {
     this.#el = el;
     this.#motion = motion;
     this.#min = min;
     this.#first = first;
     this.#place = place;
-    this.#onMove = onMove;
     this.#leaving = new Leaving(el, motion);
     el.classList.add('vt-window', 'vt-glass');
     if (sizable) el.append(...EDGES.map(edge => h('div', { class: 'vt-window-edge', 'data-edge': edge })));
@@ -44,7 +43,11 @@ export class FloatingWindow {
   }
 
   get isOpen() { return !!this.#box; }
-  get #room() { const { innerWidth: w, innerHeight: h } = this.#el.ownerDocument.defaultView; return { w, h }; }
+  get #room() {
+    const win = this.#el.ownerDocument.defaultView;
+    const style = win.getComputedStyle(this.#el), taken = what => parseFloat(style.getPropertyValue(`--vt-${what}-taken`)) || 0;
+    return { w: win.innerWidth, h: win.innerHeight, top: taken('top'), corner: { w: taken('corner-w'), h: taken('corner-h') } };
+  }
 
   // from: the element it grows out of, or null.
   open(from = null) {
@@ -52,10 +55,24 @@ export class FloatingWindow {
     const room = this.#room;
     this.#el.hidden = false;
     this.#put(this.#place.get() ?? { ...this.#first, x: room.w - this.#first.w - 28, y: (room.h - this.#first.h) / 2 });
-    this.#el.ownerDocument.defaultView.addEventListener('resize', this.#onResize);
+    this.#watchRoom();
     const box = from?.getBoundingClientRect(), { x, y } = this.#box;
     this.#el.style.transformOrigin = box ? `${Math.round(box.left + box.width / 2 - x)}px ${Math.round(box.top + box.height / 2 - y)}px` : '';
     this.#motion.play(this.#el, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }], { spring: 'snappy' });
+  }
+
+  // The window gets another size, or the top bar comes or goes (issue #321).
+  #watchRoom() {
+    const win = this.#el.ownerDocument.defaultView;
+    this.#leaveRoom();
+    win.addEventListener('resize', this.#refit);
+    this.#barWatch = new win.MutationObserver(this.#refit);
+    this.#barWatch.observe(this.#el.parentElement, { attributes: true, attributeFilter: ['data-vt-topbar'] });
+  }
+
+  #leaveRoom() {
+    this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#refit);
+    this.#barWatch?.disconnect();
   }
 
   // Resolves once it is off the screen, or open again.
@@ -63,8 +80,7 @@ export class FloatingWindow {
     if (!this.isOpen) return;
     this.#drop();
     this.#box = null;
-    this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
-    this.#onMove(null);
+    this.#leaveRoom();
     await this.#leaving.start();
   }
 
@@ -84,11 +100,10 @@ export class FloatingWindow {
     const { x, y, w, h: tall } = this.#box = fitBox(box, this.#room, this.#min);
     Object.assign(this.#el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${tall}px` });
     placeGlass(this.#el);
-    this.#onMove(this.#box);
   }
 
   dispose() {
     this.#leaving.stop();
-    this.#el.ownerDocument.defaultView.removeEventListener('resize', this.#onResize);
+    this.#leaveRoom();
   }
 }

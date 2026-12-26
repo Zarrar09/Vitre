@@ -28,7 +28,8 @@ const LAUNCHERS = {
 const site = on => h('span', { class: 'vt-st-pic-site', 'data-on': on || null }, part('vt-st-pv-nav'), part('vt-st-pv-hero'), part('vt-st-pv-text'));
 
 export const PICTURES = {
-  appearance: ({ get, backdrop }) => windowPicture(get, { backdrop }),
+  // The glass, text, corners and colours in use.
+  appearance: () => part('vt-st-pic-look', h('b', { text: 'Aa' }), part('vt-st-pv-text'), part('vt-st-pic-colours', h('i'), h('i'), h('i'))),
 
   layout: ({ get, backdrop }) => windowPicture(get, { backdrop, parts: {
     right: get('sidebar.side') === 'right',
@@ -46,6 +47,9 @@ export const PICTURES = {
   tabs: ({ get }) => LAUNCHERS[get('launcher.layout')](),
 
   split: ({ get }) => h('span', { class: 'vt-st-pic-split', 'data-vt-theme': schemeOf(get), 'data-bar': get('layout.topBar') !== 'off' || null }, site(true), site(false)),
+
+  // A tab on its way, with where it was: none of it without motion, a trace with less.
+  motion: ({ get }) => part('vt-st-pic-motion', ...several({ full: 4, reduced: 2 }[get('motion.mode')] ?? 1, i => h('i', { style: { '--back': i } })).reverse()),
 
   // The first two shortcuts that are set, as keys to press.
   shortcuts: ({ get, platform }) => part('vt-st-pic-keys', ...['hotkeys.search', 'hotkeys.launcher', 'hotkeys.sidebar', 'hotkeys.settings']

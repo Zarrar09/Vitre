@@ -8,6 +8,7 @@ function fakeEl() {
   return {
     props, attrs,
     style: { setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k) },
+    getAttribute: k => attrs.get(k) ?? null,
     setAttribute: (k, v) => attrs.set(k, v),
     removeAttribute: k => attrs.delete(k),
   };

@@ -13,7 +13,7 @@
 .vt-marks-bar > .vt-svg { flex: none; width: 17px; height: 17px; color: var(--vt-text-dim); }
 .vt-marks-search { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--vt-text); font: inherit; font-size: 14.5px; }
 .vt-marks-search::placeholder { color: var(--vt-text-dim); }
-.vitre .vt-marks-search:focus-visible { box-shadow: none; outline: none; }
+.vitre .vt-marks-search:focus-visible { outline: none; }
 
 .vt-marks-head { display: flex; align-items: center; gap: 4px; flex: none; padding: 0 18px 8px; }
 .vitre .vt-marks-back { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: scale var(--vt-pop); }
@@ -30,7 +30,6 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 20px 4px; align-items: start;
   min-height: 0; padding: 8px 18px 24px; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain;
 }
-.vt-marks-empty { margin: 4px 20px 24px; font-size: 13px; line-height: 1.5; color: var(--vt-text-dim); }
 .vitre .vt-mark {
   display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0;
   position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
@@ -43,8 +42,8 @@
 .vitre .vt-mark:hover { scale: 1.06; }
 .vitre .vt-mark:active { scale: 0.94; }
 .vitre .vt-mark:hover > .vt-tile { background: var(--vt-tile-lit); }
-.vitre .vt-mark:focus-visible { box-shadow: none; }
-.vitre .vt-mark:focus-visible > .vt-tile { box-shadow: var(--vt-focus); }
+.vitre .vt-mark:focus-visible { outline: none; }
+.vitre .vt-mark:focus-visible > .vt-tile { outline: 2px solid var(--vt-accent); }
 /* What Enter opens while the search field has the keyboard. */
 .vitre .vt-marks:has(.vt-marks-search:focus) .vt-marks-grid[data-found] > .vt-mark:first-child > .vt-tile { background: var(--vt-tile-lit); box-shadow: inset 0 0 0 2px var(--vt-accent); }
 .vt-mark-name {

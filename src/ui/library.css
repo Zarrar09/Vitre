@@ -15,6 +15,12 @@
   background: none; color: var(--vt-text-dim); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; transition: background-color 140ms, color 140ms;
 }
 .vt-lib-tab > .vt-svg { width: 16px; height: 16px; }
+/* In a narrow window only the chosen one has its name, so that the search keeps its room. */
+.vt-lib-head { container-type: inline-size; }
+@container (max-width: 600px) {
+  .vitre .vt-lib-tab:not([aria-selected="true"]) { padding: 0 11px; }
+  .vt-lib-tab:not([aria-selected="true"]) > span { display: none; }
+}
 .vitre .vt-lib-tab:hover { color: var(--vt-text); }
 .vitre .vt-lib-tab[aria-selected="true"] { background: var(--vt-tile-lit); box-shadow: var(--vt-tile-rim); color: var(--vt-text); }
 
@@ -33,5 +39,5 @@
 .vt-lib-day .vt-list-row:not([data-state="running"], [data-state="paused"]) > .vt-list-ends { position: absolute; inset-inline-end: 0; }
 .vt-lib-day .vt-list-row:is(:hover, :focus-within) .vt-list-aside { opacity: 0; }
 .vt-lib-end { height: 1px; }
-.vt-library > .vt-marks-empty { margin: 0; padding: 28% 40px 0; text-align: center; }
-.vt-library > .vt-marks-empty:not([hidden]) + .vt-lib-body { display: none; }
+.vt-library > .vt-empty { flex: 1; padding-bottom: 74px; }
+.vt-library > .vt-empty:not([hidden]) + .vt-lib-body { display: none; }

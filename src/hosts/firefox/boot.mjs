@@ -6,25 +6,34 @@ import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
 import { wireBookmarkStar } from './bookmark-star.mjs';
 import { WindowControls } from './window-controls.mjs';
+import { inWindow } from './in-window.mjs';
 import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
+import { TileGlide } from './tile-glide.mjs';
+import { TileHome } from './tile-home.mjs';
 import { BarCover } from './bar-cover.mjs';
 import { wireLibrary } from './library-commands.mjs';
 import { FindBarOptions } from './find-bar.mjs';
+import { FoundWords } from './found-words.mjs';
+import { MenuMotion } from './menu-motion.mjs';
 import { quietMenuBar } from './menu-bar.mjs';
 import { importFromBrowser } from './import.mjs';
 import { mainMenu } from './main-menu.mjs';
 import { PageMenu } from './page-menu.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
-import { QuestionPlace } from './questions.mjs';
-import { mount, linkLoaded } from '../../vitre.mjs';
+import { PanelPlace } from './panel-place.mjs';
+import { SidePanel } from './side-panel.mjs';
+import { linkLoaded } from '../../dress.mjs';
+import { mount } from '../../vitre.mjs';
+import { isHome } from '../../core/tabs.mjs';
 import { iconUrl } from '../../ui/icon.mjs';
+import { WindowHandle } from '../../ui/window-handle.mjs';
 
 const win = globalThis;
 const doc = win.document;
-// Firefox's own parts: its window, then its menus and panels, then its find bar.
-const STYLES = ['firefox.css', 'popups.css', 'find-bar.css'];
+// Firefox's own parts: its window, then its menus and panels, its find bar, an extension's panel.
+const STYLES = ['firefox.css', 'popups.css', 'find-bar.css', 'message-bar.css', 'side-panel.css'];
 
 function boot() {
   registerPointerActor(win.ChromeUtils);
@@ -39,18 +48,19 @@ function boot() {
     return loaded;
   }));
 
-  // Vitre's layer covers the web content area. It ignores the pointer except on its own surfaces.
+  // Vitre's layer covers the web content area. It ignores the pointer except on its own surfaces. It
+  // is in the body, as only there it can be between the page and Firefox's toolbar (firefox.css).
   const content = doc.getElementById('tabbrowser-tabbox');
   const root = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
   root.id = 'vitre-root';
-  doc.documentElement.append(root);
+  doc.body.append(root);
 
   const place = () => {
     const box = doc.getElementById('browser').getBoundingClientRect();
     root.style.top = `${box.top}px`;
     root.style.height = `${box.height}px`;
   };
-  place();
+  hostStyles.then(place);   // Vitre shows after that, so there is no hurry before
   new win.ResizeObserver(place).observe(doc.getElementById('browser'));
 
   // No tab bar. Firefox's own vertical tabs mode hides the tab strip the same way, and in
@@ -77,7 +87,6 @@ function boot() {
     leave: () => host.window.focusPage(),
   };
 
-  const barCover = new BarCover({ win, bar: urlbar });
   let blocker = null;
   win.vitre = mount({
     host,
@@ -90,9 +99,16 @@ function boot() {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
       clearBrowsingData: () => win.Sanitizer.showUI(win),
       openBrowserSettings: () => win.openPreferences?.(),
+      // Whether that is a start page, or the window around one. In a split one side can be.
+      isHome: target => {
+        const el = inWindow(win, target);
+        if (!el?.closest?.('#tabbrowser-tabbox')) return false;
+        const tab = win.gBrowser.getTabForBrowser(el.closest('browser'));
+        return !!(tab ? isHome(win.vitre.model.get(host.tabs.idOf(tab))) : win.vitre.model.home());
+      },
+      openBrowserShortcuts: () => win.switchToTabHavingURI('about:keyboard', true),
       hostMenu: () => mainMenu(win),
       importFromBrowser: () => importFromBrowser(win),
-      windowPlaced: (id, box) => barCover.cover(id, box),
       // Firefox's own command keeps its new tab rules (position, container). It returns
       // nothing, so it must not be chained with ?? or a second tab opens (issue #104).
       bookmarkPage: () => win.PlacesCommandHook?.bookmarkPage(),
@@ -100,8 +116,11 @@ function boot() {
       openBlocker: anchor => blocker?.open(anchor),
       // The sidebar stays while a panel of Firefox's hangs from it: the blocker's, the star's.
       panelOpenFrom,
-      newTab: ({ background = false } = {}) => {
+      // container: the id of the one it goes in, if any. Firefox then puts the cursor in the
+      // address bar, as for every new tab.
+      newTab: ({ background = false, container } = {}) => {
         if (background) return host.tabs.open({ background: true });
+        if (container) return win.openTrustedLinkIn(win.BROWSER_NEW_TAB_URL, 'tab', { userContextId: Number(container) });
         if (win.BrowserCommands?.openTab) win.BrowserCommands.openTab();
         else host.tabs.open({});
       },
@@ -111,33 +130,53 @@ function boot() {
   win.vitre.dock?.notch.setAttribute('keyNav', 'false');
   doc.addEventListener('popuphidden', () => win.vitre.addressBar?.settle());
   wireBookmarkStar(win);
-  quietMenuBar(win);
+  quietMenuBar(win, { about: () => win.vitre.settingsPage.open('about') });
   wireLibrary(win, { history: () => win.vitre.library.open('history'), downloads: () => win.vitre.library.open('downloads') });
   if (win.vitre.sidebar?.shieldBtn) blocker = wireBlocker({ win, sidebar: win.vitre.sidebar });
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
   urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
   const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
   const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons });
-  // The window buttons live in the sidebar while it shows, so Firefox's own step aside then.
-  const mirror = () => { doc.documentElement.dataset.vtSidebar = root.dataset.vtSidebar ?? ''; };
-  mirror();
-  new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar'] });
-  // While settings, search, bookmarks, the library or the launcher is open, Vitre's layer goes over
-  // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it.
-  const overlay = () => {
-    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher):not([hidden])');
-    doc.documentElement.toggleAttribute('data-vt-overlay', open);
+  const handle = new WindowHandle({ root, target: doc.documentElement });
+  // Taking hold of the window beside the address bar is a press beside it, so the bar goes. Windows
+  // keeps that press for itself, and Firefox only says that there was one.
+  win.addEventListener('draggableregionleftmousedown', () => {
+    if (urlbar.contains(doc.activeElement) && !win.vitre.addressBar.home) addressBar.leave();
+  });
+  // The window buttons live in the sidebar while it shows, so Firefox's own step aside then. The
+  // address bar makes way for a sidebar that stays, so it is told the side and the room too.
+  const mirror = () => {
+    const { dataset, style } = doc.documentElement;
+    dataset.vtSidebar = root.dataset.vtSidebar ?? '';
+    dataset.vtSide = root.dataset.vtSide ?? 'left';
+    style.setProperty('--vt-sidebar-room', root.style.getPropertyValue('--vt-sidebar-room'));
   };
-  new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  mirror();
+  new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar', 'data-vt-side', 'style'] });
+  // While settings, search, bookmarks, the library or the launcher is open, Vitre's layer goes over
+  // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it. One that only
+  // fades is told apart: the bar can have the keyboard again by then.
+  const overlay = () => {
+    const over = [...root.querySelectorAll(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher):not([hidden])')];
+    if (over.length) doc.documentElement.dataset.vtOverlay = over.every(el => el.classList.contains('vt-closing')) ? 'leaving' : 'open';
+    else delete doc.documentElement.dataset.vtOverlay;
+  };
+  new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   const { tiles } = host.tabs;
   const parts = [
-    blocker, controls, barCover,
+    blocker, controls, handle,
+    new BarCover({ win, root, bar: urlbar }),
     new FindBarOptions({ win }),
+    new FoundWords({ win, settings: win.vitre.settings }),
     new PageMenu({ win, vitre: win.vitre, iconUrl }),
-    new QuestionPlace({ win, root }),
+    new MenuMotion({ win, motion: win.vitre.motion }),
+    new PanelPlace({ win, root }),
+    new SidePanel({ win, settings: win.vitre.settings }),
     new Dialogs({ win, covered: on => (on ? win.vitre.hotkeys.suspend() : win.vitre.hotkeys.resume()) }),
     new OwnPages({ win }),
     new TileBar({ win, tiles }),
+    new TileHome({ win, tabs: host.tabs, model: win.vitre.model }),
+    new TileGlide({ win, tiles, motion: win.vitre.motion.behind(() => win.vitre.settings.get('motion.tabs')) }),
     new TileFocus({ win, tiles, enabled: () => win.vitre.settings.get('tabs.tileFollow') }),
   ];
   // What was made last goes first, and the host last of all.
