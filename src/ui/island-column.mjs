@@ -14,6 +14,12 @@ const nameOf = t => t.title || 'A tab';
 const mediaTitle = t => `${nameOf(t)}: play, pause, skip`;
 const usesTitle = (t, uses) => `${nameOf(t)}: ${inUseText(uses).toLowerCase()}`;
 
+// Where something is seen: one that made room for a tab, or was carried, is beside its own place.
+const shownAt = el => {
+  const [x = 0, y = 0] = el.style.translate.split(' ').map(parseFloat).filter(Number.isFinite);
+  return { x, top: el.offsetTop + y };
+};
+
 export class IslandColumn {
   #settings; #tools; #motion; #canPin; #hasBookmarks;
   #drawn = new WeakMap();   // an item's element -> { key, look }: what it is, and what it depends on
@@ -86,7 +92,7 @@ export class IslandColumn {
   // After a change in the tabs: what is the same stays the same element, what moved glides to its
   // new place and only what is new pops in.
   update(body, s) {
-    const old = new Map([...body.children].map(el => [this.#drawn.get(el)?.key, { el, top: el.offsetTop }]));
+    const old = new Map([...body.children].map(el => [this.#drawn.get(el)?.key, { el, ...shownAt(el) }]));
     const fresh = [];
     const next = this.parts(s).map(el => {
       const { key, look } = this.#drawn.get(el), was = old.get(key);
@@ -98,8 +104,9 @@ export class IslandColumn {
     const shift = (body.offsetHeight - tall) / 2;
     for (const el of next) {
       const was = old.get(this.#drawn.get(el).key);
-      const by = was ? was.top + shift - el.offsetTop : 0;
-      if (Math.abs(by) > 1) this.#motion?.animate(el, [{ translate: `0px ${by}px` }, { translate: '0px 0px' }], { spring: 'island' });
+      el.style.translate = '';
+      const x = was ? was.x : 0, y = was ? was.top + shift - el.offsetTop : 0;
+      if (Math.hypot(x, y) > 1) this.#motion?.animate(el, [{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], { spring: 'island' });
     }
     popIn(fresh, this.#motion);
     return true;

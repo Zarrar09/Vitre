@@ -18,6 +18,7 @@
 
 import { h, measurable } from './dom.mjs';
 import { oncePerFrame } from '../core/frame.mjs';
+import { notchTabs } from '../core/notch-tabs.mjs';
 import { islandState, tabsThatFit } from '../core/island-state.mjs';
 import { inUse, usesOf } from '../core/in-use.mjs';
 import { PlayedTabs } from '../core/played-tabs.mjs';
@@ -38,6 +39,7 @@ const LEAVE_MS = 320;
 const SIGN_MS = 600;     // resting on the sign of a new tab this long, without a click, opens the column
 const CARD_LEAVE_MS = 700;
 const TICK_MS = 5000;    // the tick of a finished download goes after this long
+const SETTLE_MS = 1200;  // after a tab was dropped, the column stays at least this long
 const DWELL_MS = 450;    // resting on a playing tab this long opens its controls
 const CARD_WIDTH = 260;   // a widget's card that says no other, and the space around what is in it
 const CARD_PADDING = 16;
@@ -49,6 +51,7 @@ const middleOf = el => { const r = el.getBoundingClientRect(); return { x: r.lef
 
 export class NotchIsland {
   #notch; #model; #tabs; #settings; #actions; #tools; #motion;
+  #moving;               // the motion of tabs that are carried, which has a switch
   #states;               // the name of each state -> how it looks
   #download = null;
   #fresh = false;        // a file finished just now and the downloads were not looked at since
@@ -89,6 +92,7 @@ export class NotchIsland {
     this.#actions = actions;
     this.#tools = tools;
     this.#motion = motion;
+    this.#moving = motion.behind(() => settings.get('motion.tabs'));
     this.#states = {
       ...ISLAND_STATES,
       peek: new IslandColumn({ settings, tools, motion, canPin: !!tabs.setNotch, hasBookmarks: !!actions.openBookmarks }),
@@ -103,6 +107,7 @@ export class NotchIsland {
       items: () => (this.state === 'peek' ? [...this.#body.children].filter(el => el.dataset.act) : []),
       press: item => this.#pressByKey(item),
       menu: item => this.#menuFor(item, middleOf(item), this.#notch),
+      move: (item, by) => this.#moveBy(item.dataset.tab, by),
     });
     // A new tab is several changes in a row: added, chosen, loading.
     const redraw = oncePerFrame(notch.ownerDocument.defaultView, () => this.#redraw());
@@ -408,19 +413,27 @@ export class NotchIsland {
 
   // The column changes shape under the pointer; it gets a moment before it folds.
   #pin(id, on) {
-    this.#settleUntil = Date.now() + 1200;
+    this.#settleUntil = Date.now() + SETTLE_MS;
     this.#tabs.setNotch(id, on);
   }
 
+  // One place up or down among the pinned tabs.
+  #moveBy(id, by) {
+    const ids = notchTabs(this.#model.all()).map(t => t.id), to = ids.indexOf(id) + by;
+    if (ids.includes(id) && ids[to]) this.#tabs.placeInNotch(id, (by < 0 ? ids[to] : ids[to + 1]) ?? null);
+  }
+
   #dragTab(e) {
-    const item = e.target.closest?.('[data-tab]');
+    const item = e.target.closest?.('[data-tab]:not([data-act="pin"])');
     if (e.button !== 0 || !item || this.state !== 'peek' || !this.#tabs.setNotch) return;
     const id = item.dataset.tab;
     carryTab({
-      press: e, item, notch: this.#notch,
-      pinsEnd: () => this.#body.querySelector('.vt-island-new'),
+      press: e, item, notch: this.#notch, body: () => this.#body, motion: this.#moving,
       onLift: () => this.#stopDwell(),
-      onDrop: pinned => { if (pinned !== this.#model.get(id)?.notch > 0) this.#pin(id, pinned); },
+      onDrop: place => {
+        this.#settleUntil = Date.now() + SETTLE_MS;
+        if (place) this.#tabs.placeInNotch(id, place.before); else this.#tabs.setNotch(id, false);
+      },
     });
   }
 

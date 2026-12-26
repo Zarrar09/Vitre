@@ -1,7 +1,7 @@
 // Tabs pinned to the notch (issue #115): the ones someone uses all the time, kept at the
 // top of the notch's column, one press away in Ctrl+Tab and on Alt+1 to Alt+5. A tab's
 // notch value is when it was pinned there (0 when it is not), so the order is the order
-// they were pinned in, and the host keeps it through a restart.
+// they were pinned in until someone moves one, and the host keeps it through a restart.
 
 import { inUse } from './in-use.mjs';
 import { isHeard } from './played-tabs.mjs';
@@ -11,6 +11,19 @@ export const NOTCH_KEYS = 5;   // Alt+1 to Alt+5
 // The notch tabs, in the order they were pinned.
 export function notchTabs(tabs) {
   return tabs.filter(t => t.notch > 0).sort((a, b) => a.notch - b.notch);
+}
+
+// A tab goes right before another notch tab, or with null after the last. The values are only
+// handed on among them, as no two tabs may have the same one. Returns [id, value] for each tab
+// that gets another. now: the value for a tab that had none.
+export function movedInNotch(tabs, id, before, now) {
+  const pinned = notchTabs(tabs), moving = tabs.find(t => t.id === id);
+  if (!moving || before === id) return [];
+  const values = pinned.map(t => t.notch), order = pinned.filter(t => t !== moving);
+  if (!(moving.notch > 0)) values.push(now);
+  const at = order.findIndex(t => t.id === before);
+  order.splice(at < 0 ? order.length : at, 0, moving);
+  return order.map((t, i) => [t.id, values[i], t.notch]).filter(([, value, was]) => value !== was).map(([tabId, value]) => [tabId, value]);
 }
 
 // Ctrl+Tab's order: the current tab, the one before it (so a quick press still goes back),

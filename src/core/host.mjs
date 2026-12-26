@@ -132,6 +132,8 @@
 //                                           layout (src/core/tiles.mjs), and how many fit
 //   setNotch(id, on)                        optional: pins the tab to the notch or takes it
 //                                           off; kept through a restart (issue #115)
+//   placeInNotch(id, before)                puts it, pinned or not, right before another tab
+//                                           there, or with null after the last (issue #316)
 //
 // DownloadHost (optional, host.downloads)
 //   on('start', fn): unsubscribe            fn({ name }): one began in this window
@@ -259,6 +261,7 @@
 //   on(key, fn): unsubscribe                called with the new value
 
 import { Emitter } from './emitter.mjs';
+import { movedInNotch } from './notch-tabs.mjs';
 
 export const TAB_EVENTS = ['open', 'close', 'update', 'move', 'activate'];
 
@@ -458,6 +461,10 @@ export class MockTabs {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab || (tab.notch > 0) === on) return;
     this.patch(id, { notch: on ? this.#now() : 0 });
+  }
+
+  placeInNotch(id, before) {
+    for (const [tab, notch] of movedInNotch(this.#tabs, id, before, this.#now())) this.patch(tab, { notch });
   }
 
   // Test and harness helper: change fields such as title, audible or hasFormInput.

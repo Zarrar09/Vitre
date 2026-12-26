@@ -55,3 +55,25 @@ test('a tab pinned to the notch is in the model, and pinning again takes it off'
   host.setNotch(a, false);
   assert.equal(model.get(a).notch, 0);
 });
+
+test('a notch tab goes before another or to the end, and the others keep their order (issue #316)', () => {
+  let now = 0;
+  const host = new MockTabs({ now: () => now += 10 });
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(name => host.open({ url: `https://${name}.example/` }));
+  for (const id of [a, b, c]) host.setNotch(id, true);
+  const order = () => notchTabs(host.list()).map(t => t.id);
+  host.placeInNotch(c, a);
+  assert.deepEqual(order(), [c, a, b]);
+  host.placeInNotch(c, null);
+  assert.deepEqual(order(), [a, b, c]);
+  host.placeInNotch(d, b);
+  assert.deepEqual(order(), [a, d, b, c], 'one that was not there is pinned where it is put');
+  const values = notchTabs(host.list()).map(t => t.notch);
+  assert.equal(new Set(values).size, 4, 'no two have the same');
+  let changes = 0;
+  host.on('update', () => changes++);
+  host.placeInNotch(d, b);
+  host.placeInNotch(d, d);
+  host.placeInNotch('gone', a);
+  assert.equal(changes, 0, 'where it is already, nothing changes');
+});
