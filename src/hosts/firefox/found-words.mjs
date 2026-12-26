@@ -1,39 +1,35 @@
-// Words found on a page are marked in the accent, where Firefox has a green of its own (issue #306).
-// Without an accent it stays Firefox's: a mark is there to be seen. Written as defaults, which are
-// not kept in the profile and which a person's own choice in about:config wins over.
+// Words found on a page are marked in the accent, where Firefox has a green and a pink of its own
+// (issue #306). Written as defaults, which are not kept in the profile and which a person's own choice
+// in about:config wins over.
 
-import { contrastText } from '../../core/colour.mjs';
+import { contrastText, over, rgbOf } from '../../core/colour.mjs';
 
-// The one that is gone to, and every other one with Highlight all.
-const PREFS = {
-  'ui.textSelectAttentionBackground': accent => accent,
-  'ui.textSelectAttentionForeground': accent => contrastText(accent),
-  'ui.textHighlightBackground': accent => mixed(accent, 0.3),
-  'ui.textHighlightForeground': () => '#1d1d1f',
-};
-const HEX = /^#[0-9a-f]{6}$/i;
+const GREY = [194, 194, 200];
+const TINT = 0.28;           // how much of the accent is in the grey of the others
+const INK = '#1d1d1f';       // what is written on them, and the accent where there is none
 
-// The accent as a pale marker, on which dark text reads.
-function mixed(hex, share) {
-  const parts = hex.slice(1).match(/../g).map(part => Math.round(parseInt(part, 16) * share + 255 * (1 - share)));
-  return `#${parts.map(part => part.toString(16).padStart(2, '0')).join('')}`;
-}
+// What marks the word that is gone to, and every other one with Highlight all. The others are a
+// tinted grey, not a pale accent: Firefox swaps the two colours of a mark that hardly differs from
+// the page, and a pale yellow on white came out as black blocks.
+const marks = accent => ({
+  'ui.textSelectAttentionBackground': accent,
+  'ui.textSelectAttentionForeground': contrastText(accent),
+  'ui.textHighlightBackground': `rgb(${over(rgbOf(accent), GREY, TINT).map(Math.round).join(', ')})`,
+  'ui.textHighlightForeground': INK,
+});
 
 export class FoundWords {
-  #defaults; #was; #off;
+  #defaults; #off;
 
   constructor({ win, settings }) {
     this.#defaults = win.Services.prefs.getDefaultBranch('');
-    this.#was = null;
     this.#off = settings.on('appearance.accent', accent => this.#mark(accent));
     this.#mark(settings.get('appearance.accent'));
   }
 
+  // accent: '' for none. A pref is never left empty, as that would be black on black.
   #mark(accent) {
-    const colour = HEX.test(accent) ? accent : null;
-    if (colour === this.#was) return;
-    this.#was = colour;
-    for (const [pref, of] of Object.entries(PREFS)) this.#defaults.setStringPref(pref, colour ? of(colour) : '');
+    for (const [pref, colour] of Object.entries(marks(accent || INK))) this.#defaults.setStringPref(pref, colour);
   }
 
   dispose() { this.#off?.(); }

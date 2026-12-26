@@ -8,6 +8,7 @@ const HTML = 'http://www.w3.org/1999/xhtml';
 const WIDEST = 960;                 // of the copy, in pixels
 const watchers = new WeakMap();     // window -> its function
 const drawn = new WeakMap();        // browser -> { picture, box } of the last picture
+const saving = new WeakSet();       // windows of which a picture is on its way to the disk
 
 // The part of the picture that is on screen, and where that is in the window. region and view are
 // in the page's own pixels, counted from its top; a zoomed page has larger ones.
@@ -64,9 +65,15 @@ ScreenshotsUtils.showCopiedConfirmationHint = function (browser) {
 };
 
 ScreenshotsUtils.downloadScreenshot = async function (title, url, browser, ...more) {
-  const saved = await downloadScreenshot.call(this, title, url, browser, ...more);
-  if (saved) tell(browser, 'save');
-  return saved;
+  const win = browser.documentGlobal;
+  saving.add(win);
+  try {
+    const saved = await downloadScreenshot.call(this, title, url, browser, ...more);
+    if (saved) tell(browser, 'save');
+    return saved;
+  } finally {
+    saving.delete(win);
+  }
 };
 
 // The tool was left, so a picture nobody kept is let go.
@@ -78,5 +85,6 @@ ScreenshotsUtils.exit = function (browser) {
 export const ScreenshotWatch = {
   // fn({ way, picture, box }): returns true when the window says itself that it was copied.
   watch(win, fn) { watchers.set(win, fn); },
+  isSaving: win => saving.has(win),
   leave(win) { watchers.delete(win); },
 };
