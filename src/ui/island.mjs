@@ -248,8 +248,13 @@ export class NotchIsland {
   get card() { return this.#card?.name ?? null; }
 
   // The pointer is at the window's edge beside the pill, or left it. The pill sits a little way
-  // in, and a pointer thrown at the edge there means the pill.
-  reach(on) { if (on) this.#enter(); else this.#leave(); }
+  // in, and a pointer thrown at the edge there means the pill. y: its height, or the middle of the pill
+  // without a pointer.
+  reach(on, y = middleOf(this.#notch).y) {
+    if (!on) { this.#leave(); return; }
+    this.#pointerY = y;
+    this.#enter();
+  }
 
   // Called by the dock for a click on the notch. True when the island used it; otherwise the
   // dock opens the sidebar. A keyboard press (detail 0) always opens the sidebar.

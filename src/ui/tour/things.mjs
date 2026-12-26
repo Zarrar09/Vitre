@@ -22,3 +22,9 @@ export function edgeBox({ win, settings }) {
 }
 
 export const keysOf = ({ settings, platform }, key) => comboKeys(settings.get(key), platform);
+
+// The window without the tabs and the notch beside them.
+export function besideTabs({ win, root, settings }) {
+  const room = parseFloat(root.style.getPropertyValue('--vt-sidebar-room')) || 0, { innerWidth: w, innerHeight: h } = win;
+  return { x: settings.get('sidebar.side') === 'right' ? 0 : room, y: 0, w: w - room, h };
+}

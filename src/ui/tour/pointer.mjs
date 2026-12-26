@@ -6,12 +6,13 @@ import { GESTURES } from '../../core/tour-gestures.mjs';
 
 // Its tip is where it points.
 const ARROW = 'M5 2.5v16.4c0 .9 1.1 1.3 1.7.7l3.7-3.9 2.5 5.7c.2.5.8.7 1.3.5l1.9-.8c.5-.2.7-.8.5-1.3L14 14.2h5.5c.9 0 1.3-1.1.7-1.7L6.7 1.8C6 1.2 5 1.6 5 2.5Z';
-const BETWEEN_MS = 700;      // from one round to the next
+const BETWEEN_MS = 1000;     // from one round to the next
 const STILL_MS = 1100;       // the real pointer has to rest this long
 const INK = 60;              // points of what it draws
 
 export class TourPointer {
   #gesture = null;
+  #act = null;
   #from = null;
   #since = 0;
   #rounds = 0;
@@ -24,9 +25,10 @@ export class TourPointer {
     this.el = h('div', { class: 'vt-tour-hand', 'aria-hidden': 'true' }, this.inkEl, this.arrow);
   }
 
-  // name: which gesture, or null for none.
-  play(name) {
+  // name: which gesture, or null for none. act(): called once, when the move has done it.
+  play(name, act = null) {
     this.#gesture = GESTURES[name] ?? null;
+    this.#act = act;
     this.#from = null;
     this.#rounds = 0;
   }
@@ -37,13 +39,16 @@ export class TourPointer {
     const own = this.#gesture;
     // It shows it once in any case; after that only to someone who waits.
     if (!own || !target || (this.#rounds > 0 && now - real.at < STILL_MS)) { this.#see(0); this.#from = null; return; }
-    if (!moves) { this.#put({ x: target.x + target.w / 2, y: target.y + target.h / 2, seen: 1, down: false }); return; }
+    if (!moves) { this.#put({ x: target.x + target.w / 2, y: target.y + target.h / 2, seen: 1, down: false }); this.#acts(); return; }
     if (!this.#from) { this.#from = { x: real.x, y: real.y }; this.#since = now; }
     const part = (now - this.#since) / own.ms;
+    if (part >= own.acts) this.#acts();
     if (part < 1) { this.#put(own.at(Math.max(0, part), { target, from: this.#from }), own.inks); return; }
     this.#see(0);
     if (now - this.#since > own.ms + BETWEEN_MS) { this.#rounds++; this.#from = null; }
   }
+
+  #acts() { const act = this.#act; this.#act = null; act?.(); }
 
   #see(opacity) {
     this.arrow.style.opacity = opacity;

@@ -16,12 +16,13 @@ const spare = (side, { target: t, size, room }) => ({
   top: t.y - size.h,
 })[side] - GAP - MARGIN;
 
-// target: { x, y, w, h }, or null for something about the whole window. size, room: { w, h }.
+// target: { x, y, w, h }, or null for something about the whole window. size, room: { w, h }. area:
+// { x, y, w, h }, the part of the window that it is in the middle of without a target.
 // prefer: the side it goes to where it fits, or where no side has room. Gives { x, y, side, tail }, where tail is how far along
 // that edge of the bubble the target's middle is; side is null without a target.
-export function placeBubble({ target, size, room, prefer = null }) {
+export function placeBubble({ target, size, room, prefer = null, area = { x: 0, y: 0, ...room } }) {
   const most = { x: room.w - size.w - MARGIN, y: room.h - size.h - MARGIN };
-  if (!target) return { x: clamp((room.w - size.w) / 2, MARGIN, most.x), y: clamp((room.h - size.h) / 2, MARGIN, most.y), side: null, tail: 0 };
+  if (!target) return { x: clamp(area.x + (area.w - size.w) / 2, MARGIN, most.x), y: clamp(area.y + (area.h - size.h) / 2, MARGIN, most.y), side: null, tail: 0 };
   const space = side => spare(side, { target, size, room });
   const fits = SIDES.filter(side => space(side) >= 0);
   const side = fits.includes(prefer) ? prefer : fits[0] ?? prefer ?? SIDES.reduce((best, s) => (space(s) > space(best) ? s : best));

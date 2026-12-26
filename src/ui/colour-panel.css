@@ -26,6 +26,8 @@
 
 .vitre .vt-cp-row { display: grid; grid-template-columns: 1fr auto repeat(6, 22px); align-items: center; gap: 8px; min-height: 40px; padding-block: 5px; }
 .vitre .vt-cp-row :is(.vt-st-swatch, .vt-st-color) { width: 22px; height: 22px; }
+/* A dark colour is seen on dark glass too. */
+.vitre .vt-cp-row .vt-st-swatch:not(.vt-on) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vt-text) 28%, transparent); }
 .vitre .vt-cp-auto { height: 26px; padding: 0 10px; margin-inline-end: 4px; border: 0; border-radius: 99px; background: var(--vt-hover); color: var(--vt-text-dim); font-size: 12px; cursor: pointer; }
 .vitre .vt-cp-auto.vt-on { background: var(--vt-raise); color: var(--vt-accent-text); font-weight: 600; }
 /* Another colour: the rainbow, with the colour in the middle once there is one. */

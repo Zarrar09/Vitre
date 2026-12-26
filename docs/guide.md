@@ -4,17 +4,19 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 
 ## The first start
 
-On its first start Vitre shows you around, and you do things rather than read about them. A light and a speech bubble go to each thing, a drawn pointer makes the move, and keys on the screen press themselves until you press the real ones. Whatever you do moves it on. **Show me** does it for you, and **Skip** goes to the next part.
+On its first start Vitre shows you around, and you do things rather than read about them. A light and a speech bubble go to each thing and say what it is for, a drawn pointer makes the move, and keys on the screen press themselves until you press the real ones. Once you did it the bubble says a little more, and goes on when there was time to read that. It waits as long as you are trying something out, and **Next** goes on at once. **Show me** does it for you, and **Skip** goes to the next part.
 
 1. **Hi. This is Vitre.** All that other browsers show at once. Sweep it away with the pointer, or press Enter, and it goes into the notch.
 2. **Pick your glass:** a look, a background and an accent colour. The window changes as you press.
 3. **The notch:** point at it, keep a page on it, and stroke the pet that lives there.
-4. **The edge:** bring in your tabs, jump to one with the launcher, and go to an address.
-5. **Sound:** press the sun, which hums, and hush it from the notch.
-6. **Two pages at once:** split the window between two small pages, Day and Night. Point at one to use it, and swap them with the keys.
-7. **Notes:** open them over the page, and draw.
-8. **Settings:** drag the notch to where you like it, and see what else can be yours.
-9. **You are set:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
+4. **In the notch:** a picture is downloaded, with a ring that counts up, and you open it in the list. Your extensions are in a list there as well. The picture is made up: nothing is saved.
+5. **The edge:** bring in your tabs, jump to one with the launcher, and go to an address.
+6. **Sound:** press the sun, which hums, and hush it from the notch.
+7. **Two pages at once:** split the window between two small pages, Day and Night. Point at one to use it, and swap them with the keys.
+8. **Notes:** open them over the page, and draw.
+9. **Settings:** find the gear, and drag the notch to where you like it.
+10. **Make it yours:** the accent, the picture, the glass, the notch, the windows, the icons and the cursor change before your eyes, one after the other. Press any of them to stop that and pick your own. What was only shown is not kept.
+11. **You are set:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
 
 Day and Night are closed again at the end and leave nothing behind, and so is everything else that was opened. What is about the notch is left out where there is none, with a sidebar that stays.
 

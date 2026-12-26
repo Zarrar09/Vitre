@@ -11,11 +11,11 @@
 .vt-tour-light[data-on] { opacity: 1; }
 .vt-tour-light[data-found] { box-shadow: 0 0 0 200vmax rgb(6 8 18 / 0.12); }
 .vt-tour-light[data-ring] { box-shadow: 0 0 0 200vmax transparent; }
-/* Two rings: one that stays, and one that goes out from it like a call. */
-.vt-tour-light::before, .vt-tour-light > i { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--vt-tour-ring), 0 0 22px 2px color-mix(in srgb, var(--vt-tour-ring) 55%, transparent); transition: opacity 240ms; }
-.vt-tour-light > i { box-shadow: 0 0 0 2px var(--vt-tour-ring); animation: vt-tour-calls 1.7s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+/* Two rings: one that closes in and stays, and one that goes out from it like a call. */
+.vt-tour-light > :is(b, i) { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--vt-tour-ring), 0 0 22px 2px color-mix(in srgb, var(--vt-tour-ring) 55%, transparent); transition: opacity 240ms; }
+.vt-tour-light > i { box-shadow: 0 0 0 2px var(--vt-tour-ring); animation: vt-tour-calls 2.2s 900ms cubic-bezier(0.2, 0.6, 0.3, 1) infinite backwards; }
 .vt-tour-light[data-found] > i { animation: vt-tour-found 620ms cubic-bezier(0.1, 0.7, 0.3, 1) both; }
-.vt-tour-light[data-found]::before { opacity: 0; }
+.vt-tour-light[data-found] > b { opacity: 0; }
 @keyframes vt-tour-calls { from { inset: 0; opacity: 0.9; } 70%, to { inset: -16px; opacity: 0; } }
 @keyframes vt-tour-found { from { inset: 0; opacity: 1; } to { inset: -44px; opacity: 0; } }
 /* A ring over any page needs a colour of its own: the accent, or white without one. */
@@ -33,15 +33,25 @@
 .vitre .vt-tour-leave { margin: -4px -8px -4px 0; opacity: 0.55; }
 .vitre .vt-tour-leave:is(:hover, :focus-visible) { opacity: 1; }
 .vt-tour-leave > .vt-svg { width: 15px; height: 15px; }
-.vt-tour-line { margin: 3px 0 0; color: var(--vt-text-dim); }
+.vt-tour-line { margin: 4px 0 0; color: var(--vt-text-dim); }
+/* What to do, under what it is for. */
+.vt-tour-task { display: flex; align-items: center; gap: 9px; margin: 11px 0 0; font-size: 14.5px; font-weight: 600; }
+.vt-tour-sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--vt-tile); box-shadow: var(--vt-tile-rim); }
+.vt-tour-sign > .vt-svg { width: 17px; height: 17px; }
+.vt-tour-task[hidden] { display: none; }
+.vt-tour-bubble[data-away] { opacity: 0; pointer-events: none; }
+.vt-tour-bubble[data-shows] .vt-tour-show { visibility: hidden; }
 .vt-tour-tick { display: none; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--vt-accent); color: var(--vt-accent-contrast); }
 .vt-tour-tick > .vt-svg { width: 15px; height: 15px; }
 .vt-tour-bubble[data-done] .vt-tour-tick { display: grid; }
 .vt-tour-bubble[data-done] .vt-tour-show { visibility: hidden; }
 .vt-tour-bubble[data-done] .vt-tour-leave { display: none; }
 .vt-tour-bubble[data-done] .vt-tour-line { color: var(--vt-text); }
-.vt-tour-body:empty { display: none; }
-.vt-tour-body { margin-top: 14px; }
+.vt-tour-body:empty, .vt-tour-points:empty { display: none; }
+.vt-tour-body { margin-top: 12px; }
+.vt-tour-points { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 12px 0 0; padding: 0; list-style: none; font-weight: 500; }
+.vt-tour-points > li { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.vt-tour-points .vt-svg { flex: none; width: 17px; height: 17px; }
 
 .vt-tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
 .vt-tour-dots { display: flex; flex: 1; gap: 5px; }
@@ -51,6 +61,11 @@
 .vitre .vt-tour-foot > button { flex: none; }
 .vitre .vt-tour-foot > button:not(.vt-tool-primary, [data-calls]) { background: none; box-shadow: none; color: var(--vt-text-dim); }
 .vitre .vt-tour-foot > button:not(.vt-tool-primary):hover { background: var(--vt-hover); color: var(--vt-text); }
+/* It fills while there is something to read, and then goes on. */
+.vitre .vt-tour-next { position: relative; isolation: isolate; overflow: hidden; }
+.vt-tour-bubble[data-done] .vt-tour-next::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(255 255 255 / 0.28); transform-origin: left; scale: var(--vt-part, 0) 1;
+}
 .vitre .vt-tour-foot > [data-calls] { animation: vt-tour-nudge 2.4s var(--vt-ease) infinite; }
 @keyframes vt-tour-nudge { 0%, 78%, to { scale: 1; } 84% { scale: 1.09; } 90% { scale: 0.98; } }
 
@@ -135,11 +150,30 @@
 /* Their names are only told when asked for. */
 .vt-tour-look > .vt-st-bgs .vt-st-preset-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .vt-tour-look > .vt-st-bg-note:empty { display: none; }
-.vt-tour-look .vt-st-colors { justify-content: space-between; gap: 0; }
+:is(.vt-tour-look, .vt-tour-controls) .vt-st-colors { justify-content: space-between; gap: 0; }
 @media (max-width: 520px) { .vt-tour-look > .vt-st-presets { grid-template-columns: 1fr 1fr; } }
 .vt-tour-pets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 .vitre .vt-tour-pets > .vt-pet-tile { height: 44px; border-radius: 12px; }
 .vt-tour-pets .vt-pet-picture { width: 32px; height: 32px; }
+
+/* What can be changed, one after the other, and the controls of the one that is shown. */
+.vt-tour-parts { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.vitre .vt-tour-part {
+  display: grid; justify-items: center; gap: 5px; min-width: 0; padding: 8px 2px 7px; border: 0; border-radius: 12px;
+  background: none; color: var(--vt-text-dim); font: 500 11.5px/1 var(--vt-font); cursor: pointer; transition: background-color 160ms, color 160ms;
+}
+.vt-tour-part > .vt-svg { width: 20px; height: 20px; }
+.vitre .vt-tour-part:hover { background: var(--vt-hover); color: var(--vt-text); }
+.vitre .vt-tour-part[aria-pressed="true"] { background: var(--vt-raise); color: var(--vt-text); }
+.vt-tour-part[aria-pressed="true"] > .vt-svg { color: var(--vt-accent-text); }
+/* All of them take the room of the tallest, so that the bubble keeps its size. */
+.vt-tour-controls { display: grid; margin-top: 12px; }
+.vt-tour-controls > * { grid-area: 1 / 1; align-self: center; min-width: 0; opacity: 0; visibility: hidden; transition: opacity 200ms, visibility 200ms; }
+.vt-tour-controls > [data-on] { opacity: 1; visibility: visible; }
+.vt-tour-controls .vt-st-row { min-height: 42px; padding-block: 5px; }
+/* The arrow and the hand of each cursor are enough here, and leave room for all of them. */
+.vt-tour-controls .vt-st-cursor { grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, #fbfbfc 50%, #cfd3f6 50%); }
+.vt-tour-controls .vt-st-cursor > :last-child { display: none; }
 
 .vt-tour-ready { display: flex; flex-direction: column; gap: 12px; }
 .vt-tour-friend { display: grid; place-items: center; }
