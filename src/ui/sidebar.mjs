@@ -16,6 +16,7 @@ import { BookmarkPanel } from './bookmark-panel.mjs';
 import { inUseText, USE_ICONS } from './notch-in-use.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
+import { bringIntoView, RowFollow } from './row-follow.mjs';
 import { RowRoom } from './row-room.mjs';
 import { softEdges } from './soft-edges.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
@@ -30,6 +31,7 @@ export class Sidebar {
   #picks; #drag; #containers;
   #rows = new Map();
   #glide;                // how the rows move when tabs come and go
+  #follow;               // keeps the active one in view
   #room;                 // the gap for the one that is dragged
   #unsubs = [];
   #actions;
@@ -134,6 +136,7 @@ export class Sidebar {
     const tabMotion = motion.behind(() => settings.get('motion.tabs'));
     this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id], .vt-sb-newtab', motion: tabMotion });
     this.#room = new RowRoom({ area: this.el, motion: tabMotion });
+    this.#follow = new RowFollow({ lists: [this.pinnedEl, this.scrollEl], motion: tabMotion, row: () => this.#rows.get(this.#model.active()?.id) ?? null });
     this.#drag = new TabDrag({ area: this.el, glide: this.#glide, motion: tabMotion, hooks: {
       along: id => this.#along(id),
       target: (x, y, drag) => this.#dropTarget(x, y, drag),
@@ -341,8 +344,9 @@ export class Sidebar {
     if (!row) return;
     for (const r of this.#rows.values()) r.tabIndex = -1;
     row.tabIndex = 0;
-    row.focus();
-    row.scrollIntoView?.({ block: 'nearest' });
+    row.focus({ preventScroll: true });
+    this.#follow.leave();
+    bringIntoView(row.closest('.vt-sb-scroll, .vt-sb-pinned'), row);
   }
 
   #onKeyDown(e) {
@@ -412,7 +416,7 @@ export class Sidebar {
         const row = this.#rows.get(id), tab = this.#model.get(id);
         if (row && tab) this.#patchRow(row, tab);
       }
-      if (changed.length) this.#syncTabStops();
+      if (changed.length) { this.#syncTabStops(); this.#follow.look(); }
       return;
     }
 
@@ -435,6 +439,7 @@ export class Sidebar {
       if (tab) this.#rows.set(id, this.#createRow(tab));
     }
     this.#placeRows();
+    this.#follow.look({ moved: true, atOnce: elsewhere });
     if (refocus !== -1) {
       const ids = this.#model.list().map(t => t.id);
       const next = ids[Math.min(refocus, ids.length - 1)];
@@ -554,7 +559,9 @@ export class Sidebar {
   scrollNear(y) {
     const scroller = this.scrollEl, before = scroller.scrollTop;
     scroller.scrollTop += edgePush(y, scroller.getBoundingClientRect());
-    return scroller.scrollTop !== before;
+    if (scroller.scrollTop === before) return false;
+    this.#follow.leave();
+    return true;
   }
 
   // Where a bookmark dragged to x, y would open among the tabs, or null outside the tab area.
@@ -649,6 +656,7 @@ export class Sidebar {
   dispose() {
     for (const u of this.#unsubs) u();
     for (const place of this.dropPlaces) place.clearTarget();
+    this.#follow.dispose();
     this.bookmarks?.dispose();
     this.menu?.dispose();
     this.spaces?.dispose();

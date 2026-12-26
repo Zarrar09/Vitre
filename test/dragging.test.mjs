@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { edgePush } from '../src/core/edge-scroll.mjs';
+import { edgePush, scrollToShow } from '../src/core/edge-scroll.mjs';
 import { MockTabs } from '../src/core/host.mjs';
 import { TabModel } from '../src/core/tabs.mjs';
 import { WindowDrop } from '../src/ui/window-drop.mjs';
@@ -35,4 +35,15 @@ test('a split leaves a window as a whole', () => {
   assert.deepEqual(model.othersThan(a), []);
   const c = tabs.open({ url: 'https://three.example' });
   assert.deepEqual(model.othersThan(a).map(t => t.id), [c]);
+});
+
+test('a list is scrolled no further than a row needs to be in view', () => {
+  const at = (top, scrollTop, clientHeight = 200) => scrollToShow({ top, height: 36 }, { scrollTop, clientHeight }, 24);
+  assert.equal(at(80, 0), null, 'in view already');
+  assert.equal(at(300, 0), 160, 'below: its end is clear of the lower edge');
+  assert.equal(at(100, 160), 76, 'above: its start is clear of the upper one');
+  assert.equal(at(0, 160), 0, 'the first one is at the top');
+  assert.equal(at(0, 0), null);
+  assert.equal(at(300, 0, 60), 288, 'in a low list it is in the middle');
+  assert.equal(at(300, 0, 0), null, 'and one that is not shown stays');
 });

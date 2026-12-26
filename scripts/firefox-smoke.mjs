@@ -1127,6 +1127,41 @@ async function main() {
       return result;`,
     v => [v.few === 'all of it, plain, in view, under the last tab' && v.closing === 'all of it, plain, in view, visible' && v.many === 'end, faded, in view' && v.middle === 'start end, faded, in view' && v.end === 'start, faded, in view' && v.low.endsWith('faded, in view, two tabs') && v.after === 'all of it, plain, in view', JSON.stringify(v)]);
 
+    await check('The sidebar scrolls to the active tab, and leaves the list to who scrolls it', `
+      const { sidebar, dock } = vitre, docked = dock.state === 'docked', added = [], result = {}, was = win.gBrowser.selectedTab;
+      const lists = { tabs: sidebar.scrollEl, pinned: sidebar.pinnedEl };
+      const say = (list = lists.tabs) => {
+        const row = list.querySelector('[aria-selected="true"]')?.getBoundingClientRect(), box = list.getBoundingClientRect();
+        return row && row.top >= box.top && row.bottom <= box.bottom ? 'in view' : row ? 'out of view' : 'elsewhere';
+      };
+      const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
+      const principal = Services.scriptSecurityManager.getSystemPrincipal();
+      const add = (title, options) => { const tab = win.gBrowser.addTab('data:text/html,<title>' + title + '</title>', { triggeringPrincipal: principal, skipAnimation: true, ...options }); added.push(tab); return tab; };
+      const choose = async tab => { win.gBrowser.selectedTab = tab; await sleep(250); await rest(); };
+      try {
+        if (!docked) { dock.toggle(); await sleep(700); }
+        for (let i = 0; i < 40; i++) add('t' + i);
+        await sleep(600);
+        await choose(add('newest')); result.opened = say();
+        await choose(added[2]); result.up = say();
+        if (docked || dock.state === 'docked') dock.toggle();
+        await until(() => win.getComputedStyle(sidebar.el).visibility === 'hidden', 4000);
+        win.gBrowser.selectedTab = added[30]; await sleep(300); result.whileHidden = say();   // before it shows
+        dock.toggle(); await sleep(700);
+        const before = lists.tabs.scrollTop; await choose(added[29]); result.inViewStays = lists.tabs.scrollTop === before;
+        lists.tabs.dispatchEvent(new win.WheelEvent('wheel', { deltaY: -400, bubbles: true })); lists.tabs.scrollTo({ top: 0, behavior: 'instant' });
+        add('in the background'); await sleep(500); result.byHand = lists.tabs.scrollTop === 0 ? 'left alone' : 'taken back';
+        await choose(added[31]); result.next = say();
+        for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
+        await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
+      } finally {
+        win.gBrowser.selectedTab = was;
+        for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });
+        if ((dock.state === 'docked') !== docked) { dock.toggle(); await sleep(500); }
+      }
+      return result;`,
+    v => [v.opened === 'in view' && v.up === 'in view' && v.whileHidden === 'in view' && v.inViewStays && v.byHand === 'left alone' && v.next === 'in view' && v.pinned === 'in view', JSON.stringify(v)]);
+
     await check('The history fades at its end as long as there is more of it, also while it grows', `
       const { PlacesUtils } = ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs');
       const { library } = vitre, result = {}, page = i => 'https://grows.example/' + i;
