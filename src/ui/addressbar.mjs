@@ -28,6 +28,8 @@ export class AddressBar {
   #strip; #shown = false; #hovering = false; #home = false;
   #timer = null; #offs = [];
 
+  get bar() { return this.#bar; }
+
   constructor({ settings, root, target, bar, input, always = false, popupOpen = () => false, busy = () => false, leave = () => input.blur() }) {
     this.#s = settings;
     this.#root = root;

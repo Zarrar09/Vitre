@@ -4,13 +4,18 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 
 ## The first start
 
-On its first start Vitre shows a card at the side of the window. The window behind it works the whole time.
+On its first start Vitre shows you around, from a card at the side of the window. The window beside it is the real one, so everything you try there works. Each thing to try gets a tick when you have done it, and its play button does it for you if you would rather watch.
 
-1. **Make it yours:** a look, an accent colour, and whether the tabs tuck away or stay. The window changes as you press.
-2. **Bring your things:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
-3. **Three moves:** the sidebar, the launcher and the address bar, with their keys. Each gets a tick when you have done it.
+1. **Welcome to Vitre:** a look, a background and an accent colour. The window changes as you press.
+2. **Two pages at once:** split the window between two small pages, Day and Night. Point at one to use it, and swap them with the keys.
+3. **The notch:** open it, pin a page to it, and let a timer of five seconds run out.
+4. **Somebody lives there:** pick your pet, stroke it and feed it.
+5. **Get around:** the sidebar, the launcher and the address bar, with their keys, and whether the tabs tuck away or stay.
+6. **You are set:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
 
-**Skip** or Escape closes it for good. **About** in Vitre settings has the second step as rows, and **Show** next to **Welcome** opens the card again.
+Day and Night are closed again at the end and leave nothing behind. With a sidebar that stays there is no notch, so its two steps are left out.
+
+**Skip the tour** goes to the last step, and Escape closes the card for good. **About** in Vitre settings has the last step as rows, and **Show** next to **Welcome** opens the card again.
 
 ## The sidebar
 

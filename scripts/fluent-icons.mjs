@@ -37,6 +37,8 @@ export const ICONS = {
   minimize: 'subtract_20_regular',
   maximize: 'square_20_regular',
   restore: 'square_multiple_20_regular',
+  cursor: 'cursor_20_regular',
+  swap: 'arrow_swap_20_regular',
   download: 'arrow_download_20_regular',
   history: 'history_20_regular',
   profile: 'person_circle_20_regular',

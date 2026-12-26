@@ -1,85 +1,145 @@
-// What the welcome goes through (welcome.mjs), one after the other. A step: { title, about, make() },
-// where make gives { el, enter() }, and enter gives a function for when the step is left.
+// What the welcome goes through (welcome.mjs), one after the other (issues #205 and #328). A step:
+//   { title, about, next, page, fits(), make() }
+// make gives { el, enter() }, and enter a function for when the step is left. next: what the button
+// to the step after it says, if not Continue. page: a page is behind the card, which leaves it room.
+// fits(), optional: whether there is anything to show, as the settings are now.
 
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
+import { backgroundTiles } from './background-tiles.mjs';
+import { confetti } from './confetti.mjs';
+import { moveList } from './move-list.mjs';
+import { petPicture, petTiles } from './pet-tiles.mjs';
 import { presetTiles } from './preset-tiles.mjs';
 import { segments, settingControl } from './setting-controls.mjs';
 import { startRows } from './start-rows.mjs';
-import { welcomeMoves } from './welcome-moves.mjs';
+import { aroundMoves, notchMoves, petMoves, splitMoves } from './welcome-moves.mjs';
+import { formatCombo } from '../core/hotkeys.mjs';
+import { PET_NAMES } from '../core/pet.mjs';
 
-// parts: { root, settings, platform, startup, importFromBrowser, addressBar, cheer() }, the last
-// for when every move was made; see start-rows.mjs and welcome-moves.mjs for the others.
-export const welcomeSteps = parts => [lookStep(parts), startStep(parts), movesStep(parts)].filter(Boolean);
+// parts: { root, settings, platform, files, motion, model, tabs, pages }, the parts of the window
+// that are tried, by their names in vitre.mjs: { island, tools, pet, dock, launcher, addressBar,
+// picker }, and what start-rows.mjs takes: { startup, importFromBrowser }.
+export const welcomeSteps = parts => [lookStep, splitStep, notchStep, petStep, aroundStep, readyStep].map(step => step(parts)).filter(Boolean);
 
 // The window behind the welcome changes with every press.
-function lookStep({ root, settings }) {
+function lookStep({ root, settings, files }) {
   return {
-    title: 'Make it yours', about: 'Pick a look. Everything can be changed later in settings.',
+    title: 'Welcome to Vitre', about: 'Make it yours first. It changes behind this card as you pick.', next: 'Show me around',
     make() {
       const presets = presetTiles(settings, () => root.getAttribute('data-vt-bg'));
+      const backgrounds = backgroundTiles({ settings, files });
       const accent = settingControl(settings, 'appearance.accent', 'vt-wl-accent');
-      const sidebar = segments({ id: 'vt-wl-sidebar', label: 'Tabs at the side', choices: [[true, 'Tuck away'], [false, 'Stay']], pick: hides => settings.set('sidebar.autoHide', hides) });
-      const update = () => {
-        presets.update();
-        accent.update(settings.get('appearance.accent'));
-        sidebar.update(settings.get('sidebar.autoHide'));
-      };
+      const update = () => { presets.update(); backgrounds.update(); accent.update(settings.get('appearance.accent')); };
       return {
         el: h('div', { class: 'vt-wl-look' },
           h('div', { class: 'vt-st-presets', role: 'group', 'aria-label': 'Look' }, ...presets.els),
-          h('div', { role: 'group', 'aria-label': 'Accent colour' }, accent.el),
-          h('div', { class: 'vt-wl-choice' }, h('span', { text: 'Tabs at the side' }), sidebar.el)),
+          h('div', { class: 'vt-st-bgs', role: 'group', 'aria-label': 'Background' }, ...backgrounds.els), backgrounds.note,
+          h('div', { role: 'group', 'aria-label': 'Accent colour' }, accent.el)),
         enter() { update(); return settings.on('*', update); },
       };
     },
   };
 }
 
-function startStep({ root, startup, importFromBrowser }) {
-  if (!startup && !importFromBrowser) return null;
+// The pet is glad for whoever tried everything.
+const tried = (moves, pet) => moveList(moves, { onAll: () => pet.cheer() });
+
+function splitStep(parts) {
+  const { model, tabs, pages, pet, picker } = parts;
+  if (!picker) return null;
   return {
-    title: 'Bring your things', about: 'Each is up to you, and happens only when you press it.',
+    title: 'Two pages at once', about: 'The window splits like a tiling desktop. Try it on Day and Night.', page: true,
     make() {
-      const { els, refresh } = startRows({ startup, importFromBrowser });
-      const win = root.ownerDocument.defaultView;
-      return {
-        el: h('div', { class: 'vt-st-group' }, ...els),
-        // Coming back from the system's settings, the default browser may be another one.
-        enter() { refresh(); win.addEventListener('focus', refresh); return () => win.removeEventListener('focus', refresh); },
-      };
+      const list = tried(() => splitMoves(parts), pet);
+      return { el: list.el, enter() {
+        pages.show('night');
+        pages.show('day');
+        const leave = list.enter();
+        return () => {
+          leave();
+          picker.close({ restore: false });
+          const tab = model.active();
+          if (tab?.split) tabs.endSplit(tab.id);
+        };
+      } };
     },
   };
 }
 
-function movesStep(parts) {
-  const made = new Set();      // the titles of those done, kept when going back a step
+// With the tabs always open there is no notch.
+const hasNotch = settings => settings.get('sidebar.autoHide') && settings.get('sidebar.notch') === 'all';
+
+function notchStep(parts) {
+  const { pages, pet, settings, tools } = parts;
   return {
-    title: 'Three moves', about: 'Try them now. This card stays while you do.',
+    title: 'The notch', about: 'It lives at the edge and shows what goes on. The tabs you use all the time belong on it.', page: true, fits: () => hasNotch(settings),
     make() {
-      const el = h('div', { class: 'vt-st-group' });
+      const list = tried(() => notchMoves(parts), pet);
+      return { el: list.el, enter() { pages.show('day'); const leave = list.enter(); return () => { leave(); tools.stopQuietTimer(); }; } };
+    },
+  };
+}
+
+function petStep(parts) {
+  const { pages, pet, settings } = parts;
+  return {
+    title: 'Somebody lives there', about: 'Pick who. They walk on the notch, sleep when it is quiet, and get hungry.', page: true, fits: () => hasNotch(settings),
+    make() {
+      const tiles = petTiles(settings), list = tried(() => petMoves(parts), pet);
+      const el = h('div', { class: 'vt-wl-pets' }, h('div', { class: 'vt-pet-tiles', role: 'group', 'aria-label': 'Pet' }, ...tiles.els), list.el);
+      return { el, enter() {
+        pages.show('day');
+        let leave = list.enter();
+        tiles.update();
+        // Another pet likes something else.
+        const off = settings.on('notch.pet', () => { tiles.update(); leave(); leave = list.enter(); });
+        return () => { off(); leave(); };
+      } };
+    },
+  };
+}
+
+function aroundStep(parts) {
+  const { pages, pet, settings } = parts;
+  return {
+    title: 'Get around', about: 'Three ways to go anywhere, without a bar on the screen.', page: true,
+    make() {
+      const list = tried(() => aroundMoves(parts), pet);
+      const sidebar = segments({ id: 'vt-wl-sidebar', label: 'Tabs at the side', choices: [[true, 'Tuck away'], [false, 'Stay']], pick: hides => settings.set('sidebar.autoHide', hides) });
+      const el = h('div', { class: 'vt-wl-around' }, list.el, h('div', { class: 'vt-wl-choice' }, h('span', { text: 'Tabs at the side' }), sidebar.el));
+      return { el, enter() {
+        pages.show('day');
+        const leave = list.enter(), update = () => sidebar.update(settings.get('sidebar.autoHide'));
+        update();
+        const off = settings.on('sidebar.autoHide', update);
+        return () => { off(); leave(); };
+      } };
+    },
+  };
+}
+
+const LATER = [['note', 'Notes', 'hotkeys.pad'], ['bookmark', 'Bookmarks', 'hotkeys.bookmarks'], ['tabs', 'Switch tabs', 'hotkeys.switchTabs'], ['gear', 'Settings', 'hotkeys.settings']];
+
+function readyStep({ root, settings, platform, motion, pages, startup, importFromBrowser }) {
+  return {
+    title: 'You are set', about: 'What is here is up to you, and in the settings later on.', next: 'Start browsing',
+    make() {
+      const { els, refresh } = startRows({ startup, importFromBrowser });
+      const win = root.ownerDocument.defaultView, friend = h('div', { class: 'vt-wl-friend' });
+      const later = LATER.filter(([, , key]) => settings.get(key)).map(([sign, name, key]) => h('div', { class: 'vt-wl-later' }, icon(sign),
+        h('span', {}, name, h('span', { class: 'vt-st-help', text: formatCombo(settings.get(key), platform) }))));
       return {
-        el,
+        el: h('div', { class: 'vt-wl-ready' }, friend, els.length ? h('div', { class: 'vt-st-group' }, ...els) : null, h('div', { class: 'vt-wl-laters' }, ...later)),
         enter() {
-          // As the settings are now: the step before may have changed what a move is.
-          const moves = welcomeMoves(parts), stops = [];
-          el.replaceChildren(...moves.map(move => {
-            const tick = h('span', { class: 'vt-st-done vt-wl-tick', role: 'img', 'aria-label': 'Done' }, icon('check'));
-            const row = h('div', { class: 'vt-st-row' },
-              h('span', { class: 'vt-st-rowicon', 'aria-hidden': 'true' }, icon(move.icon)),
-              h('div', { class: 'vt-st-text' }, h('div', { class: 'vt-st-label', text: move.title }), h('div', { class: 'vt-st-help', text: move.about }),
-                h('div', { class: 'vt-wl-keys' }, ...move.keys.map(text => h('kbd', { text })))), tick);
-            const show = () => { tick.toggleAttribute('data-on', made.has(move.title)); tick.setAttribute('aria-hidden', String(!made.has(move.title))); };
-            show();
-            stops.push(move.watch(() => {
-              if (made.has(move.title)) return;
-              made.add(move.title);
-              show();
-              if (moves.every(m => made.has(m.title))) parts.cheer?.();
-            }));
-            return row;
-          }));
-          return () => { for (const stop of stops) stop(); };
+          pages.close();
+          const kind = settings.get('notch.pet');
+          friend.replaceChildren(petPicture(PET_NAMES[kind] ? kind : 'cat'));
+          confetti(friend, { root, motion });
+          // Coming back from the system's settings, the default browser may be another one.
+          refresh();
+          win.addEventListener('focus', refresh);
+          return () => win.removeEventListener('focus', refresh);
         },
       };
     },

@@ -60,8 +60,9 @@ export class NotchTools {
   isTabCard(name) { return name in TAB_CARDS; }
   iconFor(name) { return WIDGET_ICONS[name] ?? 'apps'; }
 
+  // quiet: nothing is posted when it ends.
   get timer() { return { ...TIMER_OFF, ...(this.#prefs.get(TIMER_KEY, null) ?? {}) }; }
-  set timer(t) { this.#prefs.set(TIMER_KEY, t.end || t.left ? { end: t.end, left: t.left, length: t.length } : undefined); }
+  set timer({ end, left, length, quiet }) { this.#prefs.set(TIMER_KEY, end || left ? { end, left, length, ...(quiet ? { quiet } : {}) } : undefined); }
   get watch() { return { ...STOPWATCH_OFF, ...(this.#prefs.get(WATCH_KEY, null) ?? {}) }; }
   set watch(w) { this.#prefs.set(WATCH_KEY, w.start || w.banked ? { start: w.start, banked: w.banked } : undefined); }
 
@@ -99,11 +100,14 @@ export class NotchTools {
     return waits.length ? Math.max(40, Math.min(...waits)) : 0;
   }
 
-  // Starts a timer of a length the user chose, which is offered again next time.
-  startTimer(ms) {
-    this.#prefs.set(TIMES_KEY, usedTime(this.#times, ms));
-    this.timer = timerStart(ms, this.#now());
+  // Starts a timer of a length the user chose, which is offered again next time. A quiet one is
+  // only shown to them, and is not.
+  startTimer(ms, { quiet = false } = {}) {
+    if (!quiet) this.#prefs.set(TIMES_KEY, usedTime(this.#times, ms));
+    this.timer = { ...timerStart(ms, this.#now()), quiet };
   }
+
+  stopQuietTimer() { if (this.timer.quiet) this.timer = TIMER_OFF; }
 
   get #times() { return this.#prefs.get(TIMES_KEY, null) ?? []; }
   get quickTimes() { return quickTimes(this.#times); }
@@ -129,7 +133,7 @@ export class NotchTools {
     this.#alarm = setTimeout(() => {
       this.#events.emit('change');
       const now = this.timer;
-      if (now.end !== timer.end || now.notified) return;
+      if (now.end !== timer.end || now.notified || now.quiet) return;
       this.#prefs.set(TIMER_KEY, { ...now, notified: true });
       this.#notify?.({ title: 'Timer done', body: `${clockText(timer.length, { ceil: true })} is up.` });
     }, Math.min(wait + 20, 2 ** 31 - 1));

@@ -1,7 +1,7 @@
 // The tabs of a window, on top of gBrowser: the host contract's TabHost (src/core/host.mjs).
 
 import { Emitter } from '../../core/emitter.mjs';
-import { HOME_NAME, isHomePage, browserPage } from '../../core/address.mjs';
+import { HOME_NAME, isHomePage, isTourPage, browserPage } from '../../core/address.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { movedInNotch } from '../../core/notch-tabs.mjs';
 import { LOGO, sharpIcon } from './icons.mjs';
@@ -234,6 +234,8 @@ export class FirefoxTabs {
   }
 
   open({ url = 'about:newtab', background = false, index, pinned = false, container } = {}) {
+    // Firefox leaves its address bar empty for these.
+    if (isTourPage(url) && !this.#win.gInitialPages.includes(url)) this.#win.gInitialPages.push(url);
     // Firefox calls the position tabIndex; an index option would be ignored.
     const tab = this.#gBrowser.addTrustedTab(url, { tabIndex: index, inBackground: background, pinned, userContextId: container && Number(container) });
     if (!background) this.#gBrowser.selectedTab = tab;
@@ -248,9 +250,10 @@ export class FirefoxTabs {
     return id;
   }
 
-  close(id) {
+  // forget: it is not among the closed tabs afterwards.
+  close(id, { forget = false } = {}) {
     const tab = this.#tab(id);
-    if (tab) this.#gBrowser.removeTab(tab, { animate: false });
+    if (tab) this.#gBrowser.removeTab(tab, { animate: false, skipSessionStore: forget });
   }
 
   pick(id, on) { const tab = this.#tab(id); if (tab) this.#picks?.pick(tab, on); }

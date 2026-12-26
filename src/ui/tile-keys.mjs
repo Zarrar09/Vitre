@@ -4,11 +4,12 @@ import { DIRECTIONS } from '../core/tiles.mjs';
 
 const ARROWS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 
-// root: Vitre's layer, whose own lists use the arrows too.
+// root: Vitre's layer, whose own lists use the arrows too. What stands beside the page and has no
+// use for them says so with data-beside-page.
 export function registerTileKeys({ hotkeys, settings, model, tabs, picker, root }) {
   const active = () => model.active();
   const split = () => (active()?.split ?? 0) > 0;
-  const onPage = () => !root.contains(root.ownerDocument.activeElement);
+  const onPage = () => { const at = root.ownerDocument.activeElement; return !root.contains(at) || !!at.closest('[data-beside-page]'); };
 
   hotkeys.register('split', 'hotkeys.split', { onDown: () => {
     if (picker.isOpen) picker.close();

@@ -1,6 +1,6 @@
 // Tells of tabs that were opened behind the page in front (issue #245): with Ctrl or the middle
 // button on a link, by its menu, or by the page. Not of those that the last session brings back,
-// which wait to be loaded, nor of one that goes into a split with the page.
+// which wait to be loaded, nor of one that goes into a split with the page or was in front already.
 
 import { Emitter } from './emitter.mjs';
 
@@ -20,6 +20,7 @@ export class OpenedBehind {
     this.#model = model;
     this.#known = idsOf(model);
     this.#stop = model.on('change', ({ added, moved }) => {
+      this.#ids = this.#ids.filter(id => !model.get(id)?.active);
       if (!added.length && !moved) return;
       // Those that come along with their space were there before. The event's type does not say
       // it: Firefox tells of a new tab's page before it tells of the tab.
