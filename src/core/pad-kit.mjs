@@ -4,11 +4,11 @@
 import { Emitter } from './emitter.mjs';
 
 export const KIT_KEY = 'state.padKit';
-export const TOOLS = ['pen', 'marker', 'highlighter', 'eraser', 'select', 'text'];
+export const TOOLS = ['point', 'pen', 'marker', 'highlighter', 'eraser', 'select', 'text'];
 export const COLOURS = ['ink', 'accent', 'red', 'yellow', 'green', 'blue'];
 export const STEPS = ['Thin', 'Medium', 'Thick'];
 const FIRST = {
-  tool: 'pen',
+  tool: 'pen', point: {},
   pen: { colour: 'ink', step: 1 }, marker: { colour: 'blue', step: 1 }, highlighter: { colour: 'yellow', step: 1 },
   eraser: { step: 1 }, select: {}, text: { colour: 'ink' },
 };

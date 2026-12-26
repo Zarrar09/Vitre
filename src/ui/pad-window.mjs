@@ -17,7 +17,7 @@ import { SHEET, boundsOfAll } from '../core/ink.mjs';
 const PLACE_KEY = 'state.padPlace';
 const HOLDER_KEY = 'state.padIn';     // the window that has the pad open: they share its pages
 const NOTE_KEY = 'state.notchNote';   // the short note the notch had before there was a pad
-const FIRST = { w: 580, h: 860 }, MIN = { w: 460, h: 380 };
+const FIRST = { w: 580, h: 860 }, MIN = { w: 504, h: 380 };
 const MARGIN = 48, SPACE = 28;        // on the sheet: around text put on it, and above it
 const PAPER_NAMES = { plain: 'Plain paper', lines: 'Lined paper', squares: 'Squared paper', dots: 'Dotted paper' };
 
@@ -159,7 +159,7 @@ export class PadWindow {
   // What was pasted can be moved right away.
   #choose(items) {
     if (!items.length) return;
-    this.kit.pick('select');
+    this.kit.pick('point');
     this.sheet.choose(items);
   }
 

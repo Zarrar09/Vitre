@@ -113,6 +113,7 @@ It hides again shortly after the pointer leaves, but not while a menu is open, a
 
 - **Pens:** a pen that swells with pressure or thins with speed, a marker, a highlighter and an eraser. Each remembers its own colour and thickness; the wavy line at the end of the tray changes the thickness. The other end of a pen that has one erases.
 - **Text:** press the T, then press where the words go. Press them again to change them.
+- **Pointer:** a plain cursor. Press a thing to pick it up and move it, press a text twice to change it, and drag the paper to go up and down.
 - **Select:** press a thing, or draw a loop around several. Drag to move them, pull the corner to change their size, or copy or delete them.
 - **Copy and paste:** Mod+C, Mod+X and Mod+V work with ink, text and pictures, and with other apps. Mod+Z and Mod+Y undo and redo.
 - **Pages:** + adds one, and arrows show up to go through them. The menu has lined, squared and dotted paper, and copies, clears or deletes the page.

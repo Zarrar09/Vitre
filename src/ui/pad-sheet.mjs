@@ -7,7 +7,7 @@ import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { SHEET, boundsOf, boundsOfAll, changedPart } from '../core/ink.mjs';
 import { PENS, TEXT_STYLE, paint, sizeOfText } from './ink-painter.mjs';
-import { ERASERS, EraserTool, InkTool, SelectTool, TextTool } from './pad-tools.mjs';
+import { ERASERS, EraserTool, InkTool, Loop, Pan, SelectTool, TextTool } from './pad-tools.mjs';
 
 const WHOLE = { x: 0, y: 0, r: SHEET.w, b: SHEET.h };
 const SHARP = 2400;         // most pixels a canvas is wide
@@ -42,7 +42,8 @@ export class PadSheet {
     this.el = h('div', { class: 'vt-pad-sheet', role: 'img', 'aria-label': 'Page', tabindex: '-1' }, this.canvases, this.frameEl);
     this.#tools = {
       ...Object.fromEntries(Object.keys(PENS).map(pen => [pen, new InkTool(this, pen)])),
-      eraser: new EraserTool(this), select: new SelectTool(this), text: new TextTool(this),
+      eraser: new EraserTool(this),
+      point: new SelectTool(this, { cursor: 'default', onPaper: new Pan(this) }), select: new SelectTool(this, { cursor: 'crosshair', onPaper: new Loop(this) }), text: new TextTool(this),
     };
     this.el.addEventListener('pointerdown', e => this.#down(e));
     this.el.addEventListener('pointermove', e => this.#move(e));
@@ -80,6 +81,10 @@ export class PadSheet {
   get sizeStep() { return this.#kit.stepOf(); }
   get size() { return PENS[this.#kit.tool]?.sizes[this.sizeStep] ?? ERASERS[this.sizeStep]; }
   get paint() { return this.colours[this.colour]; }
+
+  // How far the paper is moved up in the window.
+  get scrolled() { return this.el.parentElement.scrollTop; }
+  set scrolled(px) { this.el.parentElement.scrollTop = px; }
 
   // The stroke that was just drawn. onPage: its ink is on the page's canvas already.
   add(item, { onPage = false } = {}) {

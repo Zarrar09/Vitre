@@ -18,10 +18,17 @@
 .vt-pet-walker, .vt-pet-body { display: block; position: absolute; inset: 0; }
 .vt-pet-body.vt-left { transform: scaleX(-1); }
 .vt-pet-body { overflow: visible; clip-path: inset(-40px 0 0 0); transform-origin: 50% 100%; }
+/* It leans into the hand that pets it. */
+.vitre[data-vt-motion="full"] .vt-pet-body { transition: rotate 220ms ease-out, scale 220ms ease-out; }
+.vitre[data-vt-motion="full"] .vt-pet-body[data-lean] { scale: 1.05 0.92; }
+.vitre[data-vt-motion="full"] .vt-pet-body[data-lean="1"] { rotate: 6deg; }
+.vitre[data-vt-motion="full"] .vt-pet-body[data-lean="-1"] { rotate: -6deg; }
+/* A hand that is on it may go past its sides, to the window's edge too, and still be on it. */
+.vt-pet:hover::after { content: ""; position: absolute; inset: -14px -16px -3px; }
 .vt-pet-sheet { display: block; width: calc(4 * var(--vt-pet)); height: var(--vt-pet); background: 0 0 / 100% 100% no-repeat; }
 .vt-pet-thing { display: block; width: 16px; height: 16px; background: 0 0 / 100% 100% no-repeat; }
 .vt-pet-food { position: absolute; right: 0; bottom: 0; }
-.vt-pet-heart { position: absolute; right: 4px; top: -12px; }
+.vt-pet-heart { position: absolute; left: 8px; top: -14px; pointer-events: none; }
 .vt-pet-wish {
   position: absolute; left: 21px; bottom: 16px; display: grid; place-items: center; width: 26px; height: 24px;
   border-radius: 10px 10px 10px 3px; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.3); transform-origin: 0 100%;
