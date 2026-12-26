@@ -153,12 +153,14 @@ function boot() {
   mirror();
   new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar', 'data-vt-side', 'style'] });
   // While settings, search, bookmarks, the library or the launcher is open, Vitre's layer goes over
-  // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it.
+  // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it. One that only
+  // fades is told apart: the bar can have the keyboard again by then.
   const overlay = () => {
-    const open = !!root.querySelector(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher):not([hidden])');
-    doc.documentElement.toggleAttribute('data-vt-overlay', open);
+    const over = [...root.querySelectorAll(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher):not([hidden])')];
+    if (over.length) doc.documentElement.dataset.vtOverlay = over.every(el => el.classList.contains('vt-closing')) ? 'leaving' : 'open';
+    else delete doc.documentElement.dataset.vtOverlay;
   };
-  new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   const { tiles } = host.tabs;
   const parts = [
     blocker, controls, handle,

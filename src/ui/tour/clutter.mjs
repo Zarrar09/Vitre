@@ -1,0 +1,52 @@
+// What other browsers have around every page, all of it at once (issue #354). It is only drawn: a
+// touch of the pointer sends each piece off into the notch, and once most are gone the rest follow.
+
+import { h } from '../dom.mjs';
+
+const TABS = 9, BUTTONS = 6, BOOKMARKS = 11, APPS = 7;
+const NAGS = ['Sign in to sync!', 'Make me your default', 'Rate your experience'];
+const ENOUGH = 0.25;         // of them gone, and the rest go too
+const APART_MS = 16;
+const FLIGHT = { stiffness: 120, damping: 19 };
+
+const words = part => h('i', { style: { width: `${part}%` } });
+const piece = (cls, ...inside) => h('span', { class: `vt-cl-piece ${cls}` }, ...inside);
+const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+
+export class Clutter {
+  #motion; #goal; #left; #all;
+
+  // goal(): the box they go into.
+  constructor({ motion, goal }) {
+    this.#motion = motion;
+    this.#goal = goal;
+    this.top = h('div', { class: 'vt-cl-top' },
+      h('div', { class: 'vt-cl-row' }, ...many(TABS, i => piece('vt-cl-tab', h('b'), words(40 + (i * 17) % 38), h('u'))), piece('vt-cl-round')),
+      h('div', { class: 'vt-cl-row' }, ...many(4, () => piece('vt-cl-round')), piece('vt-cl-field', words(34)), ...many(BUTTONS, () => piece('vt-cl-square'))),
+      h('div', { class: 'vt-cl-row' }, ...many(BOOKMARKS, i => piece('vt-cl-mark', h('b'), words(46 + (i * 23) % 40)))));
+    this.el = h('div', { class: 'vt-clutter', 'aria-hidden': 'true' }, this.top,
+      h('div', { class: 'vt-cl-apps' }, ...many(APPS, () => piece('vt-cl-square'))),
+      h('div', { class: 'vt-cl-nags' }, ...NAGS.map(text => piece('vt-cl-nag', h('b'), h('span', { text }), h('u')))));
+    this.#left = new Set(this.el.querySelectorAll('.vt-cl-piece'));
+    this.#all = this.#left.size;
+    this.el.addEventListener('pointerover', e => {
+      const touched = e.target.closest('.vt-cl-piece');
+      if (!touched) return;
+      this.#send(touched);
+      if (this.#left.size < this.#all * (1 - ENOUGH)) this.clear();
+    });
+  }
+
+  get isGone() { return !this.#left.size; }
+
+  clear() { [...this.#left].forEach((el, i) => this.#send(el, i * APART_MS)); }
+
+  #send(el, delay = 0) {
+    if (!this.#left.delete(el)) return;
+    if (!this.#left.size) this.el.setAttribute('data-clear', '');
+    const from = el.getBoundingClientRect(), to = this.#goal();
+    const dx = to.x + to.w / 2 - from.x - from.width / 2, dy = to.y + to.h / 2 - from.y - from.height / 2;
+    el.setAttribute('data-gone', '');
+    this.#motion.play(el, [{ translate: '0 0', scale: '1', opacity: 1 }, { opacity: 0.9, offset: 0.6 }, { translate: `${dx}px ${dy}px`, scale: '0.05', opacity: 0 }], { spring: FLIGHT, delay, fill: 'backwards' });
+  }
+}

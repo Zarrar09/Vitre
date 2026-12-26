@@ -49,7 +49,7 @@ import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
-const WELCOME_STYLES = ['ui/welcome.css'];
+const WELCOME_STYLES = ['ui/tour/tour.css', 'ui/confetti.css'];
 const WELCOMED_KEY = 'state.welcomed';
 
 // host: see src/core/host.mjs. root: element that holds the Vitre UI.
@@ -224,16 +224,17 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   hotkeys.attach(root.ownerDocument.defaultView);
   vitre.hotkeys = hotkeys;
 
-  // The welcome (issue #205) is loaded when it is wanted, and gone again once it is closed.
+  // The tour of the first start (issues #205 and #354) is loaded when it is wanted, and gone again
+  // once it is closed.
   let disposed = false;
   vitre.welcome = null;
   const startParts = { startup: host.startup ?? null, importFromBrowser: actions.importFromBrowser ?? null };
   const openWelcome = async () => {
-    const [{ Welcome }] = await Promise.all([import('./ui/welcome.mjs'), styles && loadStyles(root.ownerDocument, WELCOME_STYLES)]);
+    const [{ Welcome }] = await Promise.all([import('./ui/tour/welcome.mjs'), styles && loadStyles(root.ownerDocument, WELCOME_STYLES)]);
     if (disposed) return;
     vitre.welcome ??= new Welcome({ root, targets: [root, ...themeTargets], motion,
       parts: { ...startParts, settings, platform: host.platform, files, motion, model, tabs: host.tabs,
-        island: vitre.island, tools: vitre.notchTools, pet: vitre.pet, dock: vitre.dock, launcher, addressBar: vitre.addressBar, picker: vitre.split ?? null },
+        island: vitre.island, tools: vitre.notchTools, pet: vitre.pet, dock: vitre.dock, launcher, addressBar: vitre.addressBar, picker: vitre.split ?? null, pad: vitre.pad, settingsPage: vitre.settingsPage },
       onClose: () => {
         vitre.welcome?.dispose();
         vitre.welcome = null;
@@ -245,6 +246,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   vitre.settingsPage = new SettingsPage({ settings, look, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
     start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
+  vitre.openWelcome = openWelcome;
 
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;

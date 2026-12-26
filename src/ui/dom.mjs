@@ -20,6 +20,16 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// A drawing of one shape or line. Without a viewBox it is in the pixels of where it is.
+export function drawn(d, viewBox = null) {
+  const [svg, path] = ['svg', 'path'].map(tag => document.createElementNS('http://www.w3.org/2000/svg', tag));
+  if (viewBox) svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return svg;
+}
+
 // Whether el can be measured. Vitre is kept out of sight until its styles are in (vitre.mjs), and
 // asking before that only has the window laid out for nothing.
 export const measurable = el => el.closest('.vitre')?.style.display !== 'none';

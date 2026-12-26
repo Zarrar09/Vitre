@@ -4,18 +4,21 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 
 ## The first start
 
-On its first start Vitre shows you around, from a card at the side of the window. The window beside it is the real one, so everything you try there works. Each thing to try gets a tick when you have done it, and its play button does it for you if you would rather watch.
+On its first start Vitre shows you around, and you do things rather than read about them. A light and a speech bubble go to each thing, a drawn pointer makes the move, and keys on the screen press themselves until you press the real ones. Whatever you do moves it on. **Show me** does it for you, and **Skip** goes to the next part.
 
-1. **Welcome to Vitre:** a look, a background and an accent colour. The window changes as you press.
-2. **Two pages at once:** split the window between two small pages, Day and Night. Point at one to use it, and swap them with the keys.
-3. **The notch:** open it, pin a page to it, and let a timer of five seconds run out.
-4. **Somebody lives there:** pick your pet, stroke it and feed it.
-5. **Get around:** the sidebar, the launcher and the address bar, with their keys, and whether the tabs tuck away or stay.
-6. **You are set:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
+1. **Hi. This is Vitre.** All that other browsers show at once. Sweep it away with the pointer, or press Enter, and it goes into the notch.
+2. **Pick your glass:** a look, a background and an accent colour. The window changes as you press.
+3. **The notch:** point at it, keep a page on it, and stroke the pet that lives there.
+4. **The edge:** bring in your tabs, jump to one with the launcher, and go to an address.
+5. **Sound:** press the sun, which hums, and hush it from the notch.
+6. **Two pages at once:** split the window between two small pages, Day and Night. Point at one to use it, and swap them with the keys.
+7. **Notes:** open them over the page, and draw.
+8. **Settings:** drag the notch to where you like it, and see what else can be yours.
+9. **You are set:** import from another browser, make Vitre your default browser, and start where you left off. Nothing of this happens unless you press it.
 
-Day and Night are closed again at the end and leave nothing behind. With a sidebar that stays there is no notch, so its two steps are left out.
+Day and Night are closed again at the end and leave nothing behind, and so is everything else that was opened. What is about the notch is left out where there is none, with a sidebar that stays.
 
-**Skip the tour** goes to the last step, and Escape closes the card for good. **About** in Vitre settings has the last step as rows, and **Show** next to **Welcome** opens the card again.
+The cross in the bubble goes to the end, and Escape closes the tour for good. **About** in Vitre settings has the last part as rows, and **Show** next to **Welcome** starts it again.
 
 ## The sidebar
 

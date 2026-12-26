@@ -67,6 +67,6 @@ function keys(page, game) {
   document.addEventListener('keyup', e => { if ([' ', 'ArrowUp'].includes(e.key) && !isOwn(e)) { e.preventDefault(); game.release(); } });
 }
 
-const styles = loadStyles(document, ['ui/glass.css', 'ui/soft-edges.css', 'ui/welcome.css', 'ui/comeback.css', 'ui/contrast.css']);
+const styles = loadStyles(document, ['ui/glass.css', 'ui/soft-edges.css', 'ui/confetti.css', 'ui/comeback.css', 'ui/contrast.css']);
 const loaded = document.readyState === 'complete' ? null : new Promise(done => win.addEventListener('load', done, { once: true }));
 Promise.all([styles, loaded]).then(() => { if (data.value) show(JSON.parse(data.value)); });

@@ -71,13 +71,17 @@ export function normalize(str, platform = 'linux') {
 
 const MAC_SYMBOLS = { Ctrl: '\u2303', Meta: '\u2318', Alt: '\u2325', Shift: '\u21e7', Space: 'Space', Enter: '\u21a9', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192' };
 
+const capName = (key, platform) => (platform === 'mac' ? MAC_SYMBOLS : { Meta: 'Win' })[key] ?? key.replace('Arrow', '');
+
 // The keys of a shortcut as they are written on the keyboard, one by one.
 export function comboKeys(str, platform = 'linux') {
   const normal = normalize(str, platform);
-  if (!normal) return [];
-  const names = platform === 'mac' ? MAC_SYMBOLS : { Meta: 'Win' };
-  return normal.split('+').map(key => names[key] ?? key.replace('Arrow', ''));
+  return normal ? normal.split('+').map(key => capName(key, platform)) : [];
 }
+
+// The key of an event, and those held down with it, written the same way.
+export const eventKey = (e, platform = 'linux') => (isModifierKey(e) ? null : capName(keyFromEvent(e), platform));
+export const heldModifiers = (e, platform = 'linux') => [e.ctrlKey && 'Ctrl', e.metaKey && 'Meta', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean).map(key => capName(key, platform));
 
 export const formatCombo = (str, platform = 'linux') => comboKeys(str, platform).join(platform === 'mac' ? '' : '+');
 

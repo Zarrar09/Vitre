@@ -494,7 +494,8 @@ export class NotchIsland {
     clearTimeout(this.#cardLeave);
     this.#cardLeave = setTimeout(() => {
       if (this.#actions.panelOpenFrom?.(this.cardEl)) { this.#cardLeaveSoon(); return; }
-      if (this.cardEl.matches(':hover') || this.cardEl.contains(this.cardEl.ownerDocument.activeElement)) return;
+      // The keyboard, or a field that is typed in, keeps it. A button pressed with the pointer does not.
+      if (this.cardEl.matches(':hover') || this.cardEl.querySelector(':focus-visible')) return;
       this.closeCard();
     }, CARD_LEAVE_MS);
   }
