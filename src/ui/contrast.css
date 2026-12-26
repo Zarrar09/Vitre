@@ -93,6 +93,14 @@
   .vitre .vt-move[data-done] .vt-move-play { background: Highlight; color: HighlightText; }
   .vitre .vt-pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 3px Highlight; }
 
+  /* The page after a crash. It is in a tab, where Firefox puts in the system's colours itself and
+     leaves out every line that is a shadow; here it is done by the rules above, as in a window. */
+  .vt-comeback-page { forced-color-adjust: none; }
+  .vitre .vt-run { background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
+  .vt-run-sky { display: none; }
+  .vt-run-shelf { border-top-color: CanvasText; background: none; }
+  .vt-run-notch { background: CanvasText; }
+
   /* Controls: lines for the tracks, and knobs that show on and off. */
   .vt-st-switch, .vt-st-segmented, .vitre :is(.vt-st-hotkey, .vt-st-select) { box-shadow: inset 0 0 0 1px CanvasText; }
   .vt-st-switch::after { background: CanvasText; box-shadow: none; }

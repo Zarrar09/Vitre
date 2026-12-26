@@ -64,6 +64,8 @@ test('import copies UI, patches browser files and is idempotent', () => {
   const jar = readFileSync(join(dir, 'browser/base/jar.mn'), 'utf8');
   assert.equal(jar.match(/vitre-begin/g).length, 1);
   assert.ok(jar.includes('content/browser/vitre/vitre.mjs  (content/vitre/vitre.mjs)'));
+  assert.ok(jar.includes('% override chrome://browser/content/aboutSessionRestore.xhtml chrome://vitre/content/hosts/firefox/comeback/index.html\n'));
+  assert.ok(jar.includes('% content vitre %content/browser/vitre/ contentaccessible=yes\n'));
   for (const file of ['load.js', 'boot.mjs']) assert.ok(existsSync(join(dir, 'browser/base/content/vitre/hosts/firefox', file)));
   const xhtml = readFileSync(join(dir, 'browser/base/content/browser.xhtml'), 'utf8');
   assert.equal(xhtml.match(/load\.js/g).length, 1);

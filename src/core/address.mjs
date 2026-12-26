@@ -15,7 +15,7 @@ const OWN_PAGES = [
   [/^about:(preferences|settings)/, 'Browser settings'], [/^about:addons/, 'Extensions'], [/^about:downloads/, 'Downloads'],
   [/^about:firefoxview/, 'History'], [/^about:logins/, 'Passwords'], [/^about:config/, 'Advanced settings'],
   [/^about:keyboard/, 'Browser shortcuts'], [/^about:protections/, 'Blocked trackers'], [/^about:translations/, 'Translate'],
-  [/^about:processes/, 'Task manager'], [/^about:support/, 'Troubleshooting'], [/^about:(certificate|policies|profiles|performance|memory|about|license|rights|credits|webrtc|networking|unloads|compat|debugging|logging|serviceworkers|telemetry)/, null],
+  [/^about:(sessionrestore|welcomeback)/, 'Welcome back'], [/^about:processes/, 'Task manager'], [/^about:support/, 'Troubleshooting'], [/^about:(certificate|policies|profiles|performance|memory|about|license|rights|credits|webrtc|networking|unloads|compat|debugging|logging|serviceworkers|telemetry)/, null],
 ];
 
 // The pages that Vitre itself shows someone around on (src/ui/pages). Their address says nothing to

@@ -13,7 +13,7 @@
 // styles in it, which would tell it the user's accent.
 const PAGES = ['about', 'addons', 'certerror', 'certificate', 'compat', 'config', 'debugging', 'downloads', 'httpsonlyerror', 'keyboard',
   'license', 'logging', 'logins', 'memory', 'neterror', 'networking', 'performance', 'policies', 'preferences', 'processes', 'profiles',
-  'protections', 'restartrequired', 'rights', 'serviceworkers', 'sessionrestore', 'settings', 'support', 'tabcrashed', 'telemetry',
+  'protections', 'restartrequired', 'rights', 'serviceworkers', 'settings', 'support', 'tabcrashed', 'telemetry',
   'translations', 'unloads', 'webrtc', 'welcomeback'];
 // What the settings open over themselves: theirs, what to clear, addresses and cards, the primary
 // password, and certificates.

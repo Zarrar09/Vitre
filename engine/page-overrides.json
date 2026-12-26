@@ -1,0 +1,4 @@
+{
+  "chrome://browser/content/aboutSessionRestore.xhtml": "hosts/firefox/comeback/index.html",
+  "chrome://browser/content/aboutTabCrashed.xhtml": "hosts/firefox/tab-fell/index.html"
+}

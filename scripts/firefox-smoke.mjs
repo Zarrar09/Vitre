@@ -4225,14 +4225,16 @@ async function main() {
   await firstStarts();
 }
 
-// Issue #201.
+// Issues #201 and #333.
 async function afterACrash() {
-  const comesBack = 'Every tab, pin and space is back after the browser was stopped in the middle';
-  const mine = ours(comesBack);
+  const comesBack = 'After the browser was stopped in the middle Vitre shows what was open, with a game, and Enter brings back every tab, pin and space';
+  const fell = 'A tab that crashed says so, keeps its name, and loads again';
+  const mine = ours(comesBack) || (opts.only.length && ours(fell));
   turn++;
   if (!mine) return;
   done++;
-  const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');`;
+  const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');
+    const page = () => win.gBrowser.selectedBrowser.contentDocument;`;
   const before = await client.run(`${PRELUDE}${SHOWN}
     const store = name => ChromeUtils.importESModule('resource:///modules/sessionstore/' + name + '.sys.mjs')[name];
     const b = win.gBrowser, open = n => b.addTrustedTab('${site}kept' + n);
@@ -4247,9 +4249,29 @@ async function afterACrash() {
   await stopFirefox({ crash: true });
   await startFirefox('user_pref("browser.sessionstore.resume_from_crash", true);');
   await always(comesBack, `${SHOWN}
-    await until(() => win.vitre && vitre.model && shown() === '${before}', 15000);
-    return { back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
-  v => [before === '1 pinned, 2 away, 3, 4' && v.back === before && v.space.endsWith('Kept'), `open before it: ${before}; after it: ${v.back}; spaces ${v.space}`], 60000);
+    const strip = await until(() => win.vitre?.model && page()?.querySelector('.vt-run'), 15000);
+    const key = (type, name) => page().activeElement.dispatchEvent(new (page().defaultView.KeyboardEvent)(type, { key: name, bubbles: true, cancelable: true }));
+    const listed = [...page().querySelectorAll('.vt-cb-tab')].length, notches = () => page().querySelectorAll('.vt-run-notch').length;
+    const waits = !notches() && page().activeElement === strip;
+    key('keydown', ' '); key('keyup', ' ');
+    // Without another press the pet runs into the first notch.
+    const ran = !!await until(notches, 8000) && !!await until(() => strip.textContent.includes('Once more?'), 8000);
+    key('keydown', 'Enter');
+    await until(() => shown() === '${before}', 15000);
+    return { listed, waits, ran, back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
+  v => [before === '1 pinned, 2 away, 3, 4' && v.listed >= 4 && v.listed === v.tabs && v.waits && v.ran && v.back === before && v.space.endsWith('Kept'),
+    `open before it: ${before}; listed ${v.listed}, waits ${v.waits}, a run to its end ${v.ran}; after it: ${v.back}, ${v.tabs} in all; spaces ${v.space}`], 60000);
+  if (opts.built) await always(fell, `${SHOWN}
+    const browser = win.gBrowser.selectedBrowser, name = () => vitre.model.active().title;
+    await until(() => browser.isRemoteBrowser && !vitre.model.active().loading, 10000);
+    const was = name();
+    Cc['@mozilla.org/processtools-service;1'].getService(Ci.nsIProcessToolsService).kill(browser.frameLoader.remoteTab.osPid);
+    const again = await until(() => page()?.querySelector('main button'), 10000);
+    const says = page().querySelector('h1').textContent, named = await until(() => name() === was, 3000);
+    again.click();
+    const loaded = await until(() => browser.isRemoteBrowser && !vitre.model.active().loading && name() === was, 10000);
+    return { was, says, named: !!named, loaded: !!loaded, now: name() };`,
+  v => [v.was && v.says === 'This tab fell over' && v.named && v.loaded, `${v.was}: "${v.says}", its name kept ${v.named}, loaded again ${v.loaded}, now ${v.now}`]);
 }
 
 // A new profile as a person has it, started twice (issue #207).

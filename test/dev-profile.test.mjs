@@ -8,7 +8,9 @@ import { installUi, installLoader, removeLoader, firefoxBinary, launchArgs, star
 test('the UI is copied into the profile chrome folder with a relative manifest', () => {
   const profile = mkdtempSync(join(tmpdir(), 'vitre-profile-'));
   const dir = installUi(profile);
-  assert.equal(readFileSync(join(dir, 'chrome.manifest'), 'utf8'), 'content vitre src/\n');
+  const manifest = readFileSync(join(dir, 'chrome.manifest'), 'utf8');
+  assert.ok(manifest.startsWith('content vitre src/ '));
+  assert.ok(manifest.includes('\noverride chrome://browser/content/aboutSessionRestore.xhtml chrome://vitre/content/hosts/firefox/comeback/index.html\n'));
   assert.ok(existsSync(join(dir, 'src', 'hosts', 'firefox', 'VitrePointerChild.sys.mjs')));
   assert.ok(existsSync(join(dir, 'src', 'vitre.mjs')));
   // A second run replaces the copy instead of failing.

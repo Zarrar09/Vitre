@@ -54,6 +54,8 @@ Spaces, the separate sets of tabs, are made the same way: `src/core/spaces.mjs` 
 
 What sites have to say goes the same way: `src/core/alerts.mjs` has the rules (how long one stays, and which makes way), `src/hosts/firefox/AlertsService.sys.mjs` stands once for the whole browser where Firefox looks for the system's service for messages, and decides whether one is Vitre's to show and where, `alerts.mjs` beside it is what one window sees of that, and `src/ui/alert-list.mjs` draws them. The list is used twice: by `src/ui/notch-alerts.mjs` out of the notch, and by `src/hosts/firefox/alert-window`, a small window of its own for the corner of the screen, which has a `boot.mjs` as a browser window does. What every window of Vitre's own needs, the styles, the settings, the motion and the look, is put on it by `dress()` in `src/dress.mjs`.
 
+Pages of Vitre's can stand in for Firefox's own: `engine/page-overrides.json` has Firefox's address and the file here, and both the import and the profile for trying things out make chrome manifest lines of it. There are two (issue #333). `src/hosts/firefox/comeback` is the page after a crash: `src/core/comeback.mjs` reads the saved session and leaves out what is not wanted, `src/ui/comeback.mjs` is the list, and the game above it is `src/core/notch-run.mjs` (the rules, without a clock or a picture, so they can be tested) and `src/ui/notch-run.mjs` (the strip that draws them). `src/hosts/firefox/tab-fell` is what a tab shows whose page crashed. It is as powerless as a website, and asks for what it needs by the functions Firefox gives to that address.
+
 The optional top bar is made only while it is on: `src/core/top-bar.mjs` has what can be on it and in which order, `src/ui/top-bar-items.mjs` makes each item (a new one is a name in the first and a function in the second), `src/ui/top-bar.mjs` puts them together, `src/ui/edge-reveal.mjs` brings the bar in from the top edge, and `src/ui/top-bar-chips.mjs` is its row in the settings. The host only makes room for it, by the attributes the bar sets.
 
 ### 3. Engine layer
@@ -86,6 +88,7 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a step of the welcome | a function in `src/ui/welcome-steps.mjs` that gives the step | the list at its top |
 | something to try in the welcome | an object in `src/ui/welcome-moves.mjs`, which says how to see that it was done and how to do it | the list of its step there |
 | a page for the welcome to show things on | a page without scripts in `src/ui/pages`, shown by `TourPages` | nothing |
+| a page in place of one of Firefox's | a folder in `src/hosts/firefox` with an `index.html` that names what it loads in full, `chrome://vitre/content/...` | `engine/page-overrides.json` |
 | a page of settings | an entry of `PAGES` in `src/core/schema.mjs` | its tile's picture in `src/ui/settings-pictures.mjs` |
 | an icon | its Fluent file in `scripts/fluent-icons.mjs`, then run that script; draw it with `icon(name)` of `src/ui/icon.mjs`, so it follows the icon pack | nothing |
 | a list that keeps one of its rows in view | a `RowFollow` (`src/ui/row-follow.mjs`), told when the row may be another one | nothing |

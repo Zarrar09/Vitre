@@ -4,6 +4,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writ
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { ROOT, ENGINE } from './engine-lib.mjs';
+import { pageOverrides } from './page-overrides.mjs';
 
 // On macOS the folder is Firefox.app/Contents/Resources and the binary lives in MacOS.
 // A Vitre build names its binary vitre.
@@ -42,7 +43,7 @@ export function installUi(profile) {
   rmSync(join(dir, 'src'), { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   cpSync(join(ROOT, 'src'), join(dir, 'src'), { recursive: true });
-  writeFileSync(join(dir, 'chrome.manifest'), 'content vitre src/\n');
+  writeFileSync(join(dir, 'chrome.manifest'), `${pageOverrides('src/').join('\n')}\n`);
   return dir;
 }
 

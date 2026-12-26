@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src chrome:; style-src chrome: 'unsafe-inline'; img-src chrome: data: file: page-icon: moz-remote-image:">
+    <title>Welcome back</title>
+    <script defer src="chrome://vitre/content/hosts/firefox/comeback/load.js"></script>
+  </head>
+  <body>
+    <!-- Firefox puts the session in here, and saves it with the tab, so nothing is lost when Vitre
+         closes once more. It finds it by this name. -->
+    <input id="sessionData" type="text" hidden>
+  </body>
+</html>

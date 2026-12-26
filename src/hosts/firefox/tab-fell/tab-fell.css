@@ -1,0 +1,14 @@
+/* The page of a tab that crashed (issue #333). The tokens are given to it by own-pages.mjs. */
+body { display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; color: var(--vt-text); font: 14px/1.45 var(--vt-font); }
+main { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ghost { width: 96px; height: 96px; background: 100% 0 / 384px 96px no-repeat; image-rendering: pixelated; animation: breathe 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+h1 { margin: 22px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+p { margin: 8px 0 22px; color: var(--vt-text-dim); }
+div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+button { height: 40px; padding: 0 20px; border: 0; border-radius: var(--vt-radius-pill); background: var(--vt-hover); color: var(--vt-text); font: inherit; font-weight: 550; cursor: pointer; }
+button:hover { background: var(--vt-selected); }
+button.main { background: var(--vt-accent); color: var(--vt-accent-contrast); }
+button.main:hover { background: color-mix(in oklab, var(--vt-accent) 86%, white); }
+button:focus-visible { outline: 2px solid var(--vt-accent); outline-offset: 2px; }
+@keyframes breathe { 50% { transform: scale(1.03, 0.95); } }
+@media (prefers-reduced-motion: reduce) { .ghost { animation: none; } }

@@ -281,6 +281,14 @@ Websites are told whether you picked light or dark, and the ones with a dark ver
 
 On Windows, Appearance has five cursors besides the system's own: black, white, glass, a dot that opens up over a link, and pixels. Each has its own arrow, hand, text bar and resize arrows, in three sizes. Windows draws them like any other cursor, so they are as fast, and they show on pages too; a page that sets its own cursor keeps it. Your cursor outside Vitre stays as it is.
 
+## After a crash
+
+If Vitre closes by accident, or the computer loses power, the next start shows what was open. **Enter** brings all of it back: windows, tabs, spaces, splits and what was pinned. Take the tick off a tab first if you think its page was the reason; it is left out then. **Start fresh** leaves everything behind, and going back in that tab returns to the list.
+
+Above the list your pet waits to run. **Space** or a click makes it jump over the notches, and longer the longer you hold it. Every notch and every bite it catches is a point, and your best run is remembered. Nothing moves until you press.
+
+When only one page crashes, its tab says so and the others go on. **Load it again** opens it anew.
+
 ## Shortcuts
 
 Mod is Cmd on macOS and Ctrl on Windows and Linux.

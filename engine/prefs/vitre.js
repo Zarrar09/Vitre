@@ -28,6 +28,11 @@ pref("browser.tabs.delayHidingAudioPlayingIconMS", 700);
 pref("browser.sessionhistory.max_entries", 25);
 // Remember fewer closed tabs for undo (default 25). Each keeps its session data in memory.
 pref("browser.sessionstore.max_tabs_undo", 10);
+
+// After a crash -------------------------------------------------------------------
+// Always ask what to bring back (default 1: the first time everything opens again without a word).
+// A page that brings Vitre down would do it again, and Enter is enough to have it all back.
+pref("browser.sessionstore.max_resumed_crashes", 0);
 // Cap decoded image memory at 512 MB (default 2 GB or a quarter of RAM, whichever is less).
 // Only reached on image heavy pages; images past the cap are decoded again when shown.
 pref("image.mem.surfacecache.max_size_kb", 524288);
