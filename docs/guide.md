@@ -31,6 +31,7 @@ Every button works from the keyboard and has a name for screen readers.
 - **Right click Back or Forward**, or hold it, for the pages the tab was on, to go several back at once. The **middle button** or **Ctrl** with a click on Back, Forward, Reload, Home or a page of that list opens it in a new tab.
 - **Drag** a tab to reorder it. Drop it on the pinned grid to pin it, or on the list to unpin it. Hold it near the top or bottom of a long list to scroll, and press Escape to cancel the drag. Let it go well outside the window and it gets a window of its own.
 - **Drop a link** from a page, or a file from your desktop, between two tabs to open it there. While the sidebar is hidden, hold it at the edge or over the notch and the sidebar comes out. Shift switches to it at once.
+- **Right click** beside the tabs, on home, or on the top bar for a new tab, the last one you closed, a new space, the sidebar and the look.
 - **Right click** a tab, or focus it and press the Menu key or Shift+F10, to reload it, copy it, mute it while it plays, pin it, move it to a new window or another space, unload it, or close it or every other tab. Pinned tabs stay when you close the others.
 - **Several tabs at once:** hold **Ctrl** and click to pick tabs along with the one you are on, or **Shift** to pick all up to one. A right click on one of them then reloads, mutes, pins, unloads, moves or closes them all, or opens up to four **side by side**. Dragging one takes the others along, and **Ctrl+W** closes them together; **Ctrl+Shift+T** has them all back. A click on the page or on a tab ends it. With the keyboard: **Ctrl+Space** and **Shift** with the arrow keys pick, and **Escape** ends it.
 - **Containers** keep a tab's cookies apart from the others, so that two accounts of one site can be open side by side. **Right click New tab** for a new one, or right click a tab and choose **Open in a container…** to open its page again there. A ring in the container's colour goes around the icon wherever the tab shows. **Manage containers…** names them, gives them colours and makes more. Private windows have none.
@@ -75,7 +76,7 @@ A private window keeps no history and shows only its own downloads. Nothing is r
 
 By default the sidebar hides itself, leaving a notch at the left edge: a small black pill, like the island on a phone, that grows only while something is happening. Open, it is the same glass as the sidebar, clear or frosted over your background, and every icon in it is a symbol in one tone on a clear tile.
 
-- **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter.
+- **Sound:** when a tab plays sound, the notch shows that tab's icon over a level meter, and both go a few seconds after the last sound. A call stays quiet there until someone speaks.
 - **Time:** the hour over the minutes, at rest too.
 - **Loading:** the line fills as the current page loads.
 - **Downloads:** a blue ring with the percentage in it, then a green tick when they finish. The tick goes away by itself after five seconds, or when you look at your downloads.

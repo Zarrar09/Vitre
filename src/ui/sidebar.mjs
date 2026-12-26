@@ -594,10 +594,12 @@ export class Sidebar {
       this.#openNewTabMenu(e);
       return;
     }
-    const row = this.#rowFrom(e.target);
-    if (!row) return;
+    if (e.defaultPrevented || e.target.closest('input')) return;
     e.preventDefault();
-    this.#openMenu(row, e.clientX, e.clientY, this.el.ownerDocument.activeElement);
+    const row = this.#rowFrom(e.target);
+    if (row) this.#openMenu(row, e.clientX, e.clientY, this.el.ownerDocument.activeElement);
+    // Beside them all: what the window has to offer (window-menu.mjs).
+    else if (!e.target.closest('button')) this.#showMenu(this.#actions.windowItems?.() ?? [], e.clientX, e.clientY, { label: 'Window' });
   }
 
   // A new tab, or one in a container.

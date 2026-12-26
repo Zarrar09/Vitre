@@ -6,6 +6,7 @@ import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
 import { wireBookmarkStar } from './bookmark-star.mjs';
 import { WindowControls } from './window-controls.mjs';
+import { inWindow } from './in-window.mjs';
 import { TileFocus } from './tile-focus.mjs';
 import { TileBar } from './tile-bar.mjs';
 import { TileGlide } from './tile-glide.mjs';
@@ -24,6 +25,7 @@ import { OwnPages } from './own-pages.mjs';
 import { PanelPlace } from './panel-place.mjs';
 import { SidePanel } from './side-panel.mjs';
 import { mount, linkLoaded } from '../../vitre.mjs';
+import { isHome } from '../../core/tabs.mjs';
 import { iconUrl } from '../../ui/icon.mjs';
 import { WindowHandle } from '../../ui/window-handle.mjs';
 
@@ -95,6 +97,13 @@ function boot() {
       openExtensions: () => win.BrowserAddonUI?.openAddonsMgr('addons://list/extension'),
       clearBrowsingData: () => win.Sanitizer.showUI(win),
       openBrowserSettings: () => win.openPreferences?.(),
+      // Whether that is a start page, or the window around one. In a split one side can be.
+      isHome: target => {
+        const el = inWindow(win, target);
+        if (!el?.closest?.('#tabbrowser-tabbox')) return false;
+        const tab = win.gBrowser.getTabForBrowser(el.closest('browser'));
+        return !!(tab ? isHome(win.vitre.model.get(host.tabs.idOf(tab))) : win.vitre.model.home());
+      },
       openBrowserShortcuts: () => win.switchToTabHavingURI('about:keyboard', true),
       hostMenu: () => mainMenu(win),
       importFromBrowser: () => importFromBrowser(win),

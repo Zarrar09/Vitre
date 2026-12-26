@@ -15,6 +15,7 @@ import { LinkDrop } from './ui/link-drop.mjs';
 import { TileDrop } from './ui/tile-drop.mjs';
 import { WindowDrop } from './ui/window-drop.mjs';
 import { registerTileKeys } from './ui/tile-keys.mjs';
+import { WindowMenu, windowItems } from './ui/window-menu.mjs';
 import { alignGlass } from './ui/glass-align.mjs';
 import { NotchTools } from './ui/notch-tools.mjs';
 import { downloadsCard, extensionsCard } from './ui/notch-lists.mjs';
@@ -122,10 +123,14 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const newTab = options => (actions.newTab ? actions.newTab(options) : host.tabs.open(options));
   const resetZoom = host.zoom ? () => host.zoom.reset() : null;
   const keyOf = id => (settings.schema[`hotkeys.${id}`] ? `hotkeys.${id}` : null);
+  // A right click where nothing else is (issue #330).
+  const itemsOfWindow = () => windowItems({ host, settings, open: { tab: () => newTab(), settings: page => vitre.settingsPage.open(page) } });
+  vitre.windowMenu = host.window?.single ? null : new WindowMenu({ root, items: itemsOfWindow, isHome: actions.isHome });
   const sidebar = new Sidebar({ model, spaces: host.spaces ?? null, containers: host.containers ?? null, isPrivate: host.isPrivate, settings, motion, bookmarks: host.bookmarks ?? null, nav: host.nav ?? null,
     windowControls, actions: {
       openSettings: () => vitre.settingsPage.open(),
       openAddressBar: () => vitre.addressBar?.show({ focus: true }),
+      windowItems: itemsOfWindow,
       resetZoom,
       extensionAsks: () => (host.extensionAsks ? askEntries(host.extensionAsks) : []),
       split: id => vitre.split?.open(id),
@@ -327,6 +332,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     disposed = true;
     for (const u of unsubs) u();
     vitre.welcome?.dispose();
+    vitre.windowMenu?.dispose();
     vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
