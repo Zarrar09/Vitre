@@ -1,61 +1,233 @@
-<img src="engine/branding/art/vitre.svg" width="96" height="96" alt="The Vitre logo: a window of dark glass with a white notch that throws coloured light">
+<h1 align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.webp">
+  <img src="docs/images/readme/hero-light.webp" width="880" alt="Vitre, the browser made of glass. Its window has a glass sidebar with tabs, a small black notch with a cat on top, and a page that fills the rest.">
+</picture>
+</h1>
 
-# Vitre
+<p align="center">
+No tab bar. No toolbar. <b>The page gets the whole window</b>, and everything else comes when you want it.
+</p>
 
-Vitre is a desktop browser made of glass, built on Firefox ESR. It has no tab bar: the page gets the whole window, and everything else comes when you want it.
+<p align="center">
+<a href="https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe"><img src="docs/images/readme/download.webp" width="280" alt="Download Vitre for Windows"></a>
+</p>
 
-### [Download Vitre for Windows](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe)
+<p align="center">
+<sub>Windows 10 or 11, 64-bit. Free and open source, built on Firefox. <b>An early trial, not the finished browser.</b></sub><br>
+<a href="docs/trying.md">How to install it</a> · <a href="docs/guide.md">User guide</a> · <a href="https://github.com/Zarrar09/Vitre/releases">All versions</a> · <a href="https://github.com/Zarrar09/Vitre/issues">Issues</a>
+</p>
 
-Windows 10 or 11, 64-bit. Windows warns about it because it is not signed yet: press **More info**, then **Run anyway**. There is also a [zip, and a checksum for both](https://github.com/Zarrar09/Vitre/releases/latest).
+## Your page, edge to edge
 
-![A home page of misty mountains with the glass sidebar and its tabs over it](docs/images/sidebar.jpg)
+Touch the edge and your tabs slide in. Look away and they are gone.
 
-> **This is an early trial, not the finished browser.** [Trying Vitre](docs/trying.md) says how to install it, what to try, and what is missing.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/sidebar-still.webp">
+  <img src="docs/images/readme/sidebar.webp" width="880" alt="The pointer touches the left edge of the window, a glass sidebar with tabs slides in, a tab is picked, and the sidebar folds away again.">
+</picture>
 
-| | |
-| --- | --- |
-| ![The open notch at the edge of the window, with three pinned pages, its tools and a cat on top](docs/images/notch.jpg) | **A notch at the edge.** The sidebar tucks away to a small notch with the pages you pinned, the time, what is playing, a running timer and how far a download is. Point at it and it opens. The cat is optional, and likes fish. |
-| ![Two pages side by side, one by day and one by night](docs/images/split.jpg) | **Pages side by side.** Alt+S splits the window for up to four pages, as in a tiling desktop. The one under the pointer is the active one, and Alt with the arrows moves it. |
-| ![Seven tabs in a circle around the pointer](docs/images/launcher.jpg) | **Tabs at the cursor.** Alt+Q brings your tabs to where the pointer is, as a circle, a ring, a list or cards. |
-| ![Two files coming in, each with its speed drawn behind it, and pictures that came in before](docs/images/downloads.jpg) | **Downloads worth looking at.** How fast, how far and how long, with a line that shows how the speed went. Pause one or all, see your pictures, and drag a file out into a page or a folder. |
-| ![A pad with a parabola drawn on it, over a page about quadratic equations](docs/images/notes.jpg) | **Notes.** A pad that floats over the page, to draw and write on. |
-| ![The page after a crash: the tabs that were open, and above them a cat in the middle of a jump](docs/images/crash.jpg) | **Even a crash is not so bad.** Your tabs are all there, one key brings them back, and the cat wants to run. |
+## A notch with a life of its own
 
-And also:
+Pages you pinned, what is playing, a timer, your files and extensions, all in one small notch. The cat comes with it, and likes to be stroked.
 
-- **Spaces.** A set of tabs for work, one for school, and a slide of two fingers over the sidebar between them.
-- **uBlock Origin built in**, in private windows too.
-- **Yours to change.** Colours, glass, background, icons, the shape of the notch, the pointer, the keys, and who lives on the notch.
-- **Easy to move to.** Bookmarks, history and extensions come over from the browser you have now.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/notch-still.webp">
+  <img src="docs/images/readme/notch.webp" width="880" alt="The pointer reaches the notch, which opens into a player with pause, skip and volume. Then the cat on top of it is stroked and a heart goes up.">
+</picture>
 
-Speed and security come first, and memory right after them. Every site has a process of its own, tabs you have not used for a while are unloaded, and Firefox's usage and crash reports are switched off.
+## Pages side by side
 
-The [user guide](docs/guide.md) has all of it. What is planned and what is broken is in the [issues](https://github.com/Zarrar09/Vitre/issues); Linux is next.
+Up to four in one window, as in a tiling desktop. The one under the pointer is the one you are using, and the keys move it.
 
-## Working on it
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/split-still.webp">
+  <img src="docs/images/readme/split.webp" width="880" alt="Alt and S split the window. A page is found by typing, opens beside the first, and Alt with an arrow makes the two change places.">
+</picture>
+
+## Your tabs, where your hand is
+
+Press <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>Q</kbd> and they open around the pointer. As a circle, a ring, a list or cards.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/launcher-still.webp">
+  <img src="docs/images/readme/launcher.webp" width="880" alt="Alt and Q open a glass dial with eight tabs around the pointer. The pointer goes round it and picks one.">
+</picture>
+
+## Downloads worth looking at
+
+How fast, how far, how long, and a line that shows how it went. Pause one or all, see your pictures, and drag a file out to where you need it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/downloads-still.webp">
+  <img src="docs/images/readme/downloads.webp" width="880" alt="Three files come in, each with its speed drawn behind it. One is paused and goes on, and another is done and turns green.">
+</picture>
+
+## Make it yours
+
+Colours, glass, background, icons, corners, the notch, the pointer. The whole window changes as you press.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/yours-still.webp">
+  <img src="docs/images/readme/yours.webp" width="880" alt="In the settings the background, the accent colour and the theme are changed one after the other, and the window follows each time.">
+</picture>
+
+## Notes over any page
+
+A pad that floats where you put it, with pens, a marker, text and pages. There is nothing to save: it is still there tomorrow.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/notes-still.webp">
+  <img src="docs/images/readme/notes.webp" width="880" alt="A pad opens over a page about trees and graphs. A tree is drawn on it by hand, and a path through it is marked in yellow.">
+</picture>
+
+## And more
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/readme/spaces.webp" alt="The sidebar with its tabs, and at its foot the space Home with two more beside it."><br>
+<b>Spaces</b><br>
+Tabs for home, for work, for school. Slide two fingers over the sidebar to change.
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/readme/bookmarks.webp" alt="A panel of bookmarks over a page: two folders and six sites."><br>
+<b>Bookmarks</b><br>
+Folders and sites in one small panel, found by typing.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/readme/search.webp" alt="The search panel with three open tabs that match what was typed."><br>
+<b>One search</b><br>
+Open tabs, bookmarks and history at once.
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/readme/messages.webp" alt="A message from Maya beside the notch, with the buttons Reply and Like."><br>
+<b>Messages</b><br>
+They come out of the notch, with their buttons, and fold away again.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/readme/timer.webp" alt="A timer open from the notch, set to five minutes."><br>
+<b>Timer, stopwatch and clock</b><br>
+The time left stays in the notch while you read on.
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/readme/extensions.webp" alt="The list of extensions in the notch, with uBlock Origin in it."><br>
+<b>Ads stay out</b><br>
+uBlock Origin is built in, in private windows too. Firefox extensions work, and sit in the notch.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/readme/history.webp" alt="History with six pages of today."><br>
+<b>History</b><br>
+By day, with the tabs you closed a tab away.
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/readme/topbar.webp" alt="A slim bar along the top of the window with the page title, the date and the time."><br>
+<b>A top bar, if you like one</b><br>
+Title, clock, spaces and buttons. You choose what is on it.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/readme/cursors.webp" alt="Six cursors to pick from in the settings."><br>
+<b>Your cursor</b><br>
+Black, white, glass, dot or pixel, in three sizes.
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/readme/pets.webp" alt="A cat, a dog, a fox, a unicorn, a frog and a ghost, each on a notch."><br>
+<b>Who lives on the notch</b><br>
+Cat, dog, fox, unicorn, frog or ghost. Or nobody.
+</td>
+</tr>
+</table>
+
+**Moving in is easy.** Bookmarks and history come over from the browser you have now, and from Firefox your passwords and extensions as well. Containers keep two accounts of one site apart. Everything works from the keyboard, and Vitre follows your system's reduced motion and high contrast.
+
+## The first start is something you do
+
+Other browsers show everything at once. Sweep it away.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/welcome-still.webp">
+  <img src="docs/images/readme/welcome.webp" width="880" alt="The first start. Tab bars, toolbars and pop ups fill the window, and with one key they all fly into the notch.">
+</picture>
+
+## Even a crash is not so bad
+
+Your tabs are safe, one key brings them back, and the cat wants to run.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme/crash-still.webp">
+  <img src="docs/images/readme/crash.webp" width="880" alt="The page after a crash. A cat runs over a night landscape and jumps over notches, and below it are the tabs that were open.">
+</picture>
+
+## Under the glass
+
+- **Speed and security first, memory right after.** Every site has a process of its own, as in Firefox, and tabs you have not used for a while are unloaded.
+- **Nothing is reported.** Firefox's usage and crash reports are switched off, and Vitre has none of its own. [What it does ask the internet for](docs/trying.md#what-it-is-made-of) is written down.
+- **Firefox ESR inside,** so the web works as you know it.
+
+## Keys worth knowing
+
+| Keys | | Keys | |
+| --- | --- | --- | --- |
+| <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>Q</kbd> | Your tabs, around the pointer | <kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>F</kbd> | Search tabs, bookmarks and history |
+| <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>S</kbd> | Another page beside this one | <kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>B</kbd> | Bookmarks |
+| <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>←</kbd>&nbsp;<kbd>↑</kbd>&nbsp;<kbd>↓</kbd>&nbsp;<kbd>→</kbd> | Move the page in a split window | <kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>J</kbd> | Downloads |
+| <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>W</kbd> | The next page of the split | <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>P</kbd> | Notes |
+| <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>X</kbd> | Take a page out of the split | <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>N</kbd> | Pin this page to the notch |
+| <kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>B</kbd> | The sidebar stays, or hides again | <kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>→</kbd> | The next space |
+| <kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>L</kbd> | The address bar | <kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>,</kbd> | Settings |
+
+All of them can be changed in the settings. The [user guide](docs/guide.md#shortcuts) has the rest.
+
+## Get it
+
+1. **[Download Vitre-setup.exe](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe)**. The link is always the newest version.
+2. Open it. Windows warns you, because Vitre is not signed yet: press **More info**, then **Run anyway**.
+3. Choose a folder, and Vitre shows you around.
+
+Good to know before you do:
+
+- It is an early trial. Keep your usual browser beside it.
+- **It does not warn about dangerous websites yet**, as Chrome and Firefox do.
+- It tells you when there is a new version, but does not install it by itself.
+- Windows only for now. Linux is next.
+
+There is also a [zip, and a checksum for both](https://github.com/Zarrar09/Vitre/releases/latest). [Trying Vitre](docs/trying.md) has more, and what to do when something goes wrong.
+
+## Build it, change it
 
 You need Node.js 20 or newer. There is nothing to install.
 
 ```
-npm run dev      # dev harness at http://localhost:5178
+npm run dev      # the interface in any browser, at http://localhost:5178
 npm test         # unit tests
 npm run lint     # lint
 ```
 
-The dev harness runs the real Vitre UI against a mock browser so the interface can be built in any browser. To run it inside Firefox ESR or build the fork, see [docs/building.md](docs/building.md). [docs/architecture.md](docs/architecture.md) explains how the same code runs in both places, [docs/memory.md](docs/memory.md) covers the memory work, and [docs/guide.md](docs/guide.md) is the user guide.
+The same interface runs in the dev harness against a mock browser and inside Firefox. [Building](docs/building.md) says how to run it there or build the whole browser, [Architecture](docs/architecture.md) how it is put together, [Memory](docs/memory.md) what was measured, and [Contributing](CONTRIBUTING.md) how to send a change.
 
-## Repository layout
+<details>
+<summary>What is where</summary>
 
 | Path | Purpose |
 | --- | --- |
-| `src/core/` | Host independent logic: tabs, settings, hotkeys, motion, layout, memory policy |
-| `src/ui/` | Sidebar, notch, launcher and settings UI, plus the glass design tokens |
-| `src/hosts/` | Host adapters. `firefox/` runs inside the browser chrome |
-| `harness/` | Dev harness with a mock host |
-| `engine/` | Firefox layer: ESR pin, prefs, build settings, branding, patches, pages in place of Firefox's, dev loader |
-| `scripts/` | Dev server, lint, engine fetch, import and benchmark scripts |
-| `docs/` | User guide, notes for testers, architecture, building and memory |
-| `test/` | Unit tests run with `node --test` |
+| `src/core/` | Logic that knows no browser: tabs, settings, shortcuts, motion, layout |
+| `src/ui/` | Sidebar, notch, launcher, settings and the glass they are made of |
+| `src/hosts/` | What connects it to a browser. `firefox/` runs inside the real one |
+| `harness/` | The dev harness with its mock browser |
+| `engine/` | The Firefox layer: version, preferences, build settings, branding, patches, installer |
+| `scripts/` | Dev server, lint, building, releases and the tests in a real window |
+| `docs/` | The guides |
+| `test/` | Unit tests, run with `node --test` |
+
+</details>
 
 ## License
 
