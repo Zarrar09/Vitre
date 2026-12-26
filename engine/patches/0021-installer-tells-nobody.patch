@@ -1,0 +1,30 @@
+The installer and the uninstaller tell nobody (issue #349). Mozilla's send a report of every install
+and uninstall to incoming.telemetry.mozilla.org, with no way to say no.
+
+--- a/browser/installer/windows/nsis/telemetry.nsh
++++ b/browser/installer/windows/nsis/telemetry.nsh
+@@ -48,9 +48,7 @@ FunctionEnd
+ Function SendTelemetryPing
+   Call PrepareTelemetryPing
+ 
+-  ; Send the ping request. This call will block until a response is received,
+-  ; but we shouldn't have any windows still open, so we won't jank anything.
+-  nsJSON::Set /http ping
++  ; Vitre: what that gathered is not sent. Who installs it, and on what computer, stays with them.
+ FunctionEnd
+ 
+ ; Fills in the telemetry ping with baseline values common to the full and stub
+--- a/browser/installer/windows/nsis/uninstaller.nsi
++++ b/browser/installer/windows/nsis/uninstaller.nsi
+@@ -372,10 +372,7 @@ Function un.SendUninstallPing
+     ; but this should be rare, and shouldn't affect the collection.
+     StrCpy $5 "${TELEMETRY_BASE_URL}/${TELEMETRY_UNINSTALL_PING_NAMESPACE}/$5/${TELEMETRY_UNINSTALL_PING_DOCTYPE}/${AppName}/$InstalledVersion/${UpdateChannel}/$InstalledBuildID?v=4"
+ 
+-    HttpPostFile::Post $6 "Content-Type: application/json$\r$\n" $5
+-    ; Pop the result. This could indicate an error if it's something other than
+-    ; "success", but we don't have any recovery path here anyway.
+-    Pop $5
++    ; Vitre: it is not sent, only deleted.
+ 
+     ${Do}
+       Delete $6
