@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { STEPS, stepsToRun, buildOptions, filesCommands, machCommand, artifacts, targetFor, installerArgs, staleResources, leftovers, MEASURED, MOZILLA_STUB } from '../scripts/build-engine.mjs';
+import { STEPS, stepsToRun, buildOptions, filesCommands, machCommand, artifacts, targetFor, installerArgs, staleResources, leftovers, unpackedAddons, MEASURED, MOZILLA_STUB } from '../scripts/build-engine.mjs';
 import { excessPath, objdir } from '../scripts/engine-lib.mjs';
 
 test('every step runs by default, the installer only on Windows', () => {
@@ -79,6 +79,16 @@ test('artifacts lists packages and installers from dist', () => {
   const names = artifacts(obj).map(f => f.replaceAll('\\', '/').split('/').pop()).sort();
   assert.deepEqual(names, ['vitre-153.9.0.en-US.win64.installer.exe', 'vitre-153.9.0.en-US.win64.zip']);
   assert.deepEqual(artifacts(join(obj, 'missing')), []);
+});
+
+test('a package without an add-on of the build is told (issue #345)', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'vitre-pack-'));
+  const add = (folder, name) => { const at = join(dist, folder, 'distribution', 'extensions'); mkdirSync(at, { recursive: true }); writeFileSync(join(at, name), ''); };
+  assert.deepEqual(unpackedAddons(dist), [], 'none built in');
+  add('bin', 'blocker.xpi');
+  assert.deepEqual(unpackedAddons(dist), ['blocker.xpi']);
+  add('vitre', 'blocker.xpi');
+  assert.deepEqual(unpackedAddons(dist), []);
 });
 
 test('the installer wraps the package zip, not the symbols zip', () => {

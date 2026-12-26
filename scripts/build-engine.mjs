@@ -154,6 +154,17 @@ export function leftovers(objdir) {
   return readdirSync(objdir).filter(name => name !== MEASURED).map(name => join(objdir, name));
 }
 
+// The add-ons of the build that its package does not have. Firefox's list of what to pack is long,
+// and what is not on it is left out without a word (issue #345).
+export function unpackedAddons(dist) {
+  const inside = folder => {
+    const extensions = join(dist, folder, 'distribution', 'extensions');
+    return existsSync(extensions) ? readdirSync(extensions) : [];
+  };
+  const packed = new Set(inside('vitre'));
+  return inside('bin').filter(name => !packed.has(name));
+}
+
 // Files in dist worth reporting once the package and installer steps have run.
 export function artifacts(objdir) {
   const dist = join(objdir, 'dist');
@@ -243,6 +254,8 @@ async function main() {
         const source = step === 'build' ? compiledFrom(ENGINE) : null;
         run(step, command, args, { cwd: SRC, env });
         if (step === 'build') noteCompiled(objPath, source);
+        const missing = step === 'package' ? unpackedAddons(dist) : [];
+        if (missing.length) throw new Error(`The package was made without ${missing.join(', ')}. See browser/installer/package-manifest.in.`);
         if (step === 'installer' && signing) sign([join(SRC, machArgs[machArgs.indexOf('-o') + 1])], signing);
       }
     }
