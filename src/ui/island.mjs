@@ -196,6 +196,10 @@ export class NotchIsland {
 
   // A page was bookmarked: shows a star for a moment.
   saved() { this.#say({ kind: 'saved' }); }
+  // A picture of it was copied.
+  copied() { this.#say({ kind: 'copied' }); }
+  // Whether it shows such things at all.
+  get tells() { return this.#settings.get('sidebar.notch') !== 'line'; }
   // It was zoomed: shows how far, and a click goes back. Not over what the pointer has open.
   zoomed(percent) { if (!this.hovered || this.state === 'zoom') this.#say({ kind: 'zoom', percent }); }
   // Tabs were opened behind it: shows the last one's icon, and a click goes there.

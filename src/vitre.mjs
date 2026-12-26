@@ -48,9 +48,10 @@ import { keysToPage } from './ui/page-focus.mjs';
 import { MemoryDocuments } from './core/host.mjs';
 import { AddressBar } from './ui/addressbar.mjs';
 import { TopBar } from './ui/top-bar.mjs';
+import { ShotFlight } from './ui/shot-flight.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/shot.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/welcome.css'];
 const WELCOMED_KEY = 'state.welcomed';
 
@@ -207,6 +208,19 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     if (!added.some(b => b.url === model.active()?.url)) return;
     if (vitre.dock.state === 'hidden') vitre.island.saved(); else sidebar.saved();
   }));
+
+  // A picture that was taken of the page flies into the notch, which says that it was copied, or
+  // into the menu button while the sidebar is there (issue #303).
+  if (host.screenshots) {
+    const hidden = () => vitre.dock.state === 'hidden';
+    const flight = new ShotFlight({ root, motion: motion.behind(() => settings.get('motion.screenshots')),
+      goal: () => (vitre.dock.aside ? null : hidden() ? vitre.dock.notch : sidebar.menuBtn) });
+    host.screenshots.onKept(({ way, picture, box }) => {
+      const tells = way === 'copy' && hidden() && !vitre.dock.aside && vitre.island.tells;
+      flight.fly({ picture, box }).then(() => { if (tells) { vitre.island.copied(); flight.say('Screenshot copied'); } });
+      return tells;
+    });
+  }
 
   // A tab was opened behind the page: the notch says so while the sidebar, which has it, is away.
   const behind = new OpenedBehind(model);

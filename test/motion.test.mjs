@@ -70,3 +70,20 @@ test('onChange reports the effective mode from the setting and from the OS', () 
   m.dispose();
   assert.equal(handler, null);
 });
+
+test('motion behind a switch of its own goes by both (issue #303)', async () => {
+  const m = new Motion({ matchMedia: null, supportsLinear: true }), played = [];
+  const el = { animate: frames => { played.push(frames); return { finished: Promise.resolve() }; } };
+  let on = true;
+  const own = m.behind(() => on), frames = [{ opacity: 0 }, { opacity: 1 }];
+  await own.animate(el, frames);
+  assert.equal(own.effective, 'full');
+  on = false;
+  await own.animate(el, frames);
+  assert.equal(own.play(el, frames), null);
+  assert.equal(own.effective, 'off');
+  assert.equal(played.length, 1);
+  on = true;
+  m.mode = 'reduced';
+  assert.equal(own.effective, 'reduced');
+});

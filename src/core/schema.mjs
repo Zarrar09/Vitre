@@ -17,12 +17,11 @@ export const SCHEMA_VERSION = 1;
 // still a setting (presets, settings files and the code use it), just not one to show:
 // fine tuning such as blur strength, hide delay or launcher geometry is designed, not asked.
 export const PAGES = [
-  { id: 'appearance', label: 'Appearance', icon: 'appearance', about: 'Theme, colours, glass, background, icons, cursor', groups: [
+  { id: 'appearance', label: 'Appearance', icon: 'appearance', about: 'Theme, colours, glass, icons', groups: [
     { presets: true },
     { keys: ['appearance.theme', 'appearance.accent', 'appearance.siteIcons', 'appearance.radius'] },
     { title: 'Background', background: true },
     { title: 'Glass', keys: ['appearance.sidebarGlass', 'appearance.lens', 'appearance.tint', 'appearance.transparency'] },
-    { keys: ['motion.mode'] },
     { title: 'Cursor', cursors: true },
   ] },
   { id: 'layout', label: 'Layout', icon: 'sidebar', about: 'Sidebar, address bar', groups: [
@@ -47,6 +46,10 @@ export const PAGES = [
     { title: 'Top bar', topBar: true, keys: ['layout.topBar'] },
     { title: 'Split window', keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
     { title: 'Split window shortcuts', keys: ['hotkeys.split', 'hotkeys.nextTile', 'hotkeys.leaveSplit'] },
+  ] },
+  { id: 'motion', label: 'Animations', icon: 'motion', about: 'How much moves, and what', groups: [
+    { keys: ['motion.mode', 'motion.speed'] },
+    { title: 'What moves', keys: ['motion.tabs', 'motion.screenshots', 'launcher.droplet'] },
   ] },
   { id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', about: 'Every key, and your own', groups: [
     { keys: ['hotkeys.switchTabs', 'hotkeys.launcher', 'hotkeys.search', 'hotkeys.history', 'hotkeys.downloads', 'hotkeys.pad', 'hotkeys.sidebar', 'hotkeys.settings', 'hotkeys.unloadTab'] },
@@ -97,8 +100,10 @@ export const SCHEMA = {
 
   'layout.openFullScreen': { type: 'boolean', default: false, label: 'Open full screen', help: 'New windows fill the whole screen, taskbar and all. F11 leaves it, and so do the window buttons at the top right corner.' },
 
-  'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations' },
-  'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Animation speed' },
+  'motion.mode': { type: 'enum', values: ['full', 'reduced', 'off'], default: 'full', label: 'Animations', help: 'Reduced only fades. Your system\u2019s own setting for less motion always counts.' },
+  'motion.tabs': { type: 'boolean', default: true, label: 'Moving tabs', help: 'Tabs make room and glide to their place, in the sidebar and in a split window.' },
+  'motion.screenshots': { type: 'boolean', default: true, label: 'Screenshots', help: 'A picture you take of a page flies into the notch.' },
+  'motion.speed': { type: 'number', min: 0.5, max: 2, step: 0.1, default: 1, unit: 'x', label: 'Speed' },
 
   'sidebar.autoHide': { type: 'boolean', default: true, label: 'Hide to a notch', help: 'Folds away when the pointer leaves it.' },
   'sidebar.hideDelay': { type: 'number', min: 0, max: 3000, step: 50, default: 450, unit: 'ms', label: 'Hide delay' },
@@ -131,7 +136,7 @@ export const SCHEMA = {
 
   'launcher.layout': { type: 'enum', values: ['circle', 'ring', 'list', 'cards'], default: 'circle', label: 'Tab launcher' },
   'launcher.trigger': { type: 'enum', values: ['toggle', 'hold'], default: 'toggle', label: 'Launcher shortcut', help: 'Hold switches tab when you let go.' },
-  'launcher.droplet': { type: 'boolean', default: true, label: 'Droplet animation', help: 'Tabs flow out of the cursor and merge back like water.' },
+  'launcher.droplet': { type: 'boolean', default: true, label: 'Tab launcher', help: 'Tabs flow out of the pointer like drops of water, and back into it.' },
 
   'tabs.ctrlTabOrder': { type: 'enum', values: ['recent', 'firefox'], default: 'recent', label: 'Ctrl+Tab order', help: 'Recent steps through tabs by last use.' },
   'tabs.ctrlTabSpaces': { type: 'enum', values: ['one', 'all'], names: { one: 'This space', all: 'All spaces' }, default: 'one', label: 'Ctrl+Tab goes through' },

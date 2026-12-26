@@ -24,6 +24,14 @@ export function h(tag, attrs = {}, ...children) {
 // asking before that only has the window laid out for nothing.
 export const measurable = el => el.closest('.vitre')?.style.display !== 'none';
 
+// Where a child is without its transforms: a row that steps aside is still asked about its own place.
+export function restingBox(el) {
+  const parent = el.parentElement, from = parent.getBoundingClientRect(), inside = el.offsetParent === parent;
+  const left = from.left + el.offsetLeft - (inside ? parent.scrollLeft - parent.clientLeft : parent.offsetLeft);
+  const top = from.top + el.offsetTop - (inside ? parent.scrollTop - parent.clientTop : parent.offsetTop);
+  return { left, top, width: el.offsetWidth, height: el.offsetHeight, right: left + el.offsetWidth, bottom: top + el.offsetHeight };
+}
+
 // Writes an attribute, or with null takes it away, only where that changes something: what watches
 // an element is told of every write, also of the value that was there.
 export function setAttr(el, name, value) {

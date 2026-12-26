@@ -48,6 +48,7 @@ export const ICONS = {
   sidebar: 'panel_left_20_regular',
   sidePanel: 'panel_right_20_regular',
   tabs: 'tab_desktop_20_regular',
+  motion: 'slide_transition_20_regular',
   keyboard: 'keyboard_20_regular',
   info: 'info_20_regular',
   image: 'image_add_20_regular',

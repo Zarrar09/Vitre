@@ -26,6 +26,7 @@ import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
 import { FirefoxTiles } from './tiles.mjs';
 import { FirefoxWindow } from './window.mjs';
+import { FirefoxScreenshots } from './screenshots.mjs';
 import { VideoWindow } from './video-window.mjs';
 import { FirefoxZoom } from './zoom.mjs';
 
@@ -40,10 +41,13 @@ export function createFirefoxHost(win) {
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
   const closedTabs = win.SessionStore ? new FirefoxClosedTabs(win, { isPrivate }) : undefined;
   const extensionAsks = new FirefoxExtensionAsks(win);
-  let downloads;
+  let downloads, screenshots;
   try {
     downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate });
   } catch { /* no download list here */ }
+  try {
+    screenshots = new FirefoxScreenshots(win);
+  } catch { /* nor its tool for screenshots */ }
   return {
     tabs,
     droppedLinks: new FirefoxDroppedLinks(win, tabs),
@@ -75,8 +79,10 @@ export function createFirefoxHost(win) {
       downloads?.dispose();
       closedTabs?.dispose();
       extensionAsks.dispose();
+      screenshots?.dispose();
     },
     downloads,
+    screenshots,
     closedTabs,
     extensions: new FirefoxExtensions(win),
     extensionAsks,
