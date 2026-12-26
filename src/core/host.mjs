@@ -151,6 +151,13 @@
 //   { id, name, url, time, size, loaded, total, canRetry, state }
 //   state: 'running' 'paused' 'done' 'missing' 'failed' 'cancelled' 'blocked'
 //
+// ScreenshotHost (optional, host.screenshots; issue #303)
+//   onKept(fn)                              fn({ way: 'copy' | 'save', picture, box }) after a
+//                                           picture of a page was copied or saved: a small copy of
+//                                           it as an element, and where it is in the window. It
+//                                           returns true when it says itself that it was copied,
+//                                           which the browser then does not
+//
 // HistoryHost (optional, host.history)
 //   kept: boolean                           false in a private window, which keeps none
 //   search(query, limit)                    pages matching a query, best first, as

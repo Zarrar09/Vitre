@@ -115,6 +115,16 @@ export class Motion {
     return 'full';
   }
 
+  // The same motion with a switch of its own: off while on() says so.
+  behind(on) {
+    const motion = this;
+    return {
+      get effective() { return on() ? motion.effective : 'off'; },
+      play: (...args) => (on() ? motion.play(...args) : null),
+      animate: (...args) => (on() ? motion.animate(...args) : Promise.resolve()),
+    };
+  }
+
   // Timing for a spring preset, scaled by speed. Returns null when motion is off.
   timing(preset = 'gentle', speed = 1) {
     const eff = this.effective;

@@ -183,3 +183,12 @@
   &:hover { background: color-mix(in srgb, currentcolor 18%, transparent); }
   &:focus-visible { outline: none; box-shadow: var(--vt-focus); }
 }
+
+/* The two buttons of the tool for screenshots, which Firefox hangs from its toolbar. The rest of it
+   is drawn over the page (engine patch 0014). */
+:root[vitre] screenshots-buttons {
+  top: 12px; inset-inline-end: 12px; padding: 8px;
+  border-radius: var(--vt-radius-lg);
+  background: linear-gradient(rgb(var(--vt-glass-rgb) / 0.86), rgb(var(--vt-glass-rgb) / 0.86)), var(--vt-bg); color: var(--vt-text);
+  box-shadow: inset 0 0 0 1px var(--vt-glass-rim-low), 0 14px 40px rgb(0 0 0 / 0.28);
+}

@@ -13,16 +13,18 @@ export function patchedFiles() {
   return readdirSync(PATCHES).filter(f => f.endsWith('.patch')).flatMap(f => originals(readFileSync(join(PATCHES, f), 'utf8')));
 }
 
-// Lines the patch does not show are filled with "//".
+// Lines the patch does not show are filled with "//". A patch that shows less than three lines after
+// its last change shows the end of the file.
 export function originals(patch) {
   const files = new Map();
-  let lines = null, at = 0, left = 0;
+  let file = null, at = 0, left = 0;
   for (const line of patch.split(/\r?\n/)) {
-    const file = left ? null : /^--- a\/(\S+)/.exec(line);
+    const name = left ? null : /^--- a\/(\S+)/.exec(line);
     const hunk = left ? null : /^@@ -(\d+)(?:,(\d+))? /.exec(line);
-    if (file) files.set(file[1], lines = []);
+    if (name) files.set(name[1], file = { lines: [], after: 0 });
     else if (hunk) { at = Number(hunk[1]) - 1; left = Number(hunk[2] ?? 1); }
-    else if (left && !line.startsWith('+')) { lines[at++] = line.slice(1); left--; }
+    else if (line.startsWith('+')) { if (file) file.after = 0; }
+    else if (left) { file.lines[at++] = line.slice(1); file.after = line.startsWith('-') ? 0 : file.after + 1; left--; }
   }
-  return [...files].map(([path, known]) => [path, Array.from(known, l => l ?? '//').join('\n') + '\n//\n']);
+  return [...files].map(([path, { lines, after }]) => [path, Array.from(lines, l => l ?? '//').join('\n') + (after < 3 ? '\n' : '\n//\n')]);
 }

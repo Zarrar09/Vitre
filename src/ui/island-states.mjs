@@ -65,6 +65,10 @@ export const ISLAND_STATES = {
     title: 'Bookmarked',
     parts: () => [span('vt-island-tick', icon('starFilled'))],
   },
+  copied: {
+    title: 'Screenshot copied',
+    parts: () => [span('vt-island-tick', icon('photo'))],
+  },
   zoom: {
     title: s => `The page is at ${s.percent}%. Click for the usual size.`,
     look: s => s.percent,

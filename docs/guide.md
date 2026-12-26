@@ -206,7 +206,7 @@ It has four looks, under Settings, Tabs, **Tab launcher**:
 - **List** is a panel beside the pointer with every tab's title and site. It scrolls with the wheel and follows the highlight.
 - **Cards** shows a picture of each page. The pictures are drawn only while the launcher is open and thrown away when it closes. A tab that has been unloaded to save memory shows its icon instead, because drawing it would mean loading it again.
 
-The circle and the ring open like a drop of water. `vitre.launcher.droplet` in `about:config` turns that off, and so does reduced motion.
+The circle and the ring open like a drop of water. **Tab launcher** on the Animations page in settings turns that off, and so does reduced motion.
 
 ## Search
 
@@ -225,10 +225,11 @@ Under Search in settings, **Layout** switches between large tiles and a list. Hi
 
 Open settings from the menu at the bottom of the sidebar or with **Mod+,**. They open on a tile for each page, with a picture of how it is set now: your theme, where your sidebar and notch are, your launcher, your shortcuts. Press one to open that page. There the pages are listed on the left, and **Settings** above them goes back to the tiles. The search field finds a setting on any page. Every change applies immediately.
 
-- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), [Vitre's icons and your own](#icons), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, animations, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). Your system's reduced motion setting is always respected. With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
+- **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), [Vitre's icons and your own](#icons), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, reveal at the screen edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), and the folder the bookmarks panel starts in.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Window:** whether windows open full screen, the [top bar](#the-top-bar) and what is on it, whether the active tile of a split window follows the pointer, and the keys of a split window.
+- **Animations:** how much moves (Full, Reduced, which only fades, or Off), how fast, and a switch for each of the larger ones: tabs that make room and glide when you move them, screenshots that fly into the notch, and the tab launcher's drops. Your system's reduced motion setting is always respected.
 - **Shortcuts:** click a shortcut and press the new keys. A clash with another Vitre shortcut is flagged, and a shortcut that takes over one of Firefox's own (Mod+T for a new tab, say) is noted so you know what you are giving up.
 - **About:** release notices, [the first steps](#the-first-start), settings and theme files to move your settings between machines or share the look, and resetting everything.
 

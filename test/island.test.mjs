@@ -110,7 +110,7 @@ test('every state has a look of its own (issue #113)', () => {
   const kinds = [
     islandState({ tabs: [active] }), islandState({ tabs: [tab('a', { active: true, loading: true })] }),
     islandState({ tabs: [tab('a', { audible: true })] }), islandState({ tabs: [active], download: { active: 1, progress: 0.5 } }),
-    islandState({ tabs: [active], fresh: true }), ...['saved', 'zoom'].map(kind => islandState({ tabs: [active], note: { kind } })),
+    islandState({ tabs: [active], fresh: true }), ...['saved', 'copied', 'zoom'].map(kind => islandState({ tabs: [active], note: { kind } })),
     islandState({ tabs: [active, tab('b')], note: { kind: 'opened', ids: ['b'] } }),
     ...['alarm', 'timer', 'stopwatch'].map(kind => islandState({ tabs: [active], activity: { kind, remaining: 1000, elapsed: 1000, length: 2000 } })),
   ].map(s => s.kind);

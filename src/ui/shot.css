@@ -1,0 +1,7 @@
+/* A picture of the page on its way into the notch (shot-flight.mjs). Over everything but what has
+   to be answered. */
+.vitre > .vt-shot { position: absolute; z-index: 60; pointer-events: none; will-change: translate; }
+.vt-shot > div, .vt-shot-card { width: 100%; height: 100%; }
+.vt-shot-card { position: relative; overflow: hidden; background: #fff; box-shadow: 0 24px 70px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.5); }
+.vt-shot-card > canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.vt-shot-flash { position: absolute; inset: 0; background: #fff; }

@@ -4,7 +4,7 @@
 // The DOM is updated by tab id: rows are created, patched, moved or removed,
 // never rebuilt as a whole.
 
-import { h, setAttr, setHidden } from './dom.mjs';
+import { h, restingBox, setAttr, setHidden } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showContainer, showSiteIcon } from './site-icon.mjs';
 import { siteLabel } from '../core/address.mjs';
@@ -16,6 +16,7 @@ import { BookmarkPanel } from './bookmark-panel.mjs';
 import { inUseText, USE_ICONS } from './notch-in-use.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { RowGlide } from './row-glide.mjs';
+import { RowRoom } from './row-room.mjs';
 import { SpaceSwitcher } from './space-switcher.mjs';
 import { pickedMenu } from './picked-menu.mjs';
 import { TabDrag } from './tab-drag.mjs';
@@ -28,6 +29,7 @@ export class Sidebar {
   #picks; #drag; #containers;
   #rows = new Map();
   #glide;                // how the rows move when tabs come and go
+  #room;                 // the gap for the one that is dragged
   #unsubs = [];
   #actions;
   #web = false;          // the current page is a web page, where the shield shows
@@ -126,14 +128,17 @@ export class Sidebar {
     this.#unsubs.push(() => win?.removeEventListener('mousedown', elsewhere, true));
     this.indicator = h('div', { class: 'vt-drop-indicator', hidden: true });
     this.el.append(this.indicator);
-    this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id]', motion });
-    this.#drag = new TabDrag({ area: this.el, list: this.listEl, motion, hooks: {
+    const tabMotion = motion.behind(() => settings.get('motion.tabs'));
+    this.#glide = new RowGlide({ area: this.el, rows: '.vt-tab[data-id]', motion: tabMotion });
+    this.#room = new RowRoom({ area: this.el, motion: tabMotion });
+    this.#drag = new TabDrag({ area: this.el, glide: this.#glide, motion: tabMotion, hooks: {
       along: id => this.#along(id),
       target: (x, y, drag) => this.#dropTarget(x, y, drag),
-      show: target => this.#showIndicator(target),
+      // One among its own gets a gap, all else a line.
+      show: (target, { row, rows }) => this.#showIndicator(rows.length === 1 && this.#room.show(row, target) ? null : target),
       scrollNear: y => this.scrollNear(y),
       drop: (row, rows, target) => this.#drop(row.dataset.id, target, rows.map(r => r.dataset.id)),
-      end: () => { this.indicator.hidden = true; for (const place of this.#places) place.clearTarget(); },
+      end: () => { this.#room.close(); this.indicator.hidden = true; for (const place of this.#places) place.clearTarget(); },
     } });
 
     this.#applyWidth();
@@ -487,7 +492,7 @@ export class Sidebar {
     const rows = [...container.children].filter(r => r.dataset.id && !drag?.rows.includes(r));
     let index = rows.length, before = null;
     for (let i = 0; i < rows.length; i++) {
-      const box = rows[i].getBoundingClientRect();
+      const box = restingBox(rows[i]);
       const hit = overPinned
         ? (y < box.top || (y <= box.bottom && x < box.left + box.width / 2))
         : y < box.top + box.height / 2;

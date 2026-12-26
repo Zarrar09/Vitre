@@ -1,24 +1,27 @@
-// Dragging a tab in the sidebar, and those picked with it (issue #220). The rows stay in place
-// meanwhile, a line shows where they will land, and the one that is held follows the pointer. Near
-// the top or bottom of a long list the list scrolls, and Escape puts everything back.
+// Dragging a tab in the sidebar, and those picked with it (issue #220). The one that is held is
+// lifted and follows the pointer, and the others make room for it, or a line shows where it will
+// land. Near the top or bottom of a long list the list scrolls, and Escape puts everything back.
 
-import { flip, swallowClick } from './dom.mjs';
+import { swallowClick } from './dom.mjs';
+import { HeldRow } from './held-row.mjs';
 
 const START_PX = 5;      // less than this is a press that trembled
+const LIFT = '1.035';    // how much larger the held one is, as .vt-lifted in sidebar.css
 
 export class TabDrag {
-  #area; #list; #motion; #hooks;
+  #area; #glide; #motion; #hooks;
 
-  // area: the sidebar. list: the rows that scroll, in the element that scrolls them.
+  // area: the sidebar. glide: the RowGlide of the rows, which takes them from where they are let go
+  // to their places.
   // hooks: {
   //   along(id): the rows that go with this one, itself among them, in order
   //   target(x, y, { row, rows }): where they would land, or null; with a place when it is elsewhere
-  //   show(target), scrollNear(y): whether the list moved
+  //   show(target, { row, rows }), scrollNear(y): whether the list moved
   //   drop(row, rows, target), end(): either way it is over
   // }
-  constructor({ area, list, motion, hooks }) {
+  constructor({ area, glide, motion, hooks }) {
     this.#area = area;
-    this.#list = list;
+    this.#glide = glide;
     this.#motion = motion;
     this.#hooks = hooks;
   }
@@ -26,18 +29,13 @@ export class TabDrag {
   // From the press on a row. It is a drag once the pointer has gone far enough.
   start(e, row) {
     const win = this.#area.ownerDocument.defaultView, hooks = this.#hooks;
-    const scroller = this.#list.parentElement, inScroller = scroller.contains(row);
-    const startX = e.clientX, startY = e.clientY, startScroll = scroller.scrollTop;
-    let drag = null, x = startX, y = startY, frame = 0, maxDown = Infinity;
+    const startX = e.clientX, startY = e.clientY;
+    let drag = null, x = startX, y = startY, frame = 0;
 
     const position = () => {
-      const follow = inScroller ? startScroll - scroller.scrollTop : 0;
-      // A row moved below the end of the list would make the list longer, and the auto
-      // scroll would chase it forever. It may not go past the last row.
-      const dy = Math.min(y - startY - follow, maxDown);
-      row.style.transform = `translate(${x - startX}px, ${dy}px)`;
+      drag.held.move(x - startX, y - startY);
       drag.target = hooks.target(x, y, { row, rows: drag.rows });
-      hooks.show(drag.target);
+      hooks.show(drag.target, { row, rows: drag.rows });
     };
     // Scrolls while the pointer rests near an edge, faster the closer it gets.
     const autoScroll = () => {
@@ -47,11 +45,9 @@ export class TabDrag {
       frame = win.requestAnimationFrame(autoScroll);
     };
     const begin = pointerId => {
-      drag = { rows: hooks.along(row.dataset.id), target: null };
-      if (inScroller) maxDown = this.#list.offsetHeight - (row.offsetTop - this.#list.offsetTop) - row.offsetHeight;
-      row.classList.add('vt-dragging');
-      if (drag.rows.length > 1) row.dataset.along = drag.rows.length;
-      for (const other of drag.rows) if (other !== row) other.classList.add('vt-dragging-along');
+      const rows = hooks.along(row.dataset.id), lifted = this.#motion.effective === 'full';
+      drag = { rows, lifted, target: null, held: new HeldRow(row, { area: this.#area, lifted, count: rows.length }) };
+      for (const other of rows) if (other !== row) other.classList.add('vt-dragging-along');
       this.#area.classList.add('vt-drag-active');
       // Keep receiving the pointer even outside the window, so a release there ends the drag.
       try { row.setPointerCapture(pointerId); } catch { /* not supported */ }
@@ -75,17 +71,16 @@ export class TabDrag {
       frame = 0;
       if (!drag) return;
       ev?.preventDefault();
-      const { rows, target } = drag;
+      const { rows, target, held, lifted } = drag;
       drag = null;
-      row.classList.remove('vt-dragging');
-      delete row.dataset.along;
+      held.settle();
+      this.#glide.hold();       // from where everything is seen now
+      held.letGo();
       for (const other of rows) other.classList.remove('vt-dragging-along');
       this.#area.classList.remove('vt-drag-active');
       hooks.end();
-      const settle = flip(row.parentElement, this.#motion, ':scope > .vt-dragging, :scope > [data-id]');
-      row.style.transform = '';
       if (drop && target) hooks.drop(row, rows, target);
-      settle();
+      if (lifted) this.#land(row);
       swallowClick(this.#area, { held: !ev });
     };
     const up = ev => finish(ev, { drop: true });
@@ -101,5 +96,11 @@ export class TabDrag {
     win.addEventListener('pointercancel', cancel);
     win.addEventListener('keydown', key, true);
     row.addEventListener('lostpointercapture', cancel);
+  }
+
+  // It is put down over the others while it slides to its place.
+  #land(row) {
+    row.classList.add('vt-landing');
+    this.#motion.animate(row, [{ scale: LIFT }, { scale: '1' }], { spring: 'pop' }).then(() => row.classList.remove('vt-landing'));
   }
 }

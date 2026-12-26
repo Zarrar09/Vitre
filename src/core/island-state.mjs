@@ -16,6 +16,7 @@ export function tabsThatFit(tall, widgets) {
 
 // fresh: a file finished downloading and was not looked at yet.
 // note: what is shown for a moment, or null: { kind: 'saved' } for a page that was bookmarked,
+// { kind: 'copied' } for a picture of one,
 // { kind: 'zoom', percent } for one that was zoomed, { kind: 'opened', ids } for tabs that were
 // opened behind the page.
 // activity: a running tool from NotchTools.activity(), or null.

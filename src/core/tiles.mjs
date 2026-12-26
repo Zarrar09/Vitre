@@ -87,9 +87,24 @@ export function tileDrop({ count, most, layout, x, y }) {
     return { area: tileArea(tileCells(2, stacked)[first ? 0 : 1], tileLayout()), direction: direction === 'right' ? null : direction, onto: -1 };
   }
   if (count < most) return { area: tileArea(tileCells(count + 1, layout.stacked)[count], layout), direction: null, onto: -1 };
-  const areas = tileCells(count, layout.stacked).map(c => tileArea(c, layout));
+  const areas = tileAreas(count, layout);
   const onto = areas.findIndex(a => x >= a.left && x <= a.left + a.width && y >= a.top && y <= a.top + a.height);
   return { area: areas[Math.max(0, onto)], direction: null, onto: Math.max(0, onto) };
+}
+
+// The parts of the window that all tiles fill, in order.
+export const tileAreas = (count, layout) => tileCells(count, layout.stacked).map(cell => tileArea(cell, layout));
+
+// How a tile that was somewhere else starts on its way: how far its middle is from its new place,
+// as shares of the window, and how large it is. A page is not stretched, so where the size changes
+// it only starts a little larger or smaller.
+export function tileShift(from, to) {
+  const middle = (at, size) => at + size / 2, size = Math.sqrt((from.width * from.height) / (to.width * to.height));
+  return {
+    x: middle(from.left, from.width) - middle(to.left, to.width),
+    y: middle(from.top, from.height) - middle(to.top, to.height),
+    scale: Math.min(1.06, Math.max(0.9, size)),
+  };
 }
 
 // The part of the window a cell fills, as shares of it.

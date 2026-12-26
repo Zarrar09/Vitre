@@ -2188,6 +2188,81 @@ async function main() {
         return { came: !!came, went: !!went, seconds: Math.round((win.performance.now() - at) / 100) / 10 };
       } finally { await list.remove(file); await IOUtils.remove(target, { ignoreAbsent: true }); }`,
     v => [v.came && v.went && v.seconds > 4 && v.seconds < 6.5, `came ${v.came}, gone after ${v.seconds} s`]);
+    await check('Rows make room for a tab that is dragged, and the switch turns that off', `
+      const { model, dock, settings, sidebar } = win.vitre, gb = win.gBrowser, front = gb.selectedTab, listed = sidebar.listEl;
+      const names = ['Moved', 'Passed', 'Under'], made = names.map(name => gb.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));
+      const row = name => [...listed.querySelectorAll('.vt-tab')].find(el => el.textContent.includes(name)), top = name => Math.round(row(name).getBoundingClientRect().top);
+      const send = (type, x, y) => win.synthesizeMouseEvent(type, x, y, { button: 0, buttons: type === 'mouseup' ? 0 : 1, clickCount: type === 'mousemove' ? 0 : 1 });
+      const order = () => [...listed.querySelectorAll('.vt-tab')].map(el => names.find(n => el.textContent.includes(n))).filter(Boolean).join();
+      const slot = sidebar.el.querySelector('.vt-drop-slot'), was = dock.state;
+      const drag = async () => {
+        const r = row('Moved').getBoundingClientRect(), x = r.x + 60, y = r.y + 18, step = top('Passed') - top('Moved');
+        const rest = [top('Passed'), top('Under')];
+        send('mousedown', x, y); send('mousemove', x, y + 10); send('mousemove', x + 4, y + step); await sleep(700);
+        const seen = { passed: rest[0] - top('Passed') === step, under: top('Under') === rest[1], gap: !slot.hidden && Math.abs(slot.getBoundingClientRect().top - rest[0]) < 2, line: !sidebar.indicator.hidden, held: !!sidebar.el.querySelector('.vt-held') };
+        send('mouseup', x + 4, y + step); await sleep(900);
+        return { ...seen, order: order(), clean: !sidebar.el.querySelector('.vt-held, .vt-dragging, .vt-landing, .vt-parting') && slot.hidden && !row('Passed').style.translate };
+      };
+      try {
+        await until(() => names.every(row), 5000);
+        if (was === 'hidden') dock.toggle();
+        await until(() => row('Moved').getBoundingClientRect().left > 0 && !sidebar.el.getAnimations().length, 4000);
+        const on = await drag();
+        settings.set('motion.tabs', false);
+        gb.moveTabTo(made[0], { tabIndex: made[1]._tPos }); await sleep(300);
+        const start = order(), off = await drag();
+        return { on, start, off };
+      } finally { settings.reset('motion.tabs'); gb.selectedTab = front; for (const t of made) gb.removeTab(t); if (was === 'hidden' && dock.state !== 'hidden') dock.toggle(); }`,
+    v => [v.on.passed && v.on.under && v.on.gap && !v.on.line && v.on.held && v.on.order === 'Passed,Moved,Under' && v.on.clean
+      && v.start === 'Moved,Passed,Under' && !v.off.passed && !v.off.gap && v.off.line && v.off.held && v.off.order === 'Passed,Moved,Under' && v.off.clean, JSON.stringify(v)]);
+    await check('Tiles glide to their places, and going to another tab does not', `
+      const { host: { tabs }, model, settings } = win.vitre, gb = win.gBrowser, front = gb.selectedTab;
+      const names = ['Left', 'Right'], made = names.map(name => gb.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));
+      const id = name => model.all().find(t => t.title === name)?.id, page = i => doc.getElementById(made[i].linkedPanel).querySelector('.browserContainer');
+      const moving = async go => { go(); await new Promise(r => win.requestAnimationFrame(() => win.requestAnimationFrame(r))); const seen = made.map((_, i) => page(i).getAnimations().filter(a => a.playState === 'running').length > 0); await sleep(1100); return seen.join(); };
+      const at = i => Math.round(page(i).getBoundingClientRect().left);
+      try {
+        await until(() => names.every(id), 5000);
+        const switched = await moving(() => { gb.selectedTab = made[0]; });
+        const joined = await moving(() => tabs.split(id('Left'), id('Right')));
+        const before = [at(0), at(1)], swapped = await moving(() => tabs.moveTile(id('Left'), 'right')), after = [at(1), at(0)];
+        settings.set('motion.tabs', false);
+        const off = await moving(() => tabs.moveTile(id('Left'), 'left'));
+        return { switched, joined, swapped, places: before.join() === after.join(), off };
+      } finally { settings.reset('motion.tabs'); gb.selectedTab = front; for (const t of made) gb.removeTab(t); }`,
+    v => [v.switched === 'false,false' && v.joined === 'true,true' && v.swapped === 'true,true' && v.places && v.off === 'false,false', JSON.stringify(v)]);
+    // The clipboard is the person's, so what would be put there is caught.
+    await check('A picture of a page flies into the notch, which says that it was copied', `
+      const { island, settings } = win.vitre, gb = win.gBrowser, front = gb.selectedTab;
+      const { ScreenshotsUtils } = ChromeUtils.importESModule('moz-src:///browser/components/screenshots/ScreenshotsUtils.sys.mjs');
+      const { BrowserUtils } = ChromeUtils.importESModule('resource://gre/modules/BrowserUtils.sys.mjs');
+      const copy = BrowserUtils.copyImageToClipboard, root = doc.getElementById('vitre-root'), flown = [], result = { copied: 0 };
+      BrowserUtils.copyImageToClipboard = bytes => { if (bytes.byteLength > 100) result.copied++; };
+      const watch = new win.MutationObserver(list => { for (const { addedNodes } of list) for (const el of addedNodes) if (el.className === 'vt-shot') flown.push(['left', 'top', 'width', 'height'].map(side => parseInt(el.style[side])).join(' ')); });
+      watch.observe(root, { childList: true });
+      const tab = gb.selectedTab = gb.addTab('data:text/html,<title>Shot</title><body style="height:3000px;background:teal">', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+      const take = async () => {
+        ScreenshotsUtils.start(tab.linkedBrowser, 'ContextMenu');
+        await until(() => doc.getElementById('tab-notification-deck')?.querySelector('screenshots-buttons') ?? doc.querySelector('screenshots-buttons'), 3000); await sleep(300);
+        await ScreenshotsUtils.copyScreenshotFromRegion({ left: 300, top: 100, right: 700, bottom: 400, width: 400, height: 300, devicePixelRatio: win.devicePixelRatio }, tab.linkedBrowser);
+        ScreenshotsUtils.exit(tab.linkedBrowser);
+      };
+      try {
+        await until(() => tab.label === 'Shot' && !tab.hasAttribute('busy'), 5000); await sleep(300);
+        win.synthesizeMouseEvent('mousemove', 900, 500, {}); await quietNotch();
+        await take();
+        result.said = !!(await until(() => island.state === 'copied', 3000));
+        result.gone = !root.querySelector('.vt-shot');
+        result.over = !!(await until(() => island.state !== 'copied', 5000));
+        settings.set('motion.screenshots', false);
+        await take();
+        result.still = !!(await until(() => island.state === 'copied', 1000));
+        const at = tab.linkedBrowser.getBoundingClientRect();
+        result.flown = flown.join('; ') === [at.left + 300, at.top + 100, 400, 300].map(Math.trunc).join(' ');
+        await until(() => island.state !== 'copied', 5000);
+      } finally { BrowserUtils.copyImageToClipboard = copy; settings.reset('motion.screenshots'); watch.disconnect(); gb.selectedTab = front; gb.removeTab(tab); }
+      return result;`,
+    v => [v.copied === 2 && v.said && v.gone && v.over && v.still && v.flown, JSON.stringify(v)]);
     // The pet (issue #120) stands on whatever the notch is, and sleeps at no cost.
     await check('The pet stands on the notch, eats, and can be another one', `
       const { pet, island, settings, dock } = win.vitre, had = settings.get('notch.pet'), result = {};
@@ -3124,7 +3199,7 @@ async function main() {
         const found = shown(doc.querySelector('.vt-st-row[data-key="notch.pet"]')) && !shown(tile('tabs'));
         return { tiles, list, live, page, row, away, back, found };
       } finally { settings.reset('launcher.layout'); await settingsPage.close(); }`,
-    v => [v.tiles === 7 && !v.list && v.live && v.page === 'tabs' && v.row && v.away && v.back && v.found, JSON.stringify(v)]);
+    v => [v.tiles === 8 && !v.list && v.live && v.page === 'tabs' && v.row && v.away && v.back && v.found, JSON.stringify(v)]);
 
     const settingsOpen = await check('Settings page opens', `
       vitre.settingsPage.open();
