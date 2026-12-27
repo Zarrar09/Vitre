@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { WindowControls } from '../src/hosts/firefox/window-controls.mjs';
 
 class El extends EventTarget {
-  dataset = {}; style = {}; children = []; removed = false;
+  dataset = {}; children = []; removed = false; signs = {};
+  style = { setProperty: (name, value) => { this.signs[name] = value; } };
   ownerDocument = { createElementNS: () => new El() };
   append(el) { this.children.push(el); }
   setAttribute() {}
@@ -13,7 +14,9 @@ class El extends EventTarget {
 const tick = ms => new Promise(r => setTimeout(r, ms));
 const setup = () => {
   const root = new El(), target = new El(), controls = new El();
-  return { root, target, controls, wc: new WindowControls({ root, target, controls, leaveMs: 10 }) };
+  const buttons = Object.fromEntries(['min', 'max', 'restore', 'close'].map(name => [`.titlebar-${name}`, new El()]));
+  controls.querySelector = selector => buttons[selector] ?? null;
+  return { root, target, controls, buttons, wc: new WindowControls({ root, target, controls, iconUrl: name => `url(${name})`, leaveMs: 10 }) };
 };
 const fire = (el, type) => el.dispatchEvent(new Event(type));
 
@@ -30,6 +33,11 @@ test('the window buttons come in at their corner of the top edge and leave after
   fire(controls, 'pointerleave');
   await tick(25);
   assert.equal(wc.shown, false);
+});
+
+test('each button has one of Vitre\'s icons for a sign', () => {
+  const { buttons } = setup();
+  assert.deepEqual(Object.values(buttons).map(b => b.signs['--vt-sign']), ['url(minimize)', 'url(maximize)', 'url(restore)', 'url(close)']);
 });
 
 test('disposing takes the strip and the mark away', () => {

@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { importInto, replaceBlock, setNsisDefines, INSTALLER_BRANDING } from '../scripts/import.mjs';
+import { CURTAIN_TAG, importInto, INSTALLER_BRANDING, LOAD_TAG, replaceBlock, setNsisDefines } from '../scripts/import.mjs';
 import { ENGINE } from '../scripts/engine-lib.mjs';
 
 const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
@@ -68,8 +68,11 @@ test('import copies UI, patches browser files and is idempotent', () => {
   assert.ok(jar.includes('% content vitre %content/browser/vitre/ contentaccessible=yes\n'));
   for (const file of ['load.js', 'boot.mjs']) assert.ok(existsSync(join(dir, 'browser/base/content/vitre/hosts/firefox', file)));
   const xhtml = readFileSync(join(dir, 'browser/base/content/browser.xhtml'), 'utf8');
-  assert.equal(xhtml.match(/load\.js/g).length, 1);
-  assert.ok(xhtml.indexOf('load.js') < xhtml.indexOf('</head>'));
+  for (const tag of [CURTAIN_TAG, LOAD_TAG]) {
+    assert.equal(xhtml.split(tag).length, 2, 'once');
+    assert.ok(xhtml.indexOf(tag) < xhtml.indexOf('</head>'));
+  }
+  assert.ok(!CURTAIN_TAG.includes('defer'), 'the curtain is drawn before the first paint');
   assert.equal(readFileSync(join(dir, 'browser/base/content/default-bookmarks.html'), 'utf8'), '<h1>B</h1>\n<dl><p>\n</dl>\n</body>\n');
   const prefs = readFileSync(join(dir, 'browser/app/profile/firefox.js'), 'utf8');
   assert.ok(prefs.startsWith('pref("a", 1);'));

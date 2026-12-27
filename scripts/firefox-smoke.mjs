@@ -248,11 +248,13 @@ function descendants(pid) {
 // Starts Firefox with the profile and waits until it answers. prefs: lines for user.js that
 // come after the ones here, and so win. quiet: without the prompts and first pages that Firefox
 // has for people, which its remote control and QUIET_PREFS keep away.
+// Movement is on, whatever this computer's own setting is (issue #377).
 async function startFirefox(prefs = '', { quiet = true } = {}) {
   writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
 ${quiet ? QUIET_PREFS : 'user_pref("remote.prefs.recommended", false);'}
 user_pref("marionette.port", ${opts.port});
 user_pref("app.update.auto", false);
+user_pref("ui.prefersReducedMotion", 0);
 user_pref("app.update.disabledForTesting", true);
 user_pref("browser.sessionstore.resume_from_crash", false);
 user_pref("datareporting.healthreport.uploadEnabled", false);
@@ -436,6 +438,36 @@ async function main() {
       } finally { opened.close(); win.focus(); }
       return { notch: seen.notch, sidebar: seen.sidebar, widths: [...seen.widths].slice(0, 8) };`,
     v => [v.notch > 0 && v.notch < 40 && v.sidebar < 500, `the notch at most ${Math.round(v.notch)} wide (${v.widths.join(', ')}), the sidebar ${Math.round(v.sidebar)}`]);
+
+    // Nor does it show anything of Firefox's before (issue #371): at every frame from the first there
+    // is Vitre's background and nothing else, and then Vitre with its start page.
+    if (opts.built) await check('A new window shows nothing of Firefox\'s before Vitre is there', `
+      const open = async options => {
+        const seen = { frames: 0, curtain: 0, bare: 0, drawn: '', focus: '' };
+        let over;
+        const shown = new Promise(ok => { over = ok; });
+        const watch = opened => {
+          const el = opened.document.documentElement, clear = part => !part || opened.getComputedStyle(part).opacity < 0.01;
+          seen.drawn = opened.getComputedStyle(el).backgroundImage.split('(')[0];
+          const frame = () => {
+            const isClear = clear(opened.document.body) && clear(opened.document.getElementById('urlbar'));
+            const isHome = el.hasAttribute('vitre') && 'vtHome' in el.dataset;
+            seen.frames++;
+            if (isClear) seen.curtain++; else if (!isHome) seen.bare++;
+            // On for a while: what is in its place at first may not stay there.
+            if (!isClear && isHome) opened.setTimeout(() => { seen.focus = opened.document.activeElement?.id; over(); }, 600);
+            opened.requestAnimationFrame(frame);
+          };
+          frame();
+        };
+        Services.obs.addObserver(watch, 'browser-window-before-show');
+        const opened = win.OpenBrowserWindow(options);
+        try { await Promise.race([shown, sleep(10000)]); } finally { Services.obs.removeObserver(watch, 'browser-window-before-show'); opened.close(); win.focus(); }
+        return seen;
+      };
+      return [await open({}), await open({ private: true })];`,
+    windows => [windows.every(v => v.curtain > 0 && v.frames > v.curtain && !v.bare && v.drawn.endsWith('gradient') && v.focus === 'urlbar-input'),
+      windows.map(v => `${v.curtain} of ${v.frames} frames of the background alone (${v.drawn || 'none'}), ${v.bare} of Firefox's own, then the keyboard is in "${v.focus}"`).join('; private: ')], 30000);
 
     // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
     // others (issue #146), and a click on one goes to it without opening the sidebar.

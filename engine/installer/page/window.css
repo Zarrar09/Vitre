@@ -1,107 +1,135 @@
-/* The installer's window (issue #348). The colours, corners and buttons are Vitre's own dark ones
-   from src/ui/glass.css and settings.css, written out: Internet Explorer has no variables. */
+/* The installer's window (issues #348 and #375). The colours, corners and switches are Vitre's own dark
+   ones from src/ui/glass.css and settings.css, written out: Internet Explorer has no variables. */
 
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
-  position: relative; box-sizing: border-box; padding: 26px 36px 24px;
-  background-color: rgb(19, 19, 23);
-  background-image:
-    radial-gradient(420px 260px at 4% 34%, rgba(78, 86, 150, 0.5), rgba(78, 86, 150, 0) 100%),
-    radial-gradient(420px 250px at 100% 100%, rgba(34, 112, 120, 0.42), rgba(34, 112, 120, 0) 100%),
-    radial-gradient(260px 150px at 78% 42%, rgba(128, 72, 116, 0.24), rgba(128, 72, 116, 0) 100%);
-  color: rgb(236, 236, 240); font: 13.5px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  position: relative; background: rgb(20, 22, 40) linear-gradient(160deg, rgb(40, 45, 80), rgb(22, 24, 46) 46%, rgb(14, 20, 38));
+  color: #fff; font: 600 13.5px/1.4 "Segoe UI Variable Text", "Segoe UI Semibold", "Segoe UI", sans-serif;
   cursor: default; user-select: none; -ms-user-select: none;
 }
-h1, p { margin: 0; }
-h1 { font-size: 25px; line-height: 1.2; font-weight: 600; font-family: "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", sans-serif; }
-p { color: rgba(236, 236, 240, 0.66); }
+h1, p, ul { margin: 0; padding: 0; }
+p { color: rgba(255, 255, 255, 0.82); }
 [hidden] { display: none !important; }
+svg { fill: currentColor; }
 
-.head { display: flex; align-items: center; }
-.head > div { flex: 1 1 0%; min-width: 0; }
-.logo { flex: none; width: 64px; height: 64px; margin-right: 18px; }
-#subtitle { margin-top: 3px; }
-[data-stage="work"] #subtitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* ---- The light. It starts a little behind the notch, at 190px 142px (render-installer.mjs). */
+.scene { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+.scene > * { position: absolute; }
+.beam { left: 110px; top: -198px; width: 1040px; height: 1060px; opacity: 0; transform-origin: 80px 340px; }
+.glow { left: -98px; top: -148px; width: 580px; height: 580px; background: radial-gradient(circle, rgba(236, 240, 255, 0.5) 0, rgba(214, 224, 255, 0.24) 20%, rgba(206, 218, 255, 0.08) 42%, rgba(206, 218, 255, 0) 66%); }
 
-/* Groups and rows, as in the settings. */
-#choose { position: relative; margin-top: 46px; }
-.group {
-  position: relative; margin-bottom: 12px; border-radius: 16px;
-  background: rgba(38, 38, 42, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-.row { display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 7px 12px 7px 16px; }
-.row + .row { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+/* ---- The window's own edge. */
+.grip { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.controls { position: absolute; right: 10px; top: 10px; height: 28px; border-radius: 14px; background: rgba(20, 20, 26, 0.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.controls button { width: 38px; height: 28px; padding: 0; border: 3px solid transparent; border-radius: 14px; outline: 0; background: transparent; background-clip: padding-box; color: #fff; vertical-align: top; }
+.controls svg { display: block; width: 14px; height: 14px; margin: 0 auto; }
+.controls button:hover { background-color: rgba(255, 255, 255, 0.18); }
+.controls .shut:hover { background-color: rgb(232, 17, 35); }
+.controls button:disabled { opacity: 0.35; background-color: transparent; }
+
+/* ---- What it is about. It stays where it is from one stage to the next. */
+.word { position: absolute; left: 56px; top: 54px; width: 422px; height: 138px; overflow: visible; fill: none; stroke: #fff; stroke-width: 24; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.word .bar { stroke-width: 20; }
+.notch { position: absolute; left: 180px; top: 93px; width: 26px; height: 99px; border-radius: 13px; background: #fff; box-shadow: 0 0 26px rgba(222, 230, 255, 0.9); pointer-events: none; }
+.head { position: absolute; left: 58px; right: 56px; top: 208px; pointer-events: none; }
+h1 { font: 700 21px/1.35 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+#subtitle { font-size: 14.5px; }
+
+/* ---- Choosing. */
+#choose, #work, .foot { position: absolute; left: 56px; right: 56px; }
+#choose { top: 274px; }
+.glass { position: relative; border-radius: 18px; background: rgba(14, 15, 26, 0.46); box-shadow: 0 10px 34px rgba(6, 7, 20, 0.26); }
+.glass::after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12); pointer-events: none; }
+.line { position: relative; display: flex; align-items: center; padding: 11px 12px 0 14px; }
 .text { flex: 1 1 0%; min-width: 0; }
-.mark {
-  flex: none; width: 34px; height: 34px; margin-right: 12px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); text-align: center;
-}
-.mark svg { width: 18px; height: 18px; margin-top: 8px; fill: currentColor; }
-label[for] { display: block; font-size: 12px; color: rgba(236, 236, 240, 0.66); }
+.mark { flex: none; width: 36px; height: 36px; margin-right: 12px; border-radius: 11px; background: rgba(255, 255, 255, 0.12); text-align: center; }
+.mark svg { width: 19px; height: 19px; margin-top: 8px; }
+label[for] { display: block; font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, 0.7); }
 #folder {
-  box-sizing: border-box; width: 100%; height: 24px; padding: 0; border: 0; outline: 0; background: transparent;
-  color: rgb(236, 236, 240); font: inherit; text-overflow: ellipsis;
+  box-sizing: border-box; width: 100%; height: 22px; padding: 0; border: 0; outline: 0; background: transparent;
+  color: #fff; font: inherit; font-size: 14px; text-overflow: ellipsis;
 }
 #folder::-ms-clear { display: none; }
-#folder:focus { box-shadow: 0 1px 0 rgb(125, 123, 255); }
+#folder:focus { box-shadow: 0 1px 0 rgb(170, 168, 255); }
 #folder::selection { background: rgb(94, 92, 230); color: #fff; }
-#note { padding: 0 16px 10px 62px; font-size: 12px; }
-#note.wrong { color: rgb(255, 180, 120); }
-#note button { padding: 0; border: 0; background: none; color: rgb(170, 168, 255); font: inherit; text-decoration: underline; cursor: pointer; }
+#note { position: relative; min-height: 17px; padding: 3px 16px 10px 62px; font-size: 12px; }
+#note:empty { display: none; }
+.quiet .line:first-child { height: 77px; padding-top: 0; }
+#note.wrong { color: rgb(255, 196, 140); }
+#note button { padding: 0; border: 0; background: none; color: rgb(200, 198, 255); font: inherit; text-decoration: underline; cursor: pointer; }
+.shortcuts { height: 46px; padding: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.shortcuts label { flex: 1 1 0%; display: flex; align-items: center; height: 46px; padding: 0 14px 0 16px; }
+.shortcuts label + label { border-left: 1px solid rgba(255, 255, 255, 0.12); }
 
 /* The box itself is only for the keyboard and for screen readers; the switch beside it is seen. */
 input[type="checkbox"] { position: absolute; opacity: 0; }
-.switch { position: relative; flex: none; width: 40px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.18); transition: background-color 180ms; }
+.switch { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: rgba(255, 255, 255, 0.24); transition: background-color 180ms; }
 .switch::after {
-  content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 10px;
-  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 9px;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 :checked + .switch { background: rgb(94, 92, 230); }
 :checked + .switch::after { transform: translateX(16px); }
-.keys input:focus + .switch, .keys .btn:focus, .keys #note button:focus { outline: 2px solid rgb(170, 168, 255); outline-offset: 2px; }
+.keys input:focus + .switch, .keys .btn:focus, .keys #note button:focus, .keys .controls button:focus { outline: 2px solid rgb(200, 198, 255); outline-offset: 2px; }
 
-.row > .btn { margin-left: 14px; }
+.line > .btn { margin-left: 14px; }
 .btn {
-  flex: none; height: 32px; padding: 0 15px; border: 0; border-radius: 16px; outline: 0; overflow: visible;
-  background: rgba(255, 255, 255, 0.1); color: rgb(236, 236, 240); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  flex: none; height: 32px; padding: 0 16px; border: 0; border-radius: 16px; outline: 0; overflow: visible;
+  background: rgba(255, 255, 255, 0.16); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  transition: background-color 140ms, transform 140ms;
 }
-.btn:hover { background: rgba(255, 255, 255, 0.16); }
-.btn:active { transform: scale(0.95); }
+.btn:hover { background: rgba(255, 255, 255, 0.26); }
+.btn:active { transform: scale(0.96); }
 .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.primary { height: 36px; padding: 0 24px; border-radius: 18px; background: rgb(94, 92, 230); color: #fff; font-size: 13.5px; }
-.primary:hover { background: rgb(113, 111, 236); }
-.primary:disabled:hover { background: rgb(94, 92, 230); }
+/* As the notch is: white, and round. */
+.primary { min-width: 148px; height: 46px; border-radius: 23px; background: linear-gradient(165deg, #fff, rgb(228, 232, 246)); box-shadow: 0 8px 24px rgba(4, 5, 20, 0.34); color: rgb(20, 22, 38); font-size: 15px; }
+.primary:hover { background: #fff; box-shadow: 0 8px 30px rgba(190, 200, 255, 0.42); }
 
-.foot { position: absolute; left: 36px; right: 36px; bottom: 24px; display: flex; align-items: center; }
-#asks { flex: 1 1 0%; min-width: 0; padding-right: 16px; font-size: 12px; }
-#other { height: 36px; margin-right: 8px; padding: 0 18px; border-radius: 18px; font-size: 13.5px; }
+.foot { display: flex; align-items: center; top: 422px; }
+#other { height: 46px; margin-left: 10px; padding: 0 24px; border-radius: 23px; font-size: 15px; }
+
+/* ---- Working. */
+#work { display: none; top: 252px; }
+.track { height: 8px; margin-top: 52px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); }
+#fill { width: 0; height: 8px; border-radius: 4px; background: #fff; box-shadow: 0 0 16px rgba(214, 224, 255, 0.6); }
+.far { margin-top: 10px; font-size: 14.5px; }
+.far b { display: inline-block; min-width: 86px; color: #fff; font: 700 34px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -0.5px; }
+#news { position: relative; height: 26px; margin-top: 26px; list-style: none; }
+#news li { position: absolute; left: 0; right: 0; opacity: 0; transform: translateY(8px); transition: opacity 420ms, transform 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+#news li.on { opacity: 1; transform: none; }
+#news li.was { transform: translateY(-8px); }
+#news svg { width: 18px; height: 18px; margin-right: 9px; vertical-align: -4px; }
+#news span { font-size: 15px; }
+
+[data-stage="work"] #choose, [data-stage="done"] #choose, [data-stage="failed"] #choose { display: none; }
+[data-stage="work"] #work { display: block; }
+[data-stage="work"] .foot { display: none; }
+[data-stage="done"] .foot, [data-stage="failed"] .foot { top: 284px; }
+[data-stage="done"] h1, [data-stage="failed"] h1 { font-size: 26px; }
+
+/* From one stage to the next. */
+@keyframes come { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.moves .head, .moves #choose, .moves .foot, .moves #work { animation: come 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.moves #choose, .moves .foot { transition: opacity 200ms, transform 200ms; }
+.moves[data-leaving] #choose, .moves[data-leaving] .foot { opacity: 0; transform: translateY(10px); }
 
 /* The cat of the notch: four pictures side by side, of which one shows. */
-.cat { position: absolute; width: 48px; height: 48px; overflow: hidden; }
+.cat { position: absolute; left: 0; top: 0; width: 48px; height: 48px; overflow: hidden; }
 .cat > div { position: absolute; left: 0; top: 0; width: 192px; height: 48px; }
 .cat svg { display: block; width: 192px; height: 48px; }
 .cat[data-pose="step"] > div { left: -48px; }
 .cat[data-pose="blink"] > div { left: -96px; }
-.cat[data-pose="sleep"] > div { left: -144px; }
-#sitting { right: 26px; top: -48px; }
-#walking { bottom: 100%; left: 0; margin-left: -34px; }
 
-#work { display: none; margin-top: 118px; }
-.track { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
-.fill { width: 0; height: 8px; border-radius: 4px; background: rgb(94, 92, 230); }
-#doing { margin-top: 12px; }
-[data-stage="work"] #choose, [data-stage="done"] #choose, [data-stage="failed"] #choose { display: none; }
-[data-stage="work"] #work, [data-stage="done"] #work { display: block; }
-[data-stage="work"] .foot { display: none; }
-[data-stage="done"] .fill { background: rgb(48, 196, 120); }
-
-/* Windows paints its own colours here, and leaves out ours: what was only a colour gets an edge. */
+/* Windows paints its own colours here, and leaves out ours: what was only a colour gets an edge, and
+   there is no picture under the words. */
 @media (-ms-high-contrast: active) {
-  .group, .btn, .switch, .track { border: 1px solid; }
-  .switch { width: 38px; height: 22px; }
+  .scene, .cat { display: none; }
+  .word { stroke: windowText; }
+  .notch { border: 1px solid; box-sizing: border-box; background: windowText; -ms-high-contrast-adjust: none; }
+  body { border: 1px solid; box-sizing: border-box; background: window; }
+  .glass, .btn, .switch, .controls, .track { border: 1px solid; }
+  .switch { width: 36px; height: 20px; }
   .switch::after { left: 1px; top: 1px; border: 1px solid; box-sizing: border-box; background: windowText; }
-  :checked + .switch, .fill, .primary, .primary:hover { background: highlight; -ms-high-contrast-adjust: none; }
-  .primary, .primary:hover { color: highlightText; }
-  .btn:focus, #folder:focus { outline: 2px solid highlight; }
-  .cat { -ms-high-contrast-adjust: none; }
+  :checked + .switch, #fill, .primary, .primary:hover, .controls button:hover { background: highlight; color: highlightText; -ms-high-contrast-adjust: none; }
+  .btn:focus, #folder:focus, .controls button:focus { outline: 2px solid highlight; }
 }

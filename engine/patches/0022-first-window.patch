@@ -1,0 +1,21 @@
+The empty window that Firefox opens first of all has Vitre's background from its first moment (issue
+#371). It is what somebody sees until the browser window is loaded into it.
+
+--- a/browser/components/BrowserGlue.sys.mjs
++++ b/browser/components/BrowserGlue.sys.mjs
+@@ -730,6 +730,15 @@ BrowserGlue.prototype = {
+     // decide to skip some expensive code paths (eg. starting the GPU process).
+     docElt.setAttribute("windowtype", "navigator:blank");
+ 
++    // Vitre: with its background in it from the first moment, and not Firefox's.
++    try {
++      ChromeUtils.importESModule(
++        "chrome://browser/content/vitre/hosts/firefox/curtain/boot.mjs"
++      ).drawCurtain(win);
++    } catch (e) {
++      console.error("Vitre: the first window", e);
++    }
++
+     // Show a blank window as soon as possible after start-up
+     appWin.showInitialViewer();
+ 

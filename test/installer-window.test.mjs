@@ -7,20 +7,42 @@ import { builtInstaller, contents, fileVersion, fillIn, nsisArgs, pictures, send
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const PROGRAM = read('engine/installer/window.nsi'), PAGE = read('engine/installer/page/index.html');
-const SCRIPT = read('engine/installer/page/window.js'), STYLE = read('engine/installer/page/window.css');
+const SCRIPT = read('engine/installer/page/window.js'), STYLE = read('engine/installer/page/window.css'), SCENE = read('engine/installer/page/scene.js');
 const folder = name => mkdtempSync(join(tmpdir(), `vitre-${name}-`));
 
 test('the page gets its pictures, and nothing it asks for is missing', () => {
   const page = fillIn(PAGE, pictures());
   assert.doesNotMatch(page, /\{\{/);
-  assert.equal(page.match(/<svg /g).length, 3, 'the folder, and the cat twice');
+  assert.equal(page.match(/viewBox="0 0 64 16"/g).length, 1, 'one cat, in its four poses');
   assert.throws(() => fillIn('{{dog}}', pictures()), /asks for dog/);
 });
 
 test('the page loads nothing from outside its own folder', () => {
-  const files = new Set([...readdirSync(new URL('../engine/installer/page', import.meta.url)), 'vitre.png']);
+  const files = new Set(readdirSync(new URL('../engine/installer/page', import.meta.url)));
   for (const [, path] of PAGE.matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(files.has(path), path);
-  for (const text of [PAGE, SCRIPT, STYLE]) assert.doesNotMatch(text, /https?:|url\(/);
+  for (const text of [PAGE, SCRIPT, SCENE, STYLE]) assert.doesNotMatch(text, /https?:|url\(/);
+});
+
+// Internet Explorer 11 draws the page. It leaves out a rule with something newer in it without a word,
+// and a script stops at the first thing it cannot read.
+test('nothing in the page is newer than what draws it', () => {
+  for (const text of [SCRIPT, SCENE]) assert.doesNotMatch(text.replace(/\/\/.*|'[^'\n]*'/g, ''), /=>|`|\b(let|const|class|async|await)\b|\?\.|\?\?|\.\.\./);
+  assert.doesNotMatch(STYLE, /var\(|--[a-z]|\bgap:|\binset:|backdrop-filter|color-mix|:is\(|:where\(|:focus-visible|display: grid|\bclamp\(|\bmin\(|\bmax\(|rgb\(\d+ \d+/);
+});
+
+test('every part that the scripts look for is on the page', () => {
+  const there = new Set([...PAGE.matchAll(/\bid="(\w+)"/g)].map(m => m[1]));
+  const wanted = [SCRIPT, SCENE].flatMap(text => [...text.matchAll(/\$\('(\w+)'\)/g)].map(m => m[1]));
+  for (const id of [...wanted, 'notch', 'track']) assert.ok(there.has(id), id);
+});
+
+// The page is drawn for one size, which the window has to have, and the light for one place in it.
+test('the light starts behind the notch', () => {
+  const at = (rule, name) => Number(new RegExp(`\\.${rule} \\{[^}]*\\b${name}: (-?\\d+)px`).exec(STYLE)[1]);
+  const [, x, y] = /\.beam \{[^}]*transform-origin: (\d+)px (\d+)px/.exec(STYLE).map(Number);
+  assert.deepEqual([at('beam', 'left') + x, at('beam', 'top') + y], [at('notch', 'left') + 10, Math.floor(at('notch', 'top') + at('notch', 'height') / 2)]);
+  const picture = /PICTURE = \{ width: (\d+), height: (\d+), from: \{ x: (\d+), y: (\d+) \}/.exec(read('scripts/render-installer.mjs')).slice(1).map(Number);
+  assert.deepEqual(picture, [at('beam', 'width'), at('beam', 'height'), x, y]);
 });
 
 test('the page and the program know the same functions', () => {

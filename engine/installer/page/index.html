@@ -9,18 +9,29 @@
 <link rel="stylesheet" href="window.css">
 </head>
 <body data-stage="choose">
+  <!-- The light of the notch, which scene.js moves. -->
+  <div class="scene" aria-hidden="true">
+    <img class="beam" src="light-violet.png" alt=""><img class="beam" src="light-blue.png" alt=""><img class="beam" src="light-teal.png" alt="">
+    <div class="glow" id="glow"></div>
+  </div>
+
+  <!-- It has no title bar, so it is moved by any place that is nothing else. -->
+  <div class="grip" id="grip"></div>
+
+  <!-- The name and the logo in one: the i is the notch, and the cat is the dot on it. -->
+  <svg class="word" viewBox="0 0 422 138" aria-hidden="true" focusable="false">
+    <path d="M12 12L55 126L98 12M199 20V98A28 28 0 0 0 225 126M263 126V88A37 37 0 0 1 300 51H301M410 88.5A37.5 37.5 0 1 0 397.6 116.2"/>
+    <path class="bar" d="M176 49.5H225M336 90.5H410"/>
+  </svg>
+  <div class="notch" id="notch"></div>
   <div class="head">
-    <img class="logo" src="vitre.png" alt="">
-    <div>
-      <h1 id="title">Install Vitre</h1>
-      <p id="subtitle" aria-live="polite"></p>
-    </div>
+    <h1 id="title">Install Vitre</h1>
+    <p id="subtitle" aria-live="polite"></p>
   </div>
 
   <form id="choose">
-    <div class="cat" id="sitting"><div>{{cat}}</div></div>
-    <div class="group">
-      <div class="row">
+    <div class="glass" id="panel">
+      <div class="line">
         <span class="mark">{{folder}}</span>
         <div class="text">
           <label for="folder">Folder</label>
@@ -29,26 +40,37 @@
         <button type="button" id="browse" class="btn">Change</button>
       </div>
       <p id="note" role="status"></p>
-    </div>
-    <div class="group">
-      <label class="row"><span class="text">Shortcut on the desktop</span><input id="desktop" type="checkbox" checked><span class="switch"></span></label>
-      <label class="row"><span class="text">Shortcut in the Start menu</span><input id="start" type="checkbox" checked><span class="switch"></span></label>
+      <div class="line shortcuts">
+        <label><span class="text">Desktop shortcut</span><input id="desktop" type="checkbox" checked><span class="switch"></span></label>
+        <label><span class="text">Start menu shortcut</span><input id="start" type="checkbox" checked><span class="switch"></span></label>
+      </div>
     </div>
   </form>
 
   <div id="work">
-    <div class="track" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="title">
-      <div class="fill" id="fill"></div>
-      <div class="cat" id="walking"><div>{{cat}}</div></div>
-    </div>
-    <p id="doing"></p>
+    <div class="track" id="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="title"><div id="fill"></div></div>
+    <p class="far"><b aria-hidden="true"><span id="percent">0</span>%</b><span id="doing" role="status"></span></p>
+    <ul id="news" aria-hidden="true">
+      <li>{{sidebar}}<span>Touch the edge, and your tabs slide in</span></li>
+      <li>{{music}}<span>Music, timers and files live in the notch</span></li>
+      <li>{{split}}<span>Put pages side by side, and move them with keys</span></li>
+      <li>{{shieldFilled}}<span>Ads stay out from the start</span></li>
+      <li>{{note}}<span>Write and draw over any page</span></li>
+      <li>{{photo}}<span>Your own picture behind the glass</span></li>
+    </ul>
   </div>
 
   <div class="foot">
-    <p id="asks"></p>
-    <button type="button" id="other" class="btn"></button>
     <button type="button" id="main" class="btn primary"></button>
+    <button type="button" id="other" class="btn"></button>
   </div>
+
+  <div class="controls">
+    <button type="button" id="minimize" title="Minimize" aria-label="Minimize">{{minimize}}</button><button type="button" id="shut" class="shut" title="Close" aria-label="Close">{{close}}</button>
+  </div>
+
+  <div class="cat" id="cat" aria-hidden="true"><div>{{cat}}</div></div>
+  <script src="scene.js"></script>
   <script src="window.js"></script>
 </body>
 </html>

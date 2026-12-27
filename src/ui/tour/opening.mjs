@@ -15,6 +15,7 @@ export function hello({ root, win, motion, dock }) {
     enter() {
       clutter = new Clutter({ motion, goal });
       root.querySelector(':scope > .vt-tour').prepend(clutter.el);
+      clutter.come();
       const onKey = e => { if (e.key === 'Enter') clutter.clear(); };
       win.addEventListener('keydown', onKey, true);
       return () => { win.removeEventListener('keydown', onKey, true); clutter.el.remove(); };

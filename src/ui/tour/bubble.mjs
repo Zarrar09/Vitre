@@ -36,7 +36,7 @@ export class TourBubble {
     this.card = h('div', { class: 'vt-tour-card vt-glass' }, h('div', { class: 'vt-tour-inside' },
       h('div', { class: 'vt-tour-head' }, this.title, this.tick, this.leaveBtn), this.line, this.task, this.body, this.points,
       h('div', { class: 'vt-tour-foot' }, this.dots, this.showBtn, this.nextBtn)));
-    this.el = h('div', { class: 'vt-tour-bubble', role: 'dialog', 'data-beside-page': '', 'aria-labelledby': 'vt-tour-title', 'aria-describedby': 'vt-tour-line vt-tour-task' }, this.tail, this.card);
+    this.el = h('div', { class: 'vt-tour-bubble', 'data-away': '', role: 'dialog', 'data-beside-page': '', 'aria-labelledby': 'vt-tour-title', 'aria-describedby': 'vt-tour-line vt-tour-task' }, this.tail, this.card);
     // A key that is still held from what it was for does not press what comes next.
     this.el.addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
     this.#sized = new win.ResizeObserver(() => { this.#size = { w: this.el.offsetWidth, h: this.el.offsetHeight }; });

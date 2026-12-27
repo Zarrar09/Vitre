@@ -55,7 +55,7 @@ It runs these steps in order and stops at the first one that fails:
 | `build` | `mach build` with `vitre-mozconfigs/<platform>` |
 | `package` | `mach package`: a zip on Windows, a tarball on Linux, in `engine/src/obj-vitre/dist` |
 | `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea`, from a copy of Mozilla's self extracting stub with Vitre's icon |
-| `window` | Windows only: packs that setup program into Vitre's own window, `obj-vitre/dist/install/*.setup.exe`, which is the one for people. The window is [a page](../engine/installer/page) and [a small program](../engine/installer/window.nsi) around it. For work on it, `--only window` takes seconds |
+| `window` | Windows only: packs that setup program into Vitre's own window, `obj-vitre/dist/install/*.setup.exe`, which is the one for people. The window is [a page](../engine/installer/page) and [a small program](../engine/installer/window.nsi) around it. For work on it, `--only window` takes seconds. Its light is drawn by `scripts/render-installer.mjs` |
 
 `--release` makes the build that people install: optimised across files at link time, and by a recording of a run of the browser, which takes two builds ([release](../engine/mozconfigs/release)). It goes into a folder of its own, `obj-r`, so the quick build for development stays as it is. `--release --repack` packs that again within minutes when only files changed that are not compiled: Vitre's own, prefs, pictures and patches of scripts, styles and the installer. It is for what turns up while a release is being tried. The build number stays, by which a profile knows whether the interface it has cached is still right, so once anyone has a release, the next one is built in full. `--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
 
@@ -107,7 +107,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 1. `npm run engine:pin -- <version>` reads that version's `SHA256SUMS` from archive.mozilla.org and rewrites `engine/firefox.json` (version, channel, source URL, SHA-256 and checksum list). It stops without changing anything if the version is not published or its source is not listed.
 2. `npm run engine:fetch` downloads and verifies the new source, then `npm run engine:import` copies Vitre into it.
-3. `node scripts/check-import.mjs` checks the result: the load script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
+3. `node scripts/check-import.mjs` checks the result: the two script tags in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
 4. Rebase anything in `engine/patches` and check the Firefox host adapter against API changes in `gBrowser`.
 
 ### Watching for new releases

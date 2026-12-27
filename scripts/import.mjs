@@ -15,8 +15,9 @@ import { bundledAddons, fetchAddons } from './addons.mjs';
 import { PRIVATE_ADDONS_PREF } from '../src/hosts/firefox/addons.mjs';
 import { pageOverrides } from './page-overrides.mjs';
 
-// What loads Vitre into a browser window.
+// What loads Vitre into a browser window, and what the window shows until then, which is not deferred.
 export const LOAD_TAG = '<script defer="defer" src="chrome://browser/content/vitre/hosts/firefox/load.js"></script>';
+export const CURTAIN_TAG = '<script src="chrome://browser/content/vitre/hosts/firefox/curtain/load.js"></script>';
 
 const BEGIN = '# vitre-begin';
 const END = '# vitre-end';
@@ -98,8 +99,8 @@ export function importInto(engine, { log = console.log, addons } = {}) {
 
   // 2. Load it from browser.xhtml.
   const xhtml = join(engine, 'browser', 'base', 'content', 'browser.xhtml');
-  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), LOAD_TAG, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
-  log('ui: load script added to browser.xhtml');
+  writeFileSync(xhtml, replaceBlock(readFileSync(xhtml, 'utf8'), `${CURTAIN_TAG}\n${LOAD_TAG}`, { begin: '<!-- vitre-begin -->', end: '<!-- vitre-end -->', anchor: '</head>', after: false, file: 'browser/base/content/browser.xhtml' }));
+  log('ui: curtain and load script added to browser.xhtml');
 
   // 3. Default prefs appended to firefox.js.
   const prefsPath = join(engine, 'browser', 'app', 'profile', 'firefox.js');
