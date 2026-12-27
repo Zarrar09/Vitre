@@ -248,11 +248,13 @@ function descendants(pid) {
 // Starts Firefox with the profile and waits until it answers. prefs: lines for user.js that
 // come after the ones here, and so win. quiet: without the prompts and first pages that Firefox
 // has for people, which its remote control and QUIET_PREFS keep away.
+// Movement is on, whatever this computer's own setting is (issue #377).
 async function startFirefox(prefs = '', { quiet = true } = {}) {
   writeFileSync(join(profile, 'user.js'), `${opts.built ? '' : vitreUserPrefs()}
 ${quiet ? QUIET_PREFS : 'user_pref("remote.prefs.recommended", false);'}
 user_pref("marionette.port", ${opts.port});
 user_pref("app.update.auto", false);
+user_pref("ui.prefersReducedMotion", 0);
 user_pref("app.update.disabledForTesting", true);
 user_pref("browser.sessionstore.resume_from_crash", false);
 user_pref("datareporting.healthreport.uploadEnabled", false);
