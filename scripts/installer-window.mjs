@@ -18,12 +18,13 @@ const BRANDING = join(ENGINE, 'branding', 'vitre');
 
 export const makensis = (mozbuild = process.env.MOZBUILD_STATE_PATH ?? join(homedir(), '.mozbuild')) => join(mozbuild, 'nsis', 'makensis.exe');
 
-// The page's own pictures, which are Vitre's: {{cat}} is the sheet of its poses.
+// The page's own pictures, which are Vitre's: {{cat}} is the sheet of its poses, and any other name is one
+// of the icons.
 export function pictures() {
-  const cat = PETS.cat, icon = name => `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">${[ICONS[name]].flat().map(d => `<path d="${d}"/>`).join('')}</svg>`;
+  const cat = PETS.cat, icon = shape => `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">${[shape].flat().map(d => `<path d="${d}"/>`).join('')}</svg>`;
   return {
+    ...Object.fromEntries(Object.entries(ICONS).map(([name, shape]) => [name, icon(shape)])),
     cat: sheetSvg(cat.colours, POSES.map(pose => cat[pose])).replace('<svg ', '<svg aria-hidden="true" focusable="false" '),
-    folder: icon('folder'),
   };
 }
 
@@ -69,7 +70,6 @@ export function buildWindow({ payload, packaged, version, out, work, defines = {
   const page = join(work, 'page');
   mkdirSync(work, { recursive: true });
   cpSync(join(WINDOW, 'page'), page, { recursive: true });
-  cpSync(join(BRANDING, 'default256.png'), join(page, 'vitre.png'));
   writeFileSync(join(page, 'index.html'), fillIn(readFileSync(join(page, 'index.html'), 'utf8'), pictures()));
 
   const { count, kilobytes } = contents(packaged);

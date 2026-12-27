@@ -1,4 +1,4 @@
-; Vitre's installer as people see it (issue #348): one window, drawn by the page in page/. It asks
+; Vitre's installer as people see it (issues #348 and #375): one window, drawn by the page in page/. It asks
 ; where Vitre goes and shows how far it is. The work is done by Mozilla's installer, which it carries
 ; inside, runs without a window of its own, and hands what was chosen in a file.
 ;
@@ -32,10 +32,9 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "Vitre Installer"
 VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 
-!define WIDTH 620                  ; of the page, in its own pixels
-!define HEIGHT 412
-!define COLOUR 0x171313            ; the page's ground, rgb(19 19 23), as Windows writes it
-!define TEXT_COLOUR 0xF0ECEC
+!define WIDTH 760                  ; of the page, in its own pixels
+!define HEIGHT 500
+!define EDGE_COLOUR 0x624A46       ; the line around the window, as Windows writes a colour: blue first
 !define MAIN_EXE "vitre.exe"
 !define APP_PATHS "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAIN_EXE}"
 !define NEEDED_MB 400              ; for Vitre in its folder
@@ -57,6 +56,7 @@ Var StartIcon
 Var Unpacked      ; 1 once Mozilla's installer lies ready
 Var Log           ; its log, read as it grows
 Var Copied        ; files it has written so far
+Var Taskbar       ; Windows' own bar on the button in the taskbar
 
 Page custom openWindow
 !pragma warning disable 8000       ; no page of its own for the work: Mozilla's installer does that
@@ -101,12 +101,21 @@ Function findFolder
 FunctionEnd
 
 Function .onGUIInit
-  ; A title bar in the colour of the page, on Windows 11; a dark one on Windows 10. The window stays
-  ; out of sight until the page is drawn, or it would flash white.
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i ${COLOUR}, i 4)'
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 35, *i ${COLOUR}, i 4)'
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 36, *i ${TEXT_COLOUR}, i 4)'
+  ; No title bar: the picture goes to every edge. Windows 11 rounds the corners when it is asked, and
+  ; Windows 10 draws the shadow when a line of the frame is still there. The window stays out of sight
+  ; until the page is drawn, or it would flash white.
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -16)i.r0'
+  IntOp $0 $0 & 0xFF3FFFFF         ; not WS_CAPTION
+  System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -16, i r0)'
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -20)i.r0'
+  IntOp $0 $0 & 0xFFFFFCFE         ; no edge of an old dialog either
+  System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -20, i r0)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 2, *i 2, i 4)'
+  System::Call '*(i 0, i 0, i 0, i 1)p.r3'
+  System::Call 'dwmapi::DwmExtendFrameIntoClientArea(p $HWNDPARENT, p r3)'
+  System::Free $3
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i ${EDGE_COLOUR}, i 4)'
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 13, *i 1, i 4)'
 
   ; The size the page wants, in the middle of the screen.
@@ -115,23 +124,17 @@ Function .onGUIInit
   IntOp $1 $1 / 96
   IntOp $2 ${HEIGHT} * $0
   IntOp $2 $2 / 96
-  System::Call '*(i 0, i 0, i r1, i r2)p.r3'
-  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -16)i.r4'
-  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -20)i.r5'
-  System::Call 'user32::AdjustWindowRectEx(p r3, i r4, i 0, i r5)'
-  System::Call '*$3(i.r4, i.r5, i.r6, i.r7)'
-  IntOp $6 $6 - $4
-  IntOp $7 $7 - $5
+  System::Call '*(i, i, i, i)p.r3'
   System::Call 'user32::SystemParametersInfoW(i 0x30, i 0, p r3, i 0)'
   System::Call '*$3(i.r4, i.r5, i.r8, i.r9)'
   System::Free $3
   IntOp $4 $4 + $8
-  IntOp $4 $4 - $6
+  IntOp $4 $4 - $1
   IntOp $4 $4 / 2
   IntOp $5 $5 + $9
-  IntOp $5 $5 - $7
+  IntOp $5 $5 - $2
   IntOp $5 $5 / 2
-  System::Call 'user32::MoveWindow(p $HWNDPARENT, i r4, i r5, i r6, i r7, i 0)'
+  System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i r4, i r5, i r1, i r2, i 0x34)'
   GetDlgItem $3 $HWNDPARENT 1018
   System::Call 'user32::MoveWindow(p r3, i 0, i 0, i r1, i r2, i 0)'
 FunctionEnd
@@ -155,6 +158,9 @@ Function openWindow
   !insertmacro GivePage onlyForMe
   !insertmacro GivePage install
   !insertmacro GivePage progress
+  !insertmacro GivePage bar
+  !insertmacro GivePage drag
+  !insertmacro GivePage minimize
   !insertmacro GivePage open
   !insertmacro GivePage close
 
@@ -210,8 +216,7 @@ FunctionEnd
 !macroend
 
 ; Takes a folder, or nothing for the one there is. Gives what is to know about it:
-; "folder|update|asks|free MB|problem|desktop|start". asks: Windows will want a yes from the user.
-; desktop and start: Vitre has a shortcut there.
+; "folder|update|free MB|problem|desktop|start". desktop and start: Vitre has a shortcut there.
 Function look
   Pop $0
   ${If} $0 != ""
@@ -337,6 +342,51 @@ Function progress
   Push "$Stage|$R0"
 FunctionEnd
 
+; Shows how far it is on the button in the taskbar too. Takes a percent, 0 for no bar, done or failed.
+Function bar
+  Pop $1
+  ${If} $Taskbar == ""
+    System::Call 'ole32::CoCreateInstance(g "{56FDF344-FD6D-11d0-958A-006097C9A090}", p 0, i 1, g "{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}", *p .r2)i.r0'
+    ${If} $0 = 0
+      StrCpy $Taskbar $2
+      System::Call '$Taskbar->3()'                      ; HrInit
+    ${EndIf}
+  ${EndIf}
+  ${If} $Taskbar != ""
+    ${If} $1 == "failed"
+      System::Call '$Taskbar->10(p $HWNDPARENT, i 4)'   ; SetProgressState: red
+    ${ElseIf} $1 == "done"
+    ${OrIf} $1 == "0"
+      System::Call '$Taskbar->10(p $HWNDPARENT, i 0)'
+    ${Else}
+      System::Call '$Taskbar->9(p $HWNDPARENT, l r1, l 100)' ; SetProgressValue
+    ${EndIf}
+  ${EndIf}
+  ${If} $1 == "done"
+    ; Who went on with something else is told by the button.
+    System::Call 'user32::GetForegroundWindow()p.r0'
+    ${If} $0 P<> $HWNDPARENT
+      System::Call 'user32::FlashWindow(p $HWNDPARENT, i 1)'
+    ${EndIf}
+  ${EndIf}
+  Push ""
+FunctionEnd
+
+; The mouse went down on the page where nothing else is, which is the title bar here. Windows moves
+; the window from there on, after this has answered.
+Function drag
+  Pop $0
+  System::Call 'user32::ReleaseCapture()'
+  System::Call 'user32::PostMessageW(p $HWNDPARENT, i 0xA1, p 2, p 0)'
+  Push ""
+FunctionEnd
+
+Function minimize
+  Pop $0
+  ShowWindow $HWNDPARENT ${SW_MINIMIZE}
+  Push ""
+FunctionEnd
+
 Function open
   Pop $0
   SetOutPath "$Folder"             ; or this window's own files stay in use
@@ -406,9 +456,8 @@ FunctionEnd
 ; Sets $Problem, and $R1 to what look() gives.
 Function weighFolder
   StrCpy $Problem ""
-  StrCpy $R2 0                     ; asks
-  StrCpy $R3 0                     ; update
-  StrCpy $R4 0                     ; free
+  StrCpy $R2 0                     ; update
+  StrCpy $R3 0                     ; free
   Push $Folder
   Call existingPart
   Pop $1
@@ -416,17 +465,11 @@ Function weighFolder
     StrCpy $Problem "path"
   ${Else}
     ${If} ${FileExists} "$Folder\${MAIN_EXE}"
-      StrCpy $R3 1
-    ${EndIf}
-    Push $1
-    Call canWrite
-    Pop $0
-    ${If} $0 != 1
       StrCpy $R2 1
     ${EndIf}
     Push $1
     Call freeRoom
-    Pop $R4
+    Pop $R3
     Push $TEMP
     Call freeRoom
     Pop $2
@@ -438,15 +481,15 @@ Function weighFolder
     ${AndIf} $Unpacked != 1
       IntOp $3 $3 + ${UNPACKING_MB}
     ${EndIf}
-    ${If} $R4 < $3
-    ${AndIf} $R3 == 0
+    ${If} $R3 < $3
+    ${AndIf} $R2 == 0
       StrCpy $Problem "room"
     ${ElseIf} $2 < ${UNPACKING_MB}
     ${AndIf} $Unpacked != 1
       StrCpy $Problem "unpacking"
     ${EndIf}
   ${EndIf}
-  StrCpy $R1 "$Folder|$R3|$R2|$R4|$Problem"
+  StrCpy $R1 "$Folder|$R2|$R3|$Problem"
 FunctionEnd
 
 ; Takes a folder that exists. Gives 1 when files can be made in it without asking Windows.
