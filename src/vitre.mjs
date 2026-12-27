@@ -52,6 +52,7 @@ import { spaceBeside } from './core/spaces.mjs';
 const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/downloads.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/tour/tour.css', 'ui/confetti.css'];
 const WELCOMED_KEY = 'state.welcomed';
+const WELCOME_AFTER_MS = 700;      // of Vitre as it is
 
 // host: see src/core/host.mjs. root: element that holds the Vitre UI.
 // content: element that holds web content, offset when the sidebar is docked.
@@ -303,7 +304,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Once, on the first start of a new profile.
   if (host.startup?.first && !host.isPrivate && !host.window?.single && !host.prefs.get(WELCOMED_KEY, false)) {
     host.prefs.set(WELCOMED_KEY, true);
-    styled.then(openWelcome);
+    Promise.resolve().then(() => vitre.ready).then(() => setTimeout(openWelcome, WELCOME_AFTER_MS));
   }
 
   vitre.dispose = () => {
@@ -341,6 +342,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     delete root.dataset.vtSidebar;
     undress();
   };
-  Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
+  // Settles once all of it is there to be seen.
+  vitre.ready = Promise.all([styled, vitre.icons.ready]).then(() => { root.style.removeProperty('display'); vitre.island.refit(); });
   return vitre;
 }

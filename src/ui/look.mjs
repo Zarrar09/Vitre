@@ -4,7 +4,7 @@
 import { Emitter } from '../core/emitter.mjs';
 import { PARTS, partColours } from '../core/part-colours.mjs';
 import { LookFade } from './look-fade.mjs';
-import { sceneUrl } from './scenes.mjs';
+import { backgroundOf } from './scenes.mjs';
 import { applyTheme, clearTheme } from './theme.mjs';
 
 // What makes it another look all at once. Sizes and colours are tried out by dragging, and follow
@@ -50,12 +50,7 @@ export class Look {
     this.#events.emit('change');
   }
 
-  // A picture of Vitre's own is shown as the user's photo is, with everything that goes with one.
-  #background() {
-    const kind = this.#settings.get('appearance.background'), scene = sceneUrl(kind);
-    if (scene) return { kind: 'photo', image: scene };
-    return { kind, color: this.#settings.get('appearance.backgroundColor'), image: this.#host.files?.imageUrl?.(this.#settings.get('appearance.backgroundImage')) ?? null };
-  }
+  #background() { return backgroundOf(name => this.#settings.get(`appearance.${name}`), this.#host.files); }
 
   // Until it is there, Vitre's own background would show.
   async #pictureLoaded() {

@@ -20,12 +20,14 @@ import { quietMenuBar } from './menu-bar.mjs';
 import { importFromBrowser } from './import.mjs';
 import { mainMenu } from './main-menu.mjs';
 import { PageMenu } from './page-menu.mjs';
+import { raiseCurtain } from './curtain/boot.mjs';
 import { Dialogs } from './dialogs.mjs';
 import { OwnPages } from './own-pages.mjs';
 import { PanelPlace } from './panel-place.mjs';
 import { SidePanel } from './side-panel.mjs';
 import { linkLoaded } from '../../dress.mjs';
 import { mount } from '../../vitre.mjs';
+import { isHomePage } from '../../core/address.mjs';
 import { isHome } from '../../core/tabs.mjs';
 import { iconUrl } from '../../ui/icon.mjs';
 import { WindowHandle } from '../../ui/window-handle.mjs';
@@ -33,6 +35,8 @@ import { WindowHandle } from '../../ui/window-handle.mjs';
 const win = globalThis;
 const doc = win.document;
 // Firefox's own parts: its window, then its menus and panels, its find bar, an extension's panel.
+const EMPTY = 'about:blank';        // as every tab is to begin with
+const COMES_BACK_MS = 700;
 const STYLES = ['firefox.css', 'popups.css', 'find-bar.css', 'message-bar.css', 'side-panel.css'];
 
 function boot() {
@@ -191,5 +195,28 @@ function boot() {
   win.requestIdleCallback(() => allowBuiltInAddonsInPrivate(win).catch(e => console.error('Vitre: built-in add-ons in private windows', e)));
 }
 
-if (doc.readyState === 'complete') boot();
-else win.addEventListener('load', boot, { once: true });
+// Settles once the first tab has what it opens with. Until a start page is in it, the tab is Firefox's
+// grey and the address bar not where it belongs. Any other page takes as long as its site does, so
+// nothing waits for that, and not for long where the last tabs come back.
+async function firstPage({ model }) {
+  const opens = await win.gBrowserInit.uriToLoadPromise, comesBack = !opens;
+  if (!isHomePage(opens) || opens === EMPTY) return;
+  const isIn = () => { const tab = model.active(); return !!tab && tab.url !== EMPTY && (isHome(tab) || !isHomePage(tab.url)); };
+  if (isIn()) return;
+  await new Promise(done => {
+    const off = model.on('change', () => { if (isIn()) { off(); done(); } });
+    if (comesBack) win.setTimeout(() => { off(); done(); }, COMES_BACK_MS);
+  });
+}
+
+// The curtain goes up once Vitre is behind it, and also if it could not come (curtain/boot.mjs).
+async function start() {
+  try {
+    boot();
+    await Promise.all([win.vitre.ready, firstPage(win.vitre)]);
+    await new Promise(done => win.requestAnimationFrame(done));     // all of it in its place
+  } finally { raiseCurtain(win, win.vitre?.motion); }
+}
+
+if (doc.readyState === 'complete') start();
+else win.addEventListener('load', start, { once: true });

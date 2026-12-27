@@ -7,6 +7,7 @@ const TABS = 9, BUTTONS = 6, BOOKMARKS = 11, APPS = 7;
 const NAGS = ['Sign in to sync!', 'Make me your default', 'Rate your experience'];
 const ENOUGH = 0.25;         // of them gone, and the rest go too
 const APART_MS = 38;
+const COMES_APART_MS = 12;
 const FLIGHT = { stiffness: 62, damping: 14 };
 
 const words = part => h('i', { style: { width: `${part}%` } });
@@ -24,7 +25,7 @@ export class Clutter {
       h('div', { class: 'vt-cl-row' }, ...many(TABS, i => piece('vt-cl-tab', h('b'), words(40 + (i * 17) % 38), h('u'))), piece('vt-cl-round')),
       h('div', { class: 'vt-cl-row' }, ...many(4, () => piece('vt-cl-round')), piece('vt-cl-field', words(34)), ...many(BUTTONS, () => piece('vt-cl-square'))),
       h('div', { class: 'vt-cl-row' }, ...many(BOOKMARKS, i => piece('vt-cl-mark', h('b'), words(46 + (i * 23) % 40)))));
-    this.el = h('div', { class: 'vt-clutter', 'aria-hidden': 'true' }, this.top,
+    this.el = h('div', { class: 'vt-clutter', 'data-clear': '', 'aria-hidden': 'true' }, this.top,
       h('div', { class: 'vt-cl-apps' }, ...many(APPS, () => piece('vt-cl-square'))),
       h('div', { class: 'vt-cl-nags' }, ...NAGS.map(text => piece('vt-cl-nag', h('b'), h('span', { text }), h('u')))));
     this.#left = new Set(this.el.querySelectorAll('.vt-cl-piece'));
@@ -38,6 +39,15 @@ export class Clutter {
   }
 
   get isGone() { return !this.#left.size; }
+
+  // It comes in from the edges, piece by piece, over a window that was clean. All there at once it
+  // would look as if another browser had opened (issue #371).
+  come() {
+    this.el.getBoundingClientRect();        // from where it is while clear
+    this.el.removeAttribute('data-clear');
+    [...this.#left].forEach((el, i) => this.#motion.play(el, [{ translate: this.top.contains(el) ? '0 -70px' : '70px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }],
+      { spring: 'gentle', delay: i * COMES_APART_MS, fill: 'backwards' }));
+  }
 
   clear() { [...this.#left].forEach((el, i) => this.#send(el, i * APART_MS)); }
 

@@ -44,6 +44,8 @@ A host is a small object that implements the contract in `src/core/host.mjs`:
 
 `harness/mock-host.mjs` keeps tabs in memory and prefs in `localStorage`. `src/hosts/firefox/host.mjs` maps the same contract onto Firefox: it only puts the parts together, and each part of the contract is a file beside it (`tabs.mjs`, `bookmarks.mjs`, `downloads.mjs` and so on). `boot.mjs` starts it all in a window: it makes the host, mounts the interface, and gives what is left of Firefox's own window (its menus, find bar, dialogs and address bar) to small classes that fit it in.
 
+A window is on the screen before Vitre is in it, so `src/hosts/firefox/curtain` hides what is there until then (issue #371): `load.js` is a script in the head of `browser.xhtml` that is not deferred, and `boot.mjs` beside it draws the background from the settings over the window, and takes it away once `start()` in the host's own `boot.mjs` says that Vitre and the start page are there. If they do not come, it goes by itself after five seconds. The empty window that Firefox opens first of all at a start gets the same (`engine/patches/0022-first-window.patch`). What is behind it can be typed into, so it is clear and not hidden.
+
 A split window is made of small parts: `src/core/tiles.mjs` has the rules (which tile goes where, what moving one does), `src/hosts/firefox/tiles.mjs` applies them on top of Firefox's split view, `tile-focus.mjs` makes the tile under the pointer the active one, `tile-bar.mjs` puts the address bar over it, and `src/ui/split-picker.mjs` asks which tab goes in.
 
 A right click where nothing else is opens the window's own menu (`src/ui/window-menu.mjs`). Whatever moves the window has to have one, by preventing the event's default: Windows takes such a place for its title bar and opens the menu of Restore, Move and Close there.
@@ -63,7 +65,7 @@ The optional top bar is made only while it is on: `src/core/top-bar.mjs` has wha
 `engine/firefox.json` pins the Firefox ESR version. Two paths load Vitre into Firefox:
 
 - **Dev loader** (`engine/dev`, `npm run firefox:dev`). An autoconfig bootstrap registers `chrome://vitre/` against a copy of `src/` in the profile's chrome folder and loads `src/hosts/firefox/load.js` into every browser window of a stock Firefox ESR install. The copy is there because the pointer actor also runs in sandboxed content processes, which cannot read the working tree. No compile step: rerunning the command refreshes the copy.
-- **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load the same `load.js`. This is the release path.
+- **Fork build** (`npm run engine:fetch`, `npm run engine:import`, then `mach build`). The UI is copied into `browser/base/content/vitre`, registered in `jar.mn`, and `browser.xhtml` is patched to load the same `load.js`, and the curtain before it. This is the release path.
 
 ## How the code is written
 
