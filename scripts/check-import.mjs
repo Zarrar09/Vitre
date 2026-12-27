@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
-import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD, FIRST_BOOKMARKS, LOAD_TAG, hasBookmarkList } from './import.mjs';
+import { INSTALLER_BRANDING, NSIS_SETUP_ICON, DISTRIBUTION_BUILD, FIRST_BOOKMARKS, CURTAIN_TAG, LOAD_TAG, hasBookmarkList } from './import.mjs';
 import { readAddons } from './addons.mjs';
 import { MOZILLA_STUB } from './build-engine.mjs';
 
@@ -89,6 +89,7 @@ export function checkResult(engine, { root = ROOT, engineDir = ENGINE } = {}) {
     const tag = block(xhtml, '<!-- vitre-begin -->', '<!-- vitre-end -->');
     const head = xhtml.indexOf('</head>');
     if (tag === null || !tag.includes(LOAD_TAG)) problems.push(`${XHTML}: the load script tag is missing, expected ${LOAD_TAG}`);
+    else if (!tag.includes(CURTAIN_TAG)) problems.push(`${XHTML}: the curtain's script tag is missing, expected ${CURTAIN_TAG}`);
     else if (head !== -1 && xhtml.indexOf(LOAD_TAG) > head) problems.push(`${XHTML}: the load script tag is after </head>`);
   }
 

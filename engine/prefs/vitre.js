@@ -29,6 +29,11 @@ pref("browser.sessionhistory.max_entries", 25);
 // Remember fewer closed tabs for undo (default 25). Each keeps its session data in memory.
 pref("browser.sessionstore.max_tabs_undo", 10);
 
+// The first moment of a start (issue #371) ------------------------------------------
+// Do not draw a picture of Firefox's toolbar before there is a window. What comes first is Vitre's
+// background (src/hosts/firefox/curtain).
+pref("browser.startup.preXulSkeletonUI", false);
+
 // After a crash -------------------------------------------------------------------
 // Always ask what to bring back (default 1: the first time everything opens again without a word).
 // A page that brings Vitre down would do it again, and Enter is enough to have it all back.
@@ -106,7 +111,7 @@ pref("browser.tabs.groups.smart.enabled", false);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
 // notice compares this build's version, with this revision, to the latest release.
-pref("vitre.revision", "2");
+pref("vitre.revision", "3");
 
 // Menus and panels ------------------------------------------------------------------
 // Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.

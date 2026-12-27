@@ -107,7 +107,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 1. `npm run engine:pin -- <version>` reads that version's `SHA256SUMS` from archive.mozilla.org and rewrites `engine/firefox.json` (version, channel, source URL, SHA-256 and checksum list). It stops without changing anything if the version is not published or its source is not listed.
 2. `npm run engine:fetch` downloads and verifies the new source, then `npm run engine:import` copies Vitre into it.
-3. `node scripts/check-import.mjs` checks the result: the load script tag in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
+3. `node scripts/check-import.mjs` checks the result: the two script tags in `browser.xhtml`, the Vitre entries in `jar.mn`, the prefs block in `firefox.js` and `browser/branding/vitre`. Before the import, `node scripts/check-import.mjs anchors` names any file or anchor that Firefox has moved.
 4. Rebase anything in `engine/patches` and check the Firefox host adapter against API changes in `gBrowser`.
 
 ### Watching for new releases

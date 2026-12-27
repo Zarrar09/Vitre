@@ -7,14 +7,17 @@
 
 const LEAVE_MS = 420;
 const STRIP_PX = 10;
+// Firefox's buttons, and which of Vitre's icons each has.
+const SIGNS = { min: 'minimize', max: 'maximize', restore: 'restore', close: 'close' };
 
 export class WindowControls {
-  #target; #controls; #strip; #timer = null; #offs = [];
+  #target; #strip; #timer = null; #offs = [];
 
   // controls: Firefox's button box. root: Vitre's layer, which holds the strip at the edge.
-  constructor({ root, target, controls, leaveMs = LEAVE_MS }) {
+  // iconUrl(name): one of Vitre's icons as a CSS url().
+  constructor({ root, target, controls, iconUrl, leaveMs = LEAVE_MS }) {
     this.#target = target;
-    this.#controls = controls;
+    for (const [button, sign] of Object.entries(SIGNS)) controls.querySelector(`.titlebar-${button}`)?.style.setProperty('--vt-sign', iconUrl(sign));
     const strip = root.ownerDocument.createElementNS('http://www.w3.org/1999/xhtml', 'div');
     strip.className = 'vt-cornerstrip';
     strip.setAttribute('aria-hidden', 'true');

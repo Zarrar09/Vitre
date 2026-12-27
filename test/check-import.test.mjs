@@ -71,7 +71,7 @@ test('each missing part of the result is reported', () => {
   const edit = (p, fn) => writeFileSync(join(dir, p), fn(readFileSync(join(dir, p), 'utf8')));
 
   edit('browser/base/jar.mn', t => t.replace(/ {8}content\/browser\/vitre\/vitre\.mjs.*\n/, ''));
-  edit('browser/base/content/browser.xhtml', t => t.replace(/load\.js/, 'other.js'));
+  edit('browser/base/content/browser.xhtml', t => t.replace('firefox/load.js', 'firefox/other.js'));
   edit('browser/app/profile/firefox.js', t => t.replace('// vitre-begin', '// begin'));
   rmSync(join(dir, 'browser/branding/vitre'), { recursive: true });
 
@@ -80,4 +80,9 @@ test('each missing part of the result is reported', () => {
   assert.ok(problems.some(p => /^browser\/base\/content\/browser\.xhtml: the load script tag is missing/.test(p)));
   assert.ok(problems.some(p => /^browser\/app\/profile\/firefox\.js: no "\/\/ vitre-begin"/.test(p)));
   assert.ok(problems.some(p => /^browser\/branding\/vitre: folder not found/.test(p)));
+
+  // The curtain's tag is told apart from the one that loads Vitre.
+  importInto(dir, { addons, log() {} });
+  edit('browser/base/content/browser.xhtml', t => t.replace('curtain/load.js', 'curtain/other.js'));
+  assert.ok(checkResult(dir).some(p => /^browser\/base\/content\/browser\.xhtml: the curtain's script tag is missing/.test(p)));
 });
