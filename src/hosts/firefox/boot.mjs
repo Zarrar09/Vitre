@@ -136,7 +136,7 @@ function boot() {
   // Firefox does not scroll its suggestions, which Vitre caps to the window's height.
   urlbar.addEventListener('keyup', () => urlbar.querySelector('.urlbarView-row[selected]')?.scrollIntoView({ block: 'nearest' }));
   const buttons = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
-  const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons });
+  const controls = buttons && new WindowControls({ root, target: doc.documentElement, controls: buttons, iconUrl });
   const handle = new WindowHandle({ root, target: doc.documentElement });
   // Taking hold of the window beside the address bar is a press beside it, so the bar goes. Windows
   // keeps that press for itself, and Firefox only says that there was one.
