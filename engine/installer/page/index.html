@@ -17,9 +17,6 @@
 
   <!-- It has no title bar, so it is moved by any place that is nothing else. -->
   <div class="grip" id="grip"></div>
-  <div class="controls">
-    <button type="button" id="minimize" title="Minimize" aria-label="Minimize">{{minimize}}</button><button type="button" id="shut" class="shut" title="Close" aria-label="Close">{{close}}</button>
-  </div>
 
   <!-- The name and the logo in one: the i is the notch, and the cat is the dot on it. -->
   <svg class="word" viewBox="0 0 422 138" aria-hidden="true" focusable="false">
@@ -66,6 +63,10 @@
   <div class="foot">
     <button type="button" id="main" class="btn primary"></button>
     <button type="button" id="other" class="btn"></button>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="minimize" title="Minimize" aria-label="Minimize">{{minimize}}</button><button type="button" id="shut" class="shut" title="Close" aria-label="Close">{{close}}</button>
   </div>
 
   <div class="cat" id="cat" aria-hidden="true"><div>{{cat}}</div></div>

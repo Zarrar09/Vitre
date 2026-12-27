@@ -34,7 +34,6 @@ VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 
 !define WIDTH 760                  ; of the page, in its own pixels
 !define HEIGHT 500
-!define GROUND 141628              ; under the page, rgb(20 22 40)
 !define EDGE_COLOUR 0x624A46       ; the line around the window, as Windows writes a colour: blue first
 !define MAIN_EXE "vitre.exe"
 !define APP_PATHS "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAIN_EXE}"
@@ -118,7 +117,6 @@ Function .onGUIInit
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4)'
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i ${EDGE_COLOUR}, i 4)'
   System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 13, *i 1, i 4)'
-  SetCtlColors $HWNDPARENT "" "${GROUND}"
 
   ; The size the page wants, in the middle of the screen.
   System::Call 'user32::GetDpiForSystem()i.r0'
