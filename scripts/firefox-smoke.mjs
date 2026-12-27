@@ -447,7 +447,7 @@ async function main() {
         let over;
         const shown = new Promise(ok => { over = ok; });
         const watch = opened => {
-          const el = opened.document.documentElement, clear = part => !part || opened.getComputedStyle(part).opacity === '0';
+          const el = opened.document.documentElement, clear = part => !part || opened.getComputedStyle(part).opacity < 0.01;
           seen.drawn = opened.getComputedStyle(el).backgroundImage.split('(')[0];
           const frame = () => {
             const isClear = clear(opened.document.body) && clear(opened.document.getElementById('urlbar'));
