@@ -13,6 +13,7 @@ import { FirefoxPrefs } from '../prefs.mjs';
 const DRAWN = 'data-vt-curtain';
 const SHEETS = ['../../../ui/glass.css', './curtain.css'].map(path => new URL(path, import.meta.url).href);
 const GIVES_UP_MS = 5000;       // should Vitre not come, the window is still one to work with
+const COMES_IN = [{ opacity: 0.4 }, { opacity: 1 }];      // softly, but in sight from the first frame
 
 export function drawCurtain(win) {
   const el = win.document.documentElement, { windowUtils } = win;
@@ -33,6 +34,6 @@ export async function raiseCurtain(win, motion = null) {
   el.removeAttribute(DRAWN);
   // The address bar is in Firefox's top layer, and not in what the body fades.
   const behind = [doc.body, doc.getElementById('urlbar')].filter(Boolean);
-  await Promise.all(behind.map(part => motion?.animate(part, [{ opacity: 0 }, { opacity: 1 }], { spring: 'snappy' })));
+  await Promise.all(behind.map(part => motion?.animate(part, COMES_IN, { spring: 'snappy' })));
   for (const sheet of SHEETS) windowUtils.removeSheetUsingURIString(sheet, windowUtils.AUTHOR_SHEET);
 }

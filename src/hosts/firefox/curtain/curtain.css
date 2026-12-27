@@ -1,9 +1,11 @@
 /* A window whose curtain is drawn (boot.mjs). What is behind it is there for the keyboard, so it is
-   not hidden but clear: somebody who types at once types into the address bar. */
+   not hidden but clear: somebody who types at once types into the address bar. It is a hair short of
+   clear, half a step of 255, so that it is drawn already when the curtain goes up. What is quite
+   clear is not, and that took a tenth of a second then. */
 :root[data-vt-curtain] { background: var(--vt-bg) !important; }
 /* Until a picture is read there is a plain colour, and not another background. */
 :root[data-vt-curtain][data-vt-bg="photo"] {
   background: linear-gradient(var(--vt-bg-veil), var(--vt-bg-veil)), var(--vt-bg-photo) center / cover no-repeat, var(--vt-window) !important;
 }
-:root[data-vt-curtain] :is(body, #urlbar) { opacity: 0 !important; }
+:root[data-vt-curtain] :is(body, #urlbar) { opacity: 0.002 !important; }
 @media (forced-colors: active) { :root[data-vt-curtain] { background: Canvas !important; } }
