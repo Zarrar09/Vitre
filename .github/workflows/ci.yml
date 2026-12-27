@@ -46,7 +46,7 @@ jobs:
       - run: npm test
 
   firefox:
-    name: Firefox smoke test (${{ matrix.os }})
+    name: Firefox smoke test (${{ matrix.os }}, part ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -54,6 +54,8 @@ jobs:
       matrix:
         # Windows only for now. macOS and Linux come later.
         os: [windows-latest]
+        # Side by side, as all of it takes longer than the test gives itself.
+        part: [1, 2, 3, 4]
     defaults:
       run:
         shell: bash
@@ -86,12 +88,12 @@ jobs:
       - name: Smoke test
         env:
           FIREFOX_DIR: ${{ steps.firefox.outputs.dir }}
-        run: node scripts/firefox-smoke.mjs --firefox "$FIREFOX_DIR" --headless --shots "$RUNNER_TEMP/firefox-shots"
+        run: node scripts/firefox-smoke.mjs --firefox "$FIREFOX_DIR" --headless --part "${{ matrix.part }}/4" --shots "$RUNNER_TEMP/firefox-shots"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: firefox-smoke-${{ matrix.os }}
+          name: firefox-smoke-${{ matrix.os }}-${{ matrix.part }}
           path: ${{ runner.temp }}/firefox-shots
           if-no-files-found: warn
 
