@@ -2251,7 +2251,7 @@ async function main() {
       const result = {};
       vitre.settingsPage.open('about');
       try {
-        win.vitre.settingsPage.element.querySelectorAll('.vt-st-rowicon + .vt-st-text + .vt-st-control > .vt-st-btn')[0].click();
+        [...win.vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(row => row.dataset.search?.startsWith('from another browser')).querySelector('.vt-st-btn').click();
         const box = await until(() => win.gDialogBox.isOpen && doc.querySelector('#window-modal-dialog .vt-dialog-box'), 10000);
         const frame = box.querySelector('.dialogFrame');
         await until(() => box.getBoundingClientRect().height > 100, 10000);
@@ -3298,8 +3298,10 @@ async function main() {
         go('mousemove', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
         const gap = settings.get('notch.gap');
         result.right = settings.get('sidebar.side') + (Math.abs(gap - 14) <= 1);
-        const real = dock.notch.getBoundingClientRect();
-        result.real = Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        result.real = !!await until(() => {
+          const real = dock.notch.getBoundingClientRect();
+          return Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        }, 3000);
         go('mouseup', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
         await sleep(600);
         result.after = doc.querySelectorAll('.vt-guides[data-on]').length;
@@ -4736,7 +4738,7 @@ async function main() {
         return { hidden: !vitre.notice.isOpen, dismissed };`,
       v => [v.hidden && v.dismissed === '999.0.0', `hidden ${v.hidden}, remembered ${v.dismissed}`]);
     }
-    await always('An update is in the notice and on the page About, from the offer to the restart', `
+    await check('An update is in the notice and on the page About, from the offer to the restart', `
       const { UpdateRun } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/core/update-run.mjs', { global: 'current' });
       const { sayUpdate } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-notice.mjs', { global: 'current' });
       const { updateRow } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-row.mjs', { global: 'current' });
