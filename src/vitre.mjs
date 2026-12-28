@@ -35,6 +35,9 @@ import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
 import { UpdateChecker } from './core/updates.mjs';
+import { UpdateRun } from './core/update-run.mjs';
+import { sayUpdate } from './ui/update-notice.mjs';
+import { updateRow } from './ui/update-row.mjs';
 import { Notice } from './ui/notice.mjs';
 import { NotchAlerts } from './ui/notch-alerts.mjs';
 import { askEntries, sayExtensionAsks } from './ui/extension-asks.mjs';
@@ -262,26 +265,31 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.welcome.open();
   };
 
+  vitre.updateRun = new UpdateRun({ update: host.release?.update });
+  vitre.updates = new UpdateChecker({
+    settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
+    onFound: release => vitre.updateRun.offer(release), onClear: () => vitre.updateRun.clear(),
+  });
+  const showPage = url => { vitre.settingsPage.close(); host.tabs.open({ url }); };
+  const newest = host.release ? updateRow({ updates: vitre.updateRun, checker: vitre.updates, version: host.release.version, showPage }) : null;
+  if (newest) unsubs.push(newest.dispose);
+
   vitre.settingsPage = new SettingsPage({ settings, look, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
-    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, build: { logo: host.logo, version: host.release?.version } });
+    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, newest: newest?.el, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
   vitre.openWelcome = openWelcome;
 
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
 
-  vitre.updates = new UpdateChecker({
-    settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
-    onFound: ({ version, url }) => vitre.notice.show('release', { text: `Vitre ${version} is out`, action: 'See release',
-      run: () => host.tabs.open({ url }), later: () => vitre.updates.dismiss(version) }),
-    onClear: () => vitre.notice.hide('release'),
-  });
   vitre.notice = new Notice({ root });
+  unsubs.push(sayUpdate({ updates: vitre.updateRun, notice: vitre.notice, showPage, dismiss: version => vitre.updates.dismiss(version) }));
   // Whether the notch is there and says what happens: not while the sidebar is in its place, nor as only a line.
   vitre.notchTells = () => vitre.dock.showsNotch && vitre.island.tells;
   // Out of the sidebar while that is there, as there is no notch then.
   if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.showsNotch ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
+  if (host.release?.update) root.ownerDocument.defaultView.requestIdleCallback(() => vitre.updateRun.tidy());
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.
@@ -329,6 +337,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
+    vitre.updateRun.dispose();
     vitre.notice.dispose();
     vitre.alerts?.dispose();
     hotkeys.detach();

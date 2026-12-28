@@ -59,7 +59,7 @@ export const PAGES = [
     { browserKeys: true },
   ] },
   { id: 'about', label: 'About', icon: 'info', about: 'Updates, import, reset', groups: [
-    { keys: ['updates.check'] },
+    { newest: true, keys: ['updates.check'] },
     { title: 'First steps', start: true },
     { title: 'Files and reset', files: true },
     { title: 'Built with', credits: true },

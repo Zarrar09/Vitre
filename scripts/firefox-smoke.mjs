@@ -2251,7 +2251,7 @@ async function main() {
       const result = {};
       vitre.settingsPage.open('about');
       try {
-        win.vitre.settingsPage.element.querySelectorAll('.vt-st-rowicon + .vt-st-text + .vt-st-control > .vt-st-btn')[0].click();
+        [...win.vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(row => row.dataset.search?.startsWith('from another browser')).querySelector('.vt-st-btn').click();
         const box = await until(() => win.gDialogBox.isOpen && doc.querySelector('#window-modal-dialog .vt-dialog-box'), 10000);
         const frame = box.querySelector('.dialogFrame');
         await until(() => box.getBoundingClientRect().height > 100, 10000);
@@ -3298,8 +3298,10 @@ async function main() {
         go('mousemove', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
         const gap = settings.get('notch.gap');
         result.right = settings.get('sidebar.side') + (Math.abs(gap - 14) <= 1);
-        const real = dock.notch.getBoundingClientRect();
-        result.real = Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        result.real = !!await until(() => {
+          const real = dock.notch.getBoundingClientRect();
+          return Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        }, 3000);
         go('mouseup', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
         await sleep(600);
         result.after = doc.querySelectorAll('.vt-guides[data-on]').length;
@@ -4736,6 +4738,21 @@ async function main() {
         return { hidden: !vitre.notice.isOpen, dismissed };`,
       v => [v.hidden && v.dismissed === '999.0.0', `hidden ${v.hidden}, remembered ${v.dismissed}`]);
     }
+    await check('An update is in the notice and on the page About, from the offer to the restart', `
+      const { UpdateRun } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/core/update-run.mjs', { global: 'current' });
+      const { sayUpdate } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-notice.mjs', { global: 'current' });
+      const { updateRow } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-row.mjs', { global: 'current' });
+      let part, arrived;
+      const updates = new UpdateRun({ update: { get: (file, { onPart }) => { part = onPart; return new Promise(resolve => { arrived = resolve; }); }, run: async () => false } });
+      const row = updateRow({ updates, checker: vitre.updates, version: '1.0.0', showPage() {} }), stop = sayUpdate({ updates, notice: vitre.notice, showPage() {}, dismiss() {} });
+      const said = () => [vitre.notice.text.textContent, vitre.notice.action.textContent, row.el.querySelector('button').textContent, vitre.notice.bar.hidden ? '' : vitre.notice.bar.getAttribute('aria-valuenow')].join(', ');
+      const all = [];
+      updates.offer({ version: '999.0.0', url: '', installer: {} }); all.push(said());
+      vitre.notice.action.click(); part(0.42); all.push(said());
+      arrived('file'); await sleep(50); all.push(said());
+      stop(); row.dispose(); vitre.notice.hide('release');
+      return { all, about: vitre.settingsPage.body.querySelector('[data-page=about] .vt-st-label').textContent };`,
+    v => [v.all.join(' | ') === 'Vitre 999.0.0 is out, Update, Update,  | Downloading Vitre 999.0.0, Stop, Stop, 42 | Vitre 999.0.0 is ready, Restart now, Restart now, ' && v.about.startsWith('Vitre 1'), `${v.all.join(' | ')}; About begins with "${v.about}"`]);
     await shot('end');
   }
 

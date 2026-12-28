@@ -84,7 +84,7 @@ Check a build with the smoke test. `--built` installs nothing, because the UI an
 node scripts/firefox-smoke.mjs --built --firefox engine/src/obj-vitre/dist/bin
 ```
 
-The installer also takes Firefox's silent install options, which is handy for checking it: `/S /InstallDirectoryPath=<folder> /DesktopShortcut=false /StartMenuShortcut=false /TaskbarShortcut=false`. `<folder>\uninstall\helper.exe /S` removes it again.
+The installer also takes Firefox's silent install options, which is handy for checking it: `/S /InstallDirectoryPath=<folder> /DesktopShortcut=false /StartMenuShortcut=false /TaskbarShortcut=false`. `<folder>\uninstall\helper.exe /S` removes it again. `/update=<folder>` is how Vitre starts it for an update: with its window, but without a question.
 
 ### Identity
 

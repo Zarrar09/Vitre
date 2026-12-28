@@ -5,11 +5,15 @@
 // The host provides release: { version, latest() }. version is this build's version, such
 // as "153.9.0", or "153.9.0-1" for a Vitre only release on the same engine. latest()
 // resolves to GitHub's "latest release" reply, or null when there is none; it rejects when
-// the request fails. Hosts without release never check.
+// the request fails. Hosts without release never check. What is done with one that was found is in
+// update-run.mjs.
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const RELEASES_API = 'https://api.github.com/repos/Zarrar09/Vitre/releases/latest';
 export const RELEASES_PAGE = 'https://github.com/Zarrar09/Vitre/releases/';
+
+const INSTALLER = 'Vitre-setup.exe';           // called the same in every release (scripts/release.mjs)
+const TOO_BIG = 2 ** 30;
 
 const CHECKED = 'state.updateCheckedAt';
 const FOUND = 'state.updateFound';
@@ -37,17 +41,33 @@ export function isNewer(candidate, current) {
 // point people to: a draft, a prerelease, an odd tag, or a link outside Vitre's releases.
 export function releaseFrom(data) {
   if (!data || data.draft || data.prerelease) return null;
-  const version = String(data.tag_name ?? '').replace(/^v/, '');
+  const tag = String(data.tag_name ?? '');
+  const version = tag.replace(/^v/, '');
   const url = String(data.html_url ?? '');
   if (!parseVersion(version) || !url.startsWith(RELEASES_PAGE)) return null;
-  return { version, url };
+  return { version, url, installer: installerFrom(data.assets, tag) };
 }
+
+// The installer among the files of a release, as { url, size, sha256 }, or null when it is not where
+// it belongs or GitHub does not say what its checksum is: without that it is not run.
+function installerFrom(assets, tag) {
+  const file = Array.isArray(assets) ? assets.find(a => a?.name === INSTALLER) : null;
+  const url = `${RELEASES_PAGE}download/${tag}/${INSTALLER}`, [, sha256] = /^sha256:([0-9a-f]{64})$/.exec(file?.digest ?? '') ?? [];
+  if (!sha256 || file.browser_download_url !== url || !Number.isInteger(file.size) || file.size <= 0 || file.size > TOO_BIG) return null;
+  return { url, size: file.size, sha256 };
+}
+
+// The other way round, for what an earlier check wrote down, which is read with the same care.
+const asReply = ({ version, url, installer }) => ({
+  tag_name: `v${version}`, html_url: url,
+  assets: installer ? [{ name: INSTALLER, browser_download_url: installer.url, size: installer.size, digest: `sha256:${installer.sha256}` }] : [],
+});
 
 export class UpdateChecker {
   #settings; #prefs; #release; #now; #onFound; #timer; #unsub;
 
-  // onFound({ version, url }) is called when a release newer than this build is known and
-  // has not been dismissed. timer(fn, ms) repeats fn and returns a function that stops it.
+  // onFound({ version, url, installer }) is called when a release newer than this build is known
+  // and has not been dismissed. timer(fn, ms) repeats fn and returns a function that stops it.
   constructor({ settings, prefs, release = null, now = () => Date.now(), onFound = () => {}, onClear = () => {},
     timer = (fn, ms) => { const id = setInterval(fn, ms); return () => clearInterval(id); } }) {
     this.#settings = settings;
@@ -85,21 +105,32 @@ export class UpdateChecker {
     let data;
     // A failed request (offline, say) does not count, so the next hourly round tries again.
     try { data = await this.#release.latest(); } catch { return null; }
-    this.#prefs.set(CHECKED, now);
-    const latest = releaseFrom(data);
-    if (!latest || !isNewer(latest.version, this.#release.version)) {
-      this.#prefs.set(FOUND, undefined);
-      return null;
-    }
-    this.#prefs.set(FOUND, latest);
-    return this.#show(latest);
+    return this.#show(this.#keep(data));
+  }
+
+  // The user wants to know now, whatever the setting says and whether it was dismissed or not.
+  // Resolves as check() does, and rejects when there is no answer.
+  async ask() {
+    const data = await this.#release.latest();
+    if (!data) throw new Error('GitHub gave no release');
+    const latest = this.#keep(data);
+    if (latest) this.#onFound(latest);
+    return latest;
+  }
+
+  // Writes down what GitHub said, and gives the release in it when that is newer.
+  #keep(data) {
+    this.#prefs.set(CHECKED, this.#now());
+    const latest = releaseFrom(data), newer = latest && isNewer(latest.version, this.#release.version) ? latest : null;
+    this.#prefs.set(FOUND, newer ?? undefined);
+    return newer;
   }
 
   dismiss(version) { this.#prefs.set(DISMISSED, version); }
 
   #show(found) {
     if (!this.enabled || !found) return null;
-    const release = releaseFrom({ tag_name: found.version, html_url: found.url });
+    const release = releaseFrom(asReply(found));
     if (!release || !isNewer(release.version, this.#release.version) || this.#prefs.get(DISMISSED) === release.version) return null;
     this.#onFound(release);
     return release;

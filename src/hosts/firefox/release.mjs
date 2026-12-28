@@ -1,11 +1,13 @@
 import { RELEASES_API } from '../../core/updates.mjs';
+import { FirefoxUpdater } from './updater.mjs';
 
 // This build's version and the latest Vitre release. A Vitre only release on the same engine
 // sets the vitre.revision default pref, which makes the version "153.9.0-1".
-export function firefoxRelease(win, prefs) {
+export function firefoxRelease(win, prefs, { profiles = null } = {}) {
   const revision = Math.max(0, Math.floor(Number(prefs.get('revision', 0)) || 0));
   return {
     version: `${win.Services.appinfo.version}${revision ? `-${revision}` : ''}`,
+    update: FirefoxUpdater.supportedBy(win) ? new FirefoxUpdater(win, { profiles }) : null,
     async latest() {
       const res = await win.fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit', cache: 'no-store' });
       return res.ok ? res.json() : null;

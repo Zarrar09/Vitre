@@ -22,8 +22,10 @@
 //   logo                                       optional: the address of Vitre's logo
 //   symbols: Map(address -> SVG text)          optional: icons that have a one-tone drawing of
 //                                               their own, so that none is made from their pixels
-//   release: { version, latest() }               optional: this build's version and the latest
-//                                               release on GitHub (see src/core/updates.mjs)
+//   release: { version, latest(), update }       optional: this build's version and the latest
+//                                               release on GitHub (see src/core/updates.mjs).
+//                                               update, where Vitre can replace itself, gets and
+//                                               starts the new one (see src/core/update-run.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   droppedLinks: { accepts(event), open(event) }   optional: whether a drag has links or files to
 //                                               open; opens them and resolves to the tabs' ids
@@ -257,6 +259,7 @@
 //                                           for it to keep, a Blob. badge: one for the taskbar
 //   remove(id): Promise                     with all that is in it. Fails with a reason to show while
 //                                           its window is open. The one in use closes
+//   openOthers(): Promise<string[]>         the names of the others that are open right now
 //   asks: boolean, setAsks(on): Promise     whether the browser asks at every start which one to open
 //   shared: boolean                         whether there has ever been more than one
 //
