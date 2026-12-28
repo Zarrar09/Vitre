@@ -179,7 +179,11 @@ export class FirefoxProfiles {
     await this.#service.trackPref(LOOK + id);
   }
 
-  get asks() { return this.#win.Services.prefs.getBoolPref(ASKS, false); }
+  // The setting is in the profile that is open. Before there is one, only the list of profiles knows.
+  get asks() {
+    const { currentProfile, groupToolkitProfile } = this.#service;
+    return currentProfile ? this.#win.Services.prefs.getBoolPref(ASKS, false) : !!groupToolkitProfile?.showProfileSelector;
+  }
 
   async setAsks(on) {
     this.#win.Services.prefs.setBoolPref(ASKS, on);
