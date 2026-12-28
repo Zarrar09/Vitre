@@ -80,9 +80,10 @@ export class FirefoxFiles {
   }
 
   // Keeps a file in a folder of the profile, as the only one there. write(target) puts it there.
-  async #keep(folder, name, write) {
+  // home: the folder of another profile.
+  async #keep(folder, name, write, home = this.#win.PathUtils.profileDir) {
     const { IOUtils, PathUtils } = this.#win;
-    const dir = PathUtils.join(PathUtils.profileDir, folder);
+    const dir = PathUtils.join(home, folder);
     await IOUtils.makeDirectory(dir, { ignoreExisting: true });
     const target = PathUtils.join(dir, name);
     await write(target);
@@ -90,9 +91,9 @@ export class FirefoxFiles {
     return name;
   }
 
-  #kept(folder, name) {
+  #kept(folder, name, home = this.#win.PathUtils.profileDir) {
     const { PathUtils } = this.#win;
-    return PathUtils.toFileURI(PathUtils.join(PathUtils.profileDir, folder, name));
+    return PathUtils.toFileURI(PathUtils.join(home, folder, name));
   }
 
   // A photo for the background (issue #100). It is copied into the profile, so it stays when
@@ -108,10 +109,19 @@ export class FirefoxFiles {
   // A photo for the profile button (issue #119): its middle square, made small once and kept in
   // the profile. Resolves to its file name for the profile.picture setting.
   async pickPicture() {
-    const photo = await this.#photo('Choose your picture');
-    if (!photo) return null;
-    const small = await (await this.#square(photo, PICTURE_SIZE)).arrayBuffer(), win = this.#win;
-    return this.#keep(PICTURES, `picture-${Date.now()}.webp`, target => win.IOUtils.write(target, new win.Uint8Array(small)));
+    const small = await this.pickSquare();
+    return small && this.keepPicture(small);
+  }
+
+  // The same in two steps, for a picture that is only kept later, or in another profile (issue #285).
+  async pickSquare() {
+    const photo = await this.#photo('Choose a picture');
+    return photo && this.#square(photo, PICTURE_SIZE);
+  }
+
+  async keepPicture(blob, home) {
+    const win = this.#win, bytes = new win.Uint8Array(await blob.arrayBuffer());
+    return this.#keep(PICTURES, `picture-${Date.now()}.webp`, target => win.IOUtils.write(target, bytes), home);
   }
 
   // An icon for a site (issue #59): { svg } with the text of an SVG, { photo } with the middle
@@ -141,5 +151,5 @@ export class FirefoxFiles {
   }
 
   // The address of a photo pickPicture kept, or null for anything else.
-  pictureUrl(name) { return PICTURE_NAME.test(name ?? '') ? this.#kept(PICTURES, name) : null; }
+  pictureUrl(name, home) { return PICTURE_NAME.test(name ?? '') ? this.#kept(PICTURES, name, home) : null; }
 }

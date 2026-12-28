@@ -157,11 +157,11 @@ function boot() {
   };
   mirror();
   new win.MutationObserver(mirror).observe(root, { attributes: true, attributeFilter: ['data-vt-sidebar', 'data-vt-side', 'style'] });
-  // While settings, search, bookmarks, the library or the launcher is open, Vitre's layer goes over
+  // While settings, search, bookmarks, the library, a profile or the launcher is open, Vitre's layer goes over
   // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it. One that only
   // fades is told apart: the bar can have the keyboard again by then.
   const overlay = () => {
-    const over = [...root.querySelectorAll(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher):not([hidden])')];
+    const over = [...root.querySelectorAll(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher, .vt-profile-veil):not([hidden])')];
     if (over.length) doc.documentElement.dataset.vtOverlay = over.every(el => el.classList.contains('vt-closing')) ? 'leaving' : 'open';
     else delete doc.documentElement.dataset.vtOverlay;
   };

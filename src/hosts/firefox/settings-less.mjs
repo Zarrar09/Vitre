@@ -5,13 +5,15 @@
 // so a new Firefox that calls one otherwise is noticed.
 
 export const LEFT_OUT = {
-  // Updates and support, which Vitre has in its own settings under About, what Mozilla tries out, and
-  // the page to make a home page of one's own. That one and the two groups of the home page further
-  // down come with Firefox's new tab page, which Vitre has not. Without them the settings would stop
-  // at an error on the way to their search, and it would find nothing.
-  pages: ['about', 'experimental', 'customHomepage'],
-  // Firefox's tab bar and sidebar, its themes, data for Mozilla, which is all off, and its tips.
-  groups: ['homepage', 'home', 'browserLayout', 'browserTheme', 'dataCollection', 'recommendations'],
+  // Updates and support, which Vitre has in its own settings under About, what Mozilla tries out, the
+  // profiles, which are in the sidebar, and the page to make a home page of one's own. That one and the
+  // two groups of the home page further down come with Firefox's new tab page, which Vitre has not.
+  // Without them the settings would stop at an error on the way to their search, and it would find
+  // nothing.
+  pages: ['about', 'experimental', 'profiles', 'customHomepage'],
+  // Firefox's tab bar and sidebar, its themes, its way to the profiles, data for Mozilla, which is all
+  // off, and its tips.
+  groups: ['homepage', 'home', 'profiles', 'browserLayout', 'browserTheme', 'dataCollection', 'recommendations'],
   // What its tab bar does, links to its home page and tab bar, and its mail service.
   settings: ['ctrlTabRecentlyUsedOrder', 'tabPreviewShowThumbnails', 'tabGroupSuggestions', 'tabGroupDragToCreate',
     'aiControlSmartTabGroupsSelect', 'related-settings-home-link', 'related-settings-tabs-browsing-link', 'relayIntegration'],
