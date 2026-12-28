@@ -1,0 +1,130 @@
+/* Profiles (issue #285): the pane each of them is (profile-pane.mjs), the panel at the foot of the
+   sidebar (profile-panel.mjs), and where one is made or changed (profile-editor.mjs). The window that
+   asks which one to open has a sheet of its own (profile-chooser.css). */
+
+/* A light fades into the next one. */
+@property --vt-light-a { syntax: "<color>"; inherits: true; initial-value: #4f74ff; }
+@property --vt-light-b { syntax: "<color>"; inherits: true; initial-value: #8f6bf0; }
+@property --vt-light-c { syntax: "<color>"; inherits: true; initial-value: #2bb8b4; }
+@property --vt-lit { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+/* The pane: dark glass, lit from its notch as in the logo. All of it follows its width, --vt-pane-w,
+   and how much it is lit, --vt-lit. */
+.vt-pane {
+  position: relative; display: block; box-sizing: border-box; width: var(--vt-pane-w); aspect-ratio: 32 / 19; overflow: hidden; text-align: start;
+  border-radius: calc(var(--vt-pane-w) * 0.062); background: linear-gradient(155deg, #262b44, #0a0b12);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15), inset 1px 1px 0 rgb(255 255 255 / 0.32), inset -1px -1px 0 rgb(255 255 255 / 0.14), var(--vt-pane-shadow, 0 18px 44px rgb(0 0 0 / 0.46));
+  transition: --vt-lit 450ms, box-shadow 400ms;
+}
+.vt-pane::before {
+  --fades: radial-gradient(98% 92% at 7% 50%, #000 14%, rgb(0 0 0 / 0.73) 48%, transparent 100%);
+  content: ""; position: absolute; inset: 0; opacity: calc(0.3 + var(--vt-lit) * 0.62); mask: var(--fades);
+  background: conic-gradient(from 0deg at -14% 50%, transparent 60deg, var(--vt-light-a) 77deg, var(--vt-light-b) 90deg, var(--vt-light-c) 103deg, transparent 120deg);
+}
+.vt-pane::after { content: ""; position: absolute; inset: 0; opacity: calc(0.08 + var(--vt-lit) * 0.6); background: radial-gradient(34% 54% at 8% 50%, rgb(255 255 255 / 0.8), rgb(223 230 255 / 0.22) 48%, transparent); }
+.vt-pane-notch {
+  position: absolute; z-index: 1; left: 5.6%; top: 29%; width: 4.7%; height: 42%; border-radius: 99px;
+  background: linear-gradient(#fff, #e6eaf8); opacity: calc(0.55 + var(--vt-lit) * 0.45); box-shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+}
+.vt-pane-name {
+  position: absolute; z-index: 1; left: 20%; right: 8%; top: 50%; translate: 0 -50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 calc(var(--vt-pane-w) * 0.092) / 1.35 "Segoe UI Variable Display", var(--vt-font); letter-spacing: -0.02em; color: #fff; text-shadow: 0 1px 14px rgb(0 0 0 / 0.5);
+}
+.vt-pane-name:has(+ .vt-pane-face) { right: 36%; }
+.vt-pane > .vt-pane-face { --vt-face: calc(var(--vt-pane-w) * 0.235); position: absolute; z-index: 1; right: 8%; top: 50%; translate: 0 -50%; }
+
+/* Its picture, in something round. */
+.vt-pane-face {
+  display: grid; place-items: center; flex: none; box-sizing: border-box; width: var(--vt-face); height: var(--vt-face); overflow: hidden; border-radius: 50%;
+  background: linear-gradient(160deg, var(--vt-selected), var(--vt-hover)); box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px var(--vt-glass-rim-low);
+}
+.vt-pane-face > .vt-pet-picture { width: 78%; height: 78%; margin-top: 4%; }
+.vt-pane-face > .vt-picture[data-kind="initials"] { font: 650 calc(var(--vt-face) * 0.4) / 1 "Segoe UI Variable Display", var(--vt-font); letter-spacing: -0.01em; }
+.vt-pane-face > .vt-picture[data-kind="emoji"] { font-size: calc(var(--vt-face) * 0.56); }
+
+/* Its pet stands on the upper edge of whatever the pane is in, which is as wide as the pane. */
+.vt-pane-pet { --vt-pane-pet: 48px; position: absolute; z-index: 2; bottom: 100%; left: 68%; width: var(--vt-pane-pet); height: var(--vt-pane-pet); margin-bottom: calc(var(--vt-pane-pet) * -0.045); pointer-events: none; }
+/* The poses are side by side: at a size in between, the next one's first pixels would show. */
+.vt-pane-pose { display: block; width: 100%; height: 100%; background: 0 0 / 400% 100% no-repeat; clip-path: inset(0 1px); }
+.vitre:not([data-vt-motion="full"]) .vt-pane { transition: none; }
+
+/* The panel at the foot of the sidebar */
+.vitre .vt-profiles { width: 324px; max-width: calc(100% - 16px); box-sizing: border-box; padding: 10px; }
+.vt-profiles-own { display: flex; align-items: center; gap: 12px; padding: 6px 6px 12px; }
+.vt-profiles-own > .vt-pane-face { --vt-face: 40px; }
+.vt-profiles-own > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px / 1.3 "Segoe UI Variable Display", var(--vt-font); }
+.vt-profiles-others {
+  --vt-pane-w: 84px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; max-height: 236px; margin-bottom: 6px; padding: 10px 0 8px; overflow: hidden auto; scrollbar-width: none;
+  border: solid var(--vt-separator); border-width: 1px 0;
+}
+.vt-profiles-others[data-count="2"] { --vt-pane-w: 124px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vt-profiles-others[data-count="1"] { --vt-pane-w: 148px; grid-template-columns: minmax(0, 1fr); }
+.vitre .vt-profiles-one {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; padding: 28px 0 7px; border: 0; border-radius: var(--vt-radius);
+  background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; transition: background-color 120ms;
+}
+.vitre .vt-profiles-one:hover { background: var(--vt-hover); }
+.vt-profiles-pane { --vt-pane-shadow: 0 4px 12px rgb(0 0 0 / 0.3); position: relative; display: block; }
+.vt-profiles-pane > .vt-pane { border-radius: 12px; }
+.vt-profiles-pane > .vt-pane-pet { --vt-pane-pet: 26px; left: 54%; }
+.vt-profiles-one:not(:hover, :focus-visible) { --vt-lit: 0.55; }
+.vt-profiles-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vitre .vt-profiles-row {
+  display: flex; align-items: center; gap: 11px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: var(--vt-radius-sm);
+  background: none; color: inherit; font: inherit; font-size: 13.5px; text-align: start; cursor: pointer;
+}
+.vitre .vt-profiles-row:hover { background: var(--vt-hover); }
+.vt-profiles-row > .vt-svg { width: 16px; height: 16px; }
+.vt-profiles-asks { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 10px 10px 4px; border-top: 1px solid var(--vt-separator); font-size: 13px; color: var(--vt-text-dim); cursor: pointer; }
+
+/* The pet as the picture of a round button: the profile's own, at the foot of the sidebar. */
+.vt-sb-profile > .vt-pet-picture { width: 22px; height: 22px; }
+
+/* Where one is made or changed. Its controls take the colour of the light that is picked. */
+@media not (forced-colors) {
+  .vt-profile-veil { --vt-user-accent: var(--vt-light-accent); --vt-user-accent-contrast: #fff; }
+}
+.vt-profile-veil {
+  position: absolute; inset: 0; z-index: 71; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: rgb(0 0 0 / 0.42); overflow: auto; }
+.vitre .vt-profile-box { box-sizing: border-box; width: min(900px, 100%); padding: 22px 26px 20px; border-radius: max(24px, var(--vt-radius-lg)); outline: none; }
+.vitre .vt-profile-box[data-asks] { width: min(420px, 100%); }
+.vt-profile-head { display: flex; align-items: center; min-height: 32px; margin-bottom: 20px; }
+.vt-profile-head > h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font: 600 20px / 1.25 "Segoe UI Variable Display", var(--vt-font); letter-spacing: -0.01em; }
+.vt-profile-box[data-asks] > .vt-profile-head { margin-bottom: 8px; }
+.vt-profile-box[data-asks] > p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--vt-text-dim); }
+.vt-profile-two { display: grid; grid-template-columns: 400px minmax(0, 1fr); align-items: center; gap: 34px; }
+.vt-profile-live { --vt-pane-w: 400px; position: relative; margin-top: 30px; }
+.vt-profile-live > .vt-pane-pet { --vt-pane-pet: 64px; }
+.vt-profile-parts { display: grid; align-content: start; gap: 18px; min-width: 0; }
+.vt-profile-parts label:not(.vt-st-seg), .vt-profile-part { display: block; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; }
+.vitre #vt-profile-name {
+  box-sizing: border-box; width: 100%; height: 40px; padding: 0 14px; border: 0; border-radius: var(--vt-radius-sm); outline: none;
+  background: var(--vt-hover); box-shadow: inset 0 0 0 1px var(--vt-separator); color: var(--vt-text); font: inherit; font-size: 15px;
+}
+.vitre #vt-profile-name:focus { box-shadow: inset 0 0 0 2px var(--vt-light-accent); }
+.vt-profile-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.vitre .vt-profile-choice { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: var(--vt-hover); color: var(--vt-text-dim); cursor: pointer; transition: scale var(--vt-pop), background-color 150ms; }
+.vitre .vt-profile-choice:hover { scale: 1.06; background: var(--vt-selected); }
+.vitre .vt-profile-choice[aria-pressed="true"] { background: var(--vt-selected); box-shadow: 0 0 0 2px var(--vt-window), 0 0 0 3.5px var(--vt-light-accent); }
+.vitre .vt-profile-light, .vitre .vt-profile-light:is(:hover, [aria-pressed="true"]) { background: linear-gradient(150deg, var(--vt-light-a), var(--vt-light-b) 52%, var(--vt-light-c)); }
+.vitre .vt-profile-light[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--vt-window), 0 0 0 3.5px var(--vt-text); }
+.vt-profile-choice > .vt-pet-picture { width: 32px; height: 32px; }
+.vt-profile-choice > .vt-svg { width: 15px; height: 15px; }
+.vt-profile-foot { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--vt-separator); }
+.vt-profile-note { flex: 1; min-width: 0; font-size: 12.5px; color: var(--vt-text-dim); }
+.vitre .vt-profile-delete { background: none; box-shadow: none; color: var(--vt-text-dim); }
+.vitre .vt-profile-delete:hover { background: var(--vt-hover); color: var(--vt-text); }
+.vitre .vt-profile-gone, .vitre .vt-profile-gone:hover { background: rgb(196 43 28); box-shadow: none; color: #fff; }
+.vitre[data-vt-motion="off"] .vt-profile-choice { transition: none; }
+/* In a narrow window the pane is above its parts. */
+@media (width < 860px) {
+  .vt-profile-two { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .vt-profile-live { --vt-pane-w: min(300px, 100vw - 90px); justify-self: center; }
+  .vt-profile-veil { place-items: start center; }
+}
+
+@media (forced-colors) {
+  .vt-pane { outline: 1px solid CanvasText; }
+  .vitre .vt-profile-choice { outline: 1px solid CanvasText; }
+  .vitre .vt-profile-choice[aria-pressed="true"] { outline: 3px solid Highlight; }
+}

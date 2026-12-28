@@ -19,7 +19,7 @@ Every published release reaches users through the release notice (see the user g
    ```
    Then install once with its window, into the folder it suggests, which needs the permission of an administrator.
 7. **Memory.** `npm run bench:memory -- --firefox <Firefox ESR folder> --pages local`, with stock Firefox of the same ESR version. Vitre should stay below stock as [memory.md](memory.md) records. A change of more than a few percent needs a reason before release.
-8. **Collect.** `npm run release` copies the installer and zip to `dist/release/v<version>` under release names. The installer has the same name in every release, `Vitre-setup.exe`, since the README links to the one of the latest release. It also writes `SHA256SUMS`, and says whether the installer is signed.
+8. **Collect.** `npm run release` copies the installer and zip to `dist/release/v<version>` under release names. The installer has the same name in every release, `Vitre-setup.exe`, since the README links to the one of the latest release and Vitre's own **Update** button looks for it by that name. It also writes `SHA256SUMS`, and says whether the installer is signed.
 9. **Publish.** `npm run release -- --publish` checks that the working tree is clean and on `origin/main`, then opens a **draft** GitHub release with the files, the checksums and short notes. A draft is invisible to users and to the release notice. Read it over on GitHub, add what changed, and publish it there.
 
 ## Signing

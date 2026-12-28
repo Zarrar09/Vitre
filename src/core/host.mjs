@@ -22,8 +22,10 @@
 //   logo                                       optional: the address of Vitre's logo
 //   symbols: Map(address -> SVG text)          optional: icons that have a one-tone drawing of
 //                                               their own, so that none is made from their pixels
-//   release: { version, latest() }               optional: this build's version and the latest
-//                                               release on GitHub (see src/core/updates.mjs)
+//   release: { version, latest(), update }       optional: this build's version and the latest
+//                                               release on GitHub (see src/core/updates.mjs).
+//                                               update, where Vitre can replace itself, gets and
+//                                               starts the new one (see src/core/update-run.mjs)
 //   bookmarks: BookmarkHost                      optional: the browser's bookmarks
 //   droppedLinks: { accepts(event), open(event) }   optional: whether a drag has links or files to
 //                                               open; opens them and resolves to the tabs' ids
@@ -43,6 +45,7 @@
 //                                               active tab
 //   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
+//   profiles: ProfileHost                       optional: the browser once more for somebody else
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
@@ -244,6 +247,26 @@
 //   canBeDefault: boolean                   whether the system can make it the default browser
 //   isDefault(), makeDefault(): Promise<boolean>   the second asks the system for it, which may
 //                                           leave it to the user; both say whether it is
+//
+// ProfileHost (optional, host.profiles; issue #285)
+//   read(): Promise<ProfileInfo[]>          all of them, by name. There is always the one in use
+//   on('change', fn): unsubscribe           one was made, changed or removed, here or in another
+//                                           window of the browser
+//   open(id): Promise                       its window comes to the front, or a new one opens
+//   create({ name, look, like, photo, badge }): Promise<id>   like: the id of the one whose settings
+//                                           it starts with, or null for none
+//   update(id, { name, look, photo, badge }): Promise   what is left out stays. photo: a small picture
+//                                           for it to keep, a Blob. badge: one for the taskbar
+//   remove(id): Promise                     with all that is in it. Fails with a reason to show while
+//                                           its window is open. The one in use closes
+//   openOthers(): Promise<string[]>         the names of the others that are open right now
+//   asks: boolean, setAsks(on): Promise     whether the browser asks at every start which one to open
+//   shared: boolean                         whether there has ever been more than one
+//
+// ProfileInfo
+//   { id, name, look, known, current, last, photo }   last: whether it is the one used last. look: { light, pet, picture } (src/core/profiles.mjs).
+//                                           known: whether anybody chose it. photo: the address of its
+//                                           picture where that is a photo
 //
 // TabInfo
 //   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked, container }

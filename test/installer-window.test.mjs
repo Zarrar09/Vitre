@@ -51,6 +51,16 @@ test('the page and the program know the same functions', () => {
   for (const name of given) assert.match(PROGRAM, new RegExp(`^Function ${name}\\r?$`, 'm'));
 });
 
+// Vitre hands over with one option, which comes in quotes as soon as its folder has a space in it. It must
+// never reach Mozilla's installer, which would show its own windows and ask for an administrator.
+test('an update is recognised before other options are passed on', () => {
+  const start = /Function \.onInit([\s\S]*?)FunctionEnd/.exec(PROGRAM)[1], reads = /Function readUpdate([\s\S]*?)FunctionEnd/.exec(PROGRAM)[1];
+  assert.ok(start.indexOf('Call readUpdate') > 0 && start.indexOf('Call readUpdate') < start.indexOf('SetSilent silent'));
+  assert.match(reads, /StrCpy \$1 \$0 8\r?\n\s+\$\{If\} \$1 == "\/update="\r?\n\s+StrCpy \$R0 ""/);
+  assert.match(read('src/hosts/firefox/updater.mjs'), /`\/update=\$\{/);
+  assert.match(SCRIPT, /updating = is\[2\] === '1'/);
+});
+
 test('every reason the program gives not to begin has words in the window', () => {
   const words = /var WRONG = \{([^}]|\{drive\})+\};/.exec(SCRIPT)[0];
   const reasons = [...PROGRAM.matchAll(/StrCpy \$(?:Problem|R0) "([a-z]+)"/g)].map(m => m[1]);

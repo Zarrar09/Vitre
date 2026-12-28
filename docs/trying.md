@@ -35,8 +35,8 @@ The [user guide](guide.md) has the rest, with every key.
 ## What is known to be missing
 
 - It is only made for Windows so far.
-- It does not update by itself. A small notice tells you when there is a new version, and you install that over the old one. Your tabs and settings stay.
-- Films and music that are copy protected, such as Netflix and Spotify, have not been tried yet.
+- Up to version 153.9.0-3 it does not update by itself: install the new version over the old one, and your tabs and settings stay. From 153.9.0-4 on, the notice about a new version has a button that does it.
+- Music on Spotify can stop after a few seconds and skip songs. Films that are copy protected, such as those of Netflix, have not been tried yet.
 - There is no syncing with a phone or another computer.
 - **Vitre does not warn you about dangerous websites yet.** Chrome and Firefox do that with a list from Google, which Vitre has no key for so far. Be as careful with links and downloads as you would be without that warning.
 

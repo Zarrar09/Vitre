@@ -10,22 +10,26 @@ const AWAKE = MINUTE;            // with nothing going on, it is asleep after th
 const FOOTSTEP = 110;            // ms a pixel
 const FAR = 36;                  // pixels it goes at once
 const NEAR = 3;                  // for less it only turns round
+const TRICKY = 0.12;             // how often it does a trick, once it knows one
 const STROKE = 6;                // pixels back that make a stroke of the pointer
 const STROKE_PAUSE = 800;        // ms without one, and the next starts anew
 
 // fedAt: when it last ate, or 0 for a pet that never did.
 export const isHungry = (fedAt, now) => now - fedAt > HUNGRY_AFTER;
 
-// What it does next, as { kind: 'walk', to, ms }, { kind: 'sit' | 'turn' | 'bob', ms } or { kind: 'sleep' }.
+// What it does next, as { kind: 'walk', to, ms }, { kind: 'sit' | 'turn' | 'bob', ms },
+// { kind: 'trick' } or { kind: 'sleep' }.
 //   at, reach       where it is, and how far it can go from the middle to either side, in pixels
 //   awake           for how long it has been
 //   music           something plays, to which it bobs
+//   tricks          it knows some (pet-growth.mjs)
 //   random()        0 to 1
-export function nextMove({ at, reach, awake, music = false, random = Math.random }) {
+export function nextMove({ at, reach, awake, music = false, tricks = false, random = Math.random }) {
   if (awake > AWAKE) return { kind: 'sleep' };
   const chance = random(), ms = Math.round(1500 + random() * 3500);
   if (music && chance < 0.6) return { kind: 'bob', ms };
   if (chance < 0.4) return { kind: 'sit', ms };
+  if (tricks && chance > 1 - TRICKY) return { kind: 'trick' };
   const wish = Math.round((random() * 2 - 1) * reach);
   const to = Math.min(at + FAR, Math.max(at - FAR, wish)), steps = Math.abs(to - at);
   return steps < NEAR ? { kind: 'turn', ms } : { kind: 'walk', to, ms: steps * FOOTSTEP };

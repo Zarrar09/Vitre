@@ -1,0 +1,47 @@
+/* The window that asks which profile to open (issue #285, profile-chooser.mjs). It is drawn for 1280 by
+   760 and follows the size of the window; it is always dark, as it has only the light of the profile
+   that is pointed at. */
+.vitre.vt-chooser {
+  --u: min(100vw / 1280, 100vh / 760);
+  --vt-bg:
+    radial-gradient(60% 70% at 12% 0%, color-mix(in oklab, var(--vt-light-a) 36%, transparent), transparent 72%),
+    radial-gradient(56% 64% at 94% 12%, color-mix(in oklab, var(--vt-light-b) 28%, transparent), transparent 72%),
+    radial-gradient(80% 60% at 56% 114%, color-mix(in oklab, var(--vt-light-c) 28%, transparent), transparent 72%), #0a0b10;
+  position: fixed; inset: 0; margin: 0; overflow: hidden; background: var(--vt-bg); color: var(--vt-text); font: 14px / 1.4 var(--vt-font); user-select: none; cursor: default;
+  -moz-window-dragging: drag;
+}
+.vitre.vt-chooser[data-vt-motion="full"] { transition: --vt-light-a 600ms, --vt-light-b 600ms, --vt-light-c 600ms; }
+.vt-chooser :is(button, input, label, .vt-profile-box, .vt-chooser-foot) { -moz-window-dragging: no-drag; }
+.vt-chooser > .vt-winbtns { position: absolute; z-index: 72; right: 10px; top: 10px; }
+.vt-chooser > h1 { position: absolute; left: 0; right: 0; top: calc(74 * var(--u)); margin: 0; text-align: center; font: 700 calc(34 * var(--u)) / 1.2 "Segoe UI Variable Display", var(--vt-font); letter-spacing: -0.02em; }
+
+.vt-chooser-row {
+  --w: 366; --gap: 62; --beside: 40; --vt-pane-w: calc(var(--w) * var(--u));
+  position: absolute; inset: calc(142 * var(--u)) 0 calc(92 * var(--u)); display: flex; flex-wrap: wrap; align-content: safe center; align-items: center; justify-content: center; box-sizing: border-box;
+  gap: calc(var(--gap) * var(--u)) calc(30 * var(--u)); padding: calc(54 * var(--u)) calc(var(--beside) * var(--u)) 0; overflow: hidden auto; scrollbar-width: none;
+}
+.vt-chooser-row:is([data-count="1"], [data-count="2"]) { --w: 470; }
+.vt-chooser-row[data-count="4"] { --w: 336; --beside: 230; }
+.vt-chooser-row:is([data-count="5"], [data-count="6"]) { --w: 312; --beside: 100; }
+.vt-chooser-row:is([data-count="7"], [data-count="8"]) { --w: 262; --beside: 60; }
+.vt-chooser-row[data-count="many"] { --w: 226; --gap: 54; --beside: 60; align-content: safe start; }
+.vt-chooser-one { --vt-lit: 0; position: relative; width: var(--vt-pane-w); }
+.vt-chooser-one[data-on] { --vt-lit: 1; --vt-pane-shadow: 0 26px 70px color-mix(in oklab, var(--vt-light-b) 40%, rgb(0 0 0 / 0.5)); translate: 0 -4px; scale: 1.03; }
+.vitre[data-vt-motion="full"] .vt-chooser-one { transition: translate 500ms var(--vt-ease), scale 500ms var(--vt-ease); }
+.vitre .vt-chooser-open { display: block; padding: 0; border: 0; border-radius: calc(var(--vt-pane-w) * 0.062); background: none; cursor: pointer; }
+.vitre .vt-chooser-open:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.vitre .vt-chooser-edit {
+  position: absolute; z-index: 3; right: 10px; top: 10px; height: 28px; padding: 0 12px; border: 0; border-radius: 14px; font-size: 12.5px; font-weight: 550; color: #fff;
+  background: rgb(0 0 0 / 0.42); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.15); opacity: 0; cursor: pointer; transition: opacity 200ms, background-color 150ms;
+}
+.vt-chooser-one:is(:hover, :focus-within) > .vt-chooser-edit { opacity: 1; }
+.vitre .vt-chooser-edit:hover { background: rgb(0 0 0 / 0.62); }
+
+.vt-chooser-foot { position: absolute; left: 0; right: 0; bottom: calc(26 * var(--u)); margin: auto; display: flex; align-items: center; gap: 16px; width: fit-content; height: 48px; box-sizing: border-box; padding: 0 16px 0 8px; border-radius: 24px; }
+.vt-chooser-foot > button { display: inline-flex; align-items: center; gap: 8px; }
+.vt-chooser-foot > button > .vt-svg { width: 14px; height: 14px; }
+.vt-chooser-foot > label { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--vt-text-dim); cursor: pointer; }
+
+/* The pane that was chosen grows until it is the window. */
+.vt-chooser-grows { --vt-pane-w: 100vw; position: absolute; inset: 0; z-index: 80; pointer-events: none; transform-origin: 0 0; }
+.vt-chooser-grows > .vt-pane { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }

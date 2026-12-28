@@ -27,13 +27,25 @@ test('newer compares numbers, missing parts as zero, then the revision', () => {
 });
 
 test('only published releases on the Vitre page count', () => {
-  assert.deepEqual(releaseFrom(reply('v154.0.0')), { version: '154.0.0', url: `${RELEASES_PAGE}tag/v154.0.0` });
+  assert.deepEqual(releaseFrom(reply('v154.0.0')), { version: '154.0.0', url: `${RELEASES_PAGE}tag/v154.0.0`, installer: null });
   assert.equal(releaseFrom(reply('v154.0.0', { draft: true })), null);
   assert.equal(releaseFrom(reply('v154.0.0', { prerelease: true })), null);
   assert.equal(releaseFrom(reply('nightly')), null);
   assert.equal(releaseFrom(reply('v154.0.0', { html_url: 'https://evil.example/Vitre/releases/' })), null);
   assert.equal(releaseFrom(reply('v154.0.0', { html_url: 'https://github.com/Zarrar09/Vitre/releasesX' })), null);
   assert.equal(releaseFrom(null), null);
+});
+
+const SHA = 'ab'.repeat(32);
+const setupFile = (tag, extra = {}) => ({ name: 'Vitre-setup.exe', browser_download_url: `${RELEASES_PAGE}download/${tag}/Vitre-setup.exe`, size: 95782219, digest: `sha256:${SHA}`, ...extra });
+
+test('the installer of a release counts only from its own place and with a checksum', () => {
+  const installer = file => releaseFrom(reply('v154.0.0', { assets: [{ name: 'SHA256SUMS' }, file] })).installer;
+  assert.deepEqual(installer(setupFile('v154.0.0')), { url: `${RELEASES_PAGE}download/v154.0.0/Vitre-setup.exe`, size: 95782219, sha256: SHA });
+  for (const wrong of [{ digest: null }, { digest: 'md5:1' }, { digest: `sha256:${SHA}0` }, { size: 0 }, { size: 2 ** 40 }, { size: '9' }, { browser_download_url: 'https://evil.example/Vitre-setup.exe' }]) {
+    assert.equal(installer(setupFile('v154.0.0', wrong)), null, JSON.stringify(wrong));
+  }
+  assert.equal(installer(setupFile('v153.0.0')), null, 'from another release');
 });
 
 function setup({ latest = reply('v154.0.0'), version = '153.9.0', on = true, start = 10 * DAY, release = true } = {}) {
@@ -75,7 +87,7 @@ test('a host without a release source never checks or schedules', async () => {
 
 test('a newer release is found once a day', async () => {
   const { checker, calls, clock } = setup();
-  assert.deepEqual(await checker.check(), { version: '154.0.0', url: `${RELEASES_PAGE}tag/v154.0.0` });
+  assert.deepEqual(await checker.check(), { version: '154.0.0', url: `${RELEASES_PAGE}tag/v154.0.0`, installer: null });
   assert.equal(await checker.check(), null, 'same day');
   clock.now += DAY - 1;
   assert.equal(await checker.check(), null);
@@ -83,6 +95,27 @@ test('a newer release is found once a day', async () => {
   assert.ok(await checker.check());
   assert.equal(calls.requests, 2);
   assert.equal(calls.found.length, 2);
+});
+
+test('what was found is known at the next start, with its installer', async () => {
+  const { checker, calls, prefs } = setup({ latest: reply('v154.0.0', { assets: [setupFile('v154.0.0')] }) });
+  await checker.check();
+  checker.start();
+  assert.equal(calls.found.length, 2);
+  assert.deepEqual(calls.found[1], calls.found[0]);
+  assert.equal(calls.found[1].installer.sha256, SHA);
+  assert.equal(calls.requests, 1, 'without asking again');
+  prefs.set('state.updateFound', { ...calls.found[0], installer: { ...calls.found[0].installer, url: 'https://evil.example/a.exe' } });
+  checker.start();
+  assert.equal(calls.found[2].installer, null, 'and what was written down is read with care');
+});
+
+test('who asks is told, though it was dismissed or the check is off', async () => {
+  const off = setup({ on: false }), dismissed = setup(), newest = setup({ version: '154.0.0' }), offline = setup({ latest: new Error('offline') });
+  dismissed.checker.dismiss('154.0.0');
+  for (const { checker, calls } of [off, dismissed]) { assert.equal((await checker.ask()).version, '154.0.0'); assert.equal(calls.found.length, 1); }
+  assert.equal(await newest.checker.ask(), null);
+  await assert.rejects(offline.checker.ask());
 });
 
 test('a clock moved backwards does not stop checks for days', async () => {

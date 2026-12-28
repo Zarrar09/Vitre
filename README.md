@@ -141,7 +141,19 @@ Black, white, glass, dot or pixel, in three sizes.
 <td width="50%" valign="top">
 <img src="docs/images/readme/pets.webp" alt="A cat, a dog, a fox, a unicorn, a frog and a ghost, each on a notch."><br>
 <b>Who lives on the notch</b><br>
-Cat, dog, fox, unicorn, frog or ghost. Or nobody.
+Cat, dog, fox, unicorn, frog or ghost, and each learns tricks with time. Or nobody.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/images/readme/profiles.webp" alt="The window that asks which profile to open: Home, Study and Work, each a pane of dark glass with a light and a pet of its own."><br>
+<b>Profiles</b><br>
+One for you, one for work, one for whoever shares the computer. Each with its own tabs, logins and look.
+</td>
+<td width="50%" valign="top">
+<img src="docs/images/readme/updates.webp" alt="A note at the foot of the window says that a new Vitre is out, with the button Update."><br>
+<b>New versions</b><br>
+One press gets it, puts it in place, and brings your tabs back.
 </td>
 </tr>
 </table>
@@ -196,7 +208,7 @@ Good to know before you do:
 
 - It is an early trial. Keep your usual browser beside it.
 - **It does not warn about dangerous websites yet**, as Chrome and Firefox do.
-- It tells you when there is a new version, but does not install it by itself.
+- It tells you when there is a new version, and installs it when you press **Update**.
 - Windows only for now. Linux is next.
 
 There is also a [zip, and a checksum for both](https://github.com/Zarrar09/Vitre/releases/latest). [Trying Vitre](docs/trying.md) has more, and what to do when something goes wrong.

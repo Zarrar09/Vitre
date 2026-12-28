@@ -9,6 +9,7 @@ import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
 import { NotchPet } from './ui/pet.mjs';
+import { PetGrowth } from './core/pet-growth.mjs';
 import { SplitPicker } from './ui/split-picker.mjs';
 import { LinkDrop } from './ui/link-drop.mjs';
 import { TileDrop } from './ui/tile-drop.mjs';
@@ -27,11 +28,17 @@ import { startRows } from './ui/start-rows.mjs';
 import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
 import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
+import { OwnProfile } from './ui/own-profile.mjs';
+import { ProfileEditor } from './ui/profile-editor.mjs';
+import { ProfilePanel } from './ui/profile-panel.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
 import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
 import { UpdateChecker } from './core/updates.mjs';
+import { UpdateRun } from './core/update-run.mjs';
+import { sayUpdate } from './ui/update-notice.mjs';
+import { updateRow } from './ui/update-row.mjs';
 import { Notice } from './ui/notice.mjs';
 import { NotchAlerts } from './ui/notch-alerts.mjs';
 import { askEntries, sayExtensionAsks } from './ui/extension-asks.mjs';
@@ -49,7 +56,7 @@ import { TopBar } from './ui/top-bar.mjs';
 import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/downloads.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/downloads.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/profiles.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/tour/tour.css', 'ui/confetti.css'];
 const WELCOMED_KEY = 'state.welcomed';
 const WELCOME_AFTER_MS = 700;      // of Vitre as it is
@@ -83,6 +90,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     colours: { label: 'Colours of each part', icon: 'appearance', toggle: anchor => (vitre.colourPanel ??= new ColourPanel({ settings, motion, root })).toggle(anchor) },
     icons: { label: 'Vitre\u2019s icons and your own', icon: 'image', toggle: anchor => (vitre.iconPanel ??= new IconPanel({ icons: vitre.icons, settings, files, motion, root })).toggle(anchor) },
   };
+  // The profiles (issue #285), behind the picture at the foot of the sidebar.
+  const profiles = host.isPrivate || host.window?.single ? null : host.profiles ?? null;
+  const ownProfile = profiles ? new OwnProfile({ profiles, settings, files }) : null;
+  const editProfile = (profile, all) => (vitre.profileEditor ??= new ProfileEditor({ profiles, files, motion, root, done: made => {
+    if (made?.isNew) profiles.open(made.id); else if (made) ownProfile.changed(made);
+  } })).open(profile, all);
+  const openProfiles = anchor => (vitre.profilePanel ??= new ProfilePanel({ profiles, own: ownProfile, motion, root, does: {
+    edit: editProfile, make: all => editProfile(null, all), menu: () => sidebar.openMainMenu(),
+  } })).toggle(anchor);
+  if (profiles) unsubs.push(profiles.on('change', () => sidebar.syncPicture()), () => ownProfile.dispose());
   // History and downloads (issue #158), of what the host has.
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
@@ -103,7 +120,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       resetZoom,
       extensionAsks: () => (host.extensionAsks ? askEntries(host.extensionAsks) : []),
       split: id => vitre.split?.open(id),
-      choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
+      choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen || !!vitre.profilePanel?.isOpen, files,
+      openProfiles: profiles && openProfiles, profilePet: () => (profiles?.shared ? settings.get('notch.pet') : null),
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
@@ -127,7 +145,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     actions: { newTab, resetZoom, focusPage: () => host.window?.focusPage?.(), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
-  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads, tools: vitre.notchTools, now: host.now });
+  vitre.petGrowth = new PetGrowth({ prefs: host.prefs, now: host.now });
+  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, growth: vitre.petGrowth, motion, model, island: vitre.island, downloads, tools: vitre.notchTools, now: host.now });
 
   // A page that fills the screen, such as a video, has all of it (issue #189). So has the one page
   // of a site's popup, where there are no tabs to look after (issue #201).
@@ -248,26 +267,31 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.welcome.open();
   };
 
+  vitre.updateRun = new UpdateRun({ update: host.release?.update });
+  vitre.updates = new UpdateChecker({
+    settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
+    onFound: release => vitre.updateRun.offer(release), onClear: () => vitre.updateRun.clear(),
+  });
+  const showPage = url => { vitre.settingsPage.close(); host.tabs.open({ url }); };
+  const newest = host.release ? updateRow({ updates: vitre.updateRun, checker: vitre.updates, version: host.release.version, showPage }) : null;
+  if (newest) unsubs.push(newest.dispose);
+
   vitre.settingsPage = new SettingsPage({ settings, look, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
-    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, build: { logo: host.logo, version: host.release?.version } });
+    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, newest: newest?.el, petGrowth: vitre.petGrowth, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
   vitre.openWelcome = openWelcome;
 
 
   vitre.cursors = host.cursors ? new CursorSet({ settings, cursors: host.cursors, doc: root.ownerDocument }) : null;
 
-  vitre.updates = new UpdateChecker({
-    settings, prefs: host.prefs, release: host.release ?? null, now: host.now,
-    onFound: ({ version, url }) => vitre.notice.show('release', { text: `Vitre ${version} is out`, action: 'See release',
-      run: () => host.tabs.open({ url }), later: () => vitre.updates.dismiss(version) }),
-    onClear: () => vitre.notice.hide('release'),
-  });
   vitre.notice = new Notice({ root });
+  unsubs.push(sayUpdate({ updates: vitre.updateRun, notice: vitre.notice, showPage, dismiss: version => vitre.updates.dismiss(version) }));
   // Whether the notch is there and says what happens: not while the sidebar is in its place, nor as only a line.
   vitre.notchTells = () => vitre.dock.showsNotch && vitre.island.tells;
   // Out of the sidebar while that is there, as there is no notch then.
   if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.showsNotch ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
+  if (host.release?.update) root.ownerDocument.defaultView.requestIdleCallback(() => vitre.updateRun.tidy());
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.
@@ -315,6 +339,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.topBar?.dispose();
     vitre.addressBar?.dispose();
     vitre.updates.dispose();
+    vitre.updateRun.dispose();
     vitre.notice.dispose();
     vitre.alerts?.dispose();
     hotkeys.detach();
@@ -323,6 +348,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.colourPanel?.dispose();
     vitre.iconPanel?.dispose();
     vitre.picturePicker?.dispose();
+    vitre.profilePanel?.dispose();
+    vitre.profileEditor?.dispose();
     vitre.icons.dispose();
     vitre.cursors?.dispose();
     launcher.dispose();

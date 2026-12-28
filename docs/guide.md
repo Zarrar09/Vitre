@@ -33,7 +33,7 @@ From the top:
 - **The shield**, beside the address: how much uBlock Origin blocked on the page. It is built in and works from the start, in private windows too. Click the shield for its panel, where the large button turns it off for the site you are on, if something there does not work; then reload the page.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, **Vitre settings**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing and the settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the menu's button and the notch show a small mask.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, **Vitre settings**, and **your picture**, which opens your [profiles](#profiles) and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing and the settings. The picture is your pet, until you choose **Change picture** in the menu, or right click it, and pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the button has only the menu, and it and the notch show a small mask.
 
 Every button works from the keyboard and has a name for screen readers.
 
@@ -136,7 +136,7 @@ It hides again shortly after the pointer leaves, but not while a menu is open, a
 
 There is nothing to save: what is on the pad stays until you clear it. It is kept in your profile on this computer only. What you write in a private window goes when that window closes.
 
-**The pet.** A small pixel cat lives on top of the notch. It walks about, bobs to music, hops when a download or a timer is done, and falls asleep when nothing goes on. When it is hungry it shows what it would like as you come near: **click** it to feed it. It never comes to harm if you forget. **Right click** it for a dog, a fox, a unicorn, a frog or a ghost, or for no pet at all; the Notch page in settings has the same choice. Asleep, it costs nothing.
+**The pet.** A small pixel cat lives on top of the notch. It walks about, bobs to music, hops when a download or a timer is done, and falls asleep when nothing goes on. When it is hungry it shows what it would like as you come near: **click** it to feed it. It never comes to harm if you forget. Stroke it back and forth, and it gets hearts. With the days it is there, and faster when you feed or stroke it, it learns tricks: five for each pet, one of which only its kind can do. It shows a new one by itself and says so once, and then does its tricks now and then, or when you stroke it for long. It forgets nothing while you are away, and each pet learns for itself. In the settings a press on a trick has it done. **Right click** it for a dog, a fox, a unicorn, a frog or a ghost, or for no pet at all; the Notch page in settings has the same choice. Asleep, it costs nothing.
 
 On the Notch page in settings, **Shows** chooses what is on it: Everything (the default), Activity (sound, loading and downloads, and hovering opens the sidebar as before), or Just a line. With **Stay beside the sidebar** it does not make way for the sidebar, and moves aside for it instead. Under **Place and shape** you set how thick, long and round it is, and the picture there shows where it sits: drag the notch in it up or down, away from the edge or over to the other side, and the real one goes with it. Lines over the window show the height and the distance meanwhile, and the middle. **Put it back** undoes all of that. Wherever it sits, it opens inside the window. None of it costs anything while nothing is happening. The sidebar and the edge you push against are always on the notch's side; **Side** on the Layout page changes that too.
 
@@ -207,6 +207,18 @@ A space is a set of tabs of its own, for work, school or anything you want to ke
 
 Pinned tabs, and the notch, are the same in every space. Search finds the tabs of all of them. **Ctrl+Tab** stays in the space you are in; **Ctrl+Tab goes through** under Tabs in settings makes it go through all of them. Your spaces come back after a restart.
 
+## Profiles
+
+A profile is Vitre once more, for somebody else or for another side of you: with tabs, bookmarks, history, passwords, extensions and settings of its own. Each has a light, a pet and a picture to tell it by.
+
+- **Make one:** press your picture at the foot of the sidebar, then **New profile**. Give it a name, pick a light, a pet and a picture, and choose whether it starts fresh or with the settings you have now. It opens in a window of its own.
+- **Go to another:** press your picture, then the pane of the one you want. Its window comes to the front, or opens.
+- **At the start** Vitre asks which one to open, as soon as you have more than one. Point at a pane and its light fills the room; press it, or use the arrow keys and Enter. Turn off **Ask at every start**, there or behind your picture, and the one you used last opens by itself. With a single profile you never see this window.
+- **Change one:** press **Edit** beside its name. A pet or a picture that you change in the settings changes here too, and the other way round.
+- **Delete one:** press **Edit**, then **Delete profile**. Its tabs, bookmarks, history and passwords go from this computer, and it asks once more before that. The last one cannot be deleted.
+
+Profiles keep things apart. They are not locked: whoever can use your account on this computer can open them all.
+
 ## Messages from sites
 
 A site you allowed to, a chat or a calendar for example, can tell you something. While you are in Vitre its message comes out of the notch as a card and folds back after six seconds. While you are in another app the same card is at the corner of the screen, with the sound your system has for mail. Up to three are under one another.
@@ -262,7 +274,7 @@ Open settings with the gear at the foot of the sidebar or with **Mod+,**. They o
 
 - **Appearance:** presets (Clear, Frost, Midnight, Solid), theme, accent colour (or none, which keeps Vitre in greys, white and black), [colours for each part](#colours-for-each-part), site icons (clear, drawn in one tone, or in their own colours), [Vitre's icons and your own](#icons), corners (sharp, soft or round), the background, the glass (clear or frosted), its liquid edges and its tint, transparency, and on Windows the cursor. Transparency is Full by default; Reduced makes every surface solid, which also saves graphics memory, and System follows your system's setting (on Windows, Transparency effects under Personalization and Colors). With a Windows contrast theme on, Vitre uses that theme's own colours everywhere, and your preset, accent and background come back when it is off.
 - **Layout:** the sidebar (hide to a notch, open at the window edge, side, width and your picture), the address bar (auto hide, keyboard only or always, and where it comes in), the [top bar](#the-top-bar) and what is on it, and the folder the bookmarks panel starts in.
-- **Notch:** what it shows, where it sits and its shape, what is on it, its clock, and the pet.
+- **Notch:** what it shows, where it sits and its shape, what is on it, its clock, and the pet with its tricks.
 - **Tabs:** the Ctrl+Tab order, the tab launcher's layout and whether its shortcut toggles or is held, and unloading idle tabs.
 - **Windows:** whether the page in use follows the pointer in a split window, what moves a page there with the arrow keys, and whether new windows open full screen.
 - **Animations:** how much moves (Full, Reduced, which only fades, or Off), how fast, and a switch for each of the larger ones: tabs that make room and glide when you move them, screenshots and downloads that fly into the notch, a new background or theme that fades in, and the tab launcher's drops. Every menu opens out of the pointer, the page's own ones too. Your system's reduced motion setting is always respected.
@@ -367,6 +379,10 @@ Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loa
 
 ## New releases
 
-Vitre builds have Firefox's own updater turned off, because Mozilla's update servers only serve Firefox. Instead, once a day Vitre asks GitHub for its latest release. When a newer one is out, a small notice appears in the bottom right corner with a link to the release page. **Later** hides the notice until the next release.
+Vitre builds have Firefox's own updater turned off, because Mozilla's update servers only serve Firefox. Instead, once a day Vitre asks GitHub for its latest release. When a newer one is out, a small notice appears in the bottom right corner.
 
-The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under Updates. With it off, Vitre makes no request at all.
+**Update** downloads it while you go on, and **Restart now** puts it in place: Vitre closes, a small window shows how far it is, and Vitre opens again with your tabs. If Vitre is installed for everybody on the computer, Windows asks for permission first. What was downloaded is only started when its SHA-256 checksum is the one GitHub gives for that release, and nothing is changed before you press **Restart now**. The cross hides the notice until the next release.
+
+The same button is in the settings under **About**, next to the version you have, and **Check now** there looks for a newer one at once. A Vitre from the zip file, or one you built yourself, shows the release page instead.
+
+The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under About. With it off, Vitre only asks when you press **Check now**.

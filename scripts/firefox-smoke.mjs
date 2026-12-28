@@ -2251,7 +2251,7 @@ async function main() {
       const result = {};
       vitre.settingsPage.open('about');
       try {
-        win.vitre.settingsPage.element.querySelectorAll('.vt-st-rowicon + .vt-st-text + .vt-st-control > .vt-st-btn')[0].click();
+        [...win.vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(row => row.dataset.search?.startsWith('from another browser')).querySelector('.vt-st-btn').click();
         const box = await until(() => win.gDialogBox.isOpen && doc.querySelector('#window-modal-dialog .vt-dialog-box'), 10000);
         const frame = box.querySelector('.dialogFrame');
         await until(() => box.getBoundingClientRect().height > 100, 10000);
@@ -3211,7 +3211,7 @@ async function main() {
         for (const side of ['right', 'left']) {
           settings.set('sidebar.side', side); await sleep(300);
           pet.wishEl.hidden = false;
-          const r = pet.wishEl.getBoundingClientRect(), body = pet.walkerEl.getBoundingClientRect();
+          const r = pet.wishEl.getBoundingClientRect(), body = pet.el.querySelector('.vt-pet-walker').getBoundingClientRect();
           result.wish.push(r.width > 0 && (side === 'right' ? r.right < body.right && r.left < body.left : r.left > body.left && r.right > body.right));
           pet.wishEl.hidden = true;
         }
@@ -3241,6 +3241,32 @@ async function main() {
       return result;`,
       v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.petted === 1 && v.moved < 1 && v.other === 'fox' && v.gone,
         `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, ${v.petted} at a time when stroked, taken away by ${v.moved} px, then a ${v.other}, gone when turned off ${v.gone}`]);
+
+    await check('A pet learns a trick on the day it is stroked, shows it once, and does it in the settings', `
+      const { pet, settings, settingsPage, dock } = win.vitre, { prefs } = win.vitre.host, had = settings.get('notch.pet'), grown = prefs.get('state.petGrowth'), result = {};
+      try {
+        dock.hide(); await until(() => dock.state === 'hidden', 3000);
+        prefs.set('state.petGrowth', {});
+        settings.set('notch.pet', 'none'); settings.set('notch.pet', 'dog'); await sleep(200);
+        result.before = pet.tricks.length;
+        await pet.caress();
+        result.after = pet.tricks.join();
+        result.says = await until(() => pet.sayEl.textContent, 5000);
+        result.moves = !!await until(() => pet.el.querySelector('.vt-pet-body').getAnimations().length, 2000);
+        result.ends = !!await until(() => !pet.el.querySelector('.vt-pet-body').getAnimations().length && pet.sayEl.textContent === '', 9000);
+        result.shown = prefs.get('state.petGrowth').dog.shown;
+        settingsPage.open('notch');
+        const row = settingsPage.element.querySelector('.vt-pet-tricks'), buttons = () => [...row.querySelectorAll('button')].map(b => b.textContent).join();
+        result.row = row.textContent;
+        prefs.set('state.petGrowth', { dog: { day: '', cared: false, grown: 40, shown: 5 } });
+        settings.set('notch.pet', 'cat'); settings.set('notch.pet', 'dog');
+        result.all = buttons();
+        row.querySelectorAll('button')[2].click();
+        result.drops = settingsPage.element.querySelectorAll('.vt-pet-stage .vt-pet-prop').length;
+        result.clean = !!await until(() => !settingsPage.element.querySelector('.vt-pet-stage .vt-pet-prop'), 4000);
+      } finally { await settingsPage.close(); prefs.set('state.petGrowth', grown); settings.set('notch.pet', had); }
+      return result;`,
+      v => [v.before === 0 && v.after === 'spin' && v.says === 'New trick: Spin' && v.moves && v.ends && v.shown === 1 && v.row === 'SpinMore with time' && v.all === 'Spin,Catch,Shake,Roll over,Somersault' && v.drops === 6 && v.clean, JSON.stringify(v)]);
 
     // The pad (issue #112): a window from the notch that keeps what is drawn and written.
     await check('Notes opens from the notch, takes ink and words, and keeps them', `
@@ -3298,8 +3324,10 @@ async function main() {
         go('mousemove', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
         const gap = settings.get('notch.gap');
         result.right = settings.get('sidebar.side') + (Math.abs(gap - 14) <= 1);
-        const real = dock.notch.getBoundingClientRect();
-        result.real = Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        result.real = !!await until(() => {
+          const real = dock.notch.getBoundingClientRect();
+          return Math.round(win.innerWidth - real.right) === gap && Math.abs((real.y + real.height / 2) / win.innerHeight - 0.3) < 0.01;
+        }, 3000);
         go('mouseup', box.right - own.width / 2 - 14, box.y + box.height * 0.3);
         await sleep(600);
         result.after = doc.querySelectorAll('.vt-guides[data-on]').length;
@@ -4125,6 +4153,61 @@ async function main() {
       }`,
       v => [v.open && v.margin < -14 && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
 
+    // The parts that draw profiles, with some that are made up: Firefox has none in a profile that was
+    // given on the command line, as this one is (issue #285).
+    await check('Profiles: the panes are gone through with the keys, one is made, changed and deleted', `
+      const from = [...doc.querySelectorAll('link')].find(l => l.href.endsWith('/ui/glass.css')).href.replace('ui/glass.css', '');
+      const { ProfileChooser } = await win.ChromeUtils.importESModule(from + 'ui/profile-chooser.mjs', { global: 'current' });
+      const all = ['Ada aurora cat', 'Bo tide fox', 'Cy rose none'].map((p, i) => { const [name, light, pet] = p.split(' '); return { id: i + 1, name, look: { light, pet, picture: '' }, known: true, current: false, last: i === 1, photo: null }; });
+      const opened = [], names = () => all.map(p => p.name).join();
+      const profiles = {
+        asks: true, async setAsks(on) { this.asks = on; }, async read() { return [...all]; }, async open(id) { opened.push(id); },
+        async create({ name, look }) { all.push({ ...all[0], id: 9, name, look, last: false }); return 9; },
+        async update(id, change) { Object.assign(all.find(p => p.id === id), { name: change.name, look: change.look }); },
+        async remove(id) { if (id === 1) throw Object.assign(new Error('open'), { reason: 'Close it first' }); all.splice(all.findIndex(p => p.id === id), 1); },
+      };
+      const el = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+      el.style.cssText = 'position: absolute; inset: 0; pointer-events: auto';
+      vitre.root.append(el);
+      const q = s => el.querySelector(s), key = (target, k) => target.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const type = (field, text) => { field.value = text; field.dispatchEvent(new win.Event('input')); };
+      const on = () => q('[data-on] .vt-pane-name').textContent, edit = name => q('[aria-label="Edit ' + name + '"]').click(), closed = () => until(() => q('.vt-profile-veil').hidden, 3000);
+      const result = {};
+      try {
+        const chooser = new ProfileChooser({ root: el, profiles, files: vitre.host.files, motion: vitre.motion });
+        await chooser.show();
+        result.first = on() + (doc.activeElement.ariaLabel === 'Bo');
+        const went = ['ArrowRight', 'ArrowRight', 'ArrowLeft'].map(k => { key(doc.activeElement, k); return on(); });
+        result.keys = went.join();
+        key(doc.activeElement, 'ArrowLeft');
+        result.awake = [...el.querySelectorAll('.vt-chooser-one')].filter(one => one.querySelector('.vt-pane-pose') && !one.querySelector('.vt-pane-pose').style.backgroundPosition.startsWith('100%')).map(one => one.querySelector('.vt-pane-name').textContent).join();
+        edit('Ada');
+        type(q('#vt-profile-name'), '  Ada   Two ');
+        q('[data-value="ember"]').click(); q('[data-value="frog"]').click();
+        q('.vt-tool-primary').click();
+        await closed();
+        result.changed = [all[0].name, all[0].look.light, all[0].look.pet].join(' ');
+        edit('Ada Two');
+        q('.vt-profile-delete').click();
+        key(doc.activeElement, 'Escape');
+        result.stayed = !!q('#vt-profile-name') && names();
+        q('.vt-profile-delete').click();
+        q('.vt-profile-gone').click();
+        result.refused = await until(() => q('.vt-profile-note').textContent, 2000);
+        key(doc.activeElement, 'Escape'); key(doc.activeElement, 'Escape');
+        await closed();
+        edit('Cy'); q('.vt-profile-delete').click(); q('.vt-profile-gone').click();
+        await closed();
+        result.left = names();
+        q('.vt-chooser-foot button').click();
+        result.free = q('.vt-profile-light[aria-pressed="true"]').dataset.value + ' ' + q('.vt-profile-pet[aria-pressed="true"]').dataset.value + ' ' + q('.vt-profile-box .vt-tool-primary').disabled;
+        type(q('#vt-profile-name'), 'New');
+        key(q('#vt-profile-name'), 'Enter');
+        result.opened = await until(() => opened.length && opened.join(), 4000);
+      } finally { el.remove(); }
+      return result;`,
+      v => [v.first === 'Botrue' && v.keys === 'Cy,Ada,Cy' && v.awake === 'Bo' && v.changed === 'Ada Two ember frog' && v.stayed === 'Ada Two,Bo,Cy' && v.refused === 'Close it first' && v.left === 'Ada Two,Bo' && v.free === 'aurora cat true' && v.opened === '9', JSON.stringify(v)]);
+
     // With the picture and the sound that Firefox makes up for its own tests.
     await check('A tab that uses the camera shows it, and the notch can stop it', `
       const { island, model } = vitre, b = win.gBrowser, before = b.selectedTab, fake = ['media.navigator.streams.fake', 'media.navigator.permission.fake'];
@@ -4681,6 +4764,21 @@ async function main() {
         return { hidden: !vitre.notice.isOpen, dismissed };`,
       v => [v.hidden && v.dismissed === '999.0.0', `hidden ${v.hidden}, remembered ${v.dismissed}`]);
     }
+    await check('An update is in the notice and on the page About, from the offer to the restart', `
+      const { UpdateRun } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/core/update-run.mjs', { global: 'current' });
+      const { sayUpdate } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-notice.mjs', { global: 'current' });
+      const { updateRow } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-row.mjs', { global: 'current' });
+      let part, arrived;
+      const updates = new UpdateRun({ update: { get: (file, { onPart }) => { part = onPart; return new Promise(resolve => { arrived = resolve; }); }, run: async () => false } });
+      const row = updateRow({ updates, checker: vitre.updates, version: '1.0.0', showPage() {} }), stop = sayUpdate({ updates, notice: vitre.notice, showPage() {}, dismiss() {} });
+      const said = () => [vitre.notice.text.textContent, vitre.notice.action.textContent, row.el.querySelector('button').textContent, vitre.notice.bar.hidden ? '' : vitre.notice.bar.getAttribute('aria-valuenow')].join(', ');
+      const all = [];
+      updates.offer({ version: '999.0.0', url: '', installer: {} }); all.push(said());
+      vitre.notice.action.click(); part(0.42); all.push(said());
+      arrived('file'); await sleep(50); all.push(said());
+      stop(); row.dispose(); vitre.notice.hide('release');
+      return { all, about: vitre.settingsPage.body.querySelector('[data-page=about] .vt-st-label').textContent };`,
+    v => [v.all.join(' | ') === 'Vitre 999.0.0 is out, Update, Update,  | Downloading Vitre 999.0.0, Stop, Stop, 42 | Vitre 999.0.0 is ready, Restart now, Restart now, ' && v.about.startsWith('Vitre 1'), `${v.all.join(' | ')}; About begins with "${v.about}"`]);
     await shot('end');
   }
 

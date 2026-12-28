@@ -21,6 +21,7 @@ import { firefoxNotify } from './notify.mjs';
 import { FirefoxPicks } from './picks.mjs';
 import { requestPointer } from './pointer.mjs';
 import { FirefoxPrefs } from './prefs.mjs';
+import { FirefoxProfiles } from './profiles.mjs';
 import { firefoxRelease } from './release.mjs';
 import { FirefoxSpaces } from './spaces.mjs';
 import { FirefoxStartup } from './startup.mjs';
@@ -43,6 +44,7 @@ export function createFirefoxHost(win) {
   const alerts = new FirefoxAlerts(win);
   const closedTabs = win.SessionStore ? new FirefoxClosedTabs(win, { isPrivate }) : undefined;
   const extensionAsks = new FirefoxExtensionAsks(win);
+  const profiles = FirefoxProfiles.supportedBy(win) ? new FirefoxProfiles(win) : undefined;
   let downloads, screenshots;
   try {
     downloads = new FirefoxDownloads(win.ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs').Downloads, { win, isPrivate });
@@ -67,7 +69,7 @@ export function createFirefoxHost(win) {
     prefs,
     logo: logoOf(128),
     symbols: new Map([[LOGO, LOGO_SYMBOL]]),
-    release: firefoxRelease(win, prefs),
+    release: firefoxRelease(win, prefs, { profiles }),
     // The pref and bookmark observers live in services that outlive the window. Left in
     // place they would keep a closed window, and all of Vitre in it, in memory.
     dispose() {
@@ -82,12 +84,14 @@ export function createFirefoxHost(win) {
       closedTabs?.dispose();
       alerts.dispose();
       extensionAsks.dispose();
+      profiles?.dispose();
       screenshots?.dispose();
     },
     downloads,
     screenshots,
     closedTabs,
     alerts,
+    profiles,
     extensions: new FirefoxExtensions(win),
     extensionAsks,
     files: new FirefoxFiles(win),
