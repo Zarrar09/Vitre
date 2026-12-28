@@ -9,6 +9,7 @@ import { Sidebar } from './ui/sidebar.mjs';
 import { SidebarDock } from './ui/notch.mjs';
 import { NotchIsland } from './ui/island.mjs';
 import { NotchPet } from './ui/pet.mjs';
+import { PetGrowth } from './core/pet-growth.mjs';
 import { SplitPicker } from './ui/split-picker.mjs';
 import { LinkDrop } from './ui/link-drop.mjs';
 import { TileDrop } from './ui/tile-drop.mjs';
@@ -144,7 +145,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     actions: { newTab, resetZoom, focusPage: () => host.window?.focusPage?.(), panelOpenFrom: actions.panelOpenFrom,
       openBookmarks: sidebar.bookmarks ? from => sidebar.bookmarks.toggle({ from }) : null,
       windows: { note: from => vitre.pad.toggle({ from }) } } });
-  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, motion, model, island: vitre.island, downloads, tools: vitre.notchTools, now: host.now });
+  vitre.petGrowth = new PetGrowth({ prefs: host.prefs, now: host.now });
+  vitre.pet = new NotchPet({ root, settings, prefs: host.prefs, growth: vitre.petGrowth, motion, model, island: vitre.island, downloads, tools: vitre.notchTools, now: host.now });
 
   // A page that fills the screen, such as a video, has all of it (issue #189). So has the one page
   // of a site's popup, where there are no tabs to look after (issue #201).
@@ -275,7 +277,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   if (newest) unsubs.push(newest.dispose);
 
   vitre.settingsPage = new SettingsPage({ settings, look, pages: PAGES, hotkeys, motion, root, files, choosePicture, openUrl: url => host.tabs.open({ url }),
-    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, newest: newest?.el, build: { logo: host.logo, version: host.release?.version } });
+    start: startRows({ ...startParts, openWelcome: host.window?.single ? null : () => { vitre.settingsPage.close(); openWelcome(); } }), cursors: !!host.cursors, browserKeys: actions.openBrowserShortcuts, panels, newest: newest?.el, petGrowth: vitre.petGrowth, build: { logo: host.logo, version: host.release?.version } });
   vitre.openSettings = () => vitre.settingsPage.open();
   vitre.openWelcome = openWelcome;
 

@@ -28,6 +28,17 @@
 .vt-pet-sheet { display: block; width: calc(4 * var(--vt-pet)); height: var(--vt-pet); background: 0 0 / 100% 100% no-repeat; }
 .vt-pet-thing { display: block; width: 16px; height: 16px; background: 0 0 / 100% 100% no-repeat; }
 .vt-pet-food { position: absolute; right: 0; bottom: 0; }
+.vt-pet-prop { position: absolute; left: calc(50% - 8px); bottom: 8px; pointer-events: none; }
+/* What it says when it has learned something, away from the window's edge. */
+.vt-pet-says {
+  position: absolute; left: calc(100% + 4px); bottom: 7px; padding: 5px 10px; border-radius: 11px 11px 11px 3px; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.3);
+  color: #1d1d1f; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none;
+  opacity: 0; scale: 0.6; transform-origin: 0 100%; transition: opacity 180ms var(--vt-ease), scale 260ms var(--vt-ease);
+}
+.vt-pet-says:empty { display: none; }
+.vt-pet-says[data-on] { opacity: 1; scale: 1; }
+.vitre:not([data-vt-motion="full"]) .vt-pet-says { scale: 1; }
+.vitre[data-vt-side="right"] .vt-pet-says { left: auto; right: calc(100% + 4px); border-radius: 11px 11px 3px 11px; transform-origin: 100% 100%; }
 .vt-pet-heart { position: absolute; left: 8px; top: -14px; pointer-events: none; }
 .vt-pet-wish {
   position: absolute; left: 21px; bottom: 16px; display: grid; place-items: center; width: 26px; height: 24px;
@@ -43,6 +54,15 @@
 .vt-pet-picture { display: block; width: 48px; height: 48px; background: 0 0 / 400% 100% no-repeat; }
 .vitre[data-vt-motion="full"] .vt-pet-tile:is(:hover, :focus-visible) > .vt-pet-picture { animation: vt-pet-walks 460ms steps(1) infinite; }
 @keyframes vt-pet-walks { 50% { background-position-x: 33.333%; } }
-.vt-st-pets { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; padding: 12px; }
-.vt-st-pets > .vt-pet-tile { height: 60px; border-radius: 12px; background: none; color: var(--vt-text-dim); font: inherit; }
+.vt-pet-tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; padding: 12px; }
+.vt-pet-lesson { display: flex; align-items: center; gap: 16px; padding: 4px 16px 14px 12px; }
+.vt-pet-lesson[hidden] { display: none; }
+/* A small notch to stand on, with room for the highest jump. */
+.vt-pet-stage { --vt-pet: 32px; position: relative; flex: none; width: 140px; height: 104px; border-radius: 12px; background: var(--vt-group); overflow: hidden; }
+.vt-pet-stage::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 14px; border-radius: 10px 10px 0 0; background: #0b0b0d; }
+.vt-pet-stage > .vt-pet-walker { inset: auto; left: calc(50% - 16px); bottom: 12px; width: 32px; height: 32px; zoom: 1.25; }
+.vt-pet-tricks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vt-pet-tricks > .vt-st-help { margin: 0 4px; }
+.vt-pet-tricks > :disabled { opacity: 0.5; cursor: default; }
+.vt-st-pets .vt-pet-tile { height: 60px; border-radius: 12px; background: none; color: var(--vt-text-dim); font: inherit; }
 .vt-st-pets .vt-pet-picture { width: 32px; height: 32px; }
