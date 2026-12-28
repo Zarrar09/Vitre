@@ -7,6 +7,7 @@ import { Emitter } from '../../core/emitter.mjs';
 import { FIRST_NAME, cleanName, firstSettings, readLook, sameLook } from '../../core/profiles.mjs';
 import { SCHEMA } from '../../core/schema.mjs';
 import { FirefoxFiles } from './files.mjs';
+import { mayQuit, quit } from './quitting.mjs';
 
 const SERVICE = 'resource:///modules/profiles/SelectableProfileService.sys.mjs';
 const TOLD = 'sps-profiles-updated';
@@ -15,6 +16,7 @@ const ASKS = 'vitre.profiles.asks';
 const CREATED = 'browser.profiles.created';
 const ONLY = 0;            // the id of the one there is before Firefox keeps a list
 const CLEARS_WITHIN_S = 180;
+const READ_AGAIN = 'profiles-updated';
 const WHERE = 'vitre';     // who asked for a new one, for the note Firefox keeps in it
 // What belongs to how Vitre is set up and is a file, so that it goes along to a profile like this one.
 const SETUP_FOLDERS = ['vitre-backgrounds', 'vitre-icons'];
@@ -143,16 +145,13 @@ export class FirefoxProfiles {
 
   // Its folder goes once this Vitre has closed, and another takes over.
   async #removeOwn(rest) {
-    const { Cc, Ci, Services } = this.#win;
-    const stays = Cc['@mozilla.org/supports-PRBool;1'].createInstance(Ci.nsISupportsPRBool);
-    Services.obs.notifyObservers(stays, 'quit-application-requested');
-    if (stays.data) return;
+    if (!mayQuit(this.#win)) return;
     const id = this.#service.currentProfile.id;
     if (rest.length === 1) await this.setAsks(false);
     await this.#forget(id);
     await this.#service.deleteCurrentProfile().catch(e => this.#clearAfterwards(e));
     await this.#start(rest[0]);
-    Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+    quit(this.#win);
   }
 
   // Firefox starts a process of its own that waits for this one to close and deletes the folder. Windows
@@ -163,6 +162,16 @@ export class FirefoxProfiles {
     if ((await this.#all()).some(p => p.id === id)) throw e;
     const folders = ['ProfD', 'ProfLD'].map(name => Services.dirsvc.get(name, Ci.nsIFile).path);
     this.#service.execProcess(['--backgroundtask', 'removeProfileFiles', ...folders, String(CLEARS_WITHIN_S)]);
+  }
+
+  async openOthers() {
+    const own = this.#service.currentProfile?.id;
+    return (await this.#all()).filter(p => p.id !== own && this.#isOpen(p)).map(p => p.name);
+  }
+
+  // One that is open takes a message, here that it should read the list again.
+  #isOpen(profile) {
+    try { this.#service.sendCommandLine(profile.path, [`--${READ_AGAIN}`], false); return true; } catch { return false; }
   }
 
   async #forget(id) {

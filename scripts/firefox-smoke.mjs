@@ -4736,6 +4736,21 @@ async function main() {
         return { hidden: !vitre.notice.isOpen, dismissed };`,
       v => [v.hidden && v.dismissed === '999.0.0', `hidden ${v.hidden}, remembered ${v.dismissed}`]);
     }
+    await always('An update is in the notice and on the page About, from the offer to the restart', `
+      const { UpdateRun } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/core/update-run.mjs', { global: 'current' });
+      const { sayUpdate } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-notice.mjs', { global: 'current' });
+      const { updateRow } = await ChromeUtils.importESModule('chrome://${opts.built ? 'browser/content/vitre' : 'vitre/content'}/ui/update-row.mjs', { global: 'current' });
+      let part, arrived;
+      const updates = new UpdateRun({ update: { get: (file, { onPart }) => { part = onPart; return new Promise(resolve => { arrived = resolve; }); }, run: async () => false } });
+      const row = updateRow({ updates, checker: vitre.updates, version: '1.0.0', showPage() {} }), stop = sayUpdate({ updates, notice: vitre.notice, showPage() {}, dismiss() {} });
+      const said = () => [vitre.notice.text.textContent, vitre.notice.action.textContent, row.el.querySelector('button').textContent, vitre.notice.bar.hidden ? '' : vitre.notice.bar.getAttribute('aria-valuenow')].join(', ');
+      const all = [];
+      updates.offer({ version: '999.0.0', url: '', installer: {} }); all.push(said());
+      vitre.notice.action.click(); part(0.42); all.push(said());
+      arrived('file'); await sleep(50); all.push(said());
+      stop(); row.dispose(); vitre.notice.hide('release');
+      return { all, about: vitre.settingsPage.body.querySelector('[data-page=about] .vt-st-label').textContent };`,
+    v => [v.all.join(' | ') === 'Vitre 999.0.0 is out, Update, Update,  | Downloading Vitre 999.0.0, Stop, Stop, 42 | Vitre 999.0.0 is ready, Restart now, Restart now, ' && v.about.startsWith('Vitre 1'), `${v.all.join(' | ')}; About begins with "${v.about}"`]);
     await shot('end');
   }
 

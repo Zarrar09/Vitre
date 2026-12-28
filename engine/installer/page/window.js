@@ -4,11 +4,12 @@
 (function () {
   'use strict';
 
-  var K = 1024, LOOK_AGAIN = 250, FRAME = 40, LEAVES = 200, READS = 3600;
+  var K = 1024, LOOK_AGAIN = 250, FRAME = 40, LEAVES = 200, READS = 3600, SEEN = 900, LONG = 15000;
   var FOLDER = /^([a-z]:([\\\/]|$)|\\\\[^\\]+\\[^\\]+)[^<>"|?*:]*$/i;
   // How much of the bar each stage takes, in percent, and what is said meanwhile.
   var PARTS = {
     unpack: { from: 0, to: 40, says: 'Unpacking' },
+    wait: { from: 40, to: 41, says: 'Waiting for Vitre to close' },
     ask: { from: 40, to: 41, says: 'Windows asks for your permission' },
     copy: { from: 40, to: 96, says: 'Copying files' },
     last: { from: 96, to: 99, says: 'Almost there' }
@@ -25,9 +26,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var folder = $('folder'), note = $('note'), main = $('main'), other = $('other');
   var icons = [$('desktop'), $('start')];
-  var known = {}, version = '', moves = true, timer = 0, chosen = false;
+  var known = {}, version = '', moves = true, updating = false, timer = 0, chosen = false;
 
   function say(el, text) { el.textContent = text; }
+  function close() { external.close(''); }
   function stage(name) {
     document.body.removeAttribute('data-leaving');
     document.body.setAttribute('data-stage', name);
@@ -72,6 +74,12 @@
   }
 
   function refused() {
+    if (updating) {
+      ended('Vitre was not updated', 'It needs a yes from Windows.');
+      say(other, 'Open Vitre');                         // the one there was
+      other.onclick = function () { external.open(''); };
+      return;
+    }
     var instead = document.createElement('button');
     instead.type = 'button';
     say(instead, 'Install it only for you');
@@ -89,7 +97,7 @@
 
   // Working
 
-  var shown = 0, goal = 0, limit = 0, walking = 0, telling = 0, told = -1;
+  var shown = 0, goal = 0, limit = 0, walking = 0, telling = 0, told = -1, waits = 0;
 
   function begin() {
     typed();
@@ -99,8 +107,9 @@
     shown = 0;
     goal = 0;
     limit = 0;
+    waits = 0;
     main.disabled = true;
-    if (moves) document.body.setAttribute('data-leaving', '');
+    if (moves && !updating) document.body.setAttribute('data-leaving', '');
     setTimeout(function () {
       say($('title'), known.update ? 'Updating Vitre' : 'Installing Vitre');
       say($('subtitle'), '');
@@ -110,7 +119,7 @@
       timer = setTimeout(ask, 60);                      // so that the picture is there first
       walk();
       tell();
-    }, moves ? LEAVES : 0);
+    }, moves && !updating ? LEAVES : 0);
   }
 
   function ask() {
@@ -122,7 +131,8 @@
     if (part) {
       goal = part.from + (part.to - part.from) * (part === PARTS.last ? 0 : percent) / 100;
       limit = part.to;
-      say($('doing'), part.says);
+      waits = name === 'wait' ? waits + LOOK_AGAIN : 0;
+      say($('doing'), waits > LONG ? 'Close the other windows of Vitre' : part.says);
       $('shut').disabled = name === 'copy';             // see .onUserAbort
     }
     timer = setTimeout(ask, LOOK_AGAIN);
@@ -172,16 +182,20 @@
     stage('done');
     Scene.home(true);
     main.focus();
+    if (updating) setTimeout(main.onclick, SEEN);       // who pressed Update wants to go on
   }
 
-  function failed() {
-    say($('title'), 'That did not work');
-    say($('subtitle'), 'Try once more, or take another folder.');
+  function failed() { ended('That did not work', updating ? 'Try once more.' : 'Try once more, or take another folder.'); }
+
+  function ended(what, how) {
+    say($('title'), what);
+    say($('subtitle'), how);
     Scene.home(false);
     external.bar('failed');
     ends('Try again', function () {
       main.onclick = begin;
       external.bar('0');
+      if (updating) { main.disabled = false; begin(); return; }
       stage('choose');
       Scene.home(true);
       look('');
@@ -195,13 +209,14 @@
     main.disabled = false;
     main.onclick = then;
     say(other, 'Close');
+    other.onclick = close;
     other.hidden = false;
   }
 
   // Starting
 
   main.onclick = begin;
-  other.onclick = $('shut').onclick = function () { external.close(''); };
+  $('shut').onclick = close;
   $('minimize').onclick = function () { external.minimize(''); };
   $('grip').onmousedown = function (e) { if (e.button === 0) external.drag(''); };
   $('browse').onclick = function () {
@@ -223,10 +238,11 @@
     var is = external.begin('').split('|');
     version = is[0];
     moves = is[1] !== '0';
+    updating = is[2] === '1';
     if (moves) document.body.classList.add('moves');
     look('');
     main.focus();
     Scene.start(moves);
-    setTimeout(function () { external.show(''); }, 60);
+    setTimeout(function () { external.show(''); if (updating) begin(); }, 60);
   };
 })();

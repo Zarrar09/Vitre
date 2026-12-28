@@ -379,6 +379,10 @@ Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loa
 
 ## New releases
 
-Vitre builds have Firefox's own updater turned off, because Mozilla's update servers only serve Firefox. Instead, once a day Vitre asks GitHub for its latest release. When a newer one is out, a small notice appears in the bottom right corner with a link to the release page. **Later** hides the notice until the next release.
+Vitre builds have Firefox's own updater turned off, because Mozilla's update servers only serve Firefox. Instead, once a day Vitre asks GitHub for its latest release. When a newer one is out, a small notice appears in the bottom right corner.
 
-The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under Updates. With it off, Vitre makes no request at all.
+**Update** downloads it while you go on, and **Restart now** puts it in place: Vitre closes, a small window shows how far it is, and Vitre opens again with your tabs. If Vitre is installed for everybody on the computer, Windows asks for permission first. What was downloaded is only started when its SHA-256 checksum is the one GitHub gives for that release, and nothing is changed before you press **Restart now**. The cross hides the notice until the next release.
+
+The same button is in the settings under **About**, next to the version you have, and **Check now** there looks for a newer one at once. A Vitre from the zip file, or one you built yourself, shows the release page instead.
+
+The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under About. With it off, Vitre only asks when you press **Check now**.

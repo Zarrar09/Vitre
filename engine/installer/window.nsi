@@ -2,6 +2,9 @@
 ; where Vitre goes and shows how far it is. The work is done by Mozilla's installer, which it carries
 ; inside, runs without a window of its own, and hands what was chosen in a file.
 ;
+; Vitre starts it itself for an update (issue #381), with /update= and the folder it is in. Then nothing
+; is asked: it waits until Vitre has closed, puts the new one in its place, and opens it.
+;
 ; Built by scripts/installer-window.mjs, which gives these: OUT, PAYLOAD, PAGE, PLUGINS, FRAME, ICON,
 ; VERSION, FILE_VERSION, FILE_COUNT and UNPACKED_KB. The page calls the functions under "What the page calls".
 Unicode true
@@ -50,6 +53,7 @@ VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 Var Folder        ; where Vitre goes
 Var Problem       ; why it cannot, or empty: path, room, unpacking
 Var Stage         ; choose, unpack, ask, copy, done, failed
+Var Updating      ; 1 when Vitre started this for an update
 Var Process       ; what runs for this window: the unpacking, then Mozilla's installer
 Var DesktopIcon   ; true or false, as chosen
 Var StartIcon
@@ -67,8 +71,14 @@ SectionEnd
 # Starting
 
 Function .onInit
-  ; With options, for a silent install, this only passes them on.
+  StrCpy $Stage "choose"
   ${GetParameters} $R0
+  Call readUpdate
+  ${If} $Updating == 1
+    Return
+  ${EndIf}
+
+  ; With other options, for a silent install, this only passes them on.
   ${If} $R0 != ""
     SetSilent silent
     InitPluginsDir
@@ -82,8 +92,26 @@ Function .onInit
     Quit
   ${EndIf}
 
-  StrCpy $Stage "choose"
   Call findFolder
+FunctionEnd
+
+; Takes "/update=" and the folder out of the options in $R0. As that has spaces in it all of it comes in
+; quotes, where GetOptions does not look. Without a Vitre in the folder this is an install like any other.
+Function readUpdate
+  StrCpy $0 $R0 1
+  ${If} $0 == '"'
+    StrCpy $0 $R0 -1 1
+  ${Else}
+    StrCpy $0 $R0
+  ${EndIf}
+  StrCpy $1 $0 8
+  ${If} $1 == "/update="
+    StrCpy $R0 ""
+    StrCpy $Folder $0 "" 8
+    ${If} ${FileExists} "$Folder\${MAIN_EXE}"
+      StrCpy $Updating 1
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 ; Where Vitre is already, or else where programs go.
@@ -186,12 +214,13 @@ FunctionEnd
 ################################################################################
 # What the page calls. Each takes one word from the stack and leaves one.
 
-; Gives "version|moves", where moves is 0 for people who turned movement off in Windows.
+; Gives "version|moves|updating", where moves is 0 for people who turned movement off in Windows, and
+; updating is 1 when Vitre started this.
 Function begin
   Pop $0
   StrCpy $1 1
   System::Call 'user32::SystemParametersInfoW(i 0x1042, i 0, *i .r1, i 0)'
-  Push "${VERSION}|$1"
+  Push "${VERSION}|$1|$Updating"
 FunctionEnd
 
 ; The page is drawn. While somebody reads it, the unpacking gets ahead.
@@ -276,7 +305,7 @@ Function install
     ${If} ${FileExists} "$Folder\${MAIN_EXE}.moz-upgrade"
     ${OrIf} ${FileExists} "$Folder\${MAIN_EXE}.moz-delete"
       StrCpy $R0 "restart"
-    ${Else}
+    ${ElseIf} $Updating != 1       ; or it is closing right now, see progress
       Call isRunning
       Pop $0
       ${If} $0 == 1
@@ -302,6 +331,12 @@ Function progress
   ${If} $Stage == "unpack"
     Call isUnpacked
     ${If} $Unpacked == 1
+      Call isRunning
+      Pop $0
+      ${If} $0 == 1
+        Push "wait|0"
+        Return
+      ${EndIf}
       Push $Folder
       Call existingPart
       Call canWrite
@@ -390,7 +425,11 @@ FunctionEnd
 Function open
   Pop $0
   SetOutPath "$Folder"             ; or this window's own files stay in use
-  Exec '"$Folder\${MAIN_EXE}" -first-startup'
+  ${If} $Updating == 1
+    Exec '"$Folder\${MAIN_EXE}"'
+  ${Else}
+    Exec '"$Folder\${MAIN_EXE}" -first-startup'
+  ${EndIf}
   Push ""
   Call close
 FunctionEnd

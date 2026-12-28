@@ -69,7 +69,7 @@ export function createFirefoxHost(win) {
     prefs,
     logo: logoOf(128),
     symbols: new Map([[LOGO, LOGO_SYMBOL]]),
-    release: firefoxRelease(win, prefs),
+    release: firefoxRelease(win, prefs, { profiles }),
     // The pref and bookmark observers live in services that outlive the window. Left in
     // place they would keep a closed window, and all of Vitre in it, in memory.
     dispose() {
