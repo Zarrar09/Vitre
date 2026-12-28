@@ -27,6 +27,9 @@ import { startRows } from './ui/start-rows.mjs';
 import { CursorSet } from './ui/cursor-set.mjs';
 import { PicturePicker } from './ui/picture-picker.mjs';
 import { profilePicture, sitePicture } from './ui/picture-subjects.mjs';
+import { OwnProfile } from './ui/own-profile.mjs';
+import { ProfileEditor } from './ui/profile-editor.mjs';
+import { ProfilePanel } from './ui/profile-panel.mjs';
 import { ColourPanel } from './ui/colour-panel.mjs';
 import { IconPanel } from './ui/icon-panel.mjs';
 import { IconSet } from './ui/icon-set.mjs';
@@ -49,7 +52,7 @@ import { TopBar } from './ui/top-bar.mjs';
 import { wirePageFlights } from './ui/page-flights.mjs';
 import { spaceBeside } from './core/spaces.mjs';
 
-const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/downloads.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
+const STYLES = ['ui/glass.css', 'ui/sidebar.css', 'ui/clock-face.css', 'ui/launcher.css', 'ui/settings.css', 'ui/settings-tiles.css', 'ui/switcher.css', 'ui/search.css', 'ui/notch-cards.css', 'ui/in-use.css', 'ui/alerts.css', 'ui/pet.css', 'ui/top-bar.css', 'ui/bookmarks.css', 'ui/library.css', 'ui/downloads.css', 'ui/pad.css', 'ui/split.css', 'ui/spaces.css', 'ui/picture-picker.css', 'ui/profiles.css', 'ui/colour-panel.css', 'ui/icon-panel.css', 'ui/part-colours.css', 'ui/flight.css', 'ui/empty-note.css', 'ui/look-fade.css', 'ui/soft-edges.css', 'ui/contrast.css'];
 const WELCOME_STYLES = ['ui/tour/tour.css', 'ui/confetti.css'];
 const WELCOMED_KEY = 'state.welcomed';
 const WELCOME_AFTER_MS = 700;      // of Vitre as it is
@@ -83,6 +86,16 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     colours: { label: 'Colours of each part', icon: 'appearance', toggle: anchor => (vitre.colourPanel ??= new ColourPanel({ settings, motion, root })).toggle(anchor) },
     icons: { label: 'Vitre\u2019s icons and your own', icon: 'image', toggle: anchor => (vitre.iconPanel ??= new IconPanel({ icons: vitre.icons, settings, files, motion, root })).toggle(anchor) },
   };
+  // The profiles (issue #285), behind the picture at the foot of the sidebar.
+  const profiles = host.isPrivate || host.window?.single ? null : host.profiles ?? null;
+  const ownProfile = profiles ? new OwnProfile({ profiles, settings, files }) : null;
+  const editProfile = (profile, all) => (vitre.profileEditor ??= new ProfileEditor({ profiles, files, motion, root, done: made => {
+    if (made?.isNew) profiles.open(made.id); else if (made) ownProfile.changed(made);
+  } })).open(profile, all);
+  const openProfiles = anchor => (vitre.profilePanel ??= new ProfilePanel({ profiles, own: ownProfile, motion, root, does: {
+    edit: editProfile, make: all => editProfile(null, all), menu: () => sidebar.openMainMenu(),
+  } })).toggle(anchor);
+  if (profiles) unsubs.push(profiles.on('change', () => sidebar.syncPicture()), () => ownProfile.dispose());
   // History and downloads (issue #158), of what the host has.
   const library = libraryViews({ host, model, leave: () => vitre.library.close({ restore: false }), seen: () => vitre.island?.seen(), clearMore: actions.clearBrowsingData });
   vitre.library = new LibraryPanel({ views: library, motion, root });
@@ -103,7 +116,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
       resetZoom,
       extensionAsks: () => (host.extensionAsks ? askEntries(host.extensionAsks) : []),
       split: id => vitre.split?.open(id),
-      choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen, files,
+      choosePicture: host.isPrivate ? null : choosePicture, chooseSiteIcon, choosingPicture: () => !!vitre.picturePicker?.isOpen || !!vitre.profilePanel?.isOpen, files,
+      openProfiles: profiles && openProfiles, profilePet: () => (profiles?.shared ? settings.get('notch.pet') : null),
       windowsMenu: () => [
         ...Object.values(library).map(({ id, name }) => ({ id, name, open: from => vitre.library.open(id, { from }) })),
         { id: 'pad', name: 'Notes', open: from => vitre.pad.open({ from }) },
@@ -323,6 +337,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     vitre.colourPanel?.dispose();
     vitre.iconPanel?.dispose();
     vitre.picturePicker?.dispose();
+    vitre.profilePanel?.dispose();
+    vitre.profileEditor?.dispose();
     vitre.icons.dispose();
     vitre.cursors?.dispose();
     launcher.dispose();

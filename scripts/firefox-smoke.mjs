@@ -4125,6 +4125,61 @@ async function main() {
       }`,
       v => [v.open && v.margin < -14 && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
 
+    // The parts that draw profiles, with some that are made up: Firefox has none in a profile that was
+    // given on the command line, as this one is (issue #285).
+    await check('Profiles: the panes are gone through with the keys, one is made, changed and deleted', `
+      const from = [...doc.querySelectorAll('link')].find(l => l.href.endsWith('/ui/glass.css')).href.replace('ui/glass.css', '');
+      const { ProfileChooser } = await win.ChromeUtils.importESModule(from + 'ui/profile-chooser.mjs', { global: 'current' });
+      const all = ['Ada aurora cat', 'Bo tide fox', 'Cy rose none'].map((p, i) => { const [name, light, pet] = p.split(' '); return { id: i + 1, name, look: { light, pet, picture: '' }, known: true, current: false, last: i === 1, photo: null }; });
+      const opened = [], names = () => all.map(p => p.name).join();
+      const profiles = {
+        asks: true, async setAsks(on) { this.asks = on; }, async read() { return [...all]; }, async open(id) { opened.push(id); },
+        async create({ name, look }) { all.push({ ...all[0], id: 9, name, look, last: false }); return 9; },
+        async update(id, change) { Object.assign(all.find(p => p.id === id), { name: change.name, look: change.look }); },
+        async remove(id) { if (id === 1) throw Object.assign(new Error('open'), { reason: 'Close it first' }); all.splice(all.findIndex(p => p.id === id), 1); },
+      };
+      const el = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+      el.style.cssText = 'position: absolute; inset: 0; pointer-events: auto';
+      vitre.root.append(el);
+      const q = s => el.querySelector(s), key = (target, k) => target.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const type = (field, text) => { field.value = text; field.dispatchEvent(new win.Event('input')); };
+      const on = () => q('[data-on] .vt-pane-name').textContent, edit = name => q('[aria-label="Edit ' + name + '"]').click(), closed = () => until(() => q('.vt-profile-veil').hidden, 3000);
+      const result = {};
+      try {
+        const chooser = new ProfileChooser({ root: el, profiles, files: vitre.host.files, motion: vitre.motion });
+        await chooser.show();
+        result.first = on() + (doc.activeElement.ariaLabel === 'Bo');
+        const went = ['ArrowRight', 'ArrowRight', 'ArrowLeft'].map(k => { key(doc.activeElement, k); return on(); });
+        result.keys = went.join();
+        key(doc.activeElement, 'ArrowLeft');
+        result.awake = [...el.querySelectorAll('.vt-chooser-one')].filter(one => one.querySelector('.vt-pane-pose') && !one.querySelector('.vt-pane-pose').style.backgroundPosition.startsWith('100%')).map(one => one.querySelector('.vt-pane-name').textContent).join();
+        edit('Ada');
+        type(q('#vt-profile-name'), '  Ada   Two ');
+        q('[data-value="ember"]').click(); q('[data-value="frog"]').click();
+        q('.vt-tool-primary').click();
+        await closed();
+        result.changed = [all[0].name, all[0].look.light, all[0].look.pet].join(' ');
+        edit('Ada Two');
+        q('.vt-profile-delete').click();
+        key(doc.activeElement, 'Escape');
+        result.stayed = !!q('#vt-profile-name') && names();
+        q('.vt-profile-delete').click();
+        q('.vt-profile-gone').click();
+        result.refused = await until(() => q('.vt-profile-note').textContent, 2000);
+        key(doc.activeElement, 'Escape'); key(doc.activeElement, 'Escape');
+        await closed();
+        edit('Cy'); q('.vt-profile-delete').click(); q('.vt-profile-gone').click();
+        await closed();
+        result.left = names();
+        q('.vt-chooser-foot button').click();
+        result.free = q('.vt-profile-light[aria-pressed="true"]').dataset.value + ' ' + q('.vt-profile-pet[aria-pressed="true"]').dataset.value + ' ' + q('.vt-profile-box .vt-tool-primary').disabled;
+        type(q('#vt-profile-name'), 'New');
+        key(q('#vt-profile-name'), 'Enter');
+        result.opened = await until(() => opened.length && opened.join(), 4000);
+      } finally { el.remove(); }
+      return result;`,
+      v => [v.first === 'Botrue' && v.keys === 'Cy,Ada,Cy' && v.awake === 'Bo' && v.changed === 'Ada Two ember frog' && v.stayed === 'Ada Two,Bo,Cy' && v.refused === 'Close it first' && v.left === 'Ada Two,Bo' && v.free === 'aurora cat true' && v.opened === '9', JSON.stringify(v)]);
+
     // With the picture and the sound that Firefox makes up for its own tests.
     await check('A tab that uses the camera shows it, and the notch can stop it', `
       const { island, model } = vitre, b = win.gBrowser, before = b.selectedTab, fake = ['media.navigator.streams.fake', 'media.navigator.permission.fake'];

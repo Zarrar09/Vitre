@@ -95,9 +95,9 @@ export class Sidebar {
       menu: this.#showMenu,
       menuOpen: () => !!this.menu?.isOpen,
     } }) : null;
-    this.menuBtn = pill('profile', isPrivate ? 'Private window: menu' : 'Menu', () => this.#openMainMenu(), 'vt-sb-pill vt-sb-profile');
-    if (isPrivate) this.menuBtn.replaceChildren(icon('private')); else this.#syncPicture();
-    this.menuBtn.setAttribute('aria-haspopup', 'menu');
+    this.menuBtn = pill('profile', isPrivate ? 'Private window: menu' : actions.openProfiles ? 'Profiles and menu' : 'Menu', () => (actions.openProfiles ? actions.openProfiles(this.menuBtn) : this.openMainMenu()), 'vt-sb-pill vt-sb-profile');
+    if (isPrivate) this.menuBtn.replaceChildren(icon('private')); else this.syncPicture();
+    this.menuBtn.setAttribute('aria-haspopup', actions.openProfiles ? 'dialog' : 'menu');
 
     this.el = h('nav', { class: 'vt-sidebar vt-glass', 'aria-label': 'Vitre tabs' },
       h('div', { class: 'vt-sb-top' },
@@ -149,7 +149,9 @@ export class Sidebar {
     } });
 
     this.#applyWidth();
-    if (!isPrivate) this.#unsubs.push(settings.on('profile.picture', () => motion.animate(this.#syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })));
+    if (!isPrivate) this.#unsubs.push(
+      settings.on('profile.picture', () => motion.animate(this.syncPicture(), [{ scale: '0.4' }, { scale: '1' }], { spring: 'bouncy' })),
+      settings.on('notch.pet', () => this.syncPicture()));
     this.#unsubs.push(settings.on('sidebar.width', () => this.#applyWidth()));
     this.#unsubs.push(model.on('change', diff => { this.#update(diff); this.#syncAddress(); }));
     this.#renderAll();
@@ -231,7 +233,7 @@ export class Sidebar {
 
   // What has no button of its own, there being no toolbar: the host's windows, then places to look
   // things up, what to do with the page, and the settings.
-  #openMainMenu() {
+  openMainMenu() {
     const box = this.menuBtn.getBoundingClientRect();
     const host = this.#actions.hostMenu?.();
     this.#showMenu(grouped(host?.open, [...(this.#actions.windowsMenu?.() ?? []), ...(host?.places ?? [])], host?.page, [
@@ -249,9 +251,10 @@ export class Sidebar {
     this.#showMenu(grouped(asks, [{ label: 'Manage extensions', run: () => this.#actions.openExtensions() }]), box.left, box.top - 8, { returnFocus: button, label: 'Extensions', above: true });
   }
 
-  // The picture on the profile button (issue #119).
-  #syncPicture() {
-    const picture = pictureEl(this.#settings.get('profile.picture'), this.#actions.files);
+  // The picture on the profile button (issue #119). Of a profile among others it is the pet, where
+  // nothing else was chosen (issue #285).
+  syncPicture() {
+    const picture = pictureEl(this.#settings.get('profile.picture'), this.#actions.files, this.#actions.profilePet?.());
     this.menuBtn.replaceChildren(picture);
     this.menuBtn.toggleAttribute('data-picture', picture.classList.contains('vt-picture'));
     return picture;

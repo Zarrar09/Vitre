@@ -4,18 +4,21 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { Popover } from './popover.mjs';
+import { petPicture } from './pet-tiles.mjs';
+import { PET_NAMES } from '../core/pet.mjs';
 import { findPictures, pictureKind } from '../core/profile-picture.mjs';
 
 const COLUMNS = 7;   // of the grid (picture-picker.css)
 
 // What stands for a picture, drawn the same on the profile button and in settings. A photo
-// that is no longer there is the plain icon again.
-export function pictureEl(value, files = null) {
+// that is no longer there is the plain icon again. pet: which one it is without a picture, for a
+// profile (issue #285).
+export function pictureEl(value, files = null, pet = null) {
   const kind = pictureKind(value);
   const src = kind === 'photo' ? files?.pictureUrl?.(value) : null;
   if (src) return h('img', { class: 'vt-picture', src, alt: '', draggable: 'false', onerror: e => e.target.replaceWith(icon('profile')) });
   if (kind === 'emoji' || kind === 'initials') return h('span', { class: 'vt-picture', 'data-kind': kind, 'aria-hidden': 'true', text: value });
-  return icon('profile');
+  return Object.hasOwn(PET_NAMES, pet ?? '') ? petPicture(pet) : icon('profile');
 }
 
 export class PicturePicker {

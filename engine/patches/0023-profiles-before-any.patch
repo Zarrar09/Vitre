@@ -1,0 +1,23 @@
+The window that asks which profile to open can change and delete them (issue #285). It comes before any
+profile is in use, which these two do not expect.
+
+--- a/browser/components/profiles/SelectableProfileService.sys.mjs
++++ b/browser/components/profiles/SelectableProfileService.sys.mjs
+@@ -1615,7 +1615,7 @@
+   }
+ 
+   async deleteProfile(aProfile) {
+-    if (aProfile.id == this.currentProfile.id) {
++    if (aProfile.id == this.currentProfile?.id) {
+       throw new Error(
+         "Use `deleteCurrentProfile` to delete the current profile."
+       );
+@@ -1713,7 +1713,7 @@
+       profileObj
+     );
+ 
+-    if (aSelectableProfile.id == this.#currentProfile.id) {
++    if (aSelectableProfile.id == this.#currentProfile?.id) {
+       // Force a rebuild of the taskbar icon.
+       this.#badge = null;
+       this.#currentProfile = aSelectableProfile;

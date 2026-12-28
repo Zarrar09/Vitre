@@ -33,7 +33,7 @@ From the top:
 - **The shield**, beside the address: how much uBlock Origin blocked on the page. It is built in and works from the start, in private windows too. Click the shield for its panel, where the large button turns it off for the site you are on, if something there does not work; then reload the page.
 - **Favourites**: your pinned tabs, as tiles four to a row.
 - **Your tabs**, most recently opened last, and a **New tab** row at the end.
-- At the foot: **Home**, **Bookmarks**, **Extensions**, **Vitre settings**, and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing and the settings. The menu's button can carry **your picture**: choose **Change picture** in the menu, or right click the button, then pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the menu's button and the notch show a small mask.
+- At the foot: **Home**, **Bookmarks**, **Extensions**, **Vitre settings**, and **your picture**, which opens your [profiles](#profiles) and the **menu** with new windows, the last tab you closed, the tabs from last time, your history, downloads, notes and passwords, printing and the settings. The picture is your pet, until you choose **Change picture** in the menu, or right click it, and pick an emoji, type your initials or take a photo from your computer. A photo is cut to its middle square and kept in your profile; it is never sent anywhere. In a private window the button has only the menu, and it and the notch show a small mask.
 
 Every button works from the keyboard and has a name for screen readers.
 
@@ -206,6 +206,18 @@ A space is a set of tabs of its own, for work, school or anything you want to ke
 - **Move a tab:** right click it in the sidebar. Pages in a split move together.
 
 Pinned tabs, and the notch, are the same in every space. Search finds the tabs of all of them. **Ctrl+Tab** stays in the space you are in; **Ctrl+Tab goes through** under Tabs in settings makes it go through all of them. Your spaces come back after a restart.
+
+## Profiles
+
+A profile is Vitre once more, for somebody else or for another side of you: with tabs, bookmarks, history, passwords, extensions and settings of its own. Each has a light, a pet and a picture to tell it by.
+
+- **Make one:** press your picture at the foot of the sidebar, then **New profile**. Give it a name, pick a light, a pet and a picture, and choose whether it starts fresh or with the settings you have now. It opens in a window of its own.
+- **Go to another:** press your picture, then the pane of the one you want. Its window comes to the front, or opens.
+- **At the start** Vitre asks which one to open, as soon as you have more than one. Point at a pane and its light fills the room; press it, or use the arrow keys and Enter. Turn off **Ask at every start**, there or behind your picture, and the one you used last opens by itself. With a single profile you never see this window.
+- **Change one:** press **Edit** beside its name. A pet or a picture that you change in the settings changes here too, and the other way round.
+- **Delete one:** press **Edit**, then **Delete profile**. Its tabs, bookmarks, history and passwords go from this computer, and it asks once more before that. The last one cannot be deleted.
+
+Profiles keep things apart. They are not locked: whoever can use your account on this computer can open them all.
 
 ## Messages from sites
 

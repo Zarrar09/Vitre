@@ -43,6 +43,7 @@
 //                                               active tab
 //   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
+//   profiles: ProfileHost                       optional: the browser once more for somebody else
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
@@ -244,6 +245,25 @@
 //   canBeDefault: boolean                   whether the system can make it the default browser
 //   isDefault(), makeDefault(): Promise<boolean>   the second asks the system for it, which may
 //                                           leave it to the user; both say whether it is
+//
+// ProfileHost (optional, host.profiles; issue #285)
+//   read(): Promise<ProfileInfo[]>          all of them, by name. There is always the one in use
+//   on('change', fn): unsubscribe           one was made, changed or removed, here or in another
+//                                           window of the browser
+//   open(id): Promise                       its window comes to the front, or a new one opens
+//   create({ name, look, like, photo, badge }): Promise<id>   like: the id of the one whose settings
+//                                           it starts with, or null for none
+//   update(id, { name, look, photo, badge }): Promise   what is left out stays. photo: a small picture
+//                                           for it to keep, a Blob. badge: one for the taskbar
+//   remove(id): Promise                     with all that is in it. Fails with a reason to show while
+//                                           its window is open. The one in use closes
+//   asks: boolean, setAsks(on): Promise     whether the browser asks at every start which one to open
+//   shared: boolean                         whether there has ever been more than one
+//
+// ProfileInfo
+//   { id, name, look, known, current, last, photo }   last: whether it is the one used last. look: { light, pet, picture } (src/core/profiles.mjs).
+//                                           known: whether anybody chose it. photo: the address of its
+//                                           picture where that is a photo
 //
 // TabInfo
 //   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked, container }
