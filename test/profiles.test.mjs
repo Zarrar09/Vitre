@@ -115,7 +115,7 @@ function fakeFirefox({ has = 1 } = {}) {
   };
   const get = (name, otherwise) => { if (prefs.has(name)) return prefs.get(name); if (otherwise === undefined) throw new Error('no such pref'); return otherwise; };
   const Services = {
-    obs: { addObserver() {}, removeObserver() {} },
+    obs: { all: [], addObserver(observer) { this.all.push(observer); }, removeObserver() {}, tell() { for (const o of this.all) o.observe(); } },
     prefs: {
       getBoolPref: get, getStringPref: get, setBoolPref: (name, value) => prefs.set(name, value), setStringPref: (name, value) => prefs.set(name, value), clearUserPref: name => prefs.delete(name),
       getBranch: root => ({ getChildList: () => [...prefs.keys()].filter(k => k.startsWith(root)).map(k => k.slice(root.length)), prefHasUserValue: () => true, getStringPref: name => String(prefs.get(root + name)) }),
@@ -142,6 +142,16 @@ test('the second one makes the start ask, and has its settings before it first o
   assert.match(lines, /user_pref\("vitre\.notch\.pet", "\\"fox\\""\);/);
   assert.match(lines, /user_pref\("vitre\.state\.welcomed", "true"\);/);
   assert.match(shared.get(`vitre.profiles.look.${id}`), /^[\x20-\x7e]+$/);
+});
+
+test('before there is a profile, whether the start asks is up to the list, and a change leaves it', async () => {
+  const { win, service } = fakeFirefox({ has: 2 }), host = new FirefoxProfiles(win);
+  service.currentProfile = null;
+  assert.equal(host.asks, true);
+  win.Services.obs.tell();
+  assert.equal(service.groupToolkitProfile.showProfileSelector, true);
+  await host.setAsks(false);
+  assert.equal(host.asks, false);
 });
 
 test('settings are copied from the one in use, and from the file of another', async () => {
