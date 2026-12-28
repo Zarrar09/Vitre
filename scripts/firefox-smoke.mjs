@@ -3211,7 +3211,7 @@ async function main() {
         for (const side of ['right', 'left']) {
           settings.set('sidebar.side', side); await sleep(300);
           pet.wishEl.hidden = false;
-          const r = pet.wishEl.getBoundingClientRect(), body = pet.walkerEl.getBoundingClientRect();
+          const r = pet.wishEl.getBoundingClientRect(), body = pet.el.querySelector('.vt-pet-walker').getBoundingClientRect();
           result.wish.push(r.width > 0 && (side === 'right' ? r.right < body.right && r.left < body.left : r.left > body.left && r.right > body.right));
           pet.wishEl.hidden = true;
         }
@@ -3241,6 +3241,32 @@ async function main() {
       return result;`,
       v => [v.rest === 2 && v.card === 2 && v.wish.every(Boolean) && v.fed && v.heart && v.petted === 1 && v.moved < 1 && v.other === 'fox' && v.gone,
         `feet ${v.rest} px into the notch, ${v.card} into a card, its wish away from the edge on the right ${v.wish[0]} and left ${v.wish[1]}, fed ${v.fed}, heart ${v.heart}, ${v.petted} at a time when stroked, taken away by ${v.moved} px, then a ${v.other}, gone when turned off ${v.gone}`]);
+
+    await check('A pet learns a trick on the day it is stroked, shows it once, and does it in the settings', `
+      const { pet, settings, settingsPage, dock } = win.vitre, { prefs } = win.vitre.host, had = settings.get('notch.pet'), grown = prefs.get('state.petGrowth'), result = {};
+      try {
+        dock.hide(); await until(() => dock.state === 'hidden', 3000);
+        prefs.set('state.petGrowth', {});
+        settings.set('notch.pet', 'none'); settings.set('notch.pet', 'dog'); await sleep(200);
+        result.before = pet.tricks.length;
+        await pet.caress();
+        result.after = pet.tricks.join();
+        result.says = await until(() => pet.sayEl.textContent, 5000);
+        result.moves = !!await until(() => pet.el.querySelector('.vt-pet-body').getAnimations().length, 2000);
+        result.ends = !!await until(() => !pet.el.querySelector('.vt-pet-body').getAnimations().length && pet.sayEl.textContent === '', 9000);
+        result.shown = prefs.get('state.petGrowth').dog.shown;
+        settingsPage.open('notch');
+        const row = settingsPage.element.querySelector('.vt-pet-tricks'), buttons = () => [...row.querySelectorAll('button')].map(b => b.textContent).join();
+        result.row = row.textContent;
+        prefs.set('state.petGrowth', { dog: { day: '', cared: false, grown: 40, shown: 5 } });
+        settings.set('notch.pet', 'cat'); settings.set('notch.pet', 'dog');
+        result.all = buttons();
+        row.querySelectorAll('button')[2].click();
+        result.drops = settingsPage.element.querySelectorAll('.vt-pet-stage .vt-pet-prop').length;
+        result.clean = !!await until(() => !settingsPage.element.querySelector('.vt-pet-stage .vt-pet-prop'), 4000);
+      } finally { await settingsPage.close(); prefs.set('state.petGrowth', grown); settings.set('notch.pet', had); }
+      return result;`,
+      v => [v.before === 0 && v.after === 'spin' && v.says === 'New trick: Spin' && v.moves && v.ends && v.shown === 1 && v.row === 'SpinMore with time' && v.all === 'Spin,Catch,Shake,Roll over,Somersault' && v.drops === 6 && v.clean, JSON.stringify(v)]);
 
     // The pad (issue #112): a window from the notch that keeps what is drawn and written.
     await check('Notes opens from the notch, takes ink and words, and keeps them', `

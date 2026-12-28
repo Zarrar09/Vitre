@@ -34,7 +34,7 @@ const doingRow = (label, help, ...buttons) => h('div', { class: 'vt-st-row', 'da
 const HELD_MS = 180;
 
 export class SettingsPage {
-  #settings; #look; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #newest; #build;
+  #settings; #look; #pages; #hotkeys; #motion; #root; #files; #choosePicture; #panels; #openUrl; #start; #cursors; #browserKeys; #newest; #petGrowth; #build;
   #el = null;
   #controls = new Map();
   #unsubs = [];
@@ -52,14 +52,14 @@ export class SettingsPage {
   // open() }); without them the page falls back to a download link and a file input.
   // openUrl(url) opens a link in a new tab; without one, About shows no links.
   // start: the rows for a new browser, from startRows() (start-rows.mjs).
-  // newest: the row about a newer Vitre (update-row.mjs).
+  // newest: the row about a newer Vitre (update-row.mjs). petGrowth: what the pets have learned.
   // cursors: whether the host can change the cursor; without that it is not offered.
   // browserKeys(): opens the host's page for its own shortcuts; without one, no row leads there.
   // panels: what a row can open for more of what it sets, by the name its setting has for it, as
   // { label, icon, toggle(button) }.
   // look: Look, to know when it is another one.
   // build: { logo, version } of this Vitre, as far as the host knows them.
-  constructor({ settings, look = null, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, browserKeys = null, newest = null, build = {} }) {
+  constructor({ settings, look = null, pages, hotkeys, motion, root, files = null, choosePicture = null, panels = {}, openUrl = null, start = null, cursors = false, browserKeys = null, newest = null, petGrowth, build = {} }) {
     this.#settings = settings;
     this.#look = look;
     this.#pages = pages;
@@ -72,6 +72,7 @@ export class SettingsPage {
     this.#openUrl = openUrl;
     this.#start = start;
     this.#newest = newest;
+    this.#petGrowth = petGrowth;
     this.#cursors = cursors;
     this.#browserKeys = browserKeys;
     this.#build = build;
@@ -128,7 +129,7 @@ export class SettingsPage {
         if (group.presets) rows = [this.#presetsRow()];
         else if (group.background) rows = [this.#backgroundRow()];
         else if (group.cursors) rows = [this.#cursorRow(), this.#row('appearance.cursorSize', schema['appearance.cursorSize'])];
-        else if (group.pets) rows = [this.#ownRow(petRow)];
+        else if (group.pets) rows = [this.#ownRow((settings, motion) => petRow({ settings, motion, growth: this.#petGrowth }))];
         else if (group.start) rows = this.#start.els;
         else if (group.files) rows = this.#fileRows();
         else if (group.browserKeys) rows = [this.#browserKeysRow()];
@@ -373,9 +374,10 @@ export class SettingsPage {
       h('div', { class: 'vt-st-bgs vt-st-cursors', role: 'group', 'aria-label': 'Cursor' }, ...els));
   }
 
-  // A row of a module of its own, which says what settings it shows.
+  // A row of a module of its own, which says what settings it shows. off(): ends what else it listens to.
   #ownRow(make) {
-    const { el, update, keys } = make(this.#settings, this.#motion, this.#root);
+    const { el, update, keys, off = null } = make(this.#settings, this.#motion, this.#root);
+    if (off) this.#unsubs.push(off);
     for (const key of keys) this.#unsubs.push(this.#settings.on(key, update));
     return el;
   }
