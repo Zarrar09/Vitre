@@ -130,6 +130,7 @@ function sendSlowly(req, res) {
 }
 const pages = createServer((req, res) => {
   if (req.url === '/slow') { sendSlowly(req, res); return; }
+  if (req.url === '/endless') { res.writeHead(200, { 'Content-Type': 'text/html' }).write('<!doctype html><title>Endless</title>'); return; }
   const [type, body] = ADD_ONS[req.url.split('?')[0]]?.(req) ?? ['text/html', PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'];
   res.writeHead(200, { 'Content-Type': type }).end(body);
 });
@@ -3354,6 +3355,29 @@ async function main() {
       } finally { settings.reset('sidebar.side'); settings.reset('sidebar.keepNotch'); settings.set('sidebar.autoHide', was); await sleep(300); }
       return result;`,
       v => [v.usual === '0false' && v.kept === '1truefalse' && v.beside >= 10 && v.beside === v.right && v.alone === 10, JSON.stringify(v)]);
+
+    await check('The light of a loading page keeps to the edge of the notch, whatever its shape', `
+      const { gBrowser } = win, { settings, dock, model } = vitre, was = settings.get('sidebar.autoHide'), before = gBrowser.selectedTab, keys = ['notch.roundness', 'notch.thickness', 'sidebar.notchSize'], result = {};
+      settings.set('sidebar.autoHide', true);
+      const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}endless');
+      // How far a point lies inside a box with round corners.
+      const inside = ({ x, y }, { w, h, r }) => {
+        const dx = Math.abs(x - w / 2) - (w / 2 - r), dy = Math.abs(y - h / 2) - (h / 2 - r);
+        return r - Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - Math.min(Math.max(dx, dy), 0);
+      };
+      try {
+        for (const [round, thick, size] of [[100, 100, 'small'], [100, 150, 'small'], [60, 120, 'medium'], [20, 150, 'large'], [20, 80, 'small']]) {
+          settings.set(keys[0], round); settings.set(keys[1], thick); settings.set(keys[2], size);
+          const light = await until(() => dock.notch.querySelector('.vt-island-body:not(.vt-island-leaving) .vt-island-fill'), 5000);
+          await sleep(650);
+          const { width: w, height: h } = light.ownerSVGElement.getBoundingClientRect(), all = light.getTotalLength();
+          const box = { w, h, r: Math.min(w / 2, parseFloat(win.getComputedStyle(dock.notch).borderTopLeftRadius)) };
+          const depths = Array.from({ length: 120 }, (_, i) => inside(light.getPointAtLength(all * i / 120), box));
+          result[round + '/' + thick] = Math.max(...depths.map(depth => Math.abs(depth - 1.5))).toFixed(2);
+        }
+      } finally { for (const key of keys) settings.reset(key); settings.set('sidebar.autoHide', was); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); await sleep(300); }
+      return result;`,
+      v => [Object.values(v).length === 5 && Object.values(v).every(off => off < 0.3), 'off by px: ' + JSON.stringify(v)]);
 
     await check('The clock is digits or hands, and nothing of Vitre lies under the address bar', `
       const { settings, island, dock } = vitre, result = {}, was = settings.get('sidebar.autoHide');
