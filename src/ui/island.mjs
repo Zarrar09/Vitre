@@ -395,8 +395,9 @@ export class NotchIsland {
     this.cardEl.hidden = true;
     this.cardEl.replaceChildren();
     delete this.cardEl.dataset.widget;
-    const mid = this.#notch.getBoundingClientRect();
-    const from = was.width ? { width: was.width, height: was.height, y: was.top + was.height / 2 - (mid.top + mid.height / 2) } : {};
+    // The pill counts its way up or down from its place at rest, and may be away from there.
+    const pill = this.#notch.getBoundingClientRect(), place = pill.top + pill.height / 2 - (this.#shape.now('y')?.value ?? 0);
+    const from = was.width ? { width: was.width, height: was.height, y: was.top + was.height / 2 - place } : {};
     this.render({ from });
     if (focused) this.#notch.focus({ preventScroll: true });   // it could not have it before
     this.#fadeOut(view.el, this.#notch);

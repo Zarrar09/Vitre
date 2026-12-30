@@ -3017,6 +3017,33 @@ async function main() {
         return { opened, pressed, gone: await until(() => !isOpen(), 3000) };
       } finally { island.closeCard(); gb.selectedTab = before; gb.removeTab(tab); mouse('mousemove', 700, 300); }`,
       v => [v.opened && v.pressed && v.gone, JSON.stringify(v)]);
+    await check('A card folds into the notch from where it is, also when the notch made way for the pointer', `
+      const { host: { tabs }, model, island, dock } = win.vitre, { notch, cardEl: card } = island, gb = win.gBrowser, front = gb.selectedTab;
+      const names = ['Up', 'Mid', 'Low'], made = names.map(name => gb.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {}), middle = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+      const away = async () => { dock.hide(); move(700, 300); await until(() => island.state === 'rest', 4000); await quietNotch(); await sleep(700); };
+      const result = {};
+      try {
+        await until(() => names.every(name => model.all().some(t => t.title === name)), 8000);
+        for (const tab of made) tabs.setNotch(tabs.idOf(tab), true);
+        // The pin under the pointer stays there, so the notch opens further down or further up.
+        for (const at of [0, 2]) {
+          await away();
+          const rest = middle(notch), r = notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-island-pin')[at].getBoundingClientRect();
+          move(r.left + r.width / 2, r.top + r.height / 2);
+          await until(() => island.state === 'peek', 3000); await sleep(900);
+          const aside = Math.round(middle(notch) - rest);
+          const button = notch.querySelector('[data-widget="timer"]').getBoundingClientRect();
+          move(r.left + r.width / 2, button.top + button.height / 2); await sleep(200);
+          island.openCard('timer', button); await sleep(900);
+          const open = card.hidden ? NaN : middle(card); island.closeCard();
+          const jump = Math.round(middle(notch) - open);
+          await away();
+          result[at] = { aside, jump, back: Math.round(middle(notch) - rest) };
+        }
+      } finally { island.closeCard(); gb.selectedTab = front; for (const tab of made) gb.removeTab(tab); move(700, 300); }
+      return result;`,
+      v => [Object.values(v).length === 2 && Object.values(v).every(({ aside, jump, back }) => Math.abs(aside) > 20 && Math.abs(jump) <= 2 && Math.abs(back) <= 2), JSON.stringify(v)]);
     await check('Pinned tabs are in sight on the notch at rest, tell of news, take a click and stay under the pointer as it opens', `
       const { model, island, dock, host, settings } = win.vitre, gb = win.gBrowser, before = gb.selectedTab, notch = island.notch;
       const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
