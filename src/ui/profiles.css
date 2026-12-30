@@ -44,8 +44,7 @@
 
 /* Its pet stands on the upper edge of whatever the pane is in, which is as wide as the pane. */
 .vt-pane-pet { --vt-pane-pet: 48px; position: absolute; z-index: 2; bottom: 100%; left: 68%; width: var(--vt-pane-pet); height: var(--vt-pane-pet); margin-bottom: calc(var(--vt-pane-pet) * -0.045); pointer-events: none; }
-/* The poses are side by side: at a size in between, the next one's first pixels would show. */
-.vt-pane-pose { display: block; width: 100%; height: 100%; background: 0 0 / 400% 100% no-repeat; clip-path: inset(0 1px); }
+.vt-pane-pose { display: block; width: 100%; height: 100%; background: 0 0 / 425% 100% no-repeat; }
 .vitre:not([data-vt-motion="full"]) .vt-pane { transition: none; }
 
 /* The panel at the foot of the sidebar */

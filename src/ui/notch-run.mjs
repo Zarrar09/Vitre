@@ -4,7 +4,7 @@
 import { h } from './dom.mjs';
 import { confetti } from './confetti.mjs';
 import { FOODS, PETS } from './pet-sprites.mjs';
-import { petImage, POSES, thingImage } from './pet-sheet.mjs';
+import { petImage, posePosition, thingImage } from './pet-sheet.mjs';
 import { FOOD, NotchRun, PET } from '../core/notch-run.mjs';
 
 const STRIDE = 26;                   // pixels between two steps
@@ -76,7 +76,7 @@ export class NotchRunStrip {
     for (const [id, el] of this.#things) if (!there.has(id)) { el.remove(); this.#things.delete(id); }
   }
 
-  #pose(name) { this.bodyEl.style.backgroundPositionX = `${-POSES.indexOf(name) * PET.size}px`; }
+  #pose(name) { this.bodyEl.style.backgroundPosition = posePosition(name); }
 
   #add({ id, kind, width, height }) {
     const el = kind === 'food' ? h('span', { class: 'vt-run-food', style: { width: `${FOOD}px`, height: `${FOOD}px`, backgroundImage: thingImage(FOODS[this.#kind]) } })
