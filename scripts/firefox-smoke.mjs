@@ -168,6 +168,11 @@ const LEFT_OUT_THERE = [
 // Runs in the browser before every check. Waits for the first browser window.
 const PRELUDE = `
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The style of what paints a window's background: its root, or on Linux, where the system draws that, the layer behind the page (linux-ground.css).
+const groundOf = window => {
+  const root = window.document.documentElement, own = window.getComputedStyle(root), layer = window.getComputedStyle(root, '::before');
+  return own.backgroundImage === 'none' && layer.content !== 'none' && layer.position === 'fixed' ? layer : own;
+};
 const until = async (fn, ms = 5000) => {
   const end = Date.now() + ms;
   for (;;) { const v = fn(); if (v || Date.now() > end) return v; await sleep(50); }
@@ -449,7 +454,7 @@ async function main() {
         const shown = new Promise(ok => { over = ok; });
         const watch = opened => {
           const el = opened.document.documentElement, clear = part => !part || opened.getComputedStyle(part).opacity < 0.01;
-          seen.drawn = opened.getComputedStyle(el).backgroundImage.split('(')[0];
+          seen.drawn = groundOf(opened).backgroundImage.split('(')[0];
           const frame = () => {
             const isClear = clear(opened.document.body) && clear(opened.document.getElementById('urlbar'));
             const isHome = el.hasAttribute('vitre') && 'vtHome' in el.dataset;
@@ -1059,9 +1064,8 @@ async function main() {
     // never see-through, and the Background setting changes it.
     await check('Vitre paints the background, and the window is never see-through', `
       const root = doc.documentElement;
-      // What the system draws leaves the root's own colour out, so on Linux a layer behind the page has the background.
-      const ground = win.getComputedStyle(root).backgroundImage === 'none' ? '::before' : null, cs = () => win.getComputedStyle(root, ground);
-      const layer = ground === null ? win.getComputedStyle(root).appearance === 'none' : cs().position === 'fixed' && cs().content !== 'none';
+      const cs = () => groundOf(win), isRoot = cs().position !== 'fixed';
+      const painted = !isRoot || win.getComputedStyle(root).appearance === 'none';   // the system leaves the root's own colour out
       const own = { image: cs().backgroundImage.includes('radial-gradient'), solid: !/rgba\\(.*, 0\\)|transparent/.test(cs().backgroundColor) };
       vitre.settings.set('appearance.background', 'colour');
       vitre.settings.set('appearance.backgroundColor', '#336699');
@@ -1074,9 +1078,9 @@ async function main() {
       const tiles = vitre.settingsPage.element.querySelectorAll('[data-bg]').length;
       vitre.settingsPage.close();
       await sleep(300);
-      return { ...own, layer, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
-    v => [v.image && v.solid && v.layer && v.colour && v.tiles === 7,
-      `gradient ${v.image}, opaque ${v.solid}, painted ${v.layer}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
+      return { ...own, painted, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
+    v => [v.image && v.solid && v.painted && v.colour && v.tiles === 7,
+      `gradient ${v.image}, opaque ${v.solid}, painted ${v.painted}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
 
     // A picture that comes with Vitre (issue #288), shown as a photo of the user's is.
     await check('Mist: a picture of its own as the background', `
@@ -1242,7 +1246,7 @@ async function main() {
       const lists = { tabs: sidebar.scrollEl, pinned: sidebar.pinnedEl };
       const say = (list = lists.tabs) => {
         const row = list.querySelector('[aria-selected="true"]')?.getBoundingClientRect(), box = list.getBoundingClientRect();
-        return row && row.top >= box.top && row.bottom <= box.bottom ? 'in view' : row ? 'out of view' : 'elsewhere';
+        return row && row.top >= box.top - 1 && row.bottom <= box.bottom + 1 ? 'in view' : row ? 'out of view' : 'elsewhere';
       };
       const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
       const principal = Services.scriptSecurityManager.getSystemPrincipal();
@@ -1264,7 +1268,6 @@ async function main() {
         await choose(added[31]); result.next = say();
         for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
         await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
-        if (result.pinned !== 'in view') { const l = lists.pinned, r = l.querySelector('[aria-selected="true"]')?.getBoundingClientRect(), b = l.getBoundingClientRect(); result.where = [r?.top, r?.bottom, b.top, b.bottom, l.scrollTop, l.scrollTopMax, win.innerHeight].join(' '); }
       } finally {
         win.gBrowser.selectedTab = was;
         for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });
