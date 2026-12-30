@@ -30,7 +30,7 @@
   pointer-events: auto;
   &:not(.vt-sidebar, .vt-topbar) { -moz-window-dragging: no-drag; }
 }
-#vitre-root :is(.vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
+#vitre-root :is(.vt-tour-starts > button, .vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
 /* The strip at the top of a page. In a window that can be sized, the first 8 pixels do that. */
 .vt-handle {
   position: absolute; inset: 0 0 auto; z-index: 4; height: 6px; -moz-window-dragging: drag;

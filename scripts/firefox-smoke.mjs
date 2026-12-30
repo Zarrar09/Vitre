@@ -2067,8 +2067,13 @@ async function main() {
         vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
         vitre.settingsPage.open('about'); await sleep(300);
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000); vitre.welcome.show('look'); await sleep(600); look('welcome', 10); await vitre.welcome.close(); await sleep(300);
+        await until(() => vitre.welcome?.isOpen, 5000); await sleep(1200); look('first page', 3);
+        for (const [chapter, wanted] of [['hello', 2], ['look', 10], ['notch', 3], ['edges', 3], ['split', 3], ['notes', 3], ['ready', 5]]) { vitre.welcome.show(chapter); await sleep(600); look('welcome, ' + chapter, wanted); }
+        await vitre.welcome.close(); await until(() => !vitre.welcome, 3000); gb.selectedTab = home; await sleep(300);
         vitre.library.open('history'); await sleep(500); look('library', 1); vitre.library.close(); await sleep(400);
+        vitre.launcher.open(); await sleep(500); look('launcher', 1); vitre.launcher.close(); await sleep(300);
+        vitre.search.open(); await sleep(500); look('search', 1); vitre.search.close(); await sleep(300);
+        vitre.pad.open(); await sleep(500); look('notes', 8); vitre.pad.close(); await sleep(300);
         return { background, seen };
       } finally { gb.selectedTab = before; gb.removeTab(home); }`,
     v => [v.background && Object.values(v.seen).every(bad => Array.isArray(bad) && !bad.length), JSON.stringify(v)]);
