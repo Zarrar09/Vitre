@@ -113,7 +113,7 @@ pref("browser.tabs.groups.smart.enabled", false);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
 // notice compares this build's version, with this revision, to the latest release.
-pref("vitre.revision", "5");
+pref("vitre.revision", "6");
 
 // Menus and panels ------------------------------------------------------------------
 // Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.
