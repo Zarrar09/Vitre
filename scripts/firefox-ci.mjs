@@ -4,7 +4,6 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 // The en-US build of a release for a platform, as it is named in the release's SHA256SUMS.
-// Only Windows is run in CI so far. The Linux entry is untested.
 export function releaseFile(version, platform = process.platform, arch = process.arch) {
   const dirs = {
     win32: { x64: 'win64', arm64: 'win64-aarch64' },
