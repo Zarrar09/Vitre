@@ -6,7 +6,7 @@ Low RAM use is a priority for Vitre, but never at the cost of security or speed.
 
 | Part | Share in a typical 20 tab session | Vitre lever |
 | --- | --- | --- |
-| Web content processes | Most of it | Tab unloading |
+| Web content processes | Most of it | Tab unloading, and giving back what is only kept in case |
 | Back and forward cache | Grows with browsing | None, Firefox's own sizing (see below) |
 | Network and image caches | Tens to hundreds of MB | Cap on decoded images |
 | Background services | Small but constant | Turned off |
@@ -52,6 +52,25 @@ An unloaded tab keeps its place, title and history and reloads when selected. It
 Until issue #226 the limit was 10 tabs on every computer. With more than that in use, each switch loaded a page again, which is the one thing a limit must not do. The results below are from that time.
 
 This is where Vitre's saving comes from (see the results below). Its cost is the reload: in the runs below, switching to an unloaded tab took 90 to 170 ms for a local test page and about 240 ms for a live one, against under 10 ms for a loaded tab. Both settings can be changed or turned off.
+
+## Giving back what is only kept in case
+
+A process holds on to memory it is done with: a page to what it took to load, the ad blocker to what it took to build its lists. Firefox takes that back when the whole computer runs out of memory. Vitre asks for it before that ([src/core/tidy.mjs](../src/core/tidy.mjs), issue #380):
+
+- The first time 75 seconds after the start, and then every four minutes while the computer is in use, but only a process that has grown by a fifth since it was last asked.
+- Never one with a page that is on the screen, plays something, uses the camera, the microphone or the screen, or is loading. Once nobody has touched the computer for a minute, those that are only seen are asked as well, and the browser's own process.
+- Nothing is lost and nothing loads again. The browser's own process only cleans up after itself: to ask it for all it has would also throw away the pages that Back shows at once.
+
+Six live pages, each opened, scrolled and left (video, forum, code, news, encyclopedia and a drawing app), a new profile on its first start, in a real window with the graphics card:
+
+| | All | Pages | Ad blocker | Browser process |
+| --- | --- | --- | --- | --- |
+| Before | 1373 MB | 718 MB | 245 MB | 287 MB |
+| Asked while in use | 1165 MB | 608 MB | 158 MB | 287 MB |
+| With nobody there | 1125 MB | 607 MB | 158 MB | 248 MB |
+| Each page looked at again | 1170 MB | 629 MB | 161 MB | 248 MB |
+
+Asking takes the processes about 140 ms, away from the window, and the browser's own 33 ms. Going back to each of the pages took 6 to 15 ms, as before.
 
 ## Measured, not defaults
 

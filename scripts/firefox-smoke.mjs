@@ -1741,6 +1741,34 @@ async function main() {
       if (page !== gb.selectedTab) gb.removeTab(page, { animate: false });
       delete win.__vtSmokeBack;`, { timeout: 15000 }).catch(() => {});
 
+    // Memory that is only kept in case is given back by what nobody sees or hears (issue #380), and
+    // that costs nothing: the page stays, and so does the one that Back shows at once.
+    await check('Pages in the background give back memory and stay as they are', `
+      const gb = win.gBrowser, front = gb.selectedTab, { processes } = vitre.host, own = Services.appinfo.processID, result = {};
+      const open = path => gb.addTab('${site}' + path, { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
+      const tab = open('story'), plays = open('voice'), other = gb.addTab('${site}form'.replace('127.0.0.1', 'localhost'), { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
+      const pid = tab => tab.linkedBrowser.browsingContext.currentWindowGlobal?.osPid;
+      const loaded = (tab, title) => until(() => tab.label === title && !tab.hasAttribute('busy'), 10000);
+      try {
+        await loaded(tab, 'Story'); await loaded(other, 'Form');
+        gb.selectedTab = tab; await sleep(300);
+        tab.linkedBrowser.loadURI(Services.io.newURI('${site}form'), { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
+        await loaded(tab, 'Form');
+        const entry = () => tab.linkedBrowser.browsingContext.sessionHistory.getEntryAtIndex(0);
+        result.kept = await until(() => entry().isInBFCache, 5000);
+        gb.selectedTab = front; await sleep(300);
+        const all = await processes.list(), of = id => all.find(p => p.id === id);
+        result.knows = of(own)?.isSeen && of(own).mb > 50 && of(pid(other))?.isSeen === false && !of(pid(other)).isBusy && of(pid(front))?.isSeen !== false;
+        result.did = (await Promise.all([own, pid(tab), pid(other)].map(id => processes.tidy(id)))).join();
+        result.gone = await processes.tidy(1);
+        await sleep(300);
+        result.stays = entry().isInBFCache;
+        gb.selectedTab = tab; tab.linkedBrowser.gotoIndex(0);
+        result.back = await loaded(tab, 'Story');
+      } finally { gb.selectedTab = front; for (const t of [tab, plays, other]) gb.removeTab(t); }
+      return result;`,
+      v => [v.kept && v.knows && v.did === 'true,true,true' && v.gone === false && v.stays && v.back, JSON.stringify(v)], 40000);
+
     // The bookmark button opens a panel over the page with Firefox's own bookmarks, which follows
     // changes, opens folders in place, finds one by name and leaves nothing behind when it closes.
     await check('Bookmark panel follows Firefox bookmarks', `
