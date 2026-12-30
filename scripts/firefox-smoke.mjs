@@ -3662,8 +3662,10 @@ async function main() {
         const browser = tab.linkedBrowser, r = panel(tab).getBoundingClientRect();
         const target = browser.isRemoteBrowser ? browser : browser.contentDocument.documentElement;
         const { PointerEvent } = target.ownerDocument.defaultView;
+        // Where it is in the window as well as on the screen, or the sidebar takes it to be at the edge.
         for (const x of [0.6, 0.65, 0.7]) {
-          target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, screenX: win.mozInnerScreenX + r.left + r.width * x, screenY: win.mozInnerScreenY + r.top + r.height * 0.85 }));
+          const clientX = r.left + r.width * x, clientY = r.top + r.height * 0.85;
+          target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, clientX, clientY, screenX: win.mozInnerScreenX + clientX, screenY: win.mozInnerScreenY + clientY }));
           await sleep(30);
         }
         return !!await until(() => b.selectedTab === tab, 2000);
@@ -3902,7 +3904,7 @@ async function main() {
         const o = notch.getBoundingClientRect();
         win.synthesizeMouseEvent('mousemove', 700, 400, {});
         await sleep(700);
-        return { at: Math.round(middle / win.innerHeight * 100), inside: o.height > r.height * 2 && o.top >= 0 && o.bottom <= win.innerHeight };
+        return { at: Math.round(middle / win.innerHeight * 100), inside: o.height > r.height * 2 && o.top >= 0 && o.bottom <= win.innerHeight, seen: [r.height, o.top, o.bottom, win.innerHeight].map(Math.round).join(' ') };
       };
       try {
         if (docked) dock.toggle();
@@ -3924,7 +3926,7 @@ async function main() {
         if (docked) dock.toggle();
         await sleep(400);
       }`,
-      v => [v.dragged === '80 15' && v.low.at === 80 && v.low.inside && v.high.at === 12 && v.high.inside, `dragged to ${v.dragged}; low at ${v.low.at} inside ${v.low.inside}, high at ${v.high.at} inside ${v.high.inside}`]);
+      v => [v.dragged === '80 15' && v.low.at === 80 && v.low.inside && v.high.at === 12 && v.high.inside, `dragged to ${v.dragged}; low at ${v.low.at} inside ${v.low.inside}, high at ${v.high.at} inside ${v.high.inside}; at rest so tall, open from, to, window: ${v.low.seen}; ${v.high.seen}`]);
 
     // The reader is an address of its own to Firefox, not to the person reading (issue #235).
     await check('Reader view keeps the site, and the star saves the page', `
