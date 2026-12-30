@@ -103,7 +103,8 @@
    a photo, under the glass. The window is never see-through, so other apps and the desktop
    never show in it. */
 :root[vitre] {
-  background: var(--vt-bg, var(--vt-window, rgb(22 22 24))) !important;
+  --vt-ground: var(--vt-bg, var(--vt-window, rgb(22 22 24)));
+  background: var(--vt-ground) !important;   /* on Linux: linux-ground.css */
 }
 :root[vitre] :is(body, #browser, #tabbrowser-tabbox:not(.vt-page-card)) {
   background: transparent !important;

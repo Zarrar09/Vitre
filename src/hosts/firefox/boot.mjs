@@ -37,7 +37,7 @@ const doc = win.document;
 // Firefox's own parts: its window, then its menus and panels, its find bar, an extension's panel.
 const EMPTY = 'about:blank';        // as every tab is to begin with
 const COMES_BACK_MS = 700;
-const STYLES = ['firefox.css', 'popups.css', 'find-bar.css', 'message-bar.css', 'side-panel.css'];
+const STYLES = ['firefox.css', 'linux-ground.css', 'popups.css', 'find-bar.css', 'message-bar.css', 'side-panel.css'];
 
 function boot() {
   registerPointerActor(win.ChromeUtils);

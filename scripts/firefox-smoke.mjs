@@ -1059,7 +1059,9 @@ async function main() {
     // never see-through, and the Background setting changes it.
     await check('Vitre paints the background, and the window is never see-through', `
       const root = doc.documentElement;
-      const cs = () => win.getComputedStyle(root);
+      // What the system draws leaves the root's own colour out, so on Linux a layer behind the page has the background.
+      const ground = win.getComputedStyle(root).backgroundImage === 'none' ? '::before' : null, cs = () => win.getComputedStyle(root, ground);
+      const layer = ground === null ? win.getComputedStyle(root).appearance === 'none' : cs().position === 'fixed' && cs().content !== 'none';
       const own = { image: cs().backgroundImage.includes('radial-gradient'), solid: !/rgba\\(.*, 0\\)|transparent/.test(cs().backgroundColor) };
       vitre.settings.set('appearance.background', 'colour');
       vitre.settings.set('appearance.backgroundColor', '#336699');
@@ -1072,16 +1074,16 @@ async function main() {
       const tiles = vitre.settingsPage.element.querySelectorAll('[data-bg]').length;
       vitre.settingsPage.close();
       await sleep(300);
-      return { ...own, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
-    v => [v.image && v.solid && v.colour && v.tiles === 7,
-      `gradient ${v.image}, opaque ${v.solid}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
+      return { ...own, layer, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
+    v => [v.image && v.solid && v.layer && v.colour && v.tiles === 7,
+      `gradient ${v.image}, opaque ${v.solid}, painted ${v.layer}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
 
     // A picture that comes with Vitre (issue #288), shown as a photo of the user's is.
     await check('Mist: a picture of its own as the background', `
       const root = doc.documentElement, s = vitre.settings;
       try {
         s.set('appearance.background', 'mist');
-        const address = win.getComputedStyle(root).backgroundImage.match(/url\\("([^"]+mist\\.webp)"\\)/)?.[1];
+        const address = win.getComputedStyle(root).getPropertyValue('--vt-ground').match(/url\\("([^"]+mist\\.webp)"\\)/)?.[1];
         const picture = new win.Image();
         picture.src = address ?? '';
         await picture.decode().catch(() => {});
@@ -1262,6 +1264,7 @@ async function main() {
         await choose(added[31]); result.next = say();
         for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
         await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
+        if (result.pinned !== 'in view') { const l = lists.pinned, r = l.querySelector('[aria-selected="true"]')?.getBoundingClientRect(), b = l.getBoundingClientRect(); result.where = [r?.top, r?.bottom, b.top, b.bottom, l.scrollTop, l.scrollTopMax, win.innerHeight].join(' '); }
       } finally {
         win.gBrowser.selectedTab = was;
         for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });

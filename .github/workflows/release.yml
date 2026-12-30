@@ -13,7 +13,7 @@ on:
         description: Release tag to publish as a draft, such as v0.1.0. Leave empty to only build.
         required: false
       build:
-        description: Number of an earlier run whose build is checked again. Leave empty to build.
+        description: Number of an earlier run whose build is checked, with the src of this branch in it. Leave empty to build.
         required: false
 
 permissions:
@@ -103,6 +103,18 @@ jobs:
           github-token: ${{ github.token }}
       - name: Unpack
         run: tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
+      # What is only in src is checked in minutes this way, and not after an hour of building.
+      - name: Put this branch's src in
+        if: inputs.build != ''
+        run: |
+          ja="$RUNNER_TEMP/vitre/vitre/browser/omni.ja" all="$RUNNER_TEMP/omni"
+          # Firefox orders the archive for a fast start, which unzip warns about.
+          unzip -q "$ja" -d "$all" || [ $? -le 2 ]
+          own="$all/chrome/browser/content/browser/vitre"
+          test -f "$own/vitre.mjs"
+          rm -r "$own" "$ja"
+          cp -r src "$own"
+          cd "$all" && zip -qr9XD "$ja" .
       # The machine has no sound card. Without anything to play to, no page ever counts as playing.
       - name: Sound and desktop
         run: |
