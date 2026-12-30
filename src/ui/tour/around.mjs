@@ -14,12 +14,13 @@ export function notch(parts) {
   const fits = () => hasNotch(settings);
   // The clock is no icon there, but the time itself.
   const inside = () => tools.widgets.filter(name => name !== 'clock').map(name => [tools.iconFor(name), tools.label(name)]);
-  const pinned = () => { const id = pages.idOf('day'); return !!id && model.get(id)?.notch > 0; };
+  // This page, or any other that somebody would rather have there.
+  const pinned = () => model.all().filter(tab => tab.notch > 0).map(tab => tab.id);
   const tiles = () => {
     const { els, update } = petTiles(settings);
     return { el: h('div', { class: 'vt-tour-pets', role: 'group', 'aria-label': 'Pet' }, ...els), enter() { update(); return settings.on('notch.pet', update); } };
   };
-  let stroked = false;
+  let stroked = false, had = [];
   return {
     name: 'notch', page: 'day',
     tasks: [
@@ -28,7 +29,8 @@ export function notch(parts) {
         show: () => island.reach(true), enter: () => () => island.reach(false),
         cheer: 'It opens for as long as you point at it. In here you find:', points: inside },
       { title: 'Keep a page on it', line: 'For the ones you go back to all day, such as your mail or your music.', task: 'Pin this page to it.', keys: keysOf(parts, 'hotkeys.notchPin'), fits,
-        at: () => island.notch, isDone: pinned, show: () => tabs.setNotch(pages.show('day'), true),
+        enter() { const id = pages.idOf('day'); if (pinned().includes(id)) tabs.setNotch(id, false); had = pinned().filter(own => own !== id); },
+        at: () => island.notch, isDone: () => pinned().some(id => !had.includes(id)), show: () => tabs.setNotch(pages.show('day'), true),
         cheer: () => (settings.get('notch.jumpKeys') ? 'Its icon stays there now. A press opens the page, and so does Alt+1.' : 'Its icon stays there now. A press opens the page.') },
       { title: 'Somebody lives up here', line: 'Your pet walks about on the notch. Pick the one you like.', task: 'Stroke it, back and forth.', gesture: 'stroke', body: tiles, fits: () => fits() && !!PETS[settings.get('notch.pet')],
         at: () => pet.el, isDone: () => stroked, show: () => pet.caress(),
@@ -45,11 +47,11 @@ export function edges(parts) {
   return {
     name: 'edges', page: 'day',
     tasks: [
-      { title: 'Your tabs wait at the edge', line: 'All tabs, bookmarks and spaces are in the sidebar, out of the way.', task: pushes ? 'Push against the edge, or press' : 'Put them away, or bring them back', keys: keysOf(parts, 'hotkeys.sidebar'), gesture: pushes ? 'push' : null,
+      { title: 'Tabs wait at the edge', line: 'All tabs, bookmarks and spaces are in the sidebar, out of the way.', task: pushes ? 'Push against the edge, or press' : 'Put them away, or bring them back', keys: keysOf(parts, 'hotkeys.sidebar'), gesture: pushes ? 'push' : null,
         at: () => (pushes && dock.state === 'hidden' ? edgeBox(parts) : null), isDone: () => dock.state !== was,
-        show() { if (hides) dock.peek({ wait: SHOWN_MS }); else dock.toggle(); },
+        show() { if (hides) dock.peek({ wait: SHOWN_MS }); else dock.toggle(); }, press: () => dock.toggle(),
         enter() { was = dock.state; return () => { settings.set('sidebar.autoHide', hides); dock.hide(); }; },
-        cheer: hides ? 'They go again once you leave them. If you like them there for good, the settings can do that.' : 'The page has all the room without them, and the same keys bring them back.' },
+        cheer: () => (dock.state === 'hidden' ? 'The page has all the room without them, and the same keys bring them back.' : dock.state === 'docked' ? 'Now they stay, and the same keys put them away again.' : 'They go again once you leave them. The keys have them stay.') },
       { title: 'Jump to any tab', line: 'Your open tabs come to the pointer, wherever it is.', task: 'Call them.', keys: keysOf(parts, 'hotkeys.launcher'),
         at: () => launcher.panel, lit: false, isDone: () => launcher.isOpen, show: () => launcher.open(),
         enter: () => () => launcher.close(),
@@ -63,19 +65,28 @@ export function edges(parts) {
   };
 }
 
-export function sound({ island, tools, model, pages, settings }) {
+export function sound({ island, tools, model, pages, settings, tones }) {
   const id = () => pages.idOf('day');
   const quiet = () => !pages.hums || !!model.get(id())?.muted || tools.volumeOf(id()) < 1;
   const fits = () => hasNotch(settings);
+  // What is to be pressed next on the way to the pause button: that, or what opens it, or the notch.
+  const pause = () => (island.card === 'media' ? island.perch.querySelector('[data-tool="pause"]') : null);
+  const playing = () => (island.state === 'peek' ? island.notch.querySelector(`[data-act="media"][data-tab="${id()}"]`) : null);
   return {
     name: 'sound', page: 'day',
-    enter: () => () => pages.hum(false),
+    enter() { tones.hush(true); return () => { pages.hum(false); island.closeCard(); island.reach(false); tones.hush(false); }; },
     tasks: [
-      { title: 'This page can play something', line: 'Like a song or a video in any of your tabs.', task: 'Press the sun, and watch the notch.', gesture: 'press', fits,
+      { title: 'This page can play', line: 'Like a song or a video in any of your tabs.', task: 'Press the sun, and watch the notch.', gesture: 'press', fits,
         at: () => pages.sun, isDone: () => pages.hums, show: () => pages.hum(true),
         cheer: 'The notch shows what plays, whichever tab it is in.' },
-      { title: 'Hush it from anywhere', line: 'No need to look for the tab that makes the noise.', task: 'Point at the notch, then press pause.', gesture: 'point', fits,
-        at: () => (pages.sun, island.perch), isDone: quiet, show: () => pages.hum(false),
+      { title: 'Hush it from anywhere', line: 'No need to look for the tab that makes the noise.', task: () => (pause() ? 'Press pause.' : playing() ? 'Point at the sun in it.' : 'Point at the notch.'), gesture: () => (pause() ? 'press' : 'point'), fits,
+        at: () => (pages.sun, pause() ?? playing() ?? island.notch), beside: () => island.perch, isDone: quiet,
+        show() {
+          const tile = playing();
+          if (pause()) { pages.hum(false); return null; }
+          if (tile) island.openCard('media', tile.getBoundingClientRect(), { tab: id() }); else island.reach(true);
+          return 'more';
+        },
         cheer: 'The volume, the next song and the way to its tab are in the same place.' },
     ],
   };

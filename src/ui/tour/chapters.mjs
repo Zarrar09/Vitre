@@ -17,6 +17,8 @@
 //   side                  where the bubble goes if there is room: 'left', 'right', 'top', 'bottom'
 //   beside()              the element the bubble goes to, if that is not the one the light is on
 //   isDone()              whether it was done, by whoever
+//   press()               what its keys do, if that is not the same as show(). It is done where they were
+//                         pressed in a way that did nothing by itself, such as one after the other
 //   show()                does it for them, once the move or the keys were shown (demo.mjs); gives 'more'
 //                         when another move has to follow. Without it there is no button for that
 //   cheer                 what is said once it was done, which stays for as long as it takes to read.
@@ -40,5 +42,5 @@ import { ready } from './ready.mjs';
 // parts: { root, win, settings, platform, files, motion, model, tabs, pages, close() }, the parts of
 // the window that are tried, by their names in vitre.mjs: { island, tools, pet, dock, launcher,
 // addressBar, picker, pad, settingsPage }, downloads, a StagedDownloads, extensions, the host's, and
-// what start-rows.mjs takes. Any of the last three can be missing.
+// what start-rows.mjs takes. Any of the last three can be missing. tones: a TourTones, rays: a TourRays.
 export const tourChapters = parts => [hello, look, notch, inside, edges, sound, split, notes, settings, yours, ready].map(chapter => chapter(parts)).filter(Boolean);

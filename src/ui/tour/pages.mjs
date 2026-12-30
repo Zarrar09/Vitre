@@ -31,6 +31,10 @@ export class TourPages {
     return id;
   }
 
+  // Puts one in front unless one of the two is there already. Whoever tried something out may have gone
+  // to another tab by then (issue #390).
+  keep(name) { if (![...this.#ids.keys()].some(own => this.idOf(own) === this.#model.active()?.id)) this.show(name); }
+
   // Has one there, behind what is in front.
   ready(name) { if (!this.idOf(name)) this.#ids.set(name, this.#tabs.open({ url: urlOf(name), background: true })); }
 

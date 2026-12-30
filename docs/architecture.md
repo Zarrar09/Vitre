@@ -94,6 +94,7 @@ Vitre has no framework, so a few plain habits do that work. `test/structure.test
 | a setting | an entry in `src/core/schema.mjs` | a group of `PAGES` in the same file; the settings page draws it by its type |
 | a kind of control for one | a function in `src/ui/setting-controls.mjs` | `CONTROLS` there, by the setting's type |
 | a chapter of the tour on the first start | a function in a file of `src/ui/tour` that gives it, with its tasks: where each thing is, how to see that it was done, how to do it for someone, and what is said about it | the list in `src/ui/tour/chapters.mjs`, which says what a task can have |
+| a sound of the tour | a method of `TourTones` in `src/ui/tour/tones.mjs`, which plays the notes of `src/core/tour-tune.mjs`. Nothing is heard before the first press | the task or the part that sounds |
 | a move that its drawn pointer shows | an object of `GESTURES` in `src/core/tour-gestures.mjs`: where the pointer is after each part of it | the `gesture` of a task |
 | a page for the tour to show things on | a page in `src/ui/pages`, shown by `TourPages` | the `page` of a chapter |
 | a page in place of one of Firefox's | a folder in `src/hosts/firefox` with an `index.html` that names what it loads in full, `chrome://vitre/content/...` | `engine/page-overrides.json` |

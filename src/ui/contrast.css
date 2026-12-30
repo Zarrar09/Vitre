@@ -94,8 +94,14 @@
   .vt-tour { --vt-tour-ring: Highlight; }
   .vitre .vt-tour-card { outline: 2px solid CanvasText; }
   .vt-tour-tail { display: none; }
-  .vt-tour-dots > span { background: GrayText; }
-  .vt-tour-dots > [data-on] { background: Highlight; }
+  .vt-tour-way > i { background: GrayText; }
+  .vt-tour-way > i::before { background: Highlight; }
+  .vt-tour-rays { display: none; }
+  .vitre .vt-tour-night { background: Canvas; }
+  .vitre .vt-tour-start, .vitre .vt-tour-says { color: CanvasText; }
+  .vitre .vt-tour-pill { background: CanvasText; box-shadow: none; }
+  .vitre .vt-tour .vt-tour-starts > button:is(*, :hover) { background: ButtonFace; box-shadow: inset 0 0 0 1px ButtonText; color: ButtonText; }
+  .vitre .vt-tour .vt-tour-starts > .vt-tour-begin:is(*, :hover) { background: Highlight; color: HighlightText; }
   .vt-cap > span { outline: 1px solid CanvasText; outline-offset: -1px; }
   .vt-cap[data-held] > span { background: Highlight; color: HighlightText; }
   .vitre .vt-pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 3px Highlight; }

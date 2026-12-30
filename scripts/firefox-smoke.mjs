@@ -2073,8 +2073,10 @@ async function main() {
       const openTour = async () => {
         vitre.settingsPage.open('about');
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000);
+        await isAt('start 0');
+        await until(() => doc.activeElement?.matches('.vt-tour-begin'), 5000);
       };
+      const begin = () => { root.querySelector('.vt-tour-begin').click(); return isAt('hello 0'); };
       const state = () => JSON.stringify({ tabs: vitre.model.all().map(t => t.id + ' ' + t.notch + ' ' + !!t.split), front: vitre.model.active().id, closed: vitre.host.closedTabs.recent().length, hides: vitre.settings.get('sidebar.autoHide'), side: vitre.settings.get('sidebar.side'), place: vitre.settings.get('notch.place'),
         open: [vitre.settingsPage, vitre.launcher, vitre.pad, vitre.split].map(part => !!part.isOpen), dock: vitre.dock.state, layers: vitre.root.querySelectorAll('.vt-tour, .vt-clutter').length, told: root.hasAttribute('data-vt-welcome') });
       const cleanUp = async () => {
@@ -2190,7 +2192,8 @@ async function main() {
       const saw = async where => done.push(await isDone() ? where : where + ' not seen');
       Services.prefs.setStringPref('media.volume_scale', '0.0');
       try {
-        await openTour(); await sleep(700);
+        await openTour();
+        result.starts = win.getComputedStyle(win.gURLBar).visibility === 'hidden' && await begin(); await sleep(700);
         result.free = lies() && win.getComputedStyle(win.gURLBar).visibility === 'hidden';
         for (let y = 20; y < 120; y += 36) for (let x = 20; x < win.innerWidth; x += 40) { move(x, y); if (x % 200 === 20) await sleep(10); }
         await saw('sweep'); vitre.welcome.show('notch'); await isAt('notch 0');
@@ -2217,7 +2220,50 @@ async function main() {
         result.gone = await until(() => !vitre.welcome && !pages().length, 5000);
       } finally { await cleanUp(); gb.selectedTab = front; gb.removeTab(home); }
       return { ...result, done: done.join(', ') };`,
-      v => [v.free && v.done === 'sweep, point, pin, tabs, jump, beside, move' && v.hides && v.offers?.startsWith('Night') && v.back && v.gone, JSON.stringify(v)], 60000);
+      v => [v.starts && v.free && v.done === 'sweep, point, pin, tabs, jump, beside, move' && v.hides && v.offers?.startsWith('Night') && v.back && v.gone, JSON.stringify(v)], 60000);
+
+    // Someone new does not press as one who knows (issue #390): one key after the other, on the
+    // screen, with another page in front, or at a button that has just changed.
+    await check('The tour takes its keys however they are pressed, and keeps to what it speaks of', `
+      ${TOUR}
+      const press = (key, code, held = {}) => { const target = doc.activeElement ?? root; for (const type of ['keydown', 'keyup']) target.dispatchEvent(new win.KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, ...held })); };
+      const tap = text => [...bubble().el.querySelectorAll('.vt-cap')].find(el => el.textContent === text).click();
+      const gb = win.gBrowser, front = gb.selectedTab, count = gb.tabs.length, result = {};
+      const overlaps = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      Services.prefs.setStringPref('media.volume_scale', '0.0');
+      try {
+        await openTour(); await begin();
+        vitre.welcome.show('notch'); await isAt('notch 0'); bubble().showBtn.click(); await isDone();
+        // Another page comes in front while it is read, as a press on the plus does.
+        win.BrowserCommands.openTab();
+        await sleep(300);
+        bubble().nextBtn.click(); bubble().nextBtn.click();
+        result.once = await isAt('notch 1');
+        result.page = /day\.html/.test(vitre.model.active().url);
+        // As a keyboard with AltGr has it, and a page in front that has the keys.
+        press('AltGraph', 'AltRight', { modifierAltGraph: true }); press('n', 'KeyN', { modifierAltGraph: true });
+        result.altGr = await isDone(3000);
+        vitre.welcome.show('edges'); await isAt('edges 0');
+        press('Control', 'ControlLeft', { ctrlKey: true }); await sleep(500); press('b', 'KeyB');
+        result.apart = await isDone(3000);
+        vitre.welcome.show('notes'); await isAt('notes 0');
+        press('p', 'KeyP'); await sleep(100);
+        result.missing = [...bubble().el.querySelectorAll('.vt-cap[data-wanted]')].map(el => el.textContent).join();
+        await until(() => !bubble().el.querySelector('.vt-cap[data-wanted]'), 5000);
+        tap('Alt'); await sleep(150); tap('P');
+        result.onScreen = await isDone(3000) && vitre.pad.isOpen; await sleep(900);
+        result.keepsOff = win.innerWidth < 1000 || !overlaps(bubble().el.getBoundingClientRect(), vitre.pad.el.getBoundingClientRect());
+        // Heard or not, it says so and goes on.
+        const { tones } = vitre.welcome, sound = () => bubble().el.querySelector('.vt-tour-sound'), was = tones.isOn;
+        sound().click();
+        result.hushes = tones.isOn !== was;
+        sound().click();
+      } finally {
+        await cleanUp(); gb.selectedTab = front;
+        while (gb.tabs.length > count) { gb.removeTab(gb.tabs[gb.tabs.length - 1]); await sleep(50); }
+      }
+      return result;`,
+      v => [v.once && v.page && v.altGr && v.apart && v.missing === 'Alt' && v.onScreen && v.keepsOff && v.hushes, JSON.stringify(v)], 60000);
 
     await check('The tour ends with what is worth doing once, which does nothing unless it is pressed', `
       ${TOUR}
