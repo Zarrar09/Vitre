@@ -376,12 +376,12 @@ async function main() {
         brand: brand.GetStringFromName('brandShortName'),
         prefs: Services.prefs.getDefaultBranch('').getBoolPref('toolkit.legacyUserProfileCustomizations.stylesheets', false),
         boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/load.js"]'),
-        // Where profiles go when none is given. It must be Vitre's own, never Firefox's.
+        // Where profiles go when none is given. It must be Vitre's own, never Firefox's. On Linux they have no folder of their own in it.
         profiles: Services.dirsvc.get('DefProfRt', Ci.nsIFile).path,
         // Not Mozilla's, which Firefox gives a new profile (issue #236).
         bookmarks: (await win.PlacesUtils.bookmarks.getRecent(5)).map(b => b.url.href),
       };`,
-    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre[\\/]profiles$/i.test(v.profiles),
+    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre([\\/]profiles)?$/i.test(v.profiles),
       `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}, bookmarks ${v.bookmarks.join(' ') || 'none'}`]);
   }
 
@@ -4289,20 +4289,21 @@ async function main() {
         await until(() => pressed.length, 3000);
         page.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.getElementById('field').showPicker()"), false);
         const open = await until(() => list.state === 'open', 5000);
-        const margin = parseFloat(win.getComputedStyle(list).marginTop);
+        // On Linux the list has no such margin: there the field only has to stay free.
+        const margin = parseFloat(win.getComputedStyle(list).marginTop), shadow = Services.appinfo.OS !== 'Linux';
         pressed.length = 0;
         press(x, y + 14);
         await until(() => pressed.length, 1500);
         const still = list.state;
         press(at.x + 510, y + 14);
         await until(() => pressed.length > 1, 1500);
-        return { open: !!open, still, margin, pressed };
+        return { open: !!open, still, margin, shadow, pressed };
       } finally {
         if (list.state !== 'closed') list.hidePopup();
         b.selectedTab = before;
         b.removeTab(tab, { animate: false });
       }`,
-      v => [v.open && v.margin < -14 && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
+      v => [v.open && (v.margin < -14 || !v.shadow) && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
 
     // The parts that draw profiles, with some that are made up: Firefox has none in a profile that was
     // given on the command line, as this one is (issue #285).

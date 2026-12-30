@@ -12,6 +12,9 @@ on:
       tag:
         description: Release tag to publish as a draft, such as v0.1.0. Leave empty to only build.
         required: false
+      build:
+        description: Number of an earlier run whose build is checked again. Leave empty to build.
+        required: false
 
 permissions:
   contents: write
@@ -19,6 +22,7 @@ permissions:
 jobs:
   build:
     name: Build (linux)
+    if: inputs.build == ''
     runs-on: ubuntu-latest
     timeout-minutes: 360
     defaults:
@@ -65,13 +69,15 @@ jobs:
 
   # The finished browser on another machine, as someone would have it.
   check:
-    name: Smoke test of the build (linux, part ${{ matrix.part }})
+    name: Smoke test of the build (linux, ${{ matrix.screen }}, part ${{ matrix.part }})
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        screen: [headless, desktop]
         part: [1, 2, 3, 4]
     defaults:
       run:
@@ -93,15 +99,31 @@ jobs:
         with:
           name: vitre-linux
           path: ${{ runner.temp }}/vitre
+          run-id: ${{ inputs.build || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Unpack
         run: tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
+      # The machine has no sound card. Without anything to play to, no page ever counts as playing.
+      - name: Sound and desktop
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q pulseaudio xvfb xfwm4 dbus-x11 adwaita-icon-theme
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
       - name: Smoke test
-        run: node scripts/firefox-smoke.mjs --built --firefox "$RUNNER_TEMP/vitre/vitre" --headless --part "${{ matrix.part }}/4" --shots "$RUNNER_TEMP/vitre-shots"
+        run: |
+          check=(node scripts/firefox-smoke.mjs --built --firefox "$RUNNER_TEMP/vitre/vitre" --part "${{ matrix.part }}/4" --shots "$RUNNER_TEMP/vitre-shots")
+          if [ "${{ matrix.screen }}" = headless ]; then
+            "${check[@]}" --headless
+          else
+            # A screen nobody sees, with a window manager as a desktop has one.
+            xvfb-run -s "-screen 0 1600x1000x24" dbus-run-session -- bash -c 'xfwm4 --compositor=on & sleep 2; "$@"' desktop "${check[@]}"
+          fi
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vitre-linux-shots-${{ matrix.part }}
+          name: vitre-linux-shots-${{ matrix.screen }}-${{ matrix.part }}
           path: ${{ runner.temp }}/vitre-shots
           if-no-files-found: warn
 
