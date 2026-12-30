@@ -46,6 +46,16 @@
 //   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
 //   profiles: ProfileHost                       optional: the browser once more for somebody else
+//   processes: ProcessHost                      optional: what the browser runs in
+//
+// ProcessHost
+//   list(): Promise<{ id, mb, isSeen, isBusy }[]>    what each holds, whether something in it is on the
+//                                           screen, and whether it plays, shares or loads. Empty in
+//                                           a window that leaves it to another one
+//   tidy(id): Promise<boolean>              has it give back what it only keeps in case, and whether
+//                                           it did. Pages stay as they are
+//   onAway(ms, fn): unsubscribe             fn(isAway) when nobody touched the computer for that
+//                                           long, and when somebody does again
 //
 // CursorHost
 //   current                                 the name of the set in use, or null
