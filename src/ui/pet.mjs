@@ -187,8 +187,8 @@ export class NotchPet {
     this.#showing = 0;
     const kind = this.#kind, name = this.#growth.fresh(kind);
     if (!name || !this.awake) return;
-    // Another time: out of sight, or while it is busy.
-    if (this.#eating || this.#petted || this.#performs || !this.#seen) { this.#showing = setTimeout(() => this.#present(), SHOWS_AFTER); return; }
+    // Another time: out of sight, while it is busy, or while someone new is shown around.
+    if (this.#eating || this.#petted || this.#performs || !this.#seen || this.#root.hasAttribute('data-vt-welcome')) { this.#showing = setTimeout(() => this.#present(), SHOWS_AFTER); return; }
     this.#growth.showed(kind);
     this.#say(`New trick: ${TRICKS[name]}`);
     await this.perform(name);

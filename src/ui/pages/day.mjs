@@ -14,7 +14,9 @@ function hum(on) {
   if (on) tune.play(); else tune?.pause();
 }
 
+// Whoever is sent to the sun finds it where it is: it is up from then on, and stays.
 function where() {
+  document.documentElement.dataset.up = '';
   const { x, y, width } = sun.getBoundingClientRect();
   channel.postMessage({ sun: { x: x + window.mozInnerScreenX, y: y + window.mozInnerScreenY, size: width, perPixel: devicePixelRatio, hums: !!tune && !tune.paused } });
 }

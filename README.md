@@ -180,7 +180,7 @@ Your tabs are safe, one key brings them back, and the cat wants to run.
 
 ## Under the glass
 
-- **Speed and security first, memory right after.** Every site has a process of its own, as in Firefox, and tabs you have not used for a while are unloaded.
+- **Speed and security first, memory right after.** Every site has a process of its own, as in Firefox, tabs you are not looking at give back what they do not need, and those you have not used for a while are unloaded.
 - **Nothing is reported.** Firefox's usage and crash reports are switched off, and Vitre has none of its own. [What it does ask the internet for](docs/trying.md#what-it-is-made-of) is written down.
 - **Firefox ESR inside,** so the web works as you know it.
 

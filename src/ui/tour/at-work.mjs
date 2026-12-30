@@ -38,7 +38,7 @@ export function split(parts) {
     },
     tasks: [
       { title: 'Two pages at once', line: 'Put pages side by side, to read in one and write in the other.', task: 'Split the window.', keys: keysOf(parts, 'hotkeys.split'),
-        isDone: () => picker.isOpen || isSplit(), show: () => picker.open(pages.show('day')) },
+        beside: () => (picker.isOpen ? picker.panel : null), isDone: () => picker.isOpen || isSplit(), show: () => picker.open(pages.show('day')) },
       { title: 'Put Night beside it', line: 'Any open tab can go here, or a new one.', task: 'Press Night, or Enter.', gesture: 'press', keepsFocus: true,
         at: () => picker.list.querySelector('.vt-on') ?? picker.panel, holds: () => picker.isOpen || isSplit(), isDone: isSplit,
         show() { picker.close({ restore: false }); pair(); } },
@@ -63,7 +63,7 @@ export function notes(parts) {
     name: 'notes', page: 'day',
     enter: () => () => pad.close(),
     tasks: [
-      { title: 'Notes, over any page', line: 'A pad that floats over what you read, to jot something down or work it out.', task: 'Open it.', keys: keysOf(parts, 'hotkeys.pad'), isDone: () => pad.isOpen, show: () => pad.open() },
+      { title: 'Notes, over any page', line: 'A pad that floats over what you read, to jot something down or work it out.', task: 'Open it.', keys: keysOf(parts, 'hotkeys.pad'), beside: () => (pad.isOpen ? pad.el : null), side: 'left', isDone: () => pad.isOpen, show: () => pad.open() },
       { title: 'Draw something', line: 'Pens, a marker and an eraser are at its foot. You can type on it as well.', task: 'Draw on it.', gesture: 'draw', keepsFocus: true, lit: false, side: 'left', enter() { had = pad.items.length; },
         at: () => pad.bodyEl, holds: () => pad.isOpen, isDone: () => pad.items.length > had, show() { had = -1; },
         cheer: 'It all stays there. Move the pad where you like, close it, and open it again another day.' },
@@ -94,13 +94,13 @@ export function settings(parts) {
     enter: () => () => settingsPage.close(),
     tasks: [
       { title: 'Where to change things', line: 'Nearly all that you saw can look and work another way.', task: () => (isAway() ? 'Bring in your tabs for the gear, or press' : 'Press the gear, or'), keys: keysOf(parts, 'hotkeys.settings'), gesture: () => (isAway() ? 'push' : 'press'),
-        at: () => (isAway() ? edgeBox({ win, settings: store }) : dock.state === 'hidden' ? null : gear()), isDone: () => settingsPage.isOpen,
+        at: () => (isAway() ? edgeBox({ win, settings: store }) : dock.state === 'hidden' ? null : gear()), isDone: () => settingsPage.isOpen, press: () => settingsPage.open(),
         show() {
           if (!isAway()) { settingsPage.open(); dock.hide(); return null; }      // the real notch shows again
           dock.peek({ wait: GEAR_MS });
           return 'more';        // then the gear
         } },
-      { title: 'Drag the notch', line: 'Put it where your hand is. The real one goes along.', task: 'Drag it in this picture.', gesture: 'drag', lit: 'ring', side: 'left', keepsFocus: true, fits: () => hasNotch(store),
+      { title: 'Drag the notch', line: 'Put it where your hand is. The real one goes along.', task: 'Drag it in this picture.', gesture: 'drag', lit: 'ring', beside: () => picture()?.closest('.vt-st-edgerow'), side: 'left', keepsFocus: true, fits: () => hasNotch(store),
         enter() { settingsPage.show('notch'); was = place(); },
         at: picture, holds: () => settingsPage.isOpen, isDone: () => place() !== was && !win.document.querySelector('.vt-guides[data-on]'), show: glide,
         cheer: 'Anywhere along the edge, on either side of the window.' },

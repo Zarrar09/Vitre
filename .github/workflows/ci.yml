@@ -52,8 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows only for now. macOS and Linux come later.
-        os: [windows-latest]
+        os: [windows-latest, ubuntu-latest]
         # Side by side, as all of it takes longer than the test gives itself.
         part: [1, 2, 3, 4]
     defaults:

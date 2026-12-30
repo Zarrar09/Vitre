@@ -1,7 +1,9 @@
 // A drawn pointer that makes the move someone is asked for (core/tour-gestures.mjs), over and over.
-// The real one is never touched: this one starts out from it, and keeps out of its way.
+// The real one is never touched: this one starts out from it, and keeps out of its way. It does not
+// pass over what the bubble says.
 
 import { drawn, h } from '../dom.mjs';
+import { clearStart } from '../../core/bubble-place.mjs';
 import { GESTURES } from '../../core/tour-gestures.mjs';
 
 // Its tip is where it points.
@@ -34,13 +36,15 @@ export class TourPointer {
   }
 
   // One frame. target: the box it is about, or null. real: { x, y, at }, the real pointer and when it
-  // moved last. moves: whether anything may move; else it only points at it.
-  step(target, { now, real, moves }) {
+  // moved last. moves: whether anything may move; else it only points at it. bubble: its box, or null.
+  // room: the window's size.
+  step(target, { now, real, moves, bubble, room }) {
     const own = this.#gesture;
     // It shows it once in any case; after that only to someone who waits.
     if (!own || !target || (this.#rounds > 0 && now - real.at < STILL_MS)) { this.#see(0); this.#from = null; return; }
-    if (!moves) { this.#put({ x: target.x + target.w / 2, y: target.y + target.h / 2, seen: 1, down: false }); this.#acts(); return; }
-    if (!this.#from) { this.#from = { x: real.x, y: real.y }; this.#since = now; }
+    const middle = { x: target.x + target.w / 2, y: target.y + target.h / 2 };
+    if (!moves) { this.#put({ ...middle, seen: 1, down: false }); this.#acts(); return; }
+    if (!this.#from) { this.#from = clearStart(middle, { from: { x: real.x, y: real.y }, bubble, room }); this.#since = now; }
     const part = (now - this.#since) / own.ms;
     if (part >= own.acts) this.#acts();
     if (part < 1) { this.#put(own.at(Math.max(0, part), { target, from: this.#from }), own.inks); return; }

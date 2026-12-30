@@ -5,7 +5,7 @@
 import { h } from './dom.mjs';
 import { pictureEl } from './picture-picker.mjs';
 import { PETS } from './pet-sprites.mjs';
-import { POSES, petImage } from './pet-sheet.mjs';
+import { petImage, posePosition } from './pet-sheet.mjs';
 import { LIGHTS } from '../core/profiles.mjs';
 import { pictureKind } from '../core/profile-picture.mjs';
 
@@ -13,8 +13,6 @@ import { pictureKind } from '../core/profile-picture.mjs';
 const ROUND = 7600, STEP = 150;
 const WALKS = [[0, 1200], [3800, 5000]], BLINKS = [2400, 6200], BLINK = 160;
 const FAR = 90;             // how far it goes, in hundredths of itself
-
-const poseAt = name => `${(POSES.indexOf(name) / (POSES.length - 1)) * 100}% 0`;
 
 export function lightVars(light) {
   const { colours: [a, b, c], accent } = LIGHTS[light];
@@ -36,7 +34,7 @@ export function profilePane(profile, { bare = false } = {}) {
 // Its pet, asleep, or null for a profile without one.
 export function panePet({ look: { pet } }) {
   if (!PETS[pet]) return null;
-  return h('span', { class: 'vt-pane-pet', 'aria-hidden': 'true' }, h('span', { class: 'vt-pane-pose', style: { backgroundImage: petImage(PETS[pet]), backgroundPosition: poseAt('sleep') } }));
+  return h('span', { class: 'vt-pane-pet', 'aria-hidden': 'true' }, h('span', { class: 'vt-pane-pose', style: { backgroundImage: petImage(PETS[pet]), backgroundPosition: posePosition('sleep') } }));
 }
 
 // Wakes the pet of a pane up, and gives what has it sleep again. All of it is animations that the
@@ -44,8 +42,8 @@ export function panePet({ look: { pet } }) {
 export function wakePet(pet, motion) {
   if (!pet) return () => {};
   const pose = pet.firstElementChild;
-  pose.style.backgroundPosition = poseAt('stand');
-  const sleeps = () => { pose.style.backgroundPosition = poseAt('sleep'); };
+  pose.style.backgroundPosition = posePosition('stand');
+  const sleeps = () => { pose.style.backgroundPosition = posePosition('sleep'); };
   if (motion.effective !== 'full') return sleeps;
   const timing = { duration: ROUND, iterations: Infinity }, there = `translateX(${FAR}%)`;
   const at = (ms, frame) => ({ offset: ms / ROUND, ...frame });
@@ -60,7 +58,7 @@ export function wakePet(pet, motion) {
 }
 
 function poses(at) {
-  const frames = [], show = (ms, name) => frames.push(at(ms, { backgroundPosition: poseAt(name), easing: 'steps(1, end)' }));
+  const frames = [], show = (ms, name) => frames.push(at(ms, { backgroundPosition: posePosition(name), easing: 'steps(1, end)' }));
   for (const [from, to] of WALKS) {
     for (let ms = from, odd = true; ms < to; ms += STEP, odd = !odd) show(ms, odd ? 'step' : 'stand');
     show(to, 'stand');

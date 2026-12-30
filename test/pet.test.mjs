@@ -6,7 +6,7 @@ import { MemoryPrefs } from '../src/core/host.mjs';
 import { PETS, FOODS, HEART, DROP, SPARKS } from '../src/ui/pet-sprites.mjs';
 import { PERFORMED } from '../src/ui/pet-tricks.mjs';
 import { landing } from '../src/ui/pet-body.mjs';
-import { POSES, rowsOf, sheetSvg } from '../src/ui/pet-sheet.mjs';
+import { POSES, posePosition, rowsOf, sheetSvg } from '../src/ui/pet-sheet.mjs';
 import { SCHEMA } from '../src/core/schema.mjs';
 
 const HOUR = 60 * 60 * 1000;
@@ -37,6 +37,12 @@ test('a sheet has the pictures side by side, a path for each colour', () => {
   assert.match(svg, /viewBox="0 0 6 3"/);
   assert.match(svg, /<path fill="#111111" d="M0 0h2v1h-2zM5 2h1v1h-1z"\/>/);
   assert.match(svg, /<path fill="#222222" d="M2 0h1v1h-1zM1 1h1v1h-1zM3 0h1v1h-1z"\/>/);
+});
+
+test('a gap keeps a pose from showing beside the one before it', () => {
+  assert.match(sheetSvg({ a: '#111111' }, ['aa\n..', 'a.\n..'], 1), /viewBox="0 0 6 2".*d="M0 0h2v1h-2zM3 0h1v1h-1z"/);
+  // A background of 4.25 poses moves by 3.25 at 100 %, and the next pose is 1.0625 away.
+  assert.deepEqual(POSES.map(pose => Math.round(parseFloat(posePosition(pose)) * 3.25 * 100) / 1e4), [0, 1.0625, 2.125, 3.1875]);
 });
 
 test('it is hungry when it has not eaten for long, or never has', () => {

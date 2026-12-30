@@ -22,8 +22,11 @@
 .vitre .vt-st-tile:active { scale: 0.975; }
 .vt-st-tile-name { margin: 9px 14px 0; font-size: 14px; font-weight: 600; }
 .vt-st-tile-about { margin: 1px 14px 0; font-size: 12px; color: var(--vt-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 720px) {
+/* Four in a row only while the line under each still fits. */
+@media (max-width: 880px) {
   .vt-st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
   [data-home] > .vt-st-nav { grid-template-columns: auto minmax(0, 1fr); gap: 18px; padding-inline-end: 60px; }
 }
 
@@ -52,7 +55,7 @@
 .vt-st-edge[data-line] .vt-st-notch > * { display: none; }
 .vt-st-pic-pet {
   position: absolute; left: 50%; bottom: calc(100% - 1px); width: 16px; height: 16px; translate: -50% 0;
-  background-size: 400% 100%; image-rendering: pixelated;
+  background-size: 425% 100%; image-rendering: pixelated;
 }
 
 /* What Vitre looks like: a card of its glass. */

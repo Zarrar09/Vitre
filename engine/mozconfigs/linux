@@ -1,2 +1,6 @@
 . "$topsrcdir/vitre-mozconfigs/common"
 ac_add_options --target=x86_64-pc-linux-gnu
+
+# Notes for a debugger are never packaged, and with them the compiler and the linker need more memory
+# than GitHub's machines have.
+ac_add_options --disable-debug-symbols

@@ -2,6 +2,38 @@
    presses but those on the bubble: everything under it is there to be used. */
 .vitre > .vt-tour { position: absolute; inset: 0; z-index: 80; overflow: clip; pointer-events: none; }
 
+/* ---- The start (start.mjs): the logo, made by the window itself */
+
+.vt-tour-night { position: absolute; inset: 0; background: #0a0b12; pointer-events: auto; }
+/* The rays (rays.mjs) go out from the middle of the notch, far over the whole window. */
+.vt-tour-rays { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.vt-tour-rays > canvas { position: absolute; left: -19vmax; top: -76vmax; width: 152vmax; height: 152vmax; transform-origin: 12.5% 50%; opacity: 0; }
+.vt-tour-start { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; color: #fff; font: 15px/1.4 var(--vt-font); }
+.vt-tour-pill { position: absolute; background: linear-gradient(#fff, #e9ecf6); box-shadow: 0 0 44px 10px rgb(255 255 255 / 0.28); }
+.vt-tour-name { display: grid; justify-items: center; padding: 0 60px; text-align: center; }
+.vt-tour-word { margin: 0; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-size: clamp(76px, 17vmin, 190px); font-weight: 650; letter-spacing: -0.045em; line-height: 1.05; }
+.vt-tour-word > span { display: inline-block; }
+.vt-tour-says { margin: clamp(2px, 1vmin, 12px) 0 0; font-size: clamp(16px, 2.6vmin, 24px); font-weight: 450; letter-spacing: -0.01em; color: rgb(255 255 255 / 0.86); }
+.vt-tour-starts { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: clamp(20px, 5vmin, 52px); }
+.vitre .vt-tour-starts > button { height: 42px; padding: 0 18px; border-radius: 21px; background: rgb(255 255 255 / 0.09); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); color: #fff; font-size: 14px; transition: scale var(--vt-pop), background-color 180ms; }
+.vitre .vt-tour-starts > button:hover { background: rgb(255 255 255 / 0.17); }
+.vitre .vt-tour-starts > button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.vitre .vt-tour-starts > .vt-tour-begin { display: flex; align-items: center; gap: 11px; padding: 0 12px 0 22px; background: #fff; box-shadow: none; color: #14162a; font-weight: 650; }
+.vitre .vt-tour-starts > .vt-tour-begin:hover { background: #fff; }
+.vt-tour-begin > kbd { padding: 4px 9px; border-radius: 9px; background: rgb(20 22 42 / 0.09); font: 550 11.5px/1.2 var(--vt-font); }
+.vitre .vt-tour-starts > .vt-tour-sound { display: flex; align-items: center; gap: 8px; padding-left: 13px; }
+.vt-tour-sound-sign { display: grid; place-items: center; }
+.vt-tour-sound .vt-svg { width: 17px; height: 17px; }
+
+/* A light goes over a button that somebody is about to press. */
+.vitre :is(.vt-tour-begin, .vt-tour-foot > .vt-tool-primary) { position: relative; isolation: isolate; overflow: hidden; }
+:is(.vt-tour-begin, .vt-tour-foot > .vt-tool-primary)::after {
+  content: ""; position: absolute; inset: -4px 0; z-index: -1; pointer-events: none; opacity: 0.55; translate: -110% 0;
+  background: linear-gradient(105deg, transparent 32%, #8f6bf0 44%, #4f74ff 50%, #2bb8b4 58%, transparent 70%);
+}
+.vt-tour-foot > .vt-tool-primary::after { background: linear-gradient(105deg, transparent 36%, #fff 50%, transparent 64%); opacity: 0.34; }
+:is(.vt-tour-begin, .vt-tour-foot > .vt-tool-primary):hover::after { translate: 110% 0; transition: translate 760ms cubic-bezier(0.3, 0.6, 0.3, 1); }
+
 /* ---- The light */
 
 .vt-tour-light {
@@ -23,23 +55,32 @@
 
 /* ---- The bubble */
 
-.vt-tour-bubble { position: absolute; left: 0; top: 0; box-sizing: border-box; width: min(316px, 100vw - 32px); pointer-events: auto; font: 13.5px/1.4 var(--vt-font); color: var(--vt-text); }
-.vt-tour-bubble[data-wide] { width: min(520px, 100vw - 32px); }
-.vitre .vt-tour-card { border-radius: 22px; }
-.vt-tour-inside { box-sizing: border-box; max-height: calc(100vh - 32px); padding: 16px 18px 14px; overflow: hidden auto; scrollbar-width: thin; }
+/* Its size is that of what it says, on a spring (bubble.mjs). */
+.vt-tour-bubble { --vt-tour-wide: min(316px, 100vw - 32px); position: absolute; left: 0; top: 0; pointer-events: auto; font: 13.5px/1.4 var(--vt-font); color: var(--vt-text); }
+.vt-tour-bubble[data-wide] { --vt-tour-wide: min(520px, 100vw - 32px); }
+.vitre .vt-tour-card { height: 100%; border-radius: 22px; overflow: clip; }
+.vt-tour-inside { box-sizing: border-box; width: var(--vt-tour-wide); max-height: calc(100vh - 32px); padding: 16px 18px 14px; overflow: hidden auto; scrollbar-width: thin; }
 .vt-tour-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .vt-tour-title { flex: 1; margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.25; }
 .vitre.vitre .vt-tour-title:focus-visible { outline: none; }     /* it has the focus only for who listens */
-.vitre .vt-tour-leave { margin: -4px -8px -4px 0; opacity: 0.55; }
-.vitre .vt-tour-leave:is(:hover, :focus-visible) { opacity: 1; }
+.vitre .vt-tour-head > .vt-icon-button { flex: none; margin: -4px -8px -4px 0; opacity: 0.55; transition: opacity 160ms, scale var(--vt-pop); }
+.vitre .vt-tour-head > .vt-icon-button:is(:hover, :focus-visible) { opacity: 1; }
+.vitre .vt-tour-head > .vt-icon-button:active { scale: 0.86; }
 .vt-tour-leave > .vt-svg { width: 15px; height: 15px; }
+.vt-tour-head > .vt-tour-sound .vt-svg { width: 16px; height: 16px; }
 .vt-tour-line { margin: 4px 0 0; color: var(--vt-text-dim); }
 /* What to do, under what it is for. */
 .vt-tour-task { display: flex; align-items: center; gap: 9px; margin: 11px 0 0; font-size: 14.5px; font-weight: 600; }
 .vt-tour-sign { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--vt-tile); box-shadow: var(--vt-tile-rim); }
 .vt-tour-sign > .vt-svg { width: 17px; height: 17px; }
 .vt-tour-task[hidden] { display: none; }
-.vt-tour-bubble[data-away] { opacity: 0; pointer-events: none; }
+/* Between two things the glass is empty, and it takes the presses that come too late. */
+.vt-tour-inside { transition: opacity 130ms; }
+.vt-tour-bubble[data-away] .vt-tour-inside { opacity: 0; }
+.vt-tour-bubble:not([data-side]) { visibility: hidden; }
+/* The keyboard is at another window. */
+.vt-tour-bubble[data-deaf] .vt-caps { opacity: 0.4; }
+.vt-tour-bubble[data-deaf] .vt-tour-task { color: var(--vt-accent-text); }
 .vt-tour-bubble[data-shows] .vt-tour-show { visibility: hidden; }
 .vt-tour-tick { display: none; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--vt-accent); color: var(--vt-accent-contrast); }
 .vt-tour-tick > .vt-svg { width: 15px; height: 15px; }
@@ -54,23 +95,27 @@
 .vt-tour-points .vt-svg { flex: none; width: 17px; height: 17px; }
 
 .vt-tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
-.vt-tour-dots { display: flex; flex: 1; gap: 5px; }
-.vt-tour-dots > span { width: 6px; height: 6px; border-radius: 3px; background: var(--vt-track); transition: width 260ms var(--vt-ease), background-color 200ms; }
-.vt-tour-dots > [data-past] { background: var(--vt-accent-ring); }
-.vt-tour-dots > [data-on] { width: 18px; background: var(--vt-accent); }
+/* How far it is: the logo, whose light goes further with every chapter. */
+.vt-tour-way { display: flex; flex: 1; align-items: center; gap: 3px; height: 18px; margin-right: 10px; }
+.vt-tour-way > b { flex: none; width: 5px; height: 16px; border-radius: 3px; background: var(--vt-text); }
+.vt-tour-way > i { position: relative; flex: 1; max-width: 108px; height: 14px; overflow: hidden; clip-path: polygon(0 38%, 100% 0, 100% 100%, 0 62%); background: var(--vt-track); }
+.vt-tour-way > i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #4f74ff, #8f6bf0 52%, #2bb8b4); transform-origin: 0 50%; scale: var(--vt-way, 0) 1; transition: scale 700ms var(--vt-ease); }
 .vitre .vt-tour-foot > button { flex: none; }
 .vitre .vt-tour-foot > button:not(.vt-tool-primary, [data-calls]) { background: none; box-shadow: none; color: var(--vt-text-dim); }
 .vitre .vt-tour-foot > button:not(.vt-tool-primary):hover { background: var(--vt-hover); color: var(--vt-text); }
 /* It fills while there is something to read, and then goes on. */
 .vitre .vt-tour-next { position: relative; isolation: isolate; overflow: hidden; }
+.vitre .vt-tour-foot > .vt-tool-btn { transition: scale var(--vt-pop), background-color 160ms, color 160ms; }
 .vt-tour-bubble[data-done] .vt-tour-next::before {
   content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(255 255 255 / 0.28); transform-origin: left; scale: var(--vt-part, 0) 1;
 }
 .vitre .vt-tour-foot > [data-calls] { animation: vt-tour-nudge 2.4s var(--vt-ease) infinite; }
 @keyframes vt-tour-nudge { 0%, 78%, to { scale: 1; } 84% { scale: 1.09; } 90% { scale: 0.98; } }
 
-/* The tail is of the same glass as the card, and points at the middle of what this is about. */
-.vitre .vt-tour-tail { position: absolute; border-radius: 0; box-shadow: none; }
+/* The tail is of the same glass as the card, and points at the middle of what this is about, once it
+   is there. */
+.vitre .vt-tour-tail { position: absolute; border-radius: 0; box-shadow: none; transition: opacity 180ms; }
+.vt-tour-bubble:is([data-travels], [data-away]) > .vt-tour-tail { opacity: 0; transition-duration: 60ms; }
 .vt-tour-bubble[data-side="none"] > .vt-tour-tail { display: none; }
 .vt-tour-bubble:is([data-side="left"], [data-side="right"]) > .vt-tour-tail { top: calc(var(--vt-tail) - 12px); width: 11px; height: 24px; }
 .vt-tour-bubble:is([data-side="top"], [data-side="bottom"]) > .vt-tour-tail { left: calc(var(--vt-tail) - 12px); width: 24px; height: 11px; }
@@ -83,7 +128,8 @@
 
 .vt-caps { display: flex; flex-wrap: wrap; gap: 9px; padding: 2px 0 6px; }
 .vt-cap {
-  position: relative; box-sizing: border-box; min-width: 48px; height: 46px; padding: 0 0 5px; font: 600 15px/1 var(--vt-font);
+  position: relative; box-sizing: border-box; min-width: 48px; height: 46px; padding: 0 0 5px; border: 0; background: none;
+  color: inherit; font: 600 15px/1 var(--vt-font); cursor: pointer;
 }
 /* What it stands on, which nothing shows of above a key that is down. */
 .vt-cap::before {
@@ -95,7 +141,12 @@
   background: linear-gradient(color-mix(in srgb, var(--vt-window) 88%, white), var(--vt-window)); box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1px color-mix(in srgb, var(--vt-text) 14%, transparent);
   transition: translate 90ms ease-out, background-color 120ms, color 120ms;
 }
-.vt-cap:is([data-down], [data-held]) > span { translate: 0 4px; }
+.vt-cap:hover > span { translate: 0 -1.5px; }
+.vt-cap:is([data-down], [data-held], :active) > span { translate: 0 4px; }
+/* The other one was pressed, and this one is what is left. */
+.vt-cap[data-wanted] { animation: vt-cap-wanted 900ms var(--vt-ease) infinite; }
+.vt-cap[data-wanted] > span { box-shadow: inset 0 1px 0 var(--vt-glass-rim), inset 0 0 0 1.5px var(--vt-accent); }
+@keyframes vt-cap-wanted { 40% { translate: 0 -5px; } 70% { translate: 0 1px; } }
 .vt-cap[data-down] > span { background: color-mix(in srgb, var(--vt-accent) 24%, var(--vt-window)); }
 .vt-cap[data-held] > span { background: var(--vt-accent); color: var(--vt-accent-contrast); }
 
@@ -183,8 +234,20 @@
 .vt-tour-later > .vt-svg { width: 17px; height: 17px; }
 .vt-tour-later .vt-st-help { display: block; margin: 0; font-size: 11.5px; font-weight: 400; }
 
+/* A low window has room for the words, and less of what is around them. */
+@media (max-height: 580px) {
+  .vt-tour-inside { padding-block: 12px 11px; }
+  .vt-tour-ready { gap: 8px; }
+  .vt-tour-friend > .vt-pet-picture { width: 48px; height: 48px; margin-top: -30px; }
+  .vt-tour-friend { justify-items: end; }
+  .vt-tour-ready .vt-st-row { min-height: 40px; padding-block: 4px; }
+  .vt-tour-foot { margin-top: 11px; }
+}
+
 /* ---- With less motion everything is where it belongs, and what calls stands still. */
-.vitre:not([data-vt-motion="full"]) :is(.vt-tour-light > i, .vt-tour-foot > [data-calls]) { animation: none; }
+.vitre:not([data-vt-motion="full"]) :is(.vt-tour-light > i, .vt-tour-foot > [data-calls], .vt-cap) { animation: none; }
+.vitre:not([data-vt-motion="full"]) :is(.vt-tour-begin, .vt-tour-foot > .vt-tool-primary)::after { display: none; }
+.vitre:not([data-vt-motion="full"]) .vt-tour-way > i::before { transition: none; }
 .vitre:not([data-vt-motion="full"]) :is(.vt-cl-top, .vt-cl-apps)::before { transition: none; }
 .vitre:not([data-vt-motion="full"]) :is(.vt-cap > span, .vt-tour-pointer > svg, .vt-tour-pointer > i) { transition: none; }
 .vitre:not([data-vt-motion="full"]) .vt-tour-foot > [data-calls] { box-shadow: inset 0 0 0 1.5px var(--vt-accent); }

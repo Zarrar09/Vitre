@@ -10,6 +10,7 @@ main { position: relative; height: 100%; min-height: 320px; overflow: hidden; ba
   background: var(--light); box-shadow: 0 0 90px 30px var(--glow);
 }
 button.light { box-sizing: border-box; padding: 0; border: 0; outline-offset: 6px; cursor: pointer; }
+button.light:active { scale: 0.94; }
 /* While it hums. */
 @media (prefers-reduced-motion: no-preference) { button.light[aria-pressed="true"] { animation: hums 1.2s ease-in-out infinite; } }
 @keyframes hums { 50% { scale: 1.06; box-shadow: 0 0 120px 46px var(--glow); } }
@@ -24,9 +25,9 @@ button.light { box-sizing: border-box; padding: 0; border: 0; outline-offset: 6p
 h1 { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
 p { margin: 6px 0 0; font-size: 15px; opacity: 0.78; }
 
-:root:hover .light { translate: 0 -150px; }
+:root:is(:hover, [data-up]) .light { translate: 0 -150px; }
 :root:hover .stars { opacity: 0.95; }
 @media (prefers-reduced-motion: no-preference) {
-  .light { transition: translate 1.4s cubic-bezier(0.2, 0.9, 0.25, 1.05); }
+  .light { transition: translate 1.4s cubic-bezier(0.2, 0.9, 0.25, 1.05), scale 180ms ease-out; }
   .stars { transition: opacity 1.2s ease; }
 }

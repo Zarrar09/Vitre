@@ -42,7 +42,7 @@ export const PAGES = [
     { title: 'Tab launcher', keys: ['launcher.layout', 'launcher.trigger'] },
     { title: 'Memory', keys: ['memory.unload', 'memory.unloadAfter', 'memory.protectPinned'] },
   ] },
-  { id: 'split', label: 'Windows', icon: 'split', about: 'Pages side by side, full screen', groups: [
+  { id: 'split', label: 'Windows', icon: 'split', about: 'Side by side, full screen', groups: [
     { title: 'Pages side by side', keys: ['tabs.tileFollow', 'tabs.tileMoveKeys'] },
     { title: 'New windows', keys: ['layout.openFullScreen'] },
   ] },
