@@ -23,8 +23,10 @@ root.append(list.el);
 // As high as what is in it, and always at the same corner.
 function fit() {
   const { availLeft, availTop, availWidth, availHeight } = win.screen, height = Math.ceil(list.el.getBoundingClientRect().height);
-  win.resizeTo(win.outerWidth, height + win.outerHeight - win.innerHeight);
-  win.moveTo(availLeft + availWidth - win.outerWidth - EDGE, availTop + availHeight - win.outerHeight - EDGE);
+  // Counted here and not read back: on Linux a window takes its new size a moment later.
+  const outer = height + win.outerHeight - win.innerHeight;
+  win.resizeTo(win.outerWidth, outer);
+  win.moveTo(availLeft + availWidth - win.outerWidth - EDGE, availTop + availHeight - outer - EDGE);
 }
 
 loadStyles(document, ['ui/glass.css', 'ui/alerts.css', 'ui/contrast.css']).then(() => {
