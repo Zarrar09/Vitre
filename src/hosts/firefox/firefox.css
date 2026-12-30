@@ -30,7 +30,7 @@
   pointer-events: auto;
   &:not(.vt-sidebar, .vt-topbar) { -moz-window-dragging: no-drag; }
 }
-#vitre-root :is(.vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
+#vitre-root :is(.vt-tour-starts > button, .vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
 /* The strip at the top of a page. In a window that can be sized, the first 8 pixels do that. */
 .vt-handle {
   position: absolute; inset: 0 0 auto; z-index: 4; height: 6px; -moz-window-dragging: drag;
@@ -475,6 +475,8 @@
     transition: outline-color 140ms;
   }
   > .split-view-panel-active.deck-selected > .browserContainer { outline-color: var(--vt-user-accent, var(--vt-text)); }
+  /* While they change places (tile-glide.mjs). */
+  &[data-vt-gliding] > .split-view-panel-active { overflow: visible; &.deck-selected { z-index: 2; } }
   /* At home (tile-home.mjs) it is a pane of glass. The empty page stays under it, for the pointer. */
   > [data-vt-at-home] > .browserContainer { background: var(--vt-glass-tint) !important; > .browserStack { opacity: 0; } }
 }

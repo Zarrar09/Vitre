@@ -2058,7 +2058,7 @@ async function main() {
       const seen = {};
       const gb = win.gBrowser, before = gb.selectedTab;
       const home = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      const look = (name, wanted = 1) => { const { count, bad } = lies(); seen[name] = count < wanted ? 'only ' + count : bad; };
+      const look = (name, wanted = 1, inside = null) => { const { count, bad } = lies(); seen[name] = inside && !vitre.root.querySelector(inside)?.checkVisibility() ? inside + ' never opened' : count < wanted ? 'only ' + count : bad; };
       try {
         gb.selectedTab = home;
         await until(() => doc.documentElement.dataset.vtHome === '', 3000);
@@ -2067,8 +2067,15 @@ async function main() {
         vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
         vitre.settingsPage.open('about'); await sleep(300);
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000); vitre.welcome.show('look'); await sleep(600); look('welcome', 10); await vitre.welcome.close(); await sleep(300);
-        vitre.library.open('history'); await sleep(500); look('library', 1); vitre.library.close(); await sleep(400);
+        await until(() => vitre.welcome?.isOpen, 5000); await sleep(1200); look('first page', 3);
+        for (const [chapter, wanted] of [['hello', 2], ['look', 10], ['notch', 3], ['edges', 3], ['split', 3], ['notes', 3], ['ready', 5]]) { vitre.welcome.show(chapter); await sleep(600); look('welcome, ' + chapter, wanted); }
+        await vitre.welcome.close(); await until(() => !vitre.welcome, 3000); gb.selectedTab = home; await sleep(300);
+        vitre.library.open('history'); await sleep(500); look('library', 1, '.vt-library'); vitre.library.close(); await sleep(400);
+        vitre.launcher.open(); await sleep(500); look('launcher', 1, '.vt-launcher'); vitre.launcher.close(); await sleep(300);
+        vitre.search.open(); await sleep(500); look('search', 1, '.vt-search'); vitre.search.close(); await sleep(300);
+        vitre.pad.open(); await sleep(500); look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
+        vitre.split.open(); await sleep(500); look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
+        vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
         return { background, seen };
       } finally { gb.selectedTab = before; gb.removeTab(home); }`,
     v => [v.background && Object.values(v.seen).every(bad => Array.isArray(bad) && !bad.length), JSON.stringify(v)]);
@@ -3010,6 +3017,33 @@ async function main() {
         return { opened, pressed, gone: await until(() => !isOpen(), 3000) };
       } finally { island.closeCard(); gb.selectedTab = before; gb.removeTab(tab); mouse('mousemove', 700, 300); }`,
       v => [v.opened && v.pressed && v.gone, JSON.stringify(v)]);
+    await check('A card folds into the notch from where it is, also when the notch made way for the pointer', `
+      const { host: { tabs }, model, island, dock } = win.vitre, { notch, cardEl: card } = island, gb = win.gBrowser, front = gb.selectedTab;
+      const names = ['Up', 'Mid', 'Low'], made = names.map(name => gb.addTab('data:text/html,<title>' + name + '</title>', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }));
+      const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {}), middle = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+      const away = async () => { dock.hide(); move(700, 300); await until(() => island.state === 'rest', 4000); await quietNotch(); await sleep(700); };
+      const result = {};
+      try {
+        await until(() => names.every(name => model.all().some(t => t.title === name)), 8000);
+        for (const tab of made) tabs.setNotch(tabs.idOf(tab), true);
+        // The pin under the pointer stays there, so the notch opens further down or further up.
+        for (const at of [0, 2]) {
+          await away();
+          const rest = middle(notch), r = notch.querySelectorAll('.vt-island-body:not(.vt-island-leaving) .vt-island-pin')[at].getBoundingClientRect();
+          move(r.left + r.width / 2, r.top + r.height / 2);
+          await until(() => island.state === 'peek', 3000); await sleep(900);
+          const aside = Math.round(middle(notch) - rest);
+          const button = notch.querySelector('[data-widget="timer"]').getBoundingClientRect();
+          move(r.left + r.width / 2, button.top + button.height / 2); await sleep(200);
+          island.openCard('timer', button); await sleep(900);
+          const open = card.hidden ? NaN : middle(card); island.closeCard();
+          const jump = Math.round(middle(notch) - open);
+          await away();
+          result[at] = { aside, jump, back: Math.round(middle(notch) - rest) };
+        }
+      } finally { island.closeCard(); gb.selectedTab = front; for (const tab of made) gb.removeTab(tab); move(700, 300); }
+      return result;`,
+      v => [Object.values(v).length === 2 && Object.values(v).every(({ aside, jump, back }) => Math.abs(aside) > 20 && Math.abs(jump) <= 2 && Math.abs(back) <= 2), JSON.stringify(v)]);
     await check('Pinned tabs are in sight on the notch at rest, tell of news, take a click and stay under the pointer as it opens', `
       const { model, island, dock, host, settings } = win.vitre, gb = win.gBrowser, before = gb.selectedTab, notch = island.notch;
       const move = (x, y) => win.synthesizeMouseEvent('mousemove', x, y, {});
@@ -3124,11 +3158,21 @@ async function main() {
         const switched = await moving(() => { gb.selectedTab = made[0]; });
         const joined = await moving(() => tabs.split(id('Left'), id('Right')));
         const before = [at(0), at(1)], swapped = await moving(() => tabs.moveTile(id('Left'), 'right')), after = [at(1), at(0)];
+        // Held still at the beginning of a move, both are seen where they come from, the one in use (Right) on top.
+        const panels = gb.tabpanels, seenAt = share => {   // the pages there, the one on top first
+          const r = panels.getBoundingClientRect(), under = doc.elementsFromPoint(r.left + r.width * share, r.top + r.height * 0.7);
+          return [...new Set(under.map(el => made.findIndex((_, i) => page(i).contains(el))))].filter(i => i >= 0).join('');
+        };
+        tabs.moveTile(id('Left'), 'left'); await new Promise(r => win.requestAnimationFrame(() => win.requestAnimationFrame(r)));
+        const held = panels.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
+        for (const a of held) { a.pause(); a.currentTime = 1; }
+        const passing = [seenAt(0.25), seenAt(0.75)]; for (const a of held) a.currentTime = 90;
+        const middle = seenAt(0.45); for (const a of held) a.finish(); await sleep(200); const left = panels.hasAttribute('data-vt-gliding');
         settings.set('motion.tabs', false);
-        const off = await moving(() => tabs.moveTile(id('Left'), 'left'));
-        return { switched, joined, swapped, places: before.join() === after.join(), off };
+        const off = await moving(() => tabs.moveTile(id('Left'), 'right'));
+        return { switched, joined, swapped, places: before.join() === after.join(), passing: passing.join(), middle, left, off };
       } finally { settings.reset('motion.tabs'); gb.selectedTab = front; for (const t of made) gb.removeTab(t); }`,
-    v => [v.switched === 'false,false' && v.joined === 'true,true' && v.swapped === 'true,true' && v.places && v.off === 'false,false', JSON.stringify(v)]);
+    v => [v.switched === 'false,false' && v.joined === 'true,true' && v.swapped === 'true,true' && v.places && v.passing === '1,0' && v.middle === '10' && !v.left && v.off === 'false,false', JSON.stringify(v)]);
     // The clipboard is the person's, so what would be put there is caught.
     await check('A picture of a page flies into the notch, which says that it was copied', `
       const { island, settings } = win.vitre, gb = win.gBrowser, front = gb.selectedTab;
@@ -3655,8 +3699,10 @@ async function main() {
         const browser = tab.linkedBrowser, r = panel(tab).getBoundingClientRect();
         const target = browser.isRemoteBrowser ? browser : browser.contentDocument.documentElement;
         const { PointerEvent } = target.ownerDocument.defaultView;
+        // Where it is in the window as well as on the screen, or the sidebar takes it to be at the edge.
         for (const x of [0.6, 0.65, 0.7]) {
-          target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, screenX: win.mozInnerScreenX + r.left + r.width * x, screenY: win.mozInnerScreenY + r.top + r.height * 0.85 }));
+          const clientX = r.left + r.width * x, clientY = r.top + r.height * 0.85;
+          target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, clientX, clientY, screenX: win.mozInnerScreenX + clientX, screenY: win.mozInnerScreenY + clientY }));
           await sleep(30);
         }
         return !!await until(() => b.selectedTab === tab, 2000);
@@ -3895,7 +3941,7 @@ async function main() {
         const o = notch.getBoundingClientRect();
         win.synthesizeMouseEvent('mousemove', 700, 400, {});
         await sleep(700);
-        return { at: Math.round(middle / win.innerHeight * 100), inside: o.height > r.height * 2 && o.top >= 0 && o.bottom <= win.innerHeight };
+        return { at: Math.round(middle / win.innerHeight * 100), inside: o.height > r.height * 2 && o.top >= 0 && o.bottom <= win.innerHeight, seen: [r.height, o.top, o.bottom, win.innerHeight].map(Math.round).join(' ') };
       };
       try {
         if (docked) dock.toggle();
@@ -3917,7 +3963,7 @@ async function main() {
         if (docked) dock.toggle();
         await sleep(400);
       }`,
-      v => [v.dragged === '80 15' && v.low.at === 80 && v.low.inside && v.high.at === 12 && v.high.inside, `dragged to ${v.dragged}; low at ${v.low.at} inside ${v.low.inside}, high at ${v.high.at} inside ${v.high.inside}`]);
+      v => [v.dragged === '80 15' && v.low.at === 80 && v.low.inside && v.high.at === 12 && v.high.inside, `dragged to ${v.dragged}; low at ${v.low.at} inside ${v.low.inside}, high at ${v.high.at} inside ${v.high.inside}; at rest so tall, open from, to, window: ${v.low.seen}; ${v.high.seen}`]);
 
     // The reader is an address of its own to Firefox, not to the person reading (issue #235).
     await check('Reader view keeps the site, and the star saves the page', `

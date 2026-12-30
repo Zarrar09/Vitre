@@ -7,10 +7,10 @@ import { tileAreas, tileShift } from '../../core/tiles.mjs';
 
 const CHANGES = ['TabSelect', 'TabSplitViewActivate', 'TabSplitViewDeactivate', 'SplitViewTabChange', TILES_CHANGED];
 const COMES_IN = [{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }];
-const ON_TOP = [{ zIndex: 1 }, { zIndex: 1 }];
+const GLIDING = 'data-vt-gliding';
 
 export class TileGlide {
-  #win; #tiles; #motion; #frame = 0;
+  #win; #tiles; #motion; #frame = 0; #run = null;
   #seen = { order: '', areas: new Map() };   // what was on screen: tab -> its area
 
   // tiles: FirefoxTiles. motion: Motion, or one behind a switch of its own.
@@ -35,16 +35,25 @@ export class TileGlide {
     const before = this.#seen, now = this.#seen = this.#look();
     if (now.order === before.order || this.#motion.effective !== 'full') return;
     if (![...now.areas.keys()].some(tab => before.areas.has(tab))) return;     // other pages altogether
-    const { gBrowser, document } = this.#win, room = gBrowser.tabpanels.getBoundingClientRect();
+    const { gBrowser, document } = this.#win, room = gBrowser.tabpanels.getBoundingClientRect(), moves = [];
     for (const [tab, area] of now.areas) {
       const panel = document.getElementById(tab.linkedPanel), page = panel?.querySelector('.browserContainer'), from = before.areas.get(tab);
       if (!page) continue;
       if (!from) { this.#motion.play(page, COMES_IN, { spring: 'glide' }); continue; }
       const { x, y, scale } = tileShift(from, area);
       if (!x && !y && scale === 1) continue;
-      this.#motion.play(page, [{ translate: `${x * room.width}px ${y * room.height}px`, scale: String(scale) }, { translate: '0px 0px', scale: '1' }], { spring: 'glide' });
-      if (tab.selected) this.#motion.play(panel, ON_TOP, { spring: 'glide' });
+      moves.push(this.#motion.play(page, [{ translate: `${x * room.width}px ${y * room.height}px`, scale: String(scale) }, { translate: '0px 0px', scale: '1' }], { spring: 'glide' }));
     }
+    this.#letOut(moves);
+  }
+
+  // Firefox cuts each page off at the edge of its place, but for the one in use. On its way there a
+  // page is still outside, so meanwhile none is cut and the one in use is on top (firefox.css).
+  async #letOut(moves) {
+    const { tabpanels } = this.#win.gBrowser, run = this.#run = {};
+    tabpanels.toggleAttribute(GLIDING, true);
+    await Promise.allSettled(moves.map(move => move?.finished));
+    if (this.#run === run) tabpanels.removeAttribute(GLIDING);
   }
 
   dispose() {
