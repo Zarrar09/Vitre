@@ -55,7 +55,8 @@ jobs:
       - name: Build
         run: |
           (while sleep 60; do free -m | awk '/Mem/ { left = $7 } /Swap/ { swap = $3 } END { print "memory left: " left " MB, swap used: " swap " MB" }'; done) &
-          npm run engine:build
+          # The machine is given up when it does not answer GitHub, so the build comes last in line.
+          nice -n 19 npm run engine:build
       - uses: actions/upload-artifact@v4
         with:
           name: vitre-linux

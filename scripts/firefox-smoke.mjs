@@ -4985,13 +4985,19 @@ async function firstStarts() {
   profile = newProfile();
   if (!opts.built) installUi(profile);
   const SEEN = `await until(() => win.vitre, 15000);
+    const { host } = vitre;
     const { BrowserInitState } = ChromeUtils.importESModule('resource:///modules/BrowserGlue.sys.mjs');
     await Promise.race([BrowserInitState.startupIdleTaskPromise, sleep(15000)]);
+    // The welcome comes a moment after Vitre is ready, and has to be loaded: on a slow machine that is seconds.
+    await vitre.ready;
+    const from = win.performance.now();
+    if (host.startup.first) await until(() => vitre.welcome?.isOpen, 10000);
+    const took = Math.round(win.performance.now() - from);
     await sleep(1500);
     const { ASRouter } = ChromeUtils.importESModule('resource:///modules/asrouter/ASRouter.sys.mjs');
     const seen = [doc.querySelector('#window-modal-dialog')?.open && 'the dialog ' + (win.gDialogBox?.dialog?._frame?.contentWindow?.location.href ?? 'of Firefox'), ...[...doc.querySelectorAll('notification-message')].map(n => n.getAttribute('value')),
       ASRouter.state?.messages?.length && ASRouter.state.messages.length + ' messages'].filter(Boolean).join(', ');
-    const { host, sidebar, model } = vitre, welcome = !!vitre.welcome?.isOpen;`;
+    const { sidebar, model } = vitre, welcome = !!vitre.welcome?.isOpen;`;
   await startFirefox('', { quiet: false });
   const first = await client.run(`${PRELUDE}${SEEN}
     win.OpenBrowserWindow();
@@ -5004,7 +5010,7 @@ async function firstStarts() {
     // Opened after that: a window closed right before quitting counts as open for Firefox.
     win.gBrowser.addTrustedTab('${site}last');
     await until(() => model.list().some(t => t.url.endsWith('/last') && !t.loading), 8000);
-    return { seen, welcome, again };`, { timeout: 60000 });
+    return { seen, welcome, again, took, isFirst: host.startup.first };`, { timeout: 60000 });
   await stopFirefox();
   await startFirefox('', { quiet: false });
   await always(quiet, `${SEEN}
@@ -5014,7 +5020,7 @@ async function firstStarts() {
     [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(el => el.textContent === 'Open the tabs from last time')?.click();
     result.after = await until(last, 8000);
     return result;`,
-  v => [first.welcome && !first.again && !v.welcome && !first.seen && !v.seen && !v.before && v.after, `the welcome: ${first.welcome}, in a second window ${first.again}, at the next start ${v.welcome}; others on the first start: ${first.seen || 'nothing'}; on the second: ${v.seen || 'nothing'}; the last tab is ${v.after ? 'back when asked for' : 'gone'}`], 60000);
+  v => [first.welcome && !first.again && !v.welcome && !first.seen && !v.seen && !v.before && v.after, `the welcome: ${first.welcome} after ${first.took} ms on a start that is ${first.isFirst ? "" : "not "}the first, in a second window ${first.again}, at the next start ${v.welcome}; others on the first start: ${first.seen || 'nothing'}; on the second: ${v.seen || 'nothing'}; the last tab is ${v.after ? 'back when asked for' : 'gone'}`], 60000);
 }
 
 let crashed = null;
