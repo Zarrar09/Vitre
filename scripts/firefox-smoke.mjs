@@ -1419,6 +1419,12 @@ async function main() {
     v => [v.on && v.panels === 'hidden' && v.bar && v.middle && v.away && v.seen === 0,
       `home ${v.on}, page ${v.panels}, bar in ${v.bar}, in the middle ${v.middle}, page back on a site ${v.away}, the bar seen after home ${v.seen}`]);
 
+    // Firefox pales the hint twice over, to a third of the text (issue #394).
+    await check('The hint in the address bar is as strong as those of Vitre', `
+      const hint = win.getComputedStyle(doc.getElementById('urlbar-input'), '::placeholder');
+      return { opacity: hint.opacity, colour: hint.color };`,
+    v => [v.opacity === '1' && Number(/\/ ([\d.]+)\)$/.exec(v.colour)?.[1]) >= 0.7, `${v.colour}, times ${v.opacity}`]);
+
     // On a page nothing unseen may lie over it (issue #128): every point along its top, where
     // the hidden toolbar is, must belong to the page. The window buttons come in when asked.
     await check('Hidden toolbar leaves the page its clicks', `
