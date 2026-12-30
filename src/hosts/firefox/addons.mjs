@@ -8,6 +8,7 @@ export const PRIVATE_ADDONS_PREF = 'vitre.addons.privateBrowsing';
 export const GRANTED_PREF = 'vitre.addons.privateBrowsingGranted';
 // Firefox sets this once it has installed a distribution add-on into the profile.
 const INSTALLED_PREF = id => `extensions.installedDistroAddon.${id}`;
+const RESTART = new URL('./VitreAddonRestart.sys.mjs', import.meta.url).href;
 const PRIVATE_PERMS = { permissions: ['internal:privateBrowsingAllowed'], origins: [] };
 
 const ids = value => value.split(',').map(s => s.trim()).filter(Boolean);
@@ -31,7 +32,7 @@ export async function allowBuiltInAddonsInPrivate({ Services, ChromeUtils, WebEx
     }
     await ExtensionPermissions.add(id, PRIVATE_PERMS, WebExtensionPolicy.getByID(id)?.extension);
     // As about:addons does: a running add-on restarts to pick up the permission.
-    if (addon.isActive) await addon.reload();
+    if (addon.isActive) await ChromeUtils.importESModule(RESTART).restartAddon(addon);
     done.add(id);
     granted.push(id);
   }
