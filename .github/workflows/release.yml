@@ -1,12 +1,10 @@
 name: Release
 
-# Builds Vitre from the pinned Firefox ESR source in CI. Started by hand only.
+# Builds Vitre for Linux from the pinned Firefox ESR source. Started by hand only.
 #
-# A Firefox build needs about 40 GB of disk and several hours on 4 cores. The standard
-# runners of a private repository have 2 cores and a 6 hour limit, which is not enough, so
-# release builds currently run locally with `npm run engine:build` (see docs/building.md).
-# Use this workflow with larger runners or once the repository is public; set the runner
-# labels in the matrix to match. Signing is left to the maintainer.
+# The builds for Windows that people install are made locally with `npm run engine:build -- --release`
+# (see docs/releasing.md): they need MozillaBuild and are built twice, which takes longer than the
+# 6 hours a runner has.
 
 on:
   workflow_dispatch:
@@ -20,17 +18,9 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.target }})
-    runs-on: ${{ matrix.runner }}
+    name: Build (linux)
+    runs-on: ubuntu-latest
     timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux
-            runner: ubuntu-latest
-          - target: windows
-            runner: windows-latest
     defaults:
       run:
         shell: bash
@@ -51,45 +41,80 @@ jobs:
         with:
           python-version: '3.12'
       - name: Free disk space
-        if: matrix.target == 'linux'
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - name: Fetch Firefox ESR source
-        run: npm run engine:fetch
-      - name: Import Vitre
-        run: npm run engine:import
-      - name: Bootstrap toolchain
-        working-directory: engine/src
-        run: ./mach --no-interactive bootstrap --application-choice browser
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+      # Without it the machine runs out of memory while it compiles, and is shut down.
+      - name: Add swap space
+        run: |
+          sudo fallocate -l 24G /swap-build
+          sudo chmod 600 /swap-build
+          sudo mkswap /swap-build
+          sudo swapon /swap-build
+          free -h
       - name: Build
-        working-directory: engine/src
-        env:
-          MOZCONFIG: vitre-mozconfigs/${{ matrix.target }}
-        run: ./mach build
-      - name: Package
-        working-directory: engine/src
-        env:
-          MOZCONFIG: vitre-mozconfigs/${{ matrix.target }}
-        run: ./mach package
+        run: |
+          (while sleep 60; do free -m | awk '/Mem/ { left = $7 } /Swap/ { swap = $3 } END { print "memory left: " left " MB, swap used: " swap " MB" }'; done) &
+          npm run engine:build
       - uses: actions/upload-artifact@v4
         with:
-          name: vitre-${{ matrix.target }}
-          path: |
-            engine/src/obj-vitre/dist/*.tar.*
-            engine/src/obj-vitre/dist/*.zip
-            engine/src/obj-vitre/dist/*.dmg
-            engine/src/obj-vitre/dist/install/sea/*.exe
+          name: vitre-linux
+          path: engine/src/obj-vitre/dist/vitre-*.tar.*
           if-no-files-found: error
+
+  # The finished browser on another machine, as someone would have it.
+  check:
+    name: Smoke test of the build (linux, part ${{ matrix.part }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/vitre
+      - name: Unpack
+        run: tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
+      - name: Smoke test
+        run: node scripts/firefox-smoke.mjs --built --firefox "$RUNNER_TEMP/vitre/vitre" --headless --part "${{ matrix.part }}/4" --shots "$RUNNER_TEMP/vitre-shots"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitre-linux-shots-${{ matrix.part }}
+          path: ${{ runner.temp }}/vitre-shots
+          if-no-files-found: warn
 
   publish:
     name: Publish release
-    needs: build
+    needs: [build, check]
     if: inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: vitre-linux
           path: dist
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ inputs.tag }}" dist/*/* --repo "${{ github.repository }}" --title "Vitre ${{ inputs.tag }}" --target "${{ github.sha }}" --generate-notes --draft
+        run: gh release create "${{ inputs.tag }}" dist/* --repo "${{ github.repository }}" --title "Vitre ${{ inputs.tag }}" --target "${{ github.sha }}" --generate-notes --draft

@@ -35,7 +35,7 @@ node scripts/firefox-smoke.mjs --firefox .firefox/esr/extract/core --headless --
 
 `fetch-firefox.mjs` downloads the pinned ESR build for this platform from archive.mozilla.org into `.firefox/esr` (`--dest` to change it), checks it against Mozilla's `SHA256SUMS` before anything in it runs, unpacks it without installing, and prints the folder to pass as `--firefox`. Only Windows is covered so far: there the installer is unpacked with `/ExtractDir`, which cannot take a path with spaces.
 
-`firefox-smoke.mjs` makes a throwaway profile, installs the dev loader and the UI, starts Firefox with Marionette on port 2829 (`--port` to change it) and prints a PASS or FAIL line for each check: Vitre mounts, the tab strip is hidden, the sidebar and notch exist, a new tab appears in Vitre's tab model and leaves it when closed, the launcher and the settings page open and close, and no errors from `chrome://vitre/` reached the browser console. With `--shots` it saves a screenshot of the window after each stage, plus `results.txt`, `console-errors.json` and `firefox.log`. It stops only the Firefox it started, by process id, and refuses to start if something already answers on the port, so it is safe to run next to a dev session. It exits non-zero when a check fails. `--part 2/4` does every fourth check: four runs side by side, each with its own `--port`, do them all in a fraction of the time. `--only clock` does those with that in their name, for the one you are working on. In CI the screenshots are uploaded as the `firefox-smoke-windows-latest` artifact.
+`firefox-smoke.mjs` makes a throwaway profile, installs the dev loader and the UI, starts Firefox with Marionette on port 2829 (`--port` to change it) and prints a PASS or FAIL line for each check: Vitre mounts, the tab strip is hidden, the sidebar and notch exist, a new tab appears in Vitre's tab model and leaves it when closed, the launcher and the settings page open and close, and no errors from `chrome://vitre/` reached the browser console. With `--shots` it saves a screenshot of the window after each stage, plus `results.txt`, `console-errors.json` and `firefox.log`. It stops only the Firefox it started, by process id, and refuses to start if something already answers on the port, so it is safe to run next to a dev session. It exits non-zero when a check fails. `--part 2/4` does every fourth check: four runs side by side, each with its own `--port`, do them all in a fraction of the time. `--only clock` does those with that in their name, for the one you are working on. In CI all of it runs on Windows and on Linux, and the screenshots are uploaded as `firefox-smoke-<system>-<part>`.
 
 ## 3. Fork build
 
@@ -101,7 +101,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 ### Release builds in CI
 
-`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up. [releasing.md](releasing.md) has the release checklist and the signing setup.
+`.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions. The builds for Windows are made locally: they need MozillaBuild, and one that is optimised for people to install is built twice, which takes longer than the 6 hours a runner has. [releasing.md](releasing.md) has the checklist and the signing setup.
 
 ## Moving to a new ESR
 

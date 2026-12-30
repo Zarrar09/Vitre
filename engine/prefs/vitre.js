@@ -75,7 +75,9 @@ pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 pref("browser.shell.checkDefaultBrowser", false);
 pref("browser.startup.couldRestoreSession.count", -1);
 // Mozilla's terms of use for Firefox, which an official build puts in front of the first page.
+// Mozilla's packages for Linux turn the first of these on again while they run.
 pref("browser.preonboarding.enabled", false);
+pref("termsofuse.bypassNotification", true);
 // None of Firefox's tips, promotions and callouts, which it asks Mozilla for every hour. A source
 // that is null is no source.
 pref("browser.newtabpage.activity-stream.asrouter.providers.onboarding", "null");
@@ -116,6 +118,9 @@ pref("vitre.revision", "4");
 // Menus and panels ------------------------------------------------------------------
 // Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.
 pref("widget.windows.mica.popups", 0);
+// The colours a site gives its own list are kept on every system. Linux and macOS leave them out,
+// for lists that the system draws; Vitre draws them all.
+pref("dom.forms.select.customstyling", true);
 // No chatbot in the right click menu, on chosen words or in the sidebar. Nothing is lost:
 // Firefox only passes the words on to a website the user signs in to.
 pref("browser.ml.chat.enabled", false);

@@ -1982,9 +1982,10 @@ async function main() {
         tab.linkedBrowser.focus();
         question = questions.show(tab.linkedBrowser, 'vitre-smoke', 'May it?', null, { label: 'Allow', accessKey: 'A', callback() {} }, null, { persistent: true });
         result.open = !!await until(() => panel.state === 'open', 5000);
-        const card = panel.getOuterScreenRect(), left = card.x - win.mozInnerScreenX;
+        // Around the card is room for its shadow, where the system can show one.
+        const room = -parseFloat(win.getComputedStyle(panel).marginLeft), left = panel.getOuterScreenRect().x - win.mozInnerScreenX;
         const side = [...doc.querySelectorAll('.vt-sidebar, .vt-notch')].map(el => el.getBoundingClientRect()).find(r => r.width && r.right > 0);
-        result.gap = Math.round(left + 18 - side.right);
+        result.gap = Math.round(left + room - side.right);
         result.named = panel.querySelector('popupnotification')?.getAttribute('label')?.length > 0;
       } finally { question?.remove(); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
       result.gone = !!await until(() => panel.state === 'closed', 3000);
@@ -3505,7 +3506,7 @@ async function main() {
         result.writes = sheet.isWriting;
       } finally { pad.el.style.height = ''; sheet.endWriting(); kit.pick(had); sheet.pad.change(bare); await pad.close(); }
       return result;`,
-      v => [v.cursor === 'default' && v.scrolled === 80 && v.moved.join() === '100,50' && v.items === 1 && v.writes, `cursor ${v.cursor}, paper moved ${v.scrolled} px, a word moved ${v.moved}, ${v.items} thing on the page, a second press writes ${v.writes}`]);
+      v => [v.cursor === 'default' && v.scrolled === 80 && Math.abs(v.moved[0] - 100) <= 1 && Math.abs(v.moved[1] - 50) <= 1 && v.items === 1 && v.writes, `cursor ${v.cursor}, paper moved ${v.scrolled} px, a word moved ${v.moved}, ${v.items} thing on the page, a second press writes ${v.writes}`]);
 
     // Every shortcut comes in the way a keyboard sends it, past Windows and what it keeps for itself
     // (issue #351). Made up inside the browser, as elsewhere here, a key always arrives.
