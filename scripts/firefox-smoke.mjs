@@ -4284,7 +4284,7 @@ async function main() {
         const went = ['ArrowRight', 'ArrowRight', 'ArrowLeft'].map(k => { key(doc.activeElement, k); return on(); });
         result.keys = went.join();
         key(doc.activeElement, 'ArrowLeft');
-        result.awake = [...el.querySelectorAll('.vt-chooser-one')].filter(one => one.querySelector('.vt-pane-pose') && !one.querySelector('.vt-pane-pose').style.backgroundPosition.startsWith('100%')).map(one => one.querySelector('.vt-pane-name').textContent).join();
+        result.awake = [...el.querySelectorAll('.vt-chooser-one')].filter(one => one.querySelector('.vt-pane-pose')?.style.backgroundPosition.startsWith('0%')).map(one => one.querySelector('.vt-pane-name').textContent).join();
         edit('Ada');
         type(q('#vt-profile-name'), '  Ada   Two ');
         q('[data-value="ember"]').click(); q('[data-value="frog"]').click();
