@@ -101,7 +101,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 ### Release builds in CI
 
-`.github/workflows/release.yml` runs the same steps on GitHub, but only by hand. The standard runners of a private repository have 2 cores and a 6 hour limit, which is not enough for a Firefox build, so release builds are made locally until the repository is public or larger runners are set up. [releasing.md](releasing.md) has the release checklist and the signing setup.
+`.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions. The builds for Windows are made locally: they need MozillaBuild, and one that is optimised for people to install is built twice, which takes longer than the 6 hours a runner has.
 
 ## Moving to a new ESR
 

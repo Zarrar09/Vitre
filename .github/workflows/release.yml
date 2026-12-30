@@ -1,12 +1,10 @@
 name: Release
 
-# Builds Vitre from the pinned Firefox ESR source in CI. Started by hand only.
+# Builds Vitre for Linux from the pinned Firefox ESR source. Started by hand only.
 #
-# A Firefox build needs about 40 GB of disk and several hours on 4 cores. The standard
-# runners of a private repository have 2 cores and a 6 hour limit, which is not enough, so
-# release builds currently run locally with `npm run engine:build` (see docs/building.md).
-# Use this workflow with larger runners or once the repository is public; set the runner
-# labels in the matrix to match. Signing is left to the maintainer.
+# The builds for Windows that people install are made locally with `npm run engine:build -- --release`
+# (see docs/releasing.md): they need MozillaBuild and are built twice, which takes longer than the
+# 6 hours a runner has.
 
 on:
   workflow_dispatch:
@@ -20,17 +18,9 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.target }})
-    runs-on: ${{ matrix.runner }}
+    name: Build (linux)
+    runs-on: ubuntu-latest
     timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux
-            runner: ubuntu-latest
-          - target: windows
-            runner: windows-latest
     defaults:
       run:
         shell: bash
@@ -51,33 +41,15 @@ jobs:
         with:
           python-version: '3.12'
       - name: Free disk space
-        if: matrix.target == 'linux'
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - name: Fetch Firefox ESR source
-        run: npm run engine:fetch
-      - name: Import Vitre
-        run: npm run engine:import
-      - name: Bootstrap toolchain
-        working-directory: engine/src
-        run: ./mach --no-interactive bootstrap --application-choice browser
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Build
-        working-directory: engine/src
-        env:
-          MOZCONFIG: vitre-mozconfigs/${{ matrix.target }}
-        run: ./mach build
-      - name: Package
-        working-directory: engine/src
-        env:
-          MOZCONFIG: vitre-mozconfigs/${{ matrix.target }}
-        run: ./mach package
+        run: npm run engine:build
       - uses: actions/upload-artifact@v4
         with:
-          name: vitre-${{ matrix.target }}
-          path: |
-            engine/src/obj-vitre/dist/*.tar.*
-            engine/src/obj-vitre/dist/*.zip
-            engine/src/obj-vitre/dist/*.dmg
-            engine/src/obj-vitre/dist/install/sea/*.exe
+          name: vitre-linux
+          path: engine/src/obj-vitre/dist/vitre-*.tar.*
           if-no-files-found: error
 
   publish:
