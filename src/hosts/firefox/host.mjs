@@ -19,6 +19,7 @@ import { FirefoxNav } from './nav.mjs';
 import { FirefoxAlerts } from './alerts.mjs';
 import { firefoxNotify } from './notify.mjs';
 import { FirefoxPicks } from './picks.mjs';
+import { FirefoxProcesses } from './processes.mjs';
 import { requestPointer } from './pointer.mjs';
 import { FirefoxPrefs } from './prefs.mjs';
 import { FirefoxProfiles } from './profiles.mjs';
@@ -98,6 +99,7 @@ export function createFirefoxHost(win) {
     cursors: FirefoxCursors.supportedBy(win) ? new FirefoxCursors(win) : undefined,
     now: () => Date.now(),
     memory: win.Services.sysinfo.getProperty('memsize') / 2 ** 30,
+    processes: new FirefoxProcesses(win),
     platform: os === 'Darwin' ? 'mac' : os === 'WINNT' ? 'win' : 'linux',
     pointer: () => requestPointer(win),
     notify: note => firefoxNotify(win, alerts, note),
