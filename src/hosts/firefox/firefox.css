@@ -60,6 +60,8 @@
   }
   :root[vitre]:is([data-vt-accent], [data-vt-own~="windows-highlight"]) #urlbar-input { caret-color: var(--vt-user-accent); }
   :root[vitre] #urlbar-input::selection { background-color: color-mix(in srgb, var(--vt-user-accent, var(--vt-text)) 34%, transparent); color: inherit; }
+  /* The hint, which Firefox pales twice over (issue #394). */
+  :root[vitre] #urlbar-input::placeholder { color: color-mix(in srgb, var(--vt-text) 74%, transparent); opacity: 1; }
   /* Its suggestions: the addresses, else in Firefox's own blue, and the row that is chosen or
      pointed at, which is lit as the current tab in the sidebar is. */
   :root[vitre] #urlbar {
