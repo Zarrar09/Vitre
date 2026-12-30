@@ -38,7 +38,7 @@
 .vt-run-shelf { inset: auto 0 0; height: 26px; border-top: 1px solid rgb(255 255 255 / 0.75); background: var(--vt-shelf), rgb(120 150 200 / 0.5); }
 .vt-run-pet, .vt-run-food, .vt-run-notch { left: 0; bottom: 27px; will-change: transform; }
 .vt-run-pet { transform: translateX(56px); }
-.vt-run-pet > span { display: block; width: 48px; height: 48px; background: 0 0 / 192px 48px no-repeat; transform-origin: 50% 100%; }
+.vt-run-pet > span { display: block; width: 48px; height: 48px; background: 0 0 / 425% 100% no-repeat; transform-origin: 50% 100%; }
 .vt-run-food { background: 0 0 / 100% 100% no-repeat; }
 .vt-run-notch { border-radius: 13px 13px 0 0; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18); }
 .vt-run-score { top: 13px; left: 16px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
