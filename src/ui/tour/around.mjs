@@ -72,6 +72,7 @@ export function sound({ island, tools, model, pages, settings, tones }) {
   // What is to be pressed next on the way to the pause button: that, or what opens it, or the notch.
   const pause = () => (island.card === 'media' ? island.perch.querySelector('[data-tool="pause"]') : null);
   const playing = () => (island.state === 'peek' ? island.notch.querySelector(`[data-act="media"][data-tab="${id()}"]`) : null);
+  let moves = 0;             // that were shown on that way
   return {
     name: 'sound', page: 'day',
     enter() { tones.hush(true); return () => { pages.hum(false); island.closeCard(); island.reach(false); tones.hush(false); }; },
@@ -81,10 +82,11 @@ export function sound({ island, tools, model, pages, settings, tones }) {
         cheer: 'The notch shows what plays, whichever tab it is in.' },
       { title: 'Hush it from anywhere', line: 'No need to look for the tab that makes the noise.', task: () => (pause() ? 'Press pause.' : playing() ? 'Point at the sun in it.' : 'Point at the notch.'), gesture: () => (pause() ? 'press' : 'point'), fits,
         at: () => (pages.sun, pause() ?? playing() ?? island.notch), beside: () => island.perch, isDone: quiet,
+        // Three moves at most: a slow computer may not have the notch open yet when it is asked next.
         show() {
           const tile = playing();
-          if (pause()) { pages.hum(false); return null; }
-          if (tile) island.openCard('media', tile.getBoundingClientRect(), { tab: id() }); else island.reach(true);
+          if (pause() || ++moves > 2) { moves = 0; pages.hum(false); return null; }
+          if (tile || moves > 1) island.openCard('media', (tile ?? island.notch).getBoundingClientRect(), { tab: id() }); else island.reach(true);
           return 'more';
         },
         cheer: 'The volume, the next song and the way to its tab are in the same place.' },

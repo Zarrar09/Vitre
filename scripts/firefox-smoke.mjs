@@ -2121,7 +2121,7 @@ async function main() {
           if (showBtn.hidden) nextBtn.click();
           else {
             showBtn.click();
-            if (!await isDone(12000)) { went.push('not done'); break; }
+            if (!await isDone(20000)) { went.push('not done'); break; }
             if (where === 'split 1' || where === 'notch 1') saw[where] = { pinned: pages().filter(t => t.notch > 0).length, split: pages().filter(t => t.split).length };
             if (where === 'inside 0') saw[where] = { file: await until(() => vitre.island.perch.querySelector('.vt-tool-files, .vt-tool')?.textContent.match(/Sunrise.jpg/)?.[0], 2000) };
             nextBtn.click();
