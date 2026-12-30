@@ -117,7 +117,8 @@ jobs:
             "${check[@]}" --headless
           else
             # A screen nobody sees, with a window manager as a desktop has one. The whole of it is looked at now and then: the checks see only the inside of the window.
-            xvfb-run -s "-screen 0 1600x1000x24" dbus-run-session -- bash -c 'xfwm4 --compositor=on & (for i in 1 2 3 4; do sleep 20; import -window root "$RUNNER_TEMP/desktop-$i.png"; done) & sleep 2; "$@"' desktop "${check[@]}"
+            # Every real desktop says its name, and only then does a window draw its own title bar.
+            XDG_CURRENT_DESKTOP=XFCE xvfb-run -s "-screen 0 1600x1000x24" dbus-run-session -- bash -c 'xfwm4 --compositor=on & (for i in 1 2 3 4; do sleep 20; import -window root "$RUNNER_TEMP/desktop-$i.png"; done) & sleep 2; "$@"' desktop "${check[@]}"
           fi
       - name: Upload screenshots
         if: always()
