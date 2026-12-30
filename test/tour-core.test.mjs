@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeBubble } from '../src/core/bubble-place.mjs';
+import { clearStart, placeBubble } from '../src/core/bubble-place.mjs';
 import { Follower } from '../src/core/follow.mjs';
 import { GESTURES } from '../src/core/tour-gestures.mjs';
 import { eventKey, heldModifiers, comboKeys } from '../src/core/hotkeys.mjs';
@@ -29,6 +29,31 @@ test('it takes the side asked for where there is room, and the one with room whe
 
 test('without anything to be about it is in the middle', () => {
   assert.deepEqual(placeBubble({ target: null, size, room }), { x: 525, y: 324, side: null, tail: 0 });
+});
+
+test('it keeps off what else is open, wherever there is room', () => {
+  const lies = (at, box) => over({ ...at, ...size }, box);
+  // The notes in the middle, with nothing to point at: beside them.
+  const notes = { x: 420, y: 120, w: 620, h: 560 };
+  assert.ok(!lies(placeBubble({ target: null, size, room, keep: [notes] }), notes));
+  // The edge that the tabs come from, with the notch right above it.
+  const notch = { x: 4, y: 300, w: 44, h: 170 }, edge = { x: 0, y: 490, w: 18, h: 260 };
+  const at = placeBubble({ target: edge, size, room, keep: [notch] });
+  assert.ok(!lies(at, notch) && !lies(at, edge) && at.side === 'right');
+  // A picture that has to stay in sight, in a small window.
+  const picture = { x: 300, y: 250, w: 560, h: 190 }, small = { w: 910, h: 512 };
+  assert.equal(placeBubble({ target: picture, size: { w: 316, h: 170 }, room: small, prefer: 'left' }).side, 'top');
+});
+
+test('a drawn pointer comes to its thing without passing over the words', () => {
+  const to = { x: 22, y: 380 }, bubble = { x: 64, y: 300, w: 316, h: 180 }, free = { x: 60, y: 700 };
+  assert.equal(clearStart(to, { from: free, bubble, room }), free);
+  assert.equal(clearStart(to, { from: free, bubble: null, room }), free);
+  const from = clearStart(to, { from: { x: 300, y: 440 }, bubble, room });
+  for (let i = 0; i <= 20; i++) {
+    const x = from.x + (to.x - from.x) * i / 20, y = from.y + (to.y - from.y) * i / 20;
+    assert.ok(!over({ x, y, w: 1, h: 1 }, bubble) && x > 0 && y > 0 && x < room.w && y < room.h);
+  }
 });
 
 test('a follower starts where it is wanted, glides after it, and comes to rest there', () => {

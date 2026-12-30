@@ -4,9 +4,11 @@ Vitre has no tab bar. Your tabs live in a glass sidebar on the left and come to 
 
 ## The first start
 
-On its first start Vitre shows you around, and you do things rather than read about them. A light and a speech bubble go to each thing and say what it is for, a drawn pointer makes the move, and keys on the screen press themselves until you press the real ones. Once you did it the bubble says a little more, and goes on when there was time to read that. It waits as long as you are trying something out, and **Next** goes on at once. **Show me** does it for you, and **Skip** goes to the next part.
+The first start opens like the logo: the notch throws its light over the window. Press **Begin** or Enter for a look around, or **Not now** to go straight to the last part. Quiet tones go with it, and the speaker turns them off at any time.
 
-1. **Hi. This is Vitre.** All that other browsers show at once. Sweep it away with the pointer, or press Enter, and it goes into the notch.
+Then Vitre shows you around, and you do things rather than read about them. A light and a speech bubble go to each thing and say what it is for, a drawn pointer makes the move, and keys on the screen press themselves until you press the real ones. One after the other is fine too, and so is pressing them on the screen. Once you did it the bubble says a little more, and goes on when there was time to read that. It waits as long as you are trying something out, and **Next** goes on at once. **Show me** does it for you, and **Skip** goes to the next part.
+
+1. **Most browsers:** all that they show at once. Sweep it away with the pointer, or press Enter, and it goes into the notch.
 2. **Pick your glass:** a look, a background and an accent colour. The window changes as you press.
 3. **The notch:** point at it, keep a page on it, and stroke the pet that lives there.
 4. **In the notch:** a picture is downloaded, with a ring that counts up, and you open it in the list. Your extensions are in a list there as well. The picture is made up: nothing is saved.

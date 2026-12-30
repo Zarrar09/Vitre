@@ -7,10 +7,12 @@ import { petPicture } from '../pet-tiles.mjs';
 import { startRows } from '../start-rows.mjs';
 import { formatCombo } from '../../core/hotkeys.mjs';
 import { PET_NAMES } from '../../core/pet.mjs';
+import { isRight, notchBox } from './things.mjs';
 
 const LATER = [['bookmark', 'Bookmarks', 'hotkeys.bookmarks'], ['search', 'Find anything', 'hotkeys.search'], ['tabs', 'Switch tabs', 'hotkeys.switchTabs'], ['swap', 'Next space', 'hotkeys.nextSpace']];
 
-export function ready({ root, win, settings, platform, motion, pages, startup, importFromBrowser }) {
+export function ready(parts) {
+  const { root, win, settings, platform, motion, pages, startup, importFromBrowser, tones, rays } = parts;
   const body = () => {
     const { els, refresh } = startRows({ startup, importFromBrowser }), friend = h('div', { class: 'vt-tour-friend' });
     const later = LATER.filter(([, , key]) => settings.get(key)).map(([sign, name, key]) => h('div', { class: 'vt-tour-later' }, icon(sign),
@@ -28,5 +30,13 @@ export function ready({ root, win, settings, platform, motion, pages, startup, i
       },
     };
   };
-  return { name: 'ready', enter() { pages.close(); }, tasks: [{ title: 'You are set', line: 'Bring your things along, and off you go.', body, wide: true, next: 'Start browsing' }] };
+  // The light that it began with is back, and stays until the end.
+  const enter = () => {
+    pages.close();
+    rays.from(notchBox(parts), isRight(settings));
+    rays.open();
+    tones.rise();
+    return () => rays.shut();
+  };
+  return { name: 'ready', enter, tasks: [{ title: 'You are set', line: 'Bring your things along, and off you go.', body, wide: true, next: 'Start browsing' }] };
 }
