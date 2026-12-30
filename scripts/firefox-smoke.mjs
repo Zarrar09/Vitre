@@ -3131,11 +3131,21 @@ async function main() {
         const switched = await moving(() => { gb.selectedTab = made[0]; });
         const joined = await moving(() => tabs.split(id('Left'), id('Right')));
         const before = [at(0), at(1)], swapped = await moving(() => tabs.moveTile(id('Left'), 'right')), after = [at(1), at(0)];
+        // Held still at the beginning of a move, both are seen where they come from, the one in use (Right) on top.
+        const panels = gb.tabpanels, seenAt = share => {   // the pages there, the one on top first
+          const r = panels.getBoundingClientRect(), under = doc.elementsFromPoint(r.left + r.width * share, r.top + r.height * 0.7);
+          return [...new Set(under.map(el => made.findIndex((_, i) => page(i).contains(el))))].filter(i => i >= 0).join('');
+        };
+        tabs.moveTile(id('Left'), 'left'); await new Promise(r => win.requestAnimationFrame(() => win.requestAnimationFrame(r)));
+        const held = panels.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
+        for (const a of held) { a.pause(); a.currentTime = 1; }
+        const passing = [seenAt(0.25), seenAt(0.75)]; for (const a of held) a.currentTime = 90;
+        const middle = seenAt(0.45); for (const a of held) a.finish(); await sleep(200); const left = panels.hasAttribute('data-vt-gliding');
         settings.set('motion.tabs', false);
-        const off = await moving(() => tabs.moveTile(id('Left'), 'left'));
-        return { switched, joined, swapped, places: before.join() === after.join(), off };
+        const off = await moving(() => tabs.moveTile(id('Left'), 'right'));
+        return { switched, joined, swapped, places: before.join() === after.join(), passing: passing.join(), middle, left, off };
       } finally { settings.reset('motion.tabs'); gb.selectedTab = front; for (const t of made) gb.removeTab(t); }`,
-    v => [v.switched === 'false,false' && v.joined === 'true,true' && v.swapped === 'true,true' && v.places && v.off === 'false,false', JSON.stringify(v)]);
+    v => [v.switched === 'false,false' && v.joined === 'true,true' && v.swapped === 'true,true' && v.places && v.passing === '1,0' && v.middle === '10' && !v.left && v.off === 'false,false', JSON.stringify(v)]);
     // The clipboard is the person's, so what would be put there is caught.
     await check('A picture of a page flies into the notch, which says that it was copied', `
       const { island, settings } = win.vitre, gb = win.gBrowser, front = gb.selectedTab;

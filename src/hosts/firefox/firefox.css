@@ -475,6 +475,8 @@
     transition: outline-color 140ms;
   }
   > .split-view-panel-active.deck-selected > .browserContainer { outline-color: var(--vt-user-accent, var(--vt-text)); }
+  /* While they change places (tile-glide.mjs). */
+  &[data-vt-gliding] > .split-view-panel-active { overflow: visible; &.deck-selected { z-index: 2; } }
   /* At home (tile-home.mjs) it is a pane of glass. The empty page stays under it, for the pointer. */
   > [data-vt-at-home] > .browserContainer { background: var(--vt-glass-tint) !important; > .browserStack { opacity: 0; } }
 }
