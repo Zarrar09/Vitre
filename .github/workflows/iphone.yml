@@ -1,0 +1,50 @@
+# Opens the website in Safari on a simulated iPhone and keeps pictures of it.
+name: Website on an iPhone
+on:
+  workflow_dispatch:
+    inputs:
+      address: { description: 'The page to open', default: 'https://vitrebrowser.netlify.app/' }
+      device: { description: 'The iPhone', default: 'iPhone 15 Pro Max' }
+      parts: { description: 'Places on the page', default: 'look know house ask see' }
+  push:
+    branches: [website-on-an-iphone]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      ADDRESS: ${{ inputs.address || 'https://vitrebrowser.netlify.app/' }}
+      DEVICE: ${{ inputs.device || 'iPhone 15 Pro Max' }}
+      PARTS: ${{ inputs.parts || 'look know house ask see' }}
+    steps:
+      - name: Start the iPhone
+        run: |
+          runtime=$(xcrun simctl list runtimes ios available | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[^ ]*' | tail -1)
+          id=$(xcrun simctl create website "$DEVICE" "$runtime")
+          echo "ID=$id" >> "$GITHUB_ENV"
+          echo "$DEVICE with $runtime"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
+      - name: Look at the page
+        run: |
+          mkdir pictures
+          xcrun simctl openurl "$ID" "$ADDRESS"
+          sleep 25
+          for part in $PARTS; do
+            xcrun simctl openurl "$ID" "$ADDRESS?at=$part#$part"
+            sleep 6
+            xcrun simctl io "$ID" recordVideo --codec h264 --force "pictures/$part.mp4" &
+            film=$!
+            for i in 1 2 3 4 5 6 7 8; do
+              xcrun simctl io "$ID" screenshot --type jpeg "pictures/$part-$i.jpg"
+              sleep 1
+            done
+            kill -INT $film
+            wait $film || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone
+          path: pictures
