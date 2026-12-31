@@ -5,7 +5,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const [, , address, udid, ...parts] = process.argv;
 const HOST = 'http://127.0.0.1:4790', sleep = ms => new Promise(done => setTimeout(done, ms));
 const driver = spawn('safaridriver', ['-p', '4790'], { stdio: 'inherit' });
-await sleep(3000);
+// It takes a while on a busy machine before it listens.
+for (let i = 0; i < 60 && !(await fetch(HOST + '/status').catch(() => null)); i++) await sleep(1000);
 const call = async (method, path, body) => {
   const { value } = await (await fetch(HOST + path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).json();
   if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`);
