@@ -17,8 +17,9 @@ jobs:
     env:
       ADDRESS: ${{ inputs.address || 'https://vitrebrowser.netlify.app/' }}
       DEVICE: ${{ inputs.device || 'iPhone 15 Pro Max' }}
-      PARTS: ${{ inputs.parts || 'look know house ask see' }}
+      PARTS: ${{ inputs.parts || 'know house ask' }}
     steps:
+      - uses: actions/checkout@v4
       - name: Start the iPhone
         run: |
           runtime=$(xcrun simctl list runtimes ios available | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[^ ]*' | tail -1)
@@ -29,21 +30,8 @@ jobs:
           xcrun simctl bootstatus "$id"
       - name: Look at the page
         run: |
-          mkdir pictures
-          xcrun simctl openurl "$ID" "$ADDRESS"
-          sleep 25
-          for part in $PARTS; do
-            xcrun simctl openurl "$ID" "$ADDRESS?at=$part#$part"
-            sleep 6
-            xcrun simctl io "$ID" recordVideo --codec h264 --force "pictures/$part.mp4" &
-            film=$!
-            for i in 1 2 3 4 5 6 7 8; do
-              xcrun simctl io "$ID" screenshot --type jpeg "pictures/$part-$i.jpg"
-              sleep 1
-            done
-            kill -INT $film
-            wait $film || true
-          done
+          sudo safaridriver --enable
+          node .github/iphone.mjs "$ADDRESS" "$ID" $PARTS
       - uses: actions/upload-artifact@v4
         with:
           name: iphone
