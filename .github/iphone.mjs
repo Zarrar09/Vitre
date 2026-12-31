@@ -12,7 +12,11 @@ const call = async (method, path, body) => {
   if (value?.error) throw new Error(`${path}: ${value.error} ${value.message}`);
   return value;
 };
-const { sessionId } = await call('POST', '/session', { capabilities: { alwaysMatch: { platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } } });
+// The first start of Safari on a new iPhone can take longer than its driver waits.
+let sessionId;
+for (let i = 1; !sessionId; i++) {
+  try { ({ sessionId } = await call('POST', '/session', { capabilities: { alwaysMatch: { platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': udid } } })); } catch (e) { console.log(`try ${i}`, String(e)); if (i === 5) throw e; await sleep(15000); }
+}
 const at = `/session/${sessionId}`, run = (script, ...args) => call('POST', `${at}/execute/sync`, { script, args });
 const later = (script, ...args) => call('POST', `${at}/execute/async`, { script: `const done = arguments[arguments.length - 1]; (async (...args) => { ${script} })(...arguments).then(done, e => done(String(e)));`, args });
 const touch = (x, y, way = []) => call('POST', `${at}/actions`, { actions: [{ type: 'pointer', id: 'thumb', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, ...way.map(([X, Y, duration]) => ({ type: 'pointerMove', duration, x: X, y: Y })), { type: 'pause', duration: 60 }, { type: 'pointerUp', button: 0 }] }] });

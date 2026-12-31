@@ -36,6 +36,9 @@ jobs:
       - name: Look at the page
         run: |
           sudo safaridriver --enable
+          xcrun simctl openurl "$ID" "$ADDRESS" || true
+          sleep 40
+          xcrun simctl terminate "$ID" com.apple.mobilesafari || true
           node .github/iphone.mjs "$ADDRESS" "$ID" $PARTS
       - uses: actions/upload-artifact@v4
         with:
