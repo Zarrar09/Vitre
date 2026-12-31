@@ -72,7 +72,11 @@ pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 // Nothing asks for attention by itself (issue #207). On its second start Firefox asked to be the
 // default browser, and said that the last tabs can be restored from a menu Vitre does not have.
 // Vitre offers both where they are looked for: in its welcome, its settings and its menu.
-pref("browser.shell.checkDefaultBrowser", false);
+// Locked, since Firefox turns its question on again as soon as Vitre was asked to become the default.
+pref("browser.shell.checkDefaultBrowser", false, locked);
+// The way of Mozilla's helper to become it without the user, which is not built, and its own hint.
+pref("browser.shell.setDefaultBrowserUserChoice", false);
+pref("browser.shell.setDefaultGuidanceNotifications", false);
 pref("browser.startup.couldRestoreSession.count", -1);
 // Mozilla's terms of use for Firefox, which an official build puts in front of the first page.
 // Mozilla's packages for Linux turn the first of these on again while they run.

@@ -31,6 +31,9 @@
   &:not(.vt-sidebar, .vt-topbar) { -moz-window-dragging: no-drag; }
 }
 #vitre-root :is(.vt-tour-starts > button, .vt-tour-bubble, .vt-cl-top) { -moz-window-dragging: no-drag; }
+/* So does what Firefox itself shows over a page: its questions, its import, the bar to find
+   something. At home a press on their buttons moved the window (issue #416). */
+:root[vitre] :is(.dialogBox, findbar) { -moz-window-dragging: no-drag; }
 /* The strip at the top of a page. In a window that can be sized, the first 8 pixels do that. */
 .vt-handle {
   position: absolute; inset: 0 0 auto; z-index: 4; height: 6px; -moz-window-dragging: drag;
@@ -353,7 +356,18 @@
 
 /* Home (issue #55, src/ui/addressbar.mjs). On a start page there is no page: Vitre's
    background fills the window and the address bar stays in, large, a little above the middle. */
-:root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) > #tabbrowser-tabpanels { visibility: hidden; }
+:root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) > #tabbrowser-tabpanels {
+  visibility: hidden;
+  findbar { visibility: visible; }
+  /* A question of this tab alone, as from a link for another app (issue #416). Firefox does not draw
+     it beside a page that is hidden, so there the page is only clear. */
+  &:has(> .deck-selected > .dialogStack:not([hidden])) {
+    visibility: visible;
+    &, > .deck-selected, > .deck-selected > .browserContainer { background: transparent !important; }
+    .browserStack { opacity: 0; pointer-events: none; }
+  }
+}
+:root[vitre][data-vt-home]:has(#tabbrowser-tabpanels > .deck-selected > .dialogStack:not([hidden])) #urlbar { visibility: hidden !important; }
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { background: transparent !important; box-shadow: none !important; }
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] {
   --urlbar-min-height: 48px;

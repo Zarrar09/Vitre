@@ -2082,6 +2082,19 @@ async function main() {
         vitre.pad.open(); await sleep(500); look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
         vitre.split.open(); await sleep(500); look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
         vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
+        // Firefox's own boxes lie over the same background (issue #416).
+        const free = (name, box) => {
+          const r = box?.getBoundingClientRect(), { moves } = lies(), at = [0.04, 0.5, 0.96];
+          seen[name] = !r || r.height < 30 ? 'never opened' : at.flatMap(x => at.map(y => [x, y])).filter(([x, y]) => moves(r.left + r.width * x, r.top + r.height * y));
+        };
+        const layer = doc.getElementById('window-modal-dialog'), WIZARD = 'chrome://browser/content/migration/migration-dialog-window.html';
+        const closed = win.gDialogBox.open(WIZARD, { options: {} });
+        await until(() => layer.querySelector('.dialogBox')?.getBoundingClientRect().height > 100, 6000); free('box of the window', layer.querySelector('.dialogBox'));
+        win.gDialogBox.dialog.close(); await closed;
+        const { closedPromise, dialog } = gb.getTabDialogBox(home.linkedBrowser).open(WIZARD, {}, { options: {} });
+        await until(() => dialog._box?.getBoundingClientRect().height > 100, 6000); free('box of the tab', dialog._box);
+        dialog.close(); await closedPromise;
+        const bar = await gb.getFindBar(home); bar.open(); await until(() => bar.getBoundingClientRect().height > 20, 2000); free('find bar', bar); bar.close(true);
         return { background, seen };
       } finally { gb.selectedTab = before; gb.removeTab(home); }`,
     v => [v.background && Object.values(v.seen).every(bad => Array.isArray(bad) && !bad.length), JSON.stringify(v)]);
