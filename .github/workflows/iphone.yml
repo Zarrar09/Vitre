@@ -21,7 +21,7 @@ jobs:
     steps:
       - name: Get the script
         run: |
-          git init -q .
+          git init -q --object-format=sha256 .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY"
           git fetch -q --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
