@@ -21,11 +21,15 @@ jobs:
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"; mkdir -m 700 "$XDG_RUNTIME_DIR"
           export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5 XDG_SESSION_TYPE=wayland QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES='kwin*.debug=true;*.warning=true' KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
           unset DISPLAY
-          i=0
-          for more in "" "KWIN_COMPOSE=Q" "QT_QUICK_BACKEND=software KWIN_COMPOSE=Q LIBGL_ALWAYS_SOFTWARE=1"; do
-            i=$((i+1)); echo "=== $more"
-            env $more timeout 12 dbus-run-session -- kwin_wayland --virtual --no-lockscreen --width 1600 --height 1000 --socket "wayland-t$i" > k$i.log 2>&1 &
-            for s in 1 2 3 4 5 6 7 8; do sleep 1; [ -S "$XDG_RUNTIME_DIR/wayland-t$i" ] && { echo "socket after $s"; break; }; done
-            ls "$XDG_RUNTIME_DIR"
-            wait; head -c 3500 k$i.log
-          done
+          try() { # name, command …
+            name=$1; shift; echo "=== $name"
+            "$@" > $name.log 2>&1 & pid=$!
+            for s in $(seq 10); do sleep 1; ls "$XDG_RUNTIME_DIR" | grep -q "wayland-$name$" && { echo "socket after $s s"; break; }; done
+            ps -eo pid,stat,etimes,args | grep -i [k]win | head
+            k=$(pgrep -x kwin_wayland | head -1); [ -n "$k" ] && sudo timeout 20 gdb -p $k -batch -ex 'thread apply all bt 14' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150 | head -60
+            pkill -x kwin_wayland; sleep 1; wait $pid; echo "exit $?"; head -c 2500 $name.log
+          }
+          sudo apt-get install -y -q gdb strace > /dev/null 2>&1
+          try plain dbus-run-session -- kwin_wayland --virtual --no-lockscreen --width 1600 --height 1000 --socket wayland-plain
+          KWIN_COMPOSE=Q try paint dbus-run-session -- kwin_wayland --virtual --no-lockscreen --socket wayland-paint
+          echo "=== strace"; timeout 10 dbus-run-session -- strace -f -o st.txt kwin_wayland --virtual --no-lockscreen --socket wayland-st; tail -25 st.txt | cut -c1-200
