@@ -2,20 +2,21 @@
 // release names, with SHA256SUMS, in dist/release/v<version>. The version is read from the
 // build itself, so the files can never be named after a version that was not built.
 //
-//   npm run release                  collect, hash and report signatures
-//   npm run release -- --publish     also open a draft GitHub release with tag v<version>
+//   npm run release                       collect, hash and report signatures
+//   npm run release -- --linux <archive>  with the build for Linux, which GitHub makes (release.yml)
+//   npm run release -- --publish          also open a draft GitHub release with tag v<version>
 //
 // A draft is invisible to users and to the release notice until it is published on GitHub.
 // docs/releasing.md has the whole checklist.
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { ROOT, SRC, objdir } from './engine-lib.mjs';
 import { signatureStatus } from './sign.mjs';
-import { parseVersion } from '../src/core/updates.mjs';
+import { FILES, parseVersion } from '../src/core/updates.mjs';
 
 // "153.9.0", or "153.9.0-1" when the build's vitre.revision default pref is above 0.
 export function builtVersion(applicationIni, builtPrefs) {
@@ -27,10 +28,10 @@ export function builtVersion(applicationIni, builtPrefs) {
   return full;
 }
 
-// The installer is called the same in every release: GitHub's address for a file of the latest release
+// What people install is called the same in every release: GitHub's address for a file of the latest release
 // (releases/latest/download/<name>) then always leads to the newest one, and the README links to it.
 export function releaseNames(version) {
-  return { installer: 'Vitre-setup.exe', zip: `Vitre-${version}-win64.zip` };
+  return { installer: FILES.win, zip: `Vitre-${version}-win64.zip`, linux: FILES.linux };
 }
 
 // The format sha256sum -c reads: hash, two spaces, name.
@@ -55,6 +56,13 @@ export function buildOutputs(dist, engineVersion) {
   return { zip: join(dist, zips[0]), installer: join(install, installers[0]) };
 }
 
+// The version in the archive of a build for Linux.
+function engineVersionOf(archive) {
+  const r = spawnSync('tar', ['-xOf', basename(archive), 'vitre/application.ini'], { cwd: dirname(resolve(archive)), encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`${archive} is no build of Vitre for Linux`);
+  return /^Version=(.+)$/m.exec(r.stdout)?.[1]?.trim();
+}
+
 export function publishArgs(version, files, notesFile, target) {
   return ['release', 'create', `v${version}`, ...files, '--draft', '--title', `Vitre ${version}`, '--notes-file', notesFile, '--target', target];
 }
@@ -66,7 +74,7 @@ function git(...args) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false } } });
+  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false }, linux: { type: 'string' } } });
   const dist = join(SRC, objdir({ release: true }), 'dist');
   const ini = join(dist, 'bin', 'application.ini');
   if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build -- --release first.`);
@@ -75,11 +83,17 @@ async function main() {
   const engineVersion = /^Version=(.+)$/m.exec(iniText)[1].trim();
   const outputs = buildOutputs(dist, engineVersion);
   const names = releaseNames(version);
+  const wanted = [[outputs.installer, names.installer], [outputs.zip, names.zip]];
+  if (values.linux) {
+    const its = engineVersionOf(values.linux);
+    if (its !== engineVersion) throw new Error(`The build for Linux is ${its}, the one for Windows ${engineVersion}`);
+    wanted.push([values.linux, names.linux]);
+  }
 
   const out = join(ROOT, 'dist', 'release', `v${version}`);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const files = [[outputs.installer, names.installer], [outputs.zip, names.zip]].map(([from, name]) => {
+  const files = wanted.map(([from, name]) => {
     copyFileSync(from, join(out, name));
     return join(out, name);
   });

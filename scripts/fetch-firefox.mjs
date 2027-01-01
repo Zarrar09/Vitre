@@ -5,8 +5,8 @@
 //
 // The download goes to <dest>/download and the build to <dest>/extract; dest defaults to
 // .firefox/esr. The Firefox folder to pass as --firefox is printed on stdout, progress goes to
-// stderr. Windows: the installer is only unpacked with /ExtractDir. Linux (not run in CI
-// yet): the tarball is extracted. macOS is not handled yet.
+// stderr. Windows: the installer is only unpacked with /ExtractDir. Linux: the tarball is
+// extracted. macOS: the app is copied out of the disk image.
 // A later run reuses a download that still matches the checksum and a build of the same
 // version that this script unpacked. It will not replace files it did not put there
 // unless --force is given.
@@ -60,9 +60,13 @@ const unpack = {
     if (/\s/.test(dir)) throw new Error(`The installer cannot unpack into a path with spaces: ${dir}`);
     run(archive, [`/ExtractDir=${dir}`]);
   },
-  // Not run in CI yet.
   tar(archive, dir) {
     run('tar', ['-xJf', archive, '-C', dir]);
+  },
+  dmg(archive, dir) {
+    const disk = join(dir, 'disk');
+    run('hdiutil', ['attach', '-quiet', '-nobrowse', '-readonly', '-mountpoint', disk, archive]);
+    try { run('cp', ['-R', join(disk, 'Firefox.app'), dir]); } finally { run('hdiutil', ['detach', '-quiet', disk]); }
   },
 };
 

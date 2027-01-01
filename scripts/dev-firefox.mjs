@@ -52,5 +52,5 @@ user_pref("browser.dom.window.dump.enabled", true);
 `);
 
 console.log(`Launching ${exe} with profile ${profile}`);
-const child = startBrowser(exe, launchArgs(profile, ['-purgecaches', ...passOn]), { stdio: 'inherit' });
+const child = startBrowser(exe, launchArgs(profile, [...passOn, '-purgecaches']), { stdio: 'inherit' });
 child.on('exit', code => process.exit(code ?? 0));

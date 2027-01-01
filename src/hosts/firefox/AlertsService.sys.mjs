@@ -3,7 +3,8 @@
 // browser, and passes on to the system what is not Vitre's to show. alerts.mjs has it for a window.
 //
 // While a window of Vitre is in front they come out of its notch. With another app in front they
-// are in a small window of their own at the corner of the screen (alert-window).
+// are in a small window of their own at the corner of the screen (alert-window), or the system's where
+// an app cannot put a window there.
 
 import { AlertStack } from '../../core/alerts.mjs';
 
@@ -14,6 +15,9 @@ const WINDOW = new URL('./alert-window/index.html', import.meta.url).href;
 const FEATURES = 'chrome,dialog=yes,alert=yes,titlebar=no,width=380,height=96';
 const PICTURE = 96;                 // of a message, in pixels
 const LONGEST = { title: 120, text: 400 };
+// Under Wayland no app says where its windows go, and the small one would come up in the middle of the screen.
+// Only a Linux answers that question: asked on another system, it throws.
+const HAS_CORNER = Services.appinfo.OS !== 'Linux' || Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
 const PREFS = { show: 'vitre.notch.alerts', quietUntil: 'vitre.state.quietUntil' };
 
 const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);
@@ -97,8 +101,15 @@ function frontWindow() {
 // back: it keeps them for later.
 function isOurs() {
   const win = frontWindow();
-  const canShow = setting(PREFS.show, true) && (win ? !win.document.fullscreenElement : !AlertsService.isHeldBack);
+  const canShow = setting(PREFS.show, true) && (win ? !win.document.fullscreenElement : HAS_CORNER && !AlertsService.isHeldBack);
   return canShow || !system();
+}
+
+// For when no window of the browser is in front and it is not the system's: the small window, or the
+// window that was used last.
+function elsewhere() {
+  const last = Services.wm.getMostRecentWindow('navigator:browser');
+  return HAS_CORNER || !windows.size ? 'corner' : windows.has(last) ? last : windows.keys().next().value;
 }
 
 function goTo(wanted) {
@@ -138,7 +149,12 @@ const service = {
   suppressForScreenSharing: false,
 
   showAlert(alert, listener) {
-    if (!isOurs()) return system().showAlert(alert, listener);
+    if (!isOurs()) {
+      try { return system().showAlert(alert, listener); } catch (error) {
+        // Not every Linux has something that shows them, and Firefox's own window for it is not Vitre's.
+        if (HAS_CORNER) throw error;
+      }
+    }
     const id = nextId++;
     from.set(id, { alert, listener });
     // For the site it was shown either way: whether somebody wants quiet is not its business.
@@ -148,10 +164,11 @@ const service = {
       from.delete(id);
       return;
     }
-    goTo(frontWindow() ?? 'corner');
+    const front = frontWindow();
+    goTo(front ?? elsewhere());
     stack.add(described(id, alert));
     // As the system's do, and only when you are looking elsewhere.
-    if (place === 'corner' && !alert.silent) chime();
+    if (!front && !alert.silent) chime();
   },
 
   // The site takes it back, or its page is gone. Then it stays to be read.
@@ -183,7 +200,7 @@ export const AlertsService = {
       windows.delete(win);
       // Without a window of the browser there is nothing left to say it for.
       if (!windows.size) stack.clear();
-      else if (place === win) { goTo('corner'); draw(); }
+      else if (place === win) { goTo(elsewhere()); draw(); }
     };
   },
   attachCorner(win, show) {
@@ -201,6 +218,8 @@ export const AlertsService = {
     return true;
   },
 
+  // Whether there is a small window of its own while another app is in front.
+  hasCorner: HAS_CORNER,
   hold(on) { stack.hold(on); },
   close(id) { stack.remove(id); },
   // action: one of the site's own, or none for the message itself.

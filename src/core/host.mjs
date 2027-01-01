@@ -22,7 +22,7 @@
 //   logo                                       optional: the address of Vitre's logo
 //   symbols: Map(address -> SVG text)          optional: icons that have a one-tone drawing of
 //                                               their own, so that none is made from their pixels
-//   release: { version, latest(), update }       optional: this build's version and the latest
+//   release: { version, file, latest(), update } optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs).
 //                                               update, where Vitre can replace itself, gets and
 //                                               starts the new one (see src/core/update-run.mjs)
@@ -45,6 +45,8 @@
 //                                               active tab
 //   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
+//   missingSandbox: { guide }                   optional: the system switches off part of the browser's
+//                                               protection, and the page that says how to get it back
 //   profiles: ProfileHost                       optional: the browser once more for somebody else
 //   processes: ProcessHost                      optional: what the browser runs in
 //
@@ -126,7 +128,10 @@
 //   move(id, index)
 //   pin(id, pinned)
 //   load(id, url): id | null                opens an address in a tab that is already there
-//   discard(id): Promise<boolean>           save the tab and unload it, keep its entry; false if refused
+//   discard(id, { careful }): Promise<boolean>   save the tab and unload it, keep its entry; false if
+//                                           refused, as by a page that holds something unsaved. careful:
+//                                           nobody asked for it, so also not where something was typed,
+//                                           nor where the site may show messages
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
@@ -258,6 +263,8 @@
 //   isDefault(), makeDefault(): Promise<boolean>   the second asks the system for it, which may
 //                                           leave it to the user; both say whether it is
 //   lastStep?: string                       what the user then has to do there, in a few words
+//   settle?(): Promise                      takes its place among the apps of the system, where nothing
+//                                           that installs it does that
 //
 // ProfileHost (optional, host.profiles; issue #285)
 //   read(): Promise<ProfileInfo[]>          all of them, by name. There is always the one in use
@@ -280,7 +287,7 @@
 //                                           picture where that is a photo
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked, container }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, lastAccessed, notch, split, beside, space, written, away, picked, container }
 //   container is the { id, name, colour } the tab is in, or null.
 //   picked is true while several tabs are picked and this is one of them; the one in front always is.
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
@@ -395,7 +402,7 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: '', hasFormInput: false,
+      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: '',
       lastAccessed: this.#now(), notch: 0,
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);
@@ -529,7 +536,7 @@ export class MockTabs {
     for (const [tab, notch] of movedInNotch(this.#tabs, id, before, this.#now())) this.patch(tab, { notch });
   }
 
-  // Test and harness helper: change fields such as title, audible or hasFormInput.
+  // Test and harness helper: change fields such as title, audible or sharing.
   patch(id, fields) {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab) return;

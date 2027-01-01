@@ -78,6 +78,9 @@ pref("browser.shell.checkDefaultBrowser", false, locked);
 pref("browser.shell.setDefaultBrowserUserChoice", false);
 pref("browser.shell.setDefaultGuidanceNotifications", false);
 pref("browser.startup.couldRestoreSession.count", -1);
+// Its bar about a Linux that holds back part of the sandbox, which says Firefox and leads to how to mend
+// it there. Vitre says it itself (src/ui/sandbox-notice.mjs).
+pref("security.sandbox.warn_unprivileged_namespaces", false);
 // Mozilla's terms of use for Firefox, which an official build puts in front of the first page.
 // Mozilla's packages for Linux turn the first of these on again while they run.
 pref("browser.preonboarding.enabled", false);
@@ -117,7 +120,7 @@ pref("browser.tabs.groups.smart.enabled", false);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
 // notice compares this build's version, with this revision, to the latest release.
-pref("vitre.revision", "7");
+pref("vitre.revision", "8");
 
 // Menus and panels ------------------------------------------------------------------
 // Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.

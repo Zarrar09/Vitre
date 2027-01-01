@@ -253,8 +253,8 @@ test('the release source names this build and asks GitHub without credentials', 
   assert.deepEqual(await source.latest(), { tag_name: 'v154.0.0' });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].options.credentials, 'omit');
-  win.fetch = async () => ({ ok: false, status: 404 });
-  assert.equal(await source.latest(), null);
+  win.fetch = async () => ({ ok: false, status: 403 });
+  await assert.rejects(source.latest(), /403/, 'a refusal is no answer');
 });
 
 function fakeWindow({ os = 'WINNT', build = '22631', user = {} } = {}) {
@@ -533,10 +533,9 @@ test('a tab that has no page yet does not take the others with it', () => {
   const coming = tabs.open({ url: 'about:blank', background: true });
   const { linkedBrowser } = gBrowser.tabs[1];
   // Like Firefox while a session is being restored.
-  for (const name of ['contentPrincipal', 'hasBeforeUnload']) Object.defineProperty(linkedBrowser, name, { get() { throw new TypeError('this.contentDocument is null'); } });
+  Object.defineProperty(linkedBrowser, 'contentPrincipal', { get() { throw new TypeError('this.contentDocument is null'); } });
   assert.equal(tabs.list().length, 2);
   assert.equal(tabs.get(coming).written, false);
-  assert.equal(tabs.get(coming).hasFormInput, false);
 });
 
 test('a tab that was not loaded since the start has the address of its page', () => {

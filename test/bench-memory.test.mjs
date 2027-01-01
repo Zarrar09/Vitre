@@ -105,12 +105,14 @@ test('a variant is a label and typed prefs', () => {
 
 test('options have defaults and refuse bad input', () => {
   const o = benchOptions(['--firefox', 'ff']);
-  assert.deepEqual({ ...o, variants: o.variants.length }, { firefox: 'ff', waitS: 60, samples: 5, pages: 'live', breakdown: false, speed: false, port: 2851, variants: 0, cold: false });
+  assert.deepEqual({ ...o, variants: o.variants.length }, { firefox: 'ff', waitS: 60, samples: 5, pages: 'live', tabs: 12, breakdown: false, speed: false, port: 2851, variants: 0, cold: false });
   assert.equal(benchOptions(['--firefox', 'ff', '--cold']).cold, true);
   assert.equal(benchOptions([], { VITRE_FIREFOX: 'env' }).firefox, 'env');
   assert.equal(benchOptions(['--firefox', 'ff', '--variant', 'a:x=1', '--variant', 'b:y=2']).variants.length, 2);
   assert.throws(() => benchOptions([]), /--firefox/);
   assert.throws(() => benchOptions(['--firefox', 'ff', '--pages', 'some']), /live or local/);
+  assert.equal(benchOptions(['--firefox', 'ff', '--tabs', '4']).tabs, 4);
+  for (const tabs of ['1', '13', 'few']) assert.throws(() => benchOptions(['--firefox', 'ff', '--tabs', tabs]), /--tabs/);
   assert.throws(() => benchOptions(['--firefox', 'ff', '--samples', '0']), /--samples/);
   assert.throws(() => benchOptions(['--firefox', 'ff', '--port', '80']), /--port/);
   assert.throws(() => benchOptions(['--firefox', 'ff', '--speed']), /--breakdown/);

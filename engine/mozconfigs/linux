@@ -1,6 +1,11 @@
 . "$topsrcdir/vitre-mozconfigs/common"
 ac_add_options --target=x86_64-pc-linux-gnu
 
+# The program people open is a small one that starts the browser, vitre-bin. Built as the browser has
+# to be, file managers of 2020 and 2021 take it for a library and do not open it. Mozilla's own
+# builds have this too.
+ac_add_options MOZ_NO_PIE_COMPAT=1
+
 # Notes for a debugger are never packaged, and with them the compiler and the linker need more memory
 # than GitHub's machines have.
 ac_add_options --disable-debug-symbols

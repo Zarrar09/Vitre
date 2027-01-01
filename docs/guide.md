@@ -167,7 +167,7 @@ A link opened with **Ctrl** or the middle button waits behind the page. While th
 
 ### Home
 
-A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
+A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back as soon as it is there; until then your background stays. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
 
 ## The top bar
 
@@ -377,7 +377,7 @@ Inside the sidebar, with a tab focused:
 
 ## Memory
 
-Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, tabs with something you typed and have not sent or saved, or tabs of sites you let show messages, such as a chat. See [memory.md](memory.md) for the details and the prefs behind them.
 
 ## New releases
 
@@ -388,5 +388,7 @@ Vitre builds have Firefox's own updater turned off, because Mozilla's update ser
 The same button is in the settings under **About**, next to the version you have, and **Check now** there looks for a newer one at once. A Vitre from the zip file, or one you built yourself, shows the release page instead.
 
 The installer finds the folder Vitre is in and puts the new one there. If you choose another folder, nothing is lost either: that Vitre goes on with the tabs, bookmarks and settings you had, and the shortcuts you leave switched on open it from then on. What the old folder holds is only the program; its profile is in a place of its own.
+
+On Linux, Vitre is a folder you unpacked, and **Update** puts the new one in its place: the old one comes back if that does not work out. Where the system brought Vitre, or the folder is not yours to change, the notice shows the release page.
 
 The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under About. With it off, Vitre only asks when you press **Check now**.

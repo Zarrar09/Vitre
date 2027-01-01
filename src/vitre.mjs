@@ -38,6 +38,7 @@ import { IconSet } from './ui/icon-set.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateRun } from './core/update-run.mjs';
+import { saySandbox } from './ui/sandbox-notice.mjs';
 import { sayUpdate } from './ui/update-notice.mjs';
 import { updateRow } from './ui/update-row.mjs';
 import { Notice } from './ui/notice.mjs';
@@ -293,7 +294,10 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Out of the sidebar while that is there, as there is no notch then.
   if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.showsNotch ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
-  if (host.release?.update) root.ownerDocument.defaultView.requestIdleCallback(() => vitre.updateRun.tidy());
+  const whenIdle = fn => root.ownerDocument.defaultView.requestIdleCallback(fn);
+  if (host.release?.update) whenIdle(() => vitre.updateRun.tidy());
+  if (host.startup?.settle) whenIdle(() => host.startup.settle());
+  saySandbox({ missing: host.missingSandbox ?? null, notice: vitre.notice, prefs: host.prefs, showPage });
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.
@@ -304,9 +308,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     const toPage = () => { if (addressBar && model.home()) toBar(); else host.window.focusPage(); };
     unsubs.push(areaKeys({ root, bar: addressBar?.bar ?? null, dock: vitre.dock, go: { bar: toBar, page: toPage } }));
   }
-  // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
-  // still loading its first page passes through about:blank, which is not home.
-  const home = () => vitre.addressBar?.setHome(!!model.home());
+  // Home (issue #55): a start page is the window itself with the bar in the middle.
+  const home = () => vitre.addressBar?.setHome(model.showsHome(), { isLeaving: !model.home() });
   if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 
   // The top bar (issue #51), made while it is on and no page has the screen to itself.
