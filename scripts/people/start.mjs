@@ -18,6 +18,10 @@ export default async function start({ folder }) {
   await check('Tabs are made, and Vitre is closed', async () => { await p.open(); await sleep(1500); await p.visit(`${site}/`, 'Kept'); await p.run('v.host.startup.setReopens(true); await sleep(300);'); const tabs = await p.tabs; await p.close(); return [tabs.length === 2, tabs]; });
   await check('The second start asks nothing and has the tabs again', async () => { const seen = await film('start-second'); p.kill(); await sleep(1500); return [seen.stayed, seen]; });
 
+  // The ad blocker reads its lists anew at each start until it had two quiet minutes to write them down ready
+  // to use, and holds every page back meanwhile. Who used Vitre a little longer does not wait for it.
+  await check('After a longer use the page is there soon', async () => { await p.open(); await sleep(170000); const tabs = await p.tabs; await p.close(); const seen = await film('start-later'); p.kill(); await sleep(1500); return [seen.stayed, { ...seen, tabs }]; });
+
   await check('A second copy of Vitre, in another folder, finds the same tabs', async () => {
     const other = new Person({ folder }); other.home = p.home; for (const [k, v] of Object.entries(p.env)) other.env[k] = v; await other.open(); await sleep(3000); const seen = { tabs: await other.tabs, profiles: await other.run('return PathUtils.profileDir.split("/").slice(-3).join("/");') }; other.see('second-copy');
     if (!seen.tabs.some(t => t.startsWith(site))) { await other.run(`const b = [...document.querySelectorAll('button')].find(x => x.checkVisibility() && /back|open/i.test(x.textContent)); return b?.textContent;`); await other.findWindow(); await other.hand.press('Return'); await until(async () => (await other.tabs).some(t => t.startsWith(site)), 8000); seen.after = await other.tabs; }

@@ -498,6 +498,19 @@ async function main() {
     windows => [windows.every(v => v.curtain > 0 && v.frames > v.curtain && !v.bare && v.drawn.endsWith('gradient') && v.focus === 'urlbar-input'),
       windows.map(v => `${v.curtain} of ${v.frames} frames of the background alone (${v.drawn || 'none'}), ${v.bare} of Firefox's own, then the keyboard is in "${v.focus}"`).join('; private: ')], 30000);
 
+    // One with a page, as where the last tabs come back: the bar is away from the start (issue #441).
+    if (opts.built) await check('The address bar does not flash in a window that opens with a page', `
+      let opened = null, most = 0, frames = 0;
+      const watch = one => { opened = one; const frame = () => { const bar = one.document.getElementById('urlbar'); if (bar) { frames++; most = Math.max(most, Number(one.getComputedStyle(bar).opacity)); } one.requestAnimationFrame(frame); }; frame(); };
+      Services.obs.addObserver(watch, 'browser-window-before-show');
+      try {
+        win.openDialog(AppConstants.BROWSER_CHROME_URL, '_blank', 'chrome,all,dialog=no', 'about:license');
+        await until(() => opened?.document.documentElement.hasAttribute('vitre') && !opened.document.documentElement.hasAttribute('data-vt-curtain'), 10000);
+        await sleep(700);
+        return { most, frames, url: opened.gBrowser.currentURI.spec };
+      } finally { Services.obs.removeObserver(watch, 'browser-window-before-show'); opened?.close(); win.focus(); }`,
+    v => [v.frames > 5 && v.most < 0.01 && v.url === 'about:license', `${v.most} at most in ${v.frames} frames, with ${v.url}`], 20000);
+
     // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
     // others (issue #146), and a click on one goes to it without opening the sidebar.
     await check('Notch island: a line at rest, pinned tabs on hover, click to switch', `

@@ -49,7 +49,8 @@ export default async function notch({ folder }) {
     const seen = {}; await p.visit(`${site}/radio`, 'Radio'); await hand.click(...await p.middleOnPage('#play')); seen.heard = !!await until(() => p.run('return gBrowser.selectedTab.soundPlaying;'), 20000);
     await p.run(`gBrowser.selectedTab = gBrowser.tabs.find(t => t.label === 'Paper');`); await p.stepBack(); await sleep(1200); p.see('music-at-rest');
     const sounds = () => p.run(`return gBrowser.tabs.find(t => /song/.test(t.label))?.soundPlaying ?? false;`), label = () => p.run(`return gBrowser.tabs.find(t => /song/.test(t.label))?.label;`);
-    await p.inNotch('.vt-island-tab'); await sleep(900); seen.card = await card(); p.see('music-card');
+    // The mouse that rests on the notch is on the music, whose card opens by that alone.
+    await p.pointAt(`v.root.querySelector('.vt-notch')`); seen.card = await until(async () => /song/.test(await card()) && card(), 5000); await sleep(700); p.see('music-card');
     await p.clickOn(called('Pause', `v.root.querySelector('.vt-island-card')`)); seen.paused = !!await until(async () => !await sounds(), 9000);
     await p.clickOn(called('Play', `v.root.querySelector('.vt-island-card')`)); seen.again = !!await until(sounds, 9000);
     await p.clickOn(called('Next', `v.root.querySelector('.vt-island-card')`)); seen.next = !!await until(async () => (await label()) === 'Second song', 4000);
@@ -61,7 +62,7 @@ export default async function notch({ folder }) {
     const seen = {}; await p.run('if (v.dock.state !== "docked") v.dock.toggle(); await sleep(900);');
     await p.clickOn(`[...v.sidebar.el.querySelectorAll('.vt-tab')].find(t => /Paper/.test(t.textContent))`, { button: 3 }); await sleep(500); p.see('tab-menu'); await p.clickOn(called('Pin to the notch')); await sleep(500);
     await p.run('v.dock.toggle(); await sleep(700);'); await p.run(`gBrowser.selectedTab = gBrowser.tabs.find(t => t.label !== 'Paper');`); await p.stepBack(); const before = await count(); p.see('pinned-at-rest');
-    await p.inNotch('.vt-island-tab'); seen.there = !!await until(() => p.run(`return gBrowser.selectedTab.label === 'Paper';`), 3000); seen.same = (await count()).tabs === before.tabs; await p.stepBack();
+    await p.inNotch('.vt-island-pin, .vt-island-tab'); seen.there = !!await until(() => p.run(`return gBrowser.selectedTab.label === 'Paper';`), 3000); seen.same = (await count()).tabs === before.tabs; await p.stepBack();
     return [seen.there && seen.same, seen];
   });
 
