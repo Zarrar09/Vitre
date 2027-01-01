@@ -123,7 +123,7 @@ jobs:
           case "${{ matrix.screen }}" in
             xfce) for_screen="xvfb xfwm4" ;;
             gnome) for_screen="gnome-shell gsettings-desktop-schemas" ;;
-            kde) for_screen="kwin-wayland kde-spectacle qt6-wayland swaybg" ;;
+            kde) for_screen="xvfb kwin-wayland swaybg" ;;
           esac
           sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libdbus-glib-1-2 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 $for_screen
           # Desktop, sound and browser find each other through this folder.

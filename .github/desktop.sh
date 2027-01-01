@@ -17,6 +17,9 @@ if [ -z "${DESKTOP_RUNS:-}" ]; then
     export XDG_CURRENT_DESKTOP=XFCE
     exec xvfb-run -s "-screen 0 ${size}x24" dbus-run-session -- bash "$0" "$@"
   fi
+  # KWin draws into an X11 screen here, which is how a picture of it can be taken.
+  [ "$desktop" = kde ] && [ -z "${DISPLAY:-}" ] && { unset DESKTOP_RUNS; exec xvfb-run -s "-screen 0 ${size}x24" bash "$0" "$@"; }
+  export SCREEN_OF_KDE=${DISPLAY:-}
   unset DISPLAY
   export XDG_SESSION_TYPE=wayland MOZ_ENABLE_WAYLAND=1 WAYLAND_DISPLAY=wayland-vitre
   exec dbus-run-session -- bash "$0" "$@"
@@ -41,8 +44,8 @@ case "$desktop" in
   kde)
     export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5
     # KWin of Ubuntu 26.04 goes down without a word when it looks for the look of its own desktop.
-    KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland --virtual --no-lockscreen --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
-    take() { QT_QPA_PLATFORM=wayland timeout 15 spectacle --background --nonotify --fullscreen --output "$1"; }
+    env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland --x11-display "$SCREEN_OF_KDE" --no-lockscreen --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
+    take() { DISPLAY=$SCREEN_OF_KDE import -window root "$1"; }
     ;;
   *) echo "No such desktop: $desktop" >&2; exit 2 ;;
 esac
