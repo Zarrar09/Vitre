@@ -4,8 +4,8 @@
 //
 // The host provides release: { version, latest() }. version is this build's version, such
 // as "153.9.0", or "153.9.0-1" for a Vitre only release on the same engine. latest()
-// resolves to GitHub's "latest release" reply, or null when there is none; it rejects when
-// the request fails. Hosts without release never check. What is done with one that was found is in
+// resolves to GitHub's "latest release" reply, and rejects when the request fails or is
+// refused. Hosts without release never check. What is done with one that was found is in
 // update-run.mjs.
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -103,7 +103,7 @@ export class UpdateChecker {
     const last = this.#prefs.get(CHECKED, 0);
     if (!force && now - last < DAY && now >= last) return null;
     let data;
-    // A failed request (offline, say) does not count, so the next hourly round tries again.
+    // A request that failed or was refused does not count, so the next hourly round tries again.
     try { data = await this.#release.latest(); } catch { return null; }
     return this.#show(this.#keep(data));
   }
@@ -111,9 +111,7 @@ export class UpdateChecker {
   // The user wants to know now, whatever the setting says and whether it was dismissed or not.
   // Resolves as check() does, and rejects when there is no answer.
   async ask() {
-    const data = await this.#release.latest();
-    if (!data) throw new Error('GitHub gave no release');
-    const latest = this.#keep(data);
+    const latest = this.#keep(await this.#release.latest());
     if (latest) this.#onFound(latest);
     return latest;
   }

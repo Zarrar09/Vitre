@@ -253,8 +253,8 @@ test('the release source names this build and asks GitHub without credentials', 
   assert.deepEqual(await source.latest(), { tag_name: 'v154.0.0' });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].options.credentials, 'omit');
-  win.fetch = async () => ({ ok: false, status: 404 });
-  assert.equal(await source.latest(), null);
+  win.fetch = async () => ({ ok: false, status: 403 });
+  await assert.rejects(source.latest(), /403/, 'a refusal is no answer');
 });
 
 function fakeWindow({ os = 'WINNT', build = '22631', user = {} } = {}) {
