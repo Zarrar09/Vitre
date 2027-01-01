@@ -1587,16 +1587,19 @@ async function main() {
       `${v.open.rows} rows inside ${v.open.inside}, apart ${v.open.apart}, stays put ${v.still}, last row reached ${v.reached}`]);
 
     // A tab that gets its page changes icon while the one before it is loading. Each has to get its
-    // own symbol, and not the one the tab had (issue #165).
+    // own symbol, and not the one the tab had (issue #165). Firefox decodes them in a process that
+    // closes again when it has nothing to do, so the first ones wait for it to start: seconds on a slow machine.
     await check('An icon that changes fast gets its own symbol', `
       const glass = [...doc.querySelectorAll('link')].find(l => l.href.endsWith('/ui/glass.css')).href;
       const { showSiteIcon } = win.ChromeUtils.importESModule(glass.replace('glass.css', 'site-icon.mjs'), { global: 'current' });
       const icon = (d, n) => 'moz-remote-image://?url=' + encodeURIComponent('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="' + d + '"/><!--' + n + '--></svg>')) + '&height=64&width=64&colorScheme=dark';
+      let slowest = 0;
       const symbol = async (...sources) => {
-        const img = doc.createElementNS('http://www.w3.org/1999/xhtml', 'img');
+        const img = doc.createElementNS('http://www.w3.org/1999/xhtml', 'img'), began = Date.now();
         vitre.root.append(img);
         for (const src of sources) { showSiteIcon(img, { icon: src }); await sleep(1); }
-        await until(() => img.classList.contains('vt-glyph'), 2000);
+        await until(() => img.classList.contains('vt-glyph'), 15000);
+        slowest = Math.max(slowest, Date.now() - began);
         const found = img.style.getPropertyValue('--vt-glyph');
         img.remove();
         return found;
@@ -1604,8 +1607,8 @@ async function main() {
       const first = icon('M2 2h28v6H2z', 0), second = n => icon('M12 2h8v28h-8z', n);
       const old = await symbol(first), right = await symbol(second('alone'));
       const found = await Promise.all(Array.from({ length: 40 }, (_, n) => symbol(first, second(n))));
-      return { differ: old !== right, wrong: found.filter(f => f !== right).length, of: found.length };`,
-    v => [v.differ && v.wrong === 0, `${v.wrong} of ${v.of} wrong`]);
+      return { came: !!old && !!right, differ: old !== right, wrong: found.filter(f => f !== right).length, of: found.length, slowest };`,
+    v => [v.came && v.differ && v.wrong === 0, `both came ${v.came}, ${v.wrong} of ${v.of} wrong, the slowest after ${v.slowest} ms`]);
 
     // Every look of the launcher (issue #165): its tabs are on the panel and apart, an arrow key
     // moves the marker, and a tab closed from it leaves the others in place.
