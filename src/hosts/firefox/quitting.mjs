@@ -8,4 +8,8 @@ export function mayQuit(win) {
   return !stays.data;
 }
 
-export const quit = win => win.Services.startup.quit(win.Ci.nsIAppStartup.eAttemptQuit);
+// again: and opens it again, with the same tabs.
+export const quit = (win, { again = false } = {}) => {
+  const { eAttemptQuit, eRestart } = win.Ci.nsIAppStartup;
+  win.Services.startup.quit(eAttemptQuit | (again ? eRestart : 0));
+};

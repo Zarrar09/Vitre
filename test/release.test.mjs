@@ -16,7 +16,7 @@ test('the version comes from the build, with its Vitre revision', () => {
 });
 
 test('release files have stable names and sha256sum checksums', async () => {
-  assert.deepEqual(releaseNames('153.9.0-1'), { installer: 'Vitre-setup.exe', zip: 'Vitre-153.9.0-1-win64.zip', linux: 'Vitre-linux-x64.tar.xz' });
+  assert.deepEqual(releaseNames('153.9.0-1'), { installer: 'Vitre-setup.exe', zip: 'Vitre-153.9.0-1-win64.zip', linux: 'Vitre-linux-x64.tar.xz', deb: 'Vitre-linux-x64.deb' });
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(readme.includes(`/releases/latest/download/${releaseNames('1.0').installer}`), 'the README leads to the newest installer');
   assert.equal(sha256sums([{ name: 'a.zip', hash: 'ab' }, { name: 'b.exe', hash: 'cd' }]), 'ab  a.zip\ncd  b.exe\n');

@@ -1,26 +1,28 @@
-// Vitre's place in the app menu of a Linux desktop (issue #420). What people download there is a folder
-// with Vitre in it, and nothing that installs it. So Vitre writes its entry itself, for this user only.
+// Vitre's place in the app menu of a Linux desktop (issue #420). A Vitre that somebody unpacked has nothing
+// that installs it, so it writes its entry itself, for this user only. A package brings its own
+// (scripts/package-deb.mjs).
 
-import { copyIn, mayWrite, menuEntry } from '../../core/menu-entry.mjs';
+import { copyIn, mayRemove, mayWrite, menuEntry } from '../../core/menu-entry.mjs';
 
-const ID = 'vitre';                       // MOZ_APP_REMOTINGNAME in engine/branding/vitre/configure.sh
-const ABOUT = 'A browser with nothing in the way';
+export const ID = 'vitre';                       // MOZ_APP_REMOTINGNAME in engine/branding/vitre/configure.sh
+export const ABOUT = 'A browser with nothing in the way';
 const WRITTEN = 'state.menuEntry';        // the program of the entry this profile's Vitre wrote last
 
 export class FirefoxMenuEntry {
   #win; #prefs;
 
-  // Not in Firefox with Vitre's interface in it, and not where a package manager put Vitre: that one
-  // brings its own entry, and its folder belongs to the system.
-  static supportedBy(win) {
-    const { Services, Ci } = win;
-    if (Services.appinfo.OS !== 'Linux' || Services.appinfo.name !== 'Vitre') return false;
-    try { return Services.dirsvc.get('GreD', Ci.nsIFile).isWritable(); } catch { return false; }
-  }
+  // Not in Firefox with Vitre's interface in it.
+  static supportedBy(win) { return win.Services.appinfo.OS === 'Linux' && win.Services.appinfo.name === 'Vitre'; }
 
   constructor(win, prefs) {
     this.#win = win;
     this.#prefs = prefs;
+  }
+
+  // Its folder is the system's, where a package put it.
+  get #packaged() {
+    const { Services, Ci } = this.#win;
+    try { return !Services.dirsvc.get('GreD', Ci.nsIFile).isWritable(); } catch { return true; }
   }
 
   get #path() {
@@ -42,8 +44,13 @@ export class FirefoxMenuEntry {
   async write({ asked = false } = {}) {
     const { IOUtils, PathUtils } = this.#win, path = this.#path, mine = this.#mine, text = menuEntry(mine);
     const there = await IOUtils.exists(path) ? await IOUtils.readUTF8(path) : null;
-    if (there === text) return true;
     const exists = there !== null && await IOUtils.exists(copyIn(there)?.program ?? path);
+    if (this.#packaged) {
+      const goes = mayRemove({ mine, there, exists });
+      if (goes) await IOUtils.remove(path, { ignoreAbsent: true });
+      return goes || there === null;
+    }
+    if (there === text) return true;
     if (!mayWrite({ mine, there, exists, removed: !asked && this.#prefs.get(WRITTEN, '') === mine.program })) return false;
     await IOUtils.makeDirectory(PathUtils.parent(path), { ignoreExisting: true });
     await IOUtils.writeUTF8(path, text, { tmpPath: `${path}.part` });

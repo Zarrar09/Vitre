@@ -1,8 +1,22 @@
 # Vitre on Linux
 
-Vitre for Linux is an archive with one folder in it. It needs a computer with an Intel or AMD processor (x86-64) and a system of 2020 or later, such as Ubuntu 20.04, Debian 11 or Fedora 32. It runs under Wayland and under X11.
+Vitre needs a computer with an Intel or AMD processor (x86-64) and a system of 2020 or later, such as Ubuntu 20.04, Debian 11 or Fedora 32. It runs under Wayland and under X11.
 
-## Starting it
+There are two files. `Vitre-linux-x64.deb` is a package for Ubuntu, Mint, Debian and what is built on them. `Vitre-linux-x64.tar.xz` is for every other system, and for those who may not install anything: an archive with one folder in it.
+
+## The package
+
+Open `Vitre-linux-x64.deb` with a double click and press **Install**, or run this in the folder it is in:
+
+```sh
+sudo apt install ./Vitre-linux-x64.deb
+```
+
+Vitre is then in your app menu, and all of its protection is on. **Update** in Vitre fetches every new version, and your system asks for your password to install it.
+
+To remove it, run `sudo apt remove vitre`. Your tabs, bookmarks and settings stay in `~/.config/mozilla/vitre` until you delete that folder.
+
+## The archive
 
 1. Unpack `Vitre-linux-x64.tar.xz` to where it should stay, such as a folder `Apps` in your home folder.
 2. Open the folder `vitre` and start the program `vitre` in it, by a double click or with `./vitre` in a terminal.
@@ -12,6 +26,8 @@ From then on Vitre is in your app menu, where you can pin it. It puts itself the
 **Update** in Vitre puts every new version in the same place. Your tabs, bookmarks and settings are in `~/.config/mozilla/vitre`, not in the folder, so they stay.
 
 ## Switching on all of the protection
+
+This is for the archive. The package does it by itself.
 
 Every page in Vitre runs shut off from your system. Ubuntu since 24.04, and some other systems, allow one layer of that only to programs they know by where they are. They do not know what somebody unpacked, so Vitre, like Firefox from an archive, runs without that layer, and tells you so once.
 
@@ -34,6 +50,6 @@ Then close Vitre and open it again. The file gives the program in this one folde
 
 To see whether it worked, open `about:support` and look for **User Namespaces** under Sandbox: it says true.
 
-## Removing it
+## Removing the archive
 
 Delete the folder `vitre`, the file `~/.local/share/applications/vitre.desktop`, and, if you made it, `/etc/apparmor.d/vitre`. To remove your tabs, bookmarks and settings as well, delete `~/.config/mozilla/vitre` and `~/.cache/mozilla/vitre`.

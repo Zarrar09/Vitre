@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+profile=/etc/apparmor.d/opt.vitre
+
+if [ "$1" = configure ]; then
+  # Below Firefox and others, so that it takes nobody's place.
+  for name in x-www-browser gnome-www-browser; do
+    update-alternatives --install "/usr/bin/$name" "$name" /usr/bin/vitre 30
+  done
+  # Ubuntu since 24.04 lets only programs it knows put a page into a space of its own. Systems without
+  # that limit do not understand the file.
+  if [ -e /etc/apparmor.d/abi/4.0 ]; then
+    cp /usr/share/vitre/apparmor "$profile"
+    if aa-enabled --quiet 2> /dev/null; then apparmor_parser --replace --write-cache "$profile" || true; fi
+  fi
+fi
