@@ -2,8 +2,10 @@
 // is unpacked beside it, and once Vitre has closed the two change places: a program cannot be swapped
 // while it runs.
 
+import { FILES } from '../../core/updates.mjs';
 import { quit } from './quitting.mjs';
 import { ReleaseFile, refuse } from './release-file.mjs';
+import { outcome, start } from './run-program.mjs';
 import { folderOf, makeRoom } from './updater.mjs';
 
 const SHELL = '/bin/sh', TAR = ['/usr/bin/tar', '/bin/tar'];
@@ -32,9 +34,10 @@ rm -rf "$2${BEFORE}"
 `;
 
 export class FirefoxFolderUpdater {
+  static file = FILES.linux;
   #win; #profiles; #file;
 
-  // Not where a package manager put Vitre, which brings the new ones itself: that folder is the system's.
+  // Not where a package put Vitre: that folder is the system's (package-updater.mjs).
   static supportedBy(win) {
     const { Services } = win;
     if (Services.appinfo.OS !== 'Linux' || Services.appinfo.name !== 'Vitre') return false;
@@ -64,21 +67,12 @@ export class FirefoxFolderUpdater {
     await IOUtils.makeDirectory(next);
     const tar = (await Promise.all(TAR.map(async at => await IOUtils.exists(at) && at))).find(Boolean);
     // The folder in the archive is called vitre, whatever this one is called.
-    if (!tar || await this.#start(tar, ['-xf', path, '-C', next, '--strip-components=1'], { wait: true }) !== 0 || !await IOUtils.exists(PathUtils.join(next, 'vitre'))) {
+    if (!tar || await outcome(this.#win, tar, ['-xf', path, '-C', next, '--strip-components=1']) !== 0 || !await IOUtils.exists(PathUtils.join(next, 'vitre'))) {
       throw refuse('The new Vitre could not be unpacked');
     }
     if (!await makeRoom(this.#win, this.#profiles)) return false;
-    this.#start(SHELL, ['-c', SWAP, 'vitre-update', String(Services.appinfo.processID), folder]);
+    start(this.#win, SHELL, ['-c', SWAP, 'vitre-update', String(Services.appinfo.processID), folder]);
     quit(this.#win);
     return true;
-  }
-
-  // Starts a program. With wait, resolves to what it ended with.
-  #start(program, args, { wait = false } = {}) {
-    const { Cc, Ci } = this.#win, file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile), process = Cc['@mozilla.org/process/util;1'].createInstance(Ci.nsIProcess);
-    file.initWithPath(program);
-    process.init(file);
-    if (!wait) return process.runw(false, args, args.length);
-    return new Promise(resolve => process.runwAsync(args, args.length, { observe: (_, topic) => resolve(topic === 'process-finished' ? process.exitValue : -1) }));
   }
 }

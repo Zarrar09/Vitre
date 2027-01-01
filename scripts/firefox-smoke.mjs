@@ -3221,8 +3221,9 @@ async function main() {
         const back = pins() === pinned && !made[0].splitview;
         const copied = tabs.duplicate(id('One'));
         copy = gb.tabs.find(t => tabs.idOf(t) === copied);
-        await until(() => count('One') === 2, 5000); await sleep(300);
-        return { split, one, notch, back, copies: count('One'), after: inNotch() };
+        // The copy has its title at once, loses it while its page loads, and gets it again.
+        const copies = await until(() => count('One') === 2, 5000) ? 2 : count('One'); await sleep(300);
+        return { split, one, notch, back, copies, after: inNotch() };
       } finally { gb.selectedTab = front; for (const t of [...made, copy]) if (t) gb.removeTab(t); }`,
     v => [v.split && v.one === 1 && v.notch === 1 && v.back && v.copies === 2 && v.after === 1, JSON.stringify(v)]);
     await check('The tick of a finished download goes by itself', `

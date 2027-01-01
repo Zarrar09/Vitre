@@ -59,3 +59,10 @@ export function mayWrite({ mine, there, exists, removed = false }) {
   if (!copy) return false;
   return copy.program === mine.program || !exists || mine.build > copy.build;
 }
+
+// Whether the entry of another copy has to go, for one whose entry came with a package of the system: the
+// user's own entry hides that one.
+export function mayRemove({ mine, there, exists }) {
+  const copy = there === null ? null : copyIn(there);
+  return !!copy && (!exists || mine.build >= copy.build);
+}

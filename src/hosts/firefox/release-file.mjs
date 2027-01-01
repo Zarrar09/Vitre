@@ -1,7 +1,8 @@
 // The file of a new Vitre: fetched from its release, kept only when it is what the release says it is,
-// and taken away again. What happens with it then is the updaters' (updater.mjs, folder-updater.mjs).
+// and taken away again. What happens with it then is the updaters' (updater.mjs, folder-updater.mjs,
+// package-updater.mjs).
 
-const FOLDER = 'vitre-update';          // in the system's folder for files that may go
+const FOLDER = 'vitre-update';
 const PIECE = 4 * 2 ** 20;              // written at once
 const OLD = 60 * 60 * 1000;             // what is newer may be in use, by another window or the installer itself
 export const refuse = reason => Object.assign(new Error(reason), { reason });
@@ -12,7 +13,12 @@ export class ReleaseFile {
 
   constructor(win) { this.#win = win; }
 
-  get #folder() { return this.#win.PathUtils.join(this.#win.PathUtils.tempDir, FOLDER); }
+  // Where files may go at any time. On Linux everybody who uses the computer shares the system's folder for
+  // that, and could put something else in once the file was looked at, so there it is the profile's own.
+  get #folder() {
+    const { PathUtils, Services } = this.#win;
+    return PathUtils.join(Services.appinfo.OS === 'Linux' ? PathUtils.localProfileDir : PathUtils.tempDir, FOLDER);
+  }
 
   async is(path, { sha256 }) {
     const { IOUtils } = this.#win;

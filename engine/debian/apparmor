@@ -1,0 +1,9 @@
+# Gives Vitre a name, and allows that name what the system withholds from others: a space of its own for
+# every page, which is a layer of the browser's sandbox.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile opt-vitre /opt/vitre/{vitre,vitre-bin} flags=(unconfined) {
+  userns,
+  include if exists <local/opt.vitre>
+}
