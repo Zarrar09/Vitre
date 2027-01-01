@@ -94,6 +94,7 @@ The Vitre chrome must add under 5 MB over stock Firefox. The rules that keep it 
 Options added in issue #62:
 
 - `--pages local` serves 12 generated pages from loopback addresses instead of 12 live websites. Firefox treats each address as its own site, so site isolation splits them into processes as it would real sites, with shared and unique third party frames, and every run loads the same bytes. Live websites show different ads to each run, so two live runs of the same build differ by more than most prefs save.
+- `--tabs 4` opens only the first four pages, which is how most people use a browser (issue #380). There the browser's own processes weigh more than the pages do, so it shows other things than twelve pages.
 - `--breakdown` asks the running browser, through Marionette, which process is which (web content per site, GPU, extensions and so on), how many tabs are still loaded, how many origins tracking protection blocked, and whether every pref of the run is in effect.
 - `--speed`, with `--breakdown`, times a tab on a new site, a new empty tab and switching back to the second page, after the memory is read.
 - `--variant <label>:<pref>=<value>,...` adds a Vitre run with extra prefs, to measure one lever at a time.
