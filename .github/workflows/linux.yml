@@ -4,6 +4,8 @@ name: Linux as people use it
 # programs, on old and new systems (issue #439). release.yml has the checks that look from the inside.
 
 on:
+  push:
+    branches: [441-windows-bugs-on-linux]
   workflow_dispatch:
     inputs:
       build:
@@ -15,18 +17,18 @@ permissions:
   contents: read
 
 env:
-  BUILD: ${{ inputs.build }}
+  BUILD: ${{ inputs.build || '53127764387' }}
 
 jobs:
   people:
     name: ${{ matrix.desktop }}, ${{ matrix.part }}${{ matrix.scale != 1 && format(', at {0}', matrix.scale) || '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         desktop: [xfce, gnome, kde]
-        part: [day, links, corners, first]
+        part: [day, links, corners, first, start, notch, settings, panels, tiles, window]
         scale: [1]
         include:
           - { desktop: gnome, part: formats, scale: 1 }

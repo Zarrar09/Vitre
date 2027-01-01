@@ -29,6 +29,9 @@ export const keepPicturesIn = folder => { mkdirSync(folder, { recursive: true })
 
 const PORT = 2845;
 
+// What is called this, as an expression for clickOn: by its name for a reader, its tooltip or its words, where one can see it.
+export const called = (name, within = 'v.root') => `[...${within}.querySelectorAll('button, a, input, select, label, [role], [title]')].find(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && [e.getAttribute('aria-label'), e.title, e.textContent].some(t => t?.trim().replace(/\\s+/g, ' ') === ${JSON.stringify(name)}); })`;
+
 export class Person {
   #program = null;
 
@@ -124,6 +127,25 @@ export class Person {
   }
 
   async clickOn(what, options) { await this.hand.click(...await this.middleOf(what), options); }
+  async pointAt(what) { await this.hand.move(...await this.middleOf(what)); }
+
+  // Away from everything that opens under the mouse.
+  async stepBack() { const [w, h] = await this.run('return [innerWidth, innerHeight];'); await this.hand.move(...this.onScreen([w * 0.62, h * 0.66])); await sleep(700); }
+
+  // The notch opened under the mouse, and what: a selector of something in it pressed, or only pointed at.
+  async inNotch(what, { press = true } = {}) {
+    await this.pointAt(`v.root.querySelector('.vt-notch')`);
+    if (!await until(() => this.run(`return v.root.querySelector('.vt-notch .vt-island-body:not(.vt-island-leaving)')?.dataset.kind === 'peek';`), 4000)) throw new Error('The notch does not open');
+    await sleep(500);
+    const at = `v.root.querySelector('.vt-notch .vt-island-body:not(.vt-island-leaving) ${what}')`;
+    await (press ? this.clickOn(at) : this.pointAt(at));
+  }
+
+  // A picture of the whole screen, for a person to look at afterwards.
+  see(name) { try { this.hand.picture(join(pictures, `${name}.png`)); } catch (e) { console.log(`note  no picture of ${name}: ${e.message.split('\n')[0]}`); } }
+
+  // Opens a page in a new tab and waits for its title.
+  visit(url, label) { return this.run(`const t = gBrowser.selectedTab = gBrowser.addTrustedTab(${JSON.stringify(url)}); for (let i = 0; i < 200 && t.label !== ${JSON.stringify(label)}; i++) await sleep(50); await sleep(300); return t.label;`); }
 
   // What Firefox makes of the session before this one.
   get before() { return this.run(`const { SessionStartup: s } = ChromeUtils.importESModule('resource:///modules/sessionstore/SessionStartup.sys.mjs'); const folder = PathUtils.join(PathUtils.profileDir, 'sessionstore-backups'); return { page: Services.prefs.getIntPref('browser.startup.page'), kind: s.sessionType, crashed: s.previousSessionCrashed, files: (await IOUtils.exists(folder) ? await IOUtils.getChildren(folder) : []).map(f => PathUtils.filename(f)) };`); }
