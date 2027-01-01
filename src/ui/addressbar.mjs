@@ -9,7 +9,8 @@
 //                                          start page was left: out of sight without a fade, as
 //                                          its place there is gone
 //   data-vt-home                           set on a start page, where the bar stays in,
-//                                          large, in the middle of the window (issue #55)
+//                                          large, in the middle of the window (issue #55);
+//                                          "leaving" while the page it was sent to is on its way
 //
 // It shows when its input takes focus (Ctrl+L, Alt+D and F6 all focus it), when the
 // pointer rests on a thin strip along the top edge, or when the strip is clicked. It leaves
@@ -77,12 +78,12 @@ export class AddressBar {
   get home() { return this.#home; }
 
   // On a start page the bar is the page: it stays in until the tab goes somewhere else.
-  setHome(on) {
-    on = !!on;
+  setHome(on, { isLeaving = false } = {}) {
+    if (on) this.#target.dataset.vtHome = isLeaving ? 'leaving' : '';
     if (on === this.#home) return;
     this.#home = on;
     this.#place();
-    if (on) { this.#target.dataset.vtHome = ''; this.show(); }
+    if (on) this.show();
     else {
       delete this.#target.dataset.vtHome;
       if (this.auto && this.#shown) this.#target.dataset.vtUrlbar = 'away';

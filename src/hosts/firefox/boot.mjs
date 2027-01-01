@@ -110,7 +110,8 @@ function boot() {
         const el = inWindow(win, target);
         if (!el?.closest?.('#tabbrowser-tabbox')) return false;
         const tab = win.gBrowser.getTabForBrowser(el.closest('browser'));
-        return !!(tab ? isHome(win.vitre.model.get(host.tabs.idOf(tab))) : win.vitre.model.home());
+        const { model } = win.vitre;
+        return tab ? model.showsHome(model.get(host.tabs.idOf(tab))) : model.showsHome();
       },
       openBrowserShortcuts: () => win.switchToTabHavingURI('about:keyboard', true),
       hostMenu: () => mainMenu(win),

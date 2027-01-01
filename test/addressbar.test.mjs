@@ -184,6 +184,8 @@ test('home: on a start page the bar stays in, in the middle, until the tab goes 
   ab.setHome(true);
   assert.equal(ab.home, true);
   assert.equal(target.dataset.vtHome, '');
+  ab.setHome(true, { isLeaving: true });
+  assert.deepEqual([target.dataset.vtHome, ab.home], ['leaving', true], 'the page is not there yet');
   assert.equal(target.dataset.vtUrlbar, 'shown');
   assert.equal(target.dataset.vtAddressbarAt, 'home', 'home is in the middle wherever the bar usually comes in');
   input.focus();

@@ -12,6 +12,7 @@
     --vt-text: CanvasText !important;
     --vt-text-dim: CanvasText !important;
     --vt-window: Canvas !important;
+    --vt-page-empty: Canvas !important;
     --vt-bg: Canvas !important;
 
     --vt-user-accent: SelectedItem !important;

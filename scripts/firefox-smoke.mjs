@@ -131,6 +131,7 @@ function sendSlowly(req, res) {
 const pages = createServer((req, res) => {
   if (req.url === '/slow') { sendSlowly(req, res); return; }
   if (req.url === '/endless') { res.writeHead(200, { 'Content-Type': 'text/html' }).write('<!doctype html><title>Endless</title>'); return; }
+  if (req.url === '/late') { setTimeout(() => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Late</title>'), 700); return; }
   const [type, body] = ADD_ONS[req.url.split('?')[0]]?.(req) ?? ['text/html', PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'];
   res.writeHead(200, { 'Content-Type': type }).end(body);
 });
@@ -4934,6 +4935,47 @@ async function main() {
           page: Math.round(opened.gBrowser.selectedBrowser.getBoundingClientRect().top), notch: seen(d.querySelector('.vt-notch')), aside: opened.vitre.dock.aside };
       } finally { opened.close(); win.focus(); }`,
     v => [v.single && v.bar && v.page > 20 && !v.notch && v.aside, `one page ${v.single}, address ${v.bar}, page from ${v.page} px, notch ${v.notch}, sidebar aside ${v.aside}`]);
+
+    // Until a page has drawn something there was Firefox's grey, in private windows a purple, and for a
+    // frame of every link's new tab the home page.
+    await check('Home stays until the page it was left for has come, and a new tab of a link never shows it', `
+      const g = win.gBrowser, root = doc.documentElement, before = g.selectedTab, seen = [], bar = doc.getElementById('urlbar-input');
+      const watch = new win.MutationObserver(() => seen.push(root.dataset.vtHome ?? 'page'));
+      const shown = ['temporary', 'permanent'].map(mode => {
+        const was = root.getAttribute('privatebrowsingmode');
+        root.setAttribute('privatebrowsingmode', mode);
+        const { backgroundImage } = win.getComputedStyle(before.linkedBrowser.closest('.browserContainer'));
+        if (was === null) root.removeAttribute('privatebrowsingmode'); else root.setAttribute('privatebrowsingmode', was);
+        return backgroundImage;
+      });
+      const made = [], result = { shown };
+      try {
+        win.BrowserCommands.openTab(); made.push(g.selectedTab);
+        await until(() => vitre.model.home() && root.dataset.vtHome === '');
+        watch.observe(root, { attributeFilter: ['data-vt-home'] });
+        g.selectedBrowser.fixupAndLoadURIString('${site}late', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+        await until(() => root.dataset.vtHome === 'leaving');
+        g.selectedBrowser.focus();
+        result.hasKeys = doc.activeElement === g.selectedBrowser;
+        result.inTheMiddle = root.dataset.vtAddressbarAt === 'home' && root.dataset.vtUrlbar !== 'away';
+        result.clear = win.getComputedStyle(g.selectedBrowser.closest('.browserStack')).opacity;
+        await until(() => g.selectedTab.label === 'Late');
+        result.left = [...new Set(seen)];
+        seen.length = 0;
+        made.push(g.addTrustedTab('${site}late', { ownerTab: before })); g.selectedTab = made[1];
+        await until(() => g.selectedTab.label === 'Late');
+        win.openTrustedLinkIn('${site}late', 'tab'); made.push(g.selectedTab);
+        await until(() => g.selectedTab.label === 'Late');
+        g.selectedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.body.innerHTML = '<a target=_blank href=/late>Late</a>'; content.document.querySelector('a').click();"), false);
+        await until(() => g.selectedTab !== made[2] && g.selectedTab.label === 'Late'); made.push(g.selectedTab);
+        result.links = seen;
+        return result;
+      } finally {
+        watch.disconnect();
+        g.selectedTab = before;
+        for (const tab of made) if (tab.isConnected) g.removeTab(tab, { animate: false });
+      }`,
+    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
 
     await check('A blank tab a site writes into is a page, and an empty one is home', `
       const gb = win.gBrowser, before = gb.selectedTab;

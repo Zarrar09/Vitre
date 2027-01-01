@@ -28,13 +28,15 @@ const FROM_FIREFOX = {
 };
 
 const READER = 'about:reader?';
+const START_PAGES = 'privilegedabout';     // the process that Firefox has for them
+const BEGINS_MS = 1000;     // a load that has not begun by then never does, as with a link for another app
 
 export class FirefoxTabs {
   #win; #gBrowser; #tiles; #spaces; #picks; #containers; #video;
   #notch;                     // the mark of the tabs pinned to the notch (issue #115)
   #ids = new WeakMap();
   #seen = new WeakMap();
-  #opening = new WeakSet();   // tabs whose load has yet to be started by what opened them
+  #opening = new WeakSet();   // tabs whose first load has yet to begin
   #byId = new Map();
   #seq = 0;
   #blankName;                 // what Firefox calls a new tab, in its language
@@ -64,7 +66,11 @@ export class FirefoxTabs {
     this.#listeners.push(() => { win.gReduceMotionOverride = undefined; });
     const container = this.#gBrowser.tabContainer;
     for (const [type, mapped] of Object.entries(FROM_FIREFOX)) {
-      const fn = e => { if (mapped === 'open') this.#opens(e.target); this.#emit(mapped, e.target); };
+      const fn = ({ target: tab }) => {
+        // Its browser comes before the event that says it has opened.
+        if (!this.#ids.has(tab)) this.#opens(tab); else if (tab.hasAttribute('busy')) this.#opening.delete(tab);
+        this.#emit(mapped, tab);
+      };
       container.addEventListener(type, fn);
       this.#listeners.push(() => container.removeEventListener(type, fn));
     }
@@ -79,7 +85,9 @@ export class FirefoxTabs {
       onLocationChange: (browser, webProgress) => {
         if (webProgress && webProgress.isTopLevel === false) return;
         const tab = this.#gBrowser.getTabForBrowser(browser);
-        if (tab) this.#emit('update', tab);
+        if (!tab) return;
+        if (browser.currentURI?.spec !== 'about:blank') this.#opening.delete(tab);
+        this.#emit('update', tab);
       },
     };
     this.#gBrowser.addTabsProgressListener(progress);
@@ -164,10 +172,16 @@ export class FirefoxTabs {
   // Firefox tells of a new tab just before it starts loading its page (issue #144), so a tab
   // counts as loading until the code that opened it is done and the tab can be asked.
   #opens(tab) {
+    const begun = () => {
+      if (this.#opening.delete(tab) && !tab.closing && tab.isConnected) this.#emit('update', tab);
+    };
     this.#opening.add(tab);
+    // What opened it starts the load right after that, or is a page, which does so in its own time.
+    // Firefox says so a few frames later, and for those the tab would pass for a start page.
     queueMicrotask(() => {
-      this.#opening.delete(tab);
-      if (!tab.closing && tab.isConnected) this.#emit('update', tab);
+      const { userTypedValue, remoteType } = tab.linkedBrowser ?? {};
+      const isFromPage = tab.openerTab && remoteType !== START_PAGES;
+      if (userTypedValue || isFromPage) setTimeout(begun, BEGINS_MS); else begun();
     });
   }
 
