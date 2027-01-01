@@ -4,9 +4,11 @@ Thank you for trying Vitre. This is an early trial and not the finished browser:
 
 ## What you need
 
-Windows 10 or 11, 64-bit, and about 400 MB of room.
+Windows 10 or 11, or a Linux of 2020 or later, 64-bit, and about 400 MB of room.
 
 ## Installing it
+
+This is the way on Windows. On Linux you unpack a folder and open it: see [Vitre on Linux](linux.md).
 
 1. Download [Vitre-setup.exe](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe). It is always the newest version.
 2. Your browser may say that the file is not often downloaded. Keep it.
@@ -34,7 +36,7 @@ The [user guide](guide.md) has the rest, with every key.
 
 ## What is known to be missing
 
-- It is only made for Windows so far.
+- There is no Vitre for macOS so far.
 - Up to version 153.9.0-3 it does not update by itself: install the new version over the old one, and your tabs and settings stay. From 153.9.0-4 on, the notice about a new version has a button that does it.
 - Music on Spotify can stop after a few seconds and skip songs. Films that are copy protected, such as those of Netflix, have not been tried yet.
 - There is no syncing with a phone or another computer.
@@ -42,11 +44,11 @@ The [user guide](guide.md) has the rest, with every key.
 
 ## Saying what went wrong
 
-Write it down as an [issue](https://github.com/Zarrar09/Vitre/issues), or tell the person you have Vitre from. What helps most is what you did right before, what you expected, and a picture of it (Windows+Shift+S). Add the version from Settings, About. Small things count too: something that is ugly, slow, or in the way.
+Write it down as an [issue](https://github.com/Zarrar09/Vitre/issues), or tell the person you have Vitre from. What helps most is what you did right before, what you expected, and a picture of it (Windows+Shift+S on Windows, Print on most Linux desktops). Add the version from Settings, About, and on Linux which desktop you use. Small things count too: something that is ugly, slow, or in the way.
 
 ## Removing it
 
-Windows Settings, Apps, Vitre, Uninstall. Your tabs and settings are in `%APPDATA%\Mozilla\Vitre`; delete that folder as well if you want nothing left.
+On Linux, see [Vitre on Linux](linux.md#removing-it). On Windows: Settings, Apps, Vitre, Uninstall. Your tabs and settings are in `%APPDATA%\Mozilla\Vitre`; delete that folder as well if you want nothing left.
 
 ## What it is made of
 
