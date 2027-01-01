@@ -21,17 +21,21 @@ env:
 
 jobs:
   people:
-    name: ${{ matrix.desktop }}, ${{ matrix.part }}
+    name: ${{ matrix.desktop }}, ${{ matrix.part }}${{ matrix.scale != 1 && format(', at {0}', matrix.scale) || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         desktop: [xfce, gnome, kde]
-        part: [day, links, corners]
+        part: [day, links, corners, first]
+        scale: [1]
         include:
-          - { desktop: gnome, part: formats }
-          - { desktop: xfce, part: lasting }
+          - { desktop: gnome, part: formats, scale: 1 }
+          - { desktop: xfce, part: lasting, scale: 1 }
+          - { desktop: gnome, part: day first, scale: 2 }
+          - { desktop: gnome, part: day first, scale: 1.25 }
+          - { desktop: kde, part: day first, scale: 1.25 }
     steps:
       - name: Check out
         env:
@@ -61,7 +65,7 @@ jobs:
           for_screen=
           case "${{ matrix.desktop }}" in
             xfce) for_screen="xvfb xfwm4" ;;
-            gnome) for_screen="gnome-shell gsettings-desktop-schemas" ;;
+            gnome) for_screen="gnome-shell gsettings-desktop-schemas python3-gi" ;;
             kde) for_screen="xvfb kwin-wayland swaybg" ;;
           esac
           sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 xdotool xclip wl-clipboard desktop-file-utils libglib2.0-bin xdg-utils ffmpeg $for_screen
@@ -73,11 +77,12 @@ jobs:
       - name: Use it
         env:
           PEOPLE_DESKTOP: ${{ matrix.desktop }}
-        run: bash .github/desktop.sh "${{ matrix.desktop }}" "$RUNNER_TEMP/desktop" node scripts/people/run.mjs "$RUNNER_TEMP/vitre/vitre" "$RUNNER_TEMP/seen" "${{ matrix.part }}"
+          DESKTOP_SCALE: ${{ matrix.scale }}
+        run: bash .github/desktop.sh "${{ matrix.desktop }}" "$RUNNER_TEMP/desktop" node scripts/people/run.mjs "$RUNNER_TEMP/vitre/vitre" "$RUNNER_TEMP/seen" ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: seen-${{ matrix.desktop }}-${{ matrix.part }}
+          name: seen-${{ matrix.desktop }}-${{ matrix.part }}-${{ matrix.scale }}
           path: |
             ${{ runner.temp }}/seen
             ${{ runner.temp }}/desktop

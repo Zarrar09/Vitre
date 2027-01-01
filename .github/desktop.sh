@@ -5,10 +5,12 @@
 #   .github/desktop.sh xfce|gnome|kde FOLDER command …
 #
 # xfce is a small desktop under X11. gnome and kde run as most people have them, with Wayland.
+# DESKTOP_SCALE=1.25 draws everything larger there, as people with a fine screen have it.
 # Every real desktop says its name, and only then does a window draw its own title bar.
 set -u
 desktop=$1 pictures=$2
-size=1600x1000
+size=1600x1000 scale=${DESKTOP_SCALE:-1}
+[ "$scale" = 1 ] || size=2560x1600
 
 if [ -z "${DESKTOP_RUNS:-}" ]; then
   export DESKTOP_RUNS=1
@@ -35,6 +37,7 @@ case "$desktop" in
   gnome)
     export XDG_CURRENT_DESKTOP=GNOME
     gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
+    gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
     gsettings set org.gnome.desktop.background picture-uri ''
     gsettings set org.gnome.desktop.background primary-color '#c04080'
     gnome-shell --headless --wayland --no-x11 --unsafe-mode --virtual-monitor "$size" --wayland-display "$WAYLAND_DISPLAY" > "$pictures/gnome.log" 2>&1 &
@@ -44,7 +47,7 @@ case "$desktop" in
   kde)
     export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5
     # KWin of Ubuntu 26.04 goes down without a word when it looks for the look of its own desktop.
-    env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland --x11-display "$SCREEN_OF_KDE" --no-lockscreen --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
+    env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland --x11-display "$SCREEN_OF_KDE" --no-lockscreen --scale "$scale" --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
     take() { DISPLAY=$SCREEN_OF_KDE import -window root "$1"; }
     ;;
   *) echo "No such desktop: $desktop" >&2; exit 2 ;;
@@ -55,7 +58,10 @@ if [ "$desktop" = xfce ]; then sleep 2; else
   [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || { echo "$desktop did not start:"; tail -40 "$pictures/$desktop.log"; exit 3; }
 fi
 # GNOME begins with a view of all windows, where none is as large as it is.
-if [ "$desktop" = gnome ]; then sleep 4; shell Eval 'Main.overview.hide()'; fi
+if [ "$desktop" = gnome ]; then
+  sleep 4; shell Eval 'Main.overview.hide()'
+  [ "$scale" = 1 ] || python3 "$(dirname "$0")/gnome-scale.py" "$scale"
+fi
 if [ "$desktop" = kde ]; then swaybg -c '#c04080' 2> /dev/null & fi
 
 (for i in $(seq 6); do sleep 15; take "$pictures/$desktop-$i.png"; done) > "$pictures/$desktop-pictures.log" 2>&1 &

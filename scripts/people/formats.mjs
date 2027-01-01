@@ -16,6 +16,8 @@ const FILES = {
   'song.flac': ['FLAC', 'audio/flac', [...SOUND, '-c:a', 'flac']],
   'song.ogg': ['Opus', 'audio/ogg', [...SOUND, '-c:a', 'libopus']],
 };
+// As most sites do it: they ask first whether it can be played.
+const ASKS = ['text/html', `<!doctype html><title>asks</title><video id="v" width="640" height="360" controls><source src="/h264.mp4" type='video/mp4; codecs="avc1.64001E, mp4a.40.2"'></video><script>MediaSource.isTypeSupported('video/mp4; codecs="avc1.64001E"')</script>`];
 const DECODERS = '/usr/lib/x86_64-linux-gnu/libavcodec.so*';
 const PAGE = name => ['text/html', `<!doctype html><title>${name}</title><body style="background:#223"><video id="v" src="/${name}" width="640" height="360" controls></video>`];
 
@@ -24,12 +26,13 @@ export default async function formats({ folder }) {
   for (const [name, [, , how]] of Object.entries(FILES)) execFileSync('ffmpeg', ['-v', 'error', '-y', ...how, '-t', '6', join(made, name)]);
   const pages = {};
   for (const [name, [, kind]] of Object.entries(FILES)) { pages[`/${name}`] = [kind, readFileSync(join(made, name))]; pages[`/${name}.html`] = PAGE(name); }
-  const site = await siteOf(pages);
+  pages['/asks.html'] = ASKS; const site = await siteOf(pages);
 
   const play = async (p, name) => {
     await p.run(`Services.prefs.setIntPref('media.autoplay.default', 0); const t = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}/${name}.html'); for (let i = 0; i < 100 && t.label !== '${name}'; i++) await sleep(50);`);
     const seen = await p.page(`const v = document.querySelector('#v'); const r = await Promise.race([v.play().then(() => 'plays', e => e.name), new Promise(r => setTimeout(() => r('nothing for 8 s'), 8000))]);
-      await new Promise(r => setTimeout(r, 1500)); return [r, Math.round(v.currentTime * 10) / 10, v.videoWidth, v.error?.message ?? ''];`);
+      const from = performance.now(); while (v.currentTime < 1 && performance.now() - from < 12000 && !v.error) await new Promise(r => setTimeout(r, 50));
+      return [r, Math.round(v.currentTime * 10) / 10, v.videoWidth, v.error?.message ?? '', Math.round(performance.now() - from) + ' ms'];`);
     return seen;
   };
   let p = new Person({ folder }), check = checksOf(p); await p.open(); await sleep(1500);
@@ -44,7 +47,7 @@ export default async function formats({ folder }) {
     await check('VP9 plays without any decoder of the system', async () => { const seen = await play(p, 'vp9.webm'); return [seen[0] === 'plays' && seen[2] === 640, seen]; });
     await check('MP3 plays without any decoder of the system', async () => { const seen = await play(p, 'song.mp3'); return [seen[0] === 'plays', seen]; });
     await check('Where H.264 has no decoder, it plays all the same or a message says what to do', async () => {
-      const seen = await play(p, 'h264.mp4'), says = await until(() => p.run(`return [...document.querySelectorAll('notification-message')].map(n => { const r = n.getBoundingClientRect(); return [n.getAttribute('value'), n.messageText?.textContent?.trim() ?? n.textContent.trim(), [...n.querySelectorAll('button')].map(b => b.textContent.trim() || b.label).join('|'), Math.round(r.top), Math.round(r.width)]; }).filter(n => n[4] > 0)[0] ?? null;`), 5000);
+      const seen = await play(p, 'asks'), says = await until(() => p.run(`return [...document.querySelectorAll('notification-message')].map(n => { const r = n.getBoundingClientRect(); return [n.getAttribute('value'), n.messageText?.textContent?.trim() ?? n.textContent.trim(), [...n.querySelectorAll('button')].map(b => b.textContent.trim() || b.label).join('|'), Math.round(r.top), Math.round(r.width)]; }).filter(n => n[4] > 0)[0] ?? null;`), 5000);
       p.hand.picture(join(process.env.PEOPLE_PICTURES, 'no-decoder.png'));
       return [seen[0] === 'plays' || !!says, { seen, says }];
     });

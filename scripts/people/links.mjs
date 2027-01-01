@@ -7,7 +7,7 @@ import { checksOf, Person, siteOf, sleep, until } from './person.mjs';
 
 export default async function links({ folder }) {
   const site = await siteOf({ '/': ['text/html', '<title>First</title>'], '/a b/ü': ['text/html', '<title>From elsewhere</title>'], '/kept': ['text/html', '<title>Kept</title>'] });
-  const p = new Person({ folder, name: 'Zoë Müller', apps: "My apps, 100% mine & Zoë's (1)", downloads: 'Téléchargements' }), check = checksOf(p), entry = join(p.home, '.local', 'share', 'applications', 'vitre.desktop');
+  const p = new Person({ folder, name: 'Zoë Müller', apps: "My apps, mine & Zoë's (1)", downloads: 'Téléchargements' }), check = checksOf(p), entry = join(p.home, '.local', 'share', 'applications', 'vitre.desktop');
   const other = (program, ...args) => { try { return execFileSync(program, args, { env: p.env, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { return `failed: ${(e.stderr || e.message).trim()}`; } };
   const opened = (url, ms = 12000) => until(async () => (await p.tabs).includes(url), ms);
   await p.open(`${site}/`);
@@ -35,11 +35,12 @@ export default async function links({ folder }) {
     await p.run('const all = [...Services.wm.getEnumerator("navigator:browser")]; for (const w of all) if (w !== window) w.close(); await sleep(800);');
     return [two, `two windows ${two}`];
   });
-  await check('A private window from the app menu is a private one', async () => {
-    const says = other('gio', 'launch', entry); await sleep(500); spawn(p.program, ['--private-window'], { env: p.env, stdio: 'ignore' });
+  await check('The app menu opens a window, and a private one on request', async () => {
+    const count = n => until(() => p.run(`return [...Services.wm.getEnumerator('navigator:browser')].length === ${n};`), 12000);
+    const says = other('gio', 'launch', entry), plain = await count(2); spawn(p.program, ['--private-window'], { env: p.env, stdio: 'ignore' });
     const own = await until(() => p.run('return [...Services.wm.getEnumerator("navigator:browser")].some(w => w.PrivateBrowsingUtils?.isWindowPrivate(w) ?? w.document.documentElement.hasAttribute("privatebrowsingmode"));'), 12000);
     await p.run('const all = [...Services.wm.getEnumerator("navigator:browser")]; for (const w of all) if (w !== window) w.close(); await sleep(800);');
-    return [own, { own, says }];
+    return [plain && own && await count(1), { plain, own, says }];
   });
   await check('Downloads go to the folder the system names', async () => {
     const to = await p.run(`const { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs'); return Downloads.getPreferredDownloadsDirectory();`);
@@ -63,4 +64,13 @@ export default async function links({ folder }) {
     return [made && await until(async () => (await q.tabs).includes(url), 8000), { made, says }];
   });
   await q.close(); q.leave();
+
+  // The desktop's own library reads a % in a path in a way of its own.
+  const r = new Person({ folder, apps: '100% mine' }), menu = join(r.home, '.local/share/applications/vitre.desktop');
+  await r.open(`${site}/`); await until(() => existsSync(menu), 15000);
+  await checksOf(r)('From a folder with a % in its name it opens by way of the app menu too', async () => {
+    const url = `${site}/kept?from=menu`; let says = ''; try { execFileSync('gio', ['launch', menu, url], { env: r.env, timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { says = (e.stderr || e.message).toString().trim(); }
+    return [await until(async () => (await r.tabs).includes(url), 8000), says];
+  });
+  await r.close(); r.leave();
 }

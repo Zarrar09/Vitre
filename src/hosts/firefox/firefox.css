@@ -230,6 +230,8 @@
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within),
 :root[vitre][data-vt-addressbar="auto"][data-vt-controls="shown"] #nav-bar .titlebar-buttonbox-container { opacity: 1; }
+/* Linux may have them at the left, or in another order. Here they come to one corner, closing last. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(.titlebar-buttonbox-container, .titlebar-button) { order: 0; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
   --vt-face: transparent;
   position: relative;

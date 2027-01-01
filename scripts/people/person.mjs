@@ -36,7 +36,7 @@ export class Person {
   // buttons: where the windows have theirs, as GNOME writes it; that of Ubuntu if nothing is said.
   constructor({ folder, name = 'zoe', apps = 'Apps', downloads = 'Downloads', buttons = ':minimize,maximize,close' }) {
     this.home = join(mkdtempSync(join(tmpdir(), 'people-')), name);
-    this.env = { ...process.env, HOME: this.home, MOZ_MARIONETTE: '1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1', MOZ_MARIONETTE_PREF_STATE_ACROSS_RESTARTS: JSON.stringify({ 'marionette.port': PORT, 'vitre.updates.check': 'false', 'vitre.state.welcomed': 'true' }) };
+    this.env = { ...process.env, HOME: this.home, MOZ_MARIONETTE: '1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1', MOZ_MARIONETTE_PREF_STATE_ACROSS_RESTARTS: JSON.stringify({ 'marionette.port': PORT, 'vitre.updates.check': 'false', 'vitre.state.welcomed': 'true', 'browser.sessionstore.resume_from_crash': true }) };
     for (const own of ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME']) delete this.env[own];
     this.downloads = join(this.home, downloads);
     for (const dir of ['.config', '.local/share', apps]) mkdirSync(join(this.home, dir), { recursive: true });

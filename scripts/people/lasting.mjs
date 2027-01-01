@@ -13,26 +13,30 @@ export default async function lasting({ folder }) {
   const told = () => p.run('return gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? "");');
   await p.open(); await sleep(1500);
 
-  await check('Killed in the middle of things, it comes back with tabs, settings, bookmarks and a note', async () => {
+  // After it closed by accident Vitre asks what to bring back, and Enter is everything.
+  const asks = () => until(() => p.run('return gBrowser.selectedBrowser.currentURI.spec === "about:sessionrestore" && !gBrowser.selectedTab.hasAttribute("busy");'), 10000);
+  const enter = async () => { await p.findWindow(); await p.hand.press('Return'); return until(async () => (await told()).length >= 5, 10000); };
+  await check('Killed in the middle of things, it asks, and Enter brings back tabs, settings and bookmarks', async () => {
     for (let n = 1; n <= 5; n++) await open(n);
     await p.run(`v.host.startup.setReopens(true); v.settings.set('appearance.accent', '#e0559a'); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${url(1)}', title: 'Kept' });`);
     const accent = await p.run(`return v.settings.get('appearance.accent');`);
     await sleep(17000);   // Firefox writes the session down every 15 seconds
-    await p.kill(); await sleep(1500); await p.open(); await sleep(4000);
+    await p.kill(); await sleep(1500); await p.open(); const asked = await asks(); await sleep(1000); p.hand.picture(join(process.env.PEOPLE_PICTURES, 'killed.png')); await enter();
     const now = await told(), kept = await p.run(`return [(await PlacesUtils.bookmarks.search('Kept')).length, v.settings.get('appearance.accent')];`);
-    return [[1, 2, 3, 4, 5].every(n => now.includes(url(n))) && kept[0] === 1 && kept[1] === accent, { now: now.length, kept, accent }];
+    return [asked && [1, 2, 3, 4, 5].every(n => now.includes(url(n))) && kept[0] === 1 && kept[1] === accent, { asked, now: now.length, kept, accent }];
   });
 
-  await check('Killed three times in a row, it still opens like always', async () => {
+  await check('Killed three times in a row, it still asks, and has everything', async () => {
     const seen = [];
-    for (let i = 0; i < 3; i++) { await p.kill(); await sleep(1000); await p.open(); await sleep(2500); seen.push((await told()).length); }
-    const safe = await p.run('return Services.appinfo.inSafeMode;'), asks = await p.run('return [...Services.wm.getEnumerator(null)].length;');
-    return [seen.every(n => n >= 5) && !safe && asks === 1, { seen, safe, windows: asks }];
+    for (let i = 0; i < 3; i++) { await sleep(1500); await p.kill(); await sleep(1000); await p.open(); seen.push(!!await asks()); }
+    await sleep(1000); await enter(); const now = (await told()).length;
+    const safe = await p.run('return Services.appinfo.inSafeMode;'), windows = await p.run('return [...Services.wm.getEnumerator(null)].length;');
+    return [seen.every(Boolean) && now >= 5 && !safe && windows === 1, { asked: seen, now, safe, windows }];
   });
 
   await check('A page that crashes takes nothing with it', async () => {
     const label = await open(77), pid = await p.run(`gBrowser.selectedTab = gBrowser.tabs.at(-1); await sleep(800); return gBrowser.selectedBrowser.browsingContext.currentWindowGlobal.osPid;`);
-    execFileSync('kill', ['-SEGV', String(pid)]);
+    execFileSync('kill', ['-KILL', String(pid)]);   // as the system does when memory runs out
     const down = await until(() => p.run('return gBrowser.selectedTab.hasAttribute("crashed") || gBrowser.selectedBrowser.currentURI.spec.startsWith("about:tabcrashed");'), 8000); await sleep(1500);
     p.hand.picture(join(process.env.PEOPLE_PICTURES, 'page-crashed.png'));
     await p.run('gBrowser.reloadTab(gBrowser.selectedTab);'); const back = await until(() => p.run('return gBrowser.selectedTab.label === "Page 77" && !gBrowser.selectedTab.hasAttribute("crashed");'), 10000);
