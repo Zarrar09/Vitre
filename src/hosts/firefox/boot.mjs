@@ -2,6 +2,7 @@
 
 import { createFirefoxHost } from './host.mjs';
 import { registerPointerActor } from './pointer.mjs';
+import { registerDraftActor } from './unsaved.mjs';
 import { allowBuiltInAddonsInPrivate } from './addons.mjs';
 import { wireBlocker } from './blocker.mjs';
 import { wireBookmarkStar } from './bookmark-star.mjs';
@@ -41,6 +42,7 @@ const STYLES = ['firefox.css', 'linux-ground.css', 'popups.css', 'find-bar.css',
 
 function boot() {
   registerPointerActor(win.ChromeUtils);
+  registerDraftActor(win.ChromeUtils);
   const host = createFirefoxHost(win);
 
   const hostStyles = Promise.all(STYLES.map(file => {

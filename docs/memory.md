@@ -45,7 +45,10 @@ Prefs alone cannot stop memory growing with every open tab. Vitre unloads tabs t
 
 - A tab idle longer than **Unload after** (20 minutes by default) is unloaded.
 - When more tabs are loaded than there is room for, the least recently used ones are unloaded first. The room goes by the computer's memory, ten tabs for each 4 GB, and a tab used in the last five minutes stays in any case. A number of your own for **Most loaded tabs** (`vitre.memory.maxLoaded`) holds to the letter.
-- Never unloaded: the active tab, pinned tabs (unless turned off), tabs playing audio, tabs using the camera, microphone or screen sharing, tabs with unsaved form input, and tabs whose page is still loading (until it has loaded).
+- Never unloaded: the active tab, pinned tabs (unless turned off), tabs playing audio, tabs using the camera, microphone or screen sharing, and tabs whose page is still loading (until it has loaded).
+- When a tab's turn has come, its page is looked at once more, and it stays when somebody would miss it ([src/hosts/firefox/unsaved.mjs](../src/hosts/firefox/unsaved.mjs)): when text somebody typed is still in it, when the page itself objects to being closed, and when its site may show messages, since a chat can only tell of one while its page is there. Another tab goes in its place, and it is not asked again until it has been used again.
+
+Until issue #380 every page that listens for being closed (`beforeunload`) counted as unsaved. Many web apps always listen and hardly ever object, so they stayed loaded for good, while a comment half written on a page that does not listen was lost. Now the page is asked, which nobody sees, and what was typed is known from the typing. One field of one line is not enough to keep a page: that is most often a search that was made.
 
 An unloaded tab keeps its place, title and history and reloads when selected. It is shown dimmed in the sidebar and the launcher.
 
