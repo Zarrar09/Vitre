@@ -6,7 +6,8 @@ here=$(dirname "$0")
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q --no-install-recommends "$here/Vitre-linux-x64.deb" file
-missing=$(find /opt/vitre -type f \( -name '*.so' -o -name 'vitre*' \) -exec ldd {} + 2> /dev/null | grep 'not found' | sort -u || true)
+# Its own ones it finds by itself, as it knows its folder.
+missing=$(LD_LIBRARY_PATH=/opt/vitre find /opt/vitre -type f \( -name '*.so' -o -name 'vitre*' \) -exec ldd {} + 2> /dev/null | grep 'not found' | sort -u || true)
 [ -z "$missing" ] || { echo "Missing: $missing"; exit 1; }
 cd /tmp
 echo '<body style="background: teal"><h1>Here</h1>' > page.html
