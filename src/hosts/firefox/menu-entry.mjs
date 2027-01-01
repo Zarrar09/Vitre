@@ -30,11 +30,11 @@ export class FirefoxMenuEntry {
   }
 
   get #mine() {
-    const { PathUtils, Services, Ci } = this.#win;
+    const { PathUtils, Services, Ci } = this.#win, folder = Services.dirsvc.get('GreD', Ci.nsIFile).path;
     return {
       id: ID, name: Services.appinfo.name, about: ABOUT, build: Services.appinfo.appBuildID,
-      program: Services.dirsvc.get('XREExeF', Ci.nsIFile).path,
-      icon: PathUtils.join(Services.dirsvc.get('GreD', Ci.nsIFile).path, 'browser', 'chrome', 'icons', 'default', 'default128.png'),
+      program: PathUtils.join(folder, ID),                    // what runs is vitre-bin, which this one starts
+      icon: PathUtils.join(folder, 'browser', 'chrome', 'icons', 'default', 'default128.png'),
     };
   }
 
