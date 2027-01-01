@@ -22,7 +22,7 @@
 //   logo                                       optional: the address of Vitre's logo
 //   symbols: Map(address -> SVG text)          optional: icons that have a one-tone drawing of
 //                                               their own, so that none is made from their pixels
-//   release: { version, latest(), update }       optional: this build's version and the latest
+//   release: { version, file, latest(), update } optional: this build's version and the latest
 //                                               release on GitHub (see src/core/updates.mjs).
 //                                               update, where Vitre can replace itself, gets and
 //                                               starts the new one (see src/core/update-run.mjs)

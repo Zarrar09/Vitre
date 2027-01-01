@@ -99,7 +99,7 @@ function fakeWindow({ sends = [bytes.slice(0, 2), bytes.slice(2)], ok = true } =
   const win = { IOUtils, PathUtils: { tempDir: '/t', join: (...parts) => parts.join('/') }, async fetch() { log.fetched++; return { ok, status: ok ? 200 : 404, body: sends }; } };
   return { files, ages, log, updater: new FirefoxUpdater(win) };
 }
-const installer = { url: 'x', size: bytes.length, sha256: sha(bytes) };
+const installer = { url: 'https://github.com/a/b/releases/download/v1/Vitre-setup.exe', size: bytes.length, sha256: sha(bytes) };
 
 test('the installer is kept once it is all there, and not fetched a second time', async () => {
   const { files, ages, log, updater } = fakeWindow(), parts = [], old = '/t/vitre-update/Vitre-setup-old.exe', others = '/t/vitre-update/part-2';
