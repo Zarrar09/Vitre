@@ -38,13 +38,15 @@ export class PageMenu {
   get #ownRows() {
     const win = this.#win, vitre = this.#vitre;
     const isShown = id => !win.document.getElementById(id).hidden;
+    // Back, forward and reload are one row of buttons, but rows of their own on a Mac.
+    const isOnPage = () => isShown(vitre.host.platform === 'mac' ? 'context-back' : 'context-navigation');
     return [
       { after: 'context-openlinkintab', icon: 'split', label: 'Open Link Beside This Page',
         shows: () => isShown('context-openlinkintab') && this.#hasRoom, run: menu => this.#openBeside(menu) },
       { after: 'context-sep-navigation', icon: 'split', label: 'Open Beside Another Tab…', key: 'hotkeys.split',
-        shows: () => isShown('context-navigation') && this.#hasRoom, run: () => vitre.split.open(vitre.model.active().id) },
+        shows: () => isOnPage() && this.#hasRoom, run: () => vitre.split.open(vitre.model.active().id) },
       { after: 'context-sep-navigation', icon: 'search', label: 'Find in Page…', command: 'cmd_find',
-        shows: () => isShown('context-navigation') },
+        shows: () => isOnPage() },
       { after: 'context-copy', icon: 'note', label: 'Put in Notes',
         shows: menu => menu.isContentSelected && !menu.onTextInput, run: menu => vitre.pad.write(menu.selectionInfo.fullText) },
     ];
