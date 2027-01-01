@@ -245,4 +245,4 @@ The same interface runs in the dev harness against a mock browser and inside Fir
 
 ## License
 
-[MPL-2.0](LICENSE), the same license as Firefox. Vitre is not made or endorsed by Mozilla. uBlock Origin, which comes with it, is under the GPL-3.0.
+[MPL-2.0](LICENSE), the same license as Firefox. Vitre is based on Mozilla's open source technology. It is not made or endorsed by Mozilla, and not officially associated with it or its products. Firefox is a trademark of the Mozilla Foundation in the US and other countries. uBlock Origin, which comes with it, is under the GPL-3.0.
