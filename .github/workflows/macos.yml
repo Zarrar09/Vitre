@@ -4,8 +4,6 @@ name: macOS
 
 on:
   workflow_dispatch:
-  push:
-    branches: [421-first-look-at-macos]
 
 permissions:
   contents: read

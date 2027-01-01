@@ -6,7 +6,7 @@ Nobody can download Vitre for a Mac yet. This is what is known about it, what ha
 
 Since 2027-01-01 every check of Vitre can run on a Mac of GitHub's: start `.github/workflows/macos.yml` by hand under Actions. It puts Vitre's interface into the pinned Firefox, as `npm run firefox:dev` does on your own computer, opens it in a real window on macOS 15 on Apple silicon, and keeps pictures of the whole screen. Nothing has to be built for that.
 
-Of 161 checks, 147 passed without anything being made for the Mac. The sidebar, the notch, the pet, the settings, the tour, notes, downloads, full screen and the glass look as they do on Windows, with the Mac's own font. Cmd+T, Cmd+L, Cmd+W, Cmd+Shift+F and Cmd+, do what they should when they are really pressed.
+Of 162 checks, 148 pass, with almost nothing made for the Mac. The sidebar, the notch, the pet, the settings, the tour, notes, downloads, full screen and the glass look as they do on Windows, with the Mac's own font. Cmd+T, Cmd+L, Cmd+W, Cmd+Shift+F and Cmd+, do what they should when they are really pressed.
 
 ## What has to change first
 
@@ -18,7 +18,8 @@ Of 161 checks, 147 passed without anything being made for the Mac. The sidebar, 
 | Update | Shows the page of the release. | The way of Linux (`folder-updater.mjs`) for an app: take it out of the disk image, and let the two change places. |
 | Icons | `scripts/render-branding.mjs` makes none for the Mac. | `firefox.icns`, `document.icns`, `disk.icns`, the background of the disk image and `dsstore`. |
 | The custom pointer | Only Windows takes it (`cursors.mjs`). | See whether the engine patch for it works on a Mac. |
-| The checks | 14 of them know only Windows and Linux: some press Ctrl where a Mac has Cmd, some look for the menu bar inside the window. | Press the key of the platform, and leave out what a Mac does not have. |
+| Three checks that may have found something | The Mac paints a colour of its own under Vitre's background; a pinned tab is not under the pointer once the notch has opened; a video that comes back from its small window does not say whether it plays. None of it is to be seen on the pictures. | Look at each on a real Mac. |
+| The other 11 checks that fail | They know only Windows and Linux: some press Ctrl where a Mac has Cmd, some look for the menu bar inside the window, some for its buttons at the right. | Press the key of the platform, and leave out what a Mac does not have. |
 
 ## To try by hand
 
