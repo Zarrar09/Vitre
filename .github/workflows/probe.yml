@@ -6,8 +6,12 @@ permissions:
   contents: read
 jobs:
   kde:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04]
     steps:
       - run: |
           git init -q --object-format=sha256 .
@@ -24,13 +28,14 @@ jobs:
           set +e
           try() { # name, command …
             name=$1; shift; echo "=== $name"
-            "$@" > $name.log 2>&1 & pid=$!
+            timeout -k 2 25 "$@" > $name.log 2>&1 &
             for s in $(seq 10); do sleep 1; ls "$XDG_RUNTIME_DIR" | grep -q "wayland-$name$" && { echo "socket after $s s"; break; }; done
-            ps -eo pid,stat,etimes,args | grep -i [k]win | head
-            k=$(pgrep -x kwin_wayland | head -1); [ -n "$k" ] && sudo timeout 20 gdb -p $k -batch -ex 'thread apply all bt 14' 2>/dev/null | grep -E '^#|^Thread' | cut -c1-150 | head -60
-            pkill -x kwin_wayland; sleep 1; wait $pid; echo "exit $?"; head -c 2500 $name.log
+            ps -eo pid,stat,etimes,wchan:20,args | grep -i [k]win | head -5
+            for k in $(pgrep kwin_wayland | head -2); do echo "-- $k"; sudo cat /proc/$k/stack | head -6; ls -l /proc/$k/fd | awk '{print $NF}' | sort | uniq -c | head -20; done
+            pkill -9 kwin_wayland; sleep 1; echo "log:"; head -c 2500 $name.log
           }
-          sudo apt-get install -y -q gdb strace > /dev/null 2>&1
           try plain dbus-run-session -- kwin_wayland --virtual --no-lockscreen --width 1600 --height 1000 --socket wayland-plain
-          KWIN_COMPOSE=Q try paint dbus-run-session -- kwin_wayland --virtual --no-lockscreen --socket wayland-paint
-          echo "=== strace"; timeout 10 dbus-run-session -- strace -f -o st.txt kwin_wayland --virtual --no-lockscreen --socket wayland-st; tail -25 st.txt | cut -c1-200
+          LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=Q try paint dbus-run-session -- kwin_wayland --virtual --no-lockscreen --socket wayland-paint
+          which strace gdb
+          echo "=== strace"; timeout -k 2 12 dbus-run-session -- strace -f -o st.txt kwin_wayland --virtual --no-lockscreen --socket wayland-st; pkill -9 kwin_wayland; grep -v ENOENT st.txt | tail -30 | cut -c1-180
+          exit 0
