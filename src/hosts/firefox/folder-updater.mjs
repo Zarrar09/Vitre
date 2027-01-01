@@ -7,7 +7,9 @@ import { ReleaseFile, refuse } from './release-file.mjs';
 import { folderOf, makeRoom } from './updater.mjs';
 
 const SHELL = '/bin/sh', TAR = ['/usr/bin/tar', '/bin/tar'];
-const NEXT = '.new', BEFORE = '.old';
+// Put behind the folder's name. Nobody calls a folder of their own this, so these may be removed.
+export const NEXT = '.update-new', BEFORE = '.update-old';
+const RULES = 'distribution/policies.json';       // somebody's own, and the only such file Firefox reads here
 
 // $1: the browser's process. $2: its folder. Waits a minute at most, and puts the old one back if the new one
 // does not get there.
@@ -21,6 +23,10 @@ done
 rm -rf "$2${BEFORE}"
 mv "$2" "$2${BEFORE}" || exit 1
 mv "$2${NEXT}" "$2" || mv "$2${BEFORE}" "$2"
+if [ -f "$2${BEFORE}/${RULES}" ]; then
+  mkdir -p "$2/distribution"
+  cp "$2${BEFORE}/${RULES}" "$2/${RULES}"
+fi
 "$2/vitre" > /dev/null 2>&1 &
 rm -rf "$2${BEFORE}"
 `;

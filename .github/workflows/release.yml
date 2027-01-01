@@ -140,6 +140,12 @@ jobs:
           else
             bash .github/desktop.sh "${{ matrix.screen }}" "$RUNNER_TEMP/desktop" "${check[@]}"
           fi
+      # With what was unpacked above, so this branch's src is in the new one as well.
+      - name: Update
+        if: ${{ !cancelled() && matrix.screen == 'headless' && matrix.part == 1 }}
+        run: |
+          tar -cJf "$RUNNER_TEMP/new.tar.xz" --exclude=.purgecaches -C "$RUNNER_TEMP/vitre" vitre
+          node scripts/folder-update-check.mjs "$RUNNER_TEMP/new.tar.xz"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
