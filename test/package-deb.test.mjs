@@ -15,7 +15,7 @@ test('a template is filled in, and nothing is forgotten', () => {
 
 test('everything in the package speaks of the same places', () => {
   const entry = entryOf('20270101000000');
-  assert.match(entry, /^Exec="\/opt\/vitre\/vitre" %u$/m);
+  assert.match(entry, /^Exec=\/opt\/vitre\/vitre %u$/m);
   assert.match(entry, /^Icon=vitre$/m);
   assert.match(part('apparmor'), /^profile opt-vitre \/opt\/vitre\/\{vitre,vitre-bin\} /m);
   assert.match(part('io.github.zarrar09.vitre.policy'), />\/opt\/vitre\/install-update</);

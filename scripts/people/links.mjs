@@ -22,7 +22,7 @@ export default async function links({ folder }) {
     return [await opened(url) && await p.run('return [...Services.wm.getEnumerator("navigator:browser")].length;') === 1, { says, tabs: await p.tabs }];
   });
   await check('It becomes the default browser, and links of other programs come to it', async () => {
-    const made = await p.run('return v.host.startup.makeDefault();'), name = other('xdg-settings', 'get', 'default-web-browser'), url = `${site}/kept?from=outside`, says = other('xdg-open', url);
+    const made = await p.run('return v.host.startup.makeDefault();'), name = other('xdg-mime', 'query', 'default', 'x-scheme-handler/https'), url = `${site}/kept?from=outside`, says = other('gio', 'open', url);
     return [made && name === 'vitre.desktop' && await opened(url), { made, name, says }];
   });
   await check('A file of the home opens in it', async () => {
@@ -53,4 +53,14 @@ export default async function links({ folder }) {
   });
   await check('The profile lies where the guide says', async () => [existsSync(join(p.profileRoot, 'profiles.ini')), readFileSync(join(p.profileRoot, 'profiles.ini'), 'utf8').split('\n').filter(l => /^Path/.test(l)).join()]);
   await p.close(); p.leave();
+
+  // Desktops that xdg-open does not know by name, such as i3 and Sway, in a home like most have.
+  const q = new Person({ folder }), checkToo = checksOf(q); delete q.env.XDG_CURRENT_DESKTOP; delete q.env.KDE_FULL_SESSION; delete q.env.DESKTOP_SESSION;
+  await q.open(`${site}/`); await until(() => existsSync(join(q.home, '.local/share/applications/vitre.desktop')), 15000);
+  await checkToo('On a desktop nobody knows, links of other programs come to it', async () => {
+    const made = await q.run('return v.host.startup.makeDefault();'), url = `${site}/kept?from=i3`; let says = '';
+    try { says = execFileSync('bash', ['-x', '/usr/bin/xdg-open', url], { env: q.env, encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { says = (e.stderr || e.message).trim().split('\n').slice(-6).join(' | '); }
+    return [made && await until(async () => (await q.tabs).includes(url), 8000), { made, says }];
+  });
+  await q.close(); q.leave();
 }

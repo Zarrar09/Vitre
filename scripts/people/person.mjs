@@ -33,7 +33,8 @@ export class Person {
   #program = null;
 
   // folder: an unpacked Vitre. name: of the home, as a system names it after who lives there. apps: where in it Vitre is.
-  constructor({ folder, name = 'zoe', apps = 'Apps', downloads = 'Downloads' }) {
+  // buttons: where the windows have theirs, as GNOME writes it; that of Ubuntu if nothing is said.
+  constructor({ folder, name = 'zoe', apps = 'Apps', downloads = 'Downloads', buttons = ':minimize,maximize,close' }) {
     this.home = join(mkdtempSync(join(tmpdir(), 'people-')), name);
     this.env = { ...process.env, HOME: this.home, MOZ_MARIONETTE: '1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1', MOZ_MARIONETTE_PREF_STATE_ACROSS_RESTARTS: JSON.stringify({ 'marionette.port': PORT, 'vitre.updates.check': 'false', 'vitre.state.welcomed': 'true' }) };
     for (const own of ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME']) delete this.env[own];
@@ -41,6 +42,11 @@ export class Person {
     for (const dir of ['.config', '.local/share', apps]) mkdirSync(join(this.home, dir), { recursive: true });
     mkdirSync(this.downloads);
     writeFileSync(join(this.home, '.config', 'user-dirs.dirs'), `XDG_DOWNLOAD_DIR="$HOME/${downloads}"\n`);
+    // GTK asks the desktop for it, or its own file where there is none.
+    this.env.GSETTINGS_BACKEND = 'keyfile';
+    for (const dir of ['glib-2.0/settings', 'gtk-3.0']) mkdirSync(join(this.home, '.config', dir), { recursive: true });
+    writeFileSync(join(this.home, '.config/glib-2.0/settings/keyfile'), `[org/gnome/desktop/wm/preferences]\nbutton-layout='${buttons}'\n`);
+    writeFileSync(join(this.home, '.config/gtk-3.0/settings.ini'), `[Settings]\ngtk-decoration-layout=${buttons}\n`);
     this.folder = join(this.home, apps, 'vitre');
     cpSync(folder, this.folder, { recursive: true });
     this.program = join(this.folder, 'vitre');
@@ -67,7 +73,9 @@ export class Person {
 
   // Asks in the page that shows.
   async page(body) {
+    const handle = await this.run(`return ChromeUtils.importESModule('chrome://remote/content/shared/NavigableManager.sys.mjs').NavigableManager.getIdForBrowser(gBrowser.selectedBrowser);`);
     await this.client.setContext('content');
+    await this.client.send('WebDriver:SwitchToWindow', { handle, focus: false });
     try { return await this.client.run(body); } finally { await this.client.setContext('chrome'); }
   }
 

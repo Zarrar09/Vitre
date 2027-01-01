@@ -94,18 +94,18 @@ export default async function day({ folder }) {
   });
 
   await check('The whole screen with F11, and back', async () => {
-    const before = await state(); await hand.press('F11'); const full = await until(async () => (await state()).full, 4000); await sleep(1200);
+    const before = await state(); await p.run(`window.heard = []; window.addEventListener('keydown', e => window.heard.push(e.key), true);`); await hand.press('F11'); const full = await until(async () => (await state()).full, 4000); await sleep(1200);
     await hand.press('F11'); const back = await until(async () => !(await state()).full, 4000); await sleep(1000); const after = await state();
-    return [full && back && after.size.join() === before.size.join(), { full, before: before.size, after: after.size }];
+    return [full && back && after.size.join() === before.size.join(), { full, before: before.size, after: after.size, keys: await p.run('return window.heard;') }];
   });
 
   await check('The window is made smaller by its button, moved by its top edge and sized by its corner', async () => {
     const seen = {}, corner = async what => { const [w] = (await state()).size; await hand.move(...p.onScreen([w - 60, 2])); await until(() => p.run(`return document.documentElement.dataset.vtControls === 'shown';`), 3000); await sleep(400); await p.clickOn(`[...document.querySelectorAll('#nav-bar .titlebar-button, .titlebar-button')].find(b => b.matches('${what}') && b.getBoundingClientRect().width)`); await sleep(1200); };
     if ((await state()).state === 1) await corner('.titlebar-restore, .titlebar-max'); seen.normal = (await state()).state === 3; await p.findWindow();
-    const was = p.origin, [w, h] = (await state()).size; await hand.drag(p.onScreen([w / 2, 9]), p.onScreen([w / 2 - 40, 9 + 50])); await sleep(600); await p.findWindow(); seen.moved = [p.origin[0] - was[0], p.origin[1] - was[1]].map(Math.round);
+    const was = p.origin, [w, h] = (await state()).size; await hand.drag(p.onScreen([w / 2, 9]), p.onScreen([w / 2 + 60, 9 + 50])); await sleep(600); await p.findWindow(); seen.moved = [p.origin[0] - was[0], p.origin[1] - was[1]].map(Math.round);
     await hand.drag(p.onScreen([w - 2, h - 2]), p.onScreen([w - 142, h - 102])); await sleep(900); const now = (await state()).size; seen.sized = [now[0] - w, now[1] - h]; await p.findWindow();
     await corner('.titlebar-max'); seen.large = (await until(async () => (await state()).state === 1, 4000)) && (await state()).size; await p.findWindow();
-    return [seen.normal && Math.abs(seen.moved[0] + 40) < 12 && Math.abs(seen.moved[1] - 50) < 12 && seen.sized[0] < -100 && seen.sized[1] < -60 && seen.large, seen];
+    return [seen.normal && Math.abs(seen.moved[0] - 60) < 12 && Math.abs(seen.moved[1] - 50) < 12 && seen.sized[0] < -100 && seen.sized[1] < -60 && seen.large, seen];
   });
 
   await check('Closing the window ends Vitre, and nothing of it goes on', async () => {

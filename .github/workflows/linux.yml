@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         desktop: [xfce, gnome, kde]
-        part: [day, links]
+        part: [day, links, corners]
         include:
           - { desktop: gnome, part: formats }
           - { desktop: xfce, part: lasting }
