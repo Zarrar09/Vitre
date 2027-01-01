@@ -5,6 +5,15 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { toggle } from './setting-controls.mjs';
+import { DefaultBrowser } from '../core/default-browser.mjs';
+
+// What the row about the default browser says: its title, what is below it, and its button.
+const DEFAULT_ROW = {
+  no: () => ['Default browser', 'For links from other apps', 'Make default'],
+  asking: () => ['Default browser', 'One moment', 'Make default'],
+  waiting: lastStep => ['One step left', lastStep || 'Choose Vitre in the settings that opened', 'Open again'],
+  yes: () => ['Vitre is your default browser', 'Links from other apps open here', ''],
+};
 
 // startup: the host's StartupHost. importFromBrowser(): the host's own way to do that.
 // openWelcome(): shows the welcome. Each can be missing, and so are its rows.
@@ -25,23 +34,17 @@ export function startRows({ startup = null, importFromBrowser = null, openWelcom
 
   if (startup?.canBeDefault) {
     const done = h('span', { class: 'vt-st-done', role: 'img', 'aria-label': 'Done', hidden: true }, icon('check'));
-    const make = button('Make default', async () => {
-      make.disabled = true;
-      const isDefault = await startup.makeDefault();
-      make.disabled = false;
-      show(isDefault);
-      // Windows may want it chosen in its own settings, which it has opened by now.
-      if (!isDefault) help.textContent = 'Choose Vitre in the system\u2019s settings to finish';
-    });
-    const { title, help } = row('globe', 'Default browser', '', h('span', {}, make, done));
-    const show = isDefault => {
-      title.textContent = isDefault ? 'Vitre is your default browser' : 'Default browser';
-      help.textContent = isDefault ? 'Links from other apps open here' : 'For links from other apps';
-      make.hidden = isDefault;
-      done.hidden = !isDefault;
+    const own = new DefaultBrowser({ startup }), make = button('', () => own.ask());
+    const { title, help } = row('globe', ...DEFAULT_ROW.no().slice(0, 2), h('span', {}, make, done));
+    const show = () => {
+      [title.textContent, help.textContent, make.textContent] = DEFAULT_ROW[own.state](own.lastStep);
+      make.disabled = own.state === 'asking';
+      make.hidden = own.state === 'yes';
+      done.hidden = !make.hidden;
     };
-    show(false);
-    refreshers.push(async () => show(await startup.isDefault()));
+    own.on('change', show);
+    show();
+    refreshers.push(() => own.refresh());
   }
 
   if (startup) {

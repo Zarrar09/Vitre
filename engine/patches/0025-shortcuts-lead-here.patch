@@ -1,0 +1,69 @@
+After an install Vitre's shortcuts open the copy that was just installed (issue #414). Mozilla's installer
+leaves one that is there as it is, and both names of the brand are Vitre, so it went on opening the other.
+
+--- a/browser/installer/windows/nsis/installer.nsi
++++ b/browser/installer/windows/nsis/installer.nsi
+@@ -145,6 +145,45 @@ VIAddVersionKey "OriginalFilename" "setup.exe"
+ !define TELEMETRY_FULL_INSTALLER
+ !include telemetry.nsh
+ 
++; Vitre: a shortcut that opens a copy in another folder opens this one from now
++; on. One with options of its own is somebody's own work and stays. Uses $0, $1.
++!macro LeadShortcutHere LINK EXE ICON AUMID
++  ${If} ${FileExists} "${LINK}"
++    ShellLink::GetShortCutArgs "${LINK}"
++    Pop $1
++    ShellLink::GetShortCutTarget "${LINK}"
++    Pop $0
++    ${GetFileName} "$0" $0
++    ${If} $1 == ""
++    ${AndIf} $0 == "${EXE}"
++      ShellLink::GetShortCutTarget "${LINK}"
++      Pop $0
++      ${GetLongPath} "$0" $0
++      ${If} $0 != "$INSTDIR\${EXE}"
++        ShellLink::SetShortCutTarget "${LINK}" "$INSTDIR\${EXE}"
++        ShellLink::SetShortCutWorkingDirectory "${LINK}" "$INSTDIR"
++        ShellLink::SetShortCutIconLocation "${LINK}" "$INSTDIR\${EXE}"
++        ShellLink::SetShortCutIconIndex "${LINK}" ${ICON}
++        ApplicationID::Set "${LINK}" "${AUMID}" "true"
++        ${LogMsg} "Shortcut leads here now: ${LINK}"
++      ${EndIf}
++    ${EndIf}
++  ${EndIf}
++!macroend
++
++; The ones that were not declined, for the shell context that is set.
++!macro LeadShortcutsHere
++  ${If} $AddDesktopSC == 1
++    !insertmacro LeadShortcutHere "$DESKTOP\${BrandShortName}.lnk" "${FileMainEXE}" 0 "$AppUserModelID"
++  ${EndIf}
++  ${If} $AddStartMenuSC == 1
++    !insertmacro LeadShortcutHere "$SMPROGRAMS\${BrandShortName}.lnk" "${FileMainEXE}" 0 "$AppUserModelID"
++    !insertmacro LeadShortcutHere "$SMPROGRAMS\$(PRIVATE_BROWSING_SHORTCUT_TITLE).lnk" "${PrivateBrowsingEXE}" ${IDI_PBICON_PB_EXE_ZERO_BASED} "$AppUserModelID;PrivateBrowsingAUMID"
++    !insertmacro LeadShortcutHere "$QUICKLAUNCH\User Pinned\TaskBar\${BrandShortName}.lnk" "${FileMainEXE}" 0 "$AppUserModelID"
++  ${EndIf}
++!macroend
++!define LeadShortcutsHere "!insertmacro LeadShortcutsHere"
++
+ ; Helper macros for ui callbacks. Insert these after shared.nsh
+ !insertmacro CheckCustomCommon
+ !insertmacro InstallEndCleanupCommon
+@@ -584,6 +623,17 @@ Section "-Application" APP_IDX
+     UAC::ExecCodeSegment $0
+   ${EndUnless}
+ 
++  ; Vitre: before those below, which leave a shortcut that is there as it is.
++  Push $1
++  SetShellVarContext all
++  ${LeadShortcutsHere}
++  SetShellVarContext current
++  ${LeadShortcutsHere}
++  ${If} $RegHive == "HKLM"
++    SetShellVarContext all
++  ${EndIf}
++  Pop $1
++
+   ; UAC only allows elevating to an Admin account so there is no need to add
+   ; the Start Menu or Desktop shortcuts from the original unelevated process
+   ; since this will either add it for the user if unelevated or All Users if

@@ -1,0 +1,106 @@
+A new install takes over the links as it does the shortcuts (issue #416). Windows keeps the default browser by
+the name of a class, and every folder has its own, so links went on opening the copy that was there before, and
+the new one said that it is not the default browser.
+
+--- a/browser/installer/windows/nsis/installer.nsi
++++ b/browser/installer/windows/nsis/installer.nsi
+@@ -527,6 +527,20 @@ Section "-Application" APP_IDX
+     ${FixShellIconHandler} "HKCU"
+   ${EndIf}
+ 
++  ; Vitre: links that led to another copy lead here now. Who wants no shortcuts has
++  ; this copy beside another one, and they stay as they are.
++  ${If} $AddStartMenuSC == 1
++    Push $0
++    Push $1
++    Push $2
++    Push $3
++    !insertmacro EachClassOfOtherCopies LeadClassHere
++    Pop $3
++    Pop $2
++    Pop $1
++    Pop $0
++  ${EndIf}
++
+ !ifdef MOZ_MAINTENANCE_SERVICE
+   ; If the maintenance service page was displayed then a value was already
+   ; explicitly selected for installing the maintenance service and
+--- a/browser/installer/windows/nsis/shared.nsh
++++ b/browser/installer/windows/nsis/shared.nsh
+@@ -345,6 +345,46 @@ FunctionEnd
+ !macroend
+ !define SetHandlers "!insertmacro SetHandlers"
+ 
++; Vitre: each folder is a program of its own to Windows, with classes of its own
++; for links and files, and which program opens links is kept by the name of its
++; class. This goes through the classes of all other copies that the user has.
++; ACTION is a macro that takes a class and the number of its icon. Uses $0 to $3.
++!macro EachClassOfOtherCopies ACTION
++  StrCpy $0 0
++  ${Do}
++    ClearErrors
++    EnumRegValue $1 HKCU "Software\RegisteredApplications" $0
++    ${If} ${Errors}
++      ${ExitDo}
++    ${EndIf}
++    IntOp $0 $0 + 1
++    StrLen $3 "${AppRegName}-"
++    StrCpy $2 $1 $3
++    ${If} $2 == "${AppRegName}-"
++      StrCpy $1 $1 "" $3
++      ${If} $1 != "$AppUserModelID"
++        !insertmacro ${ACTION} "FirefoxHTML-$1" ${IDI_DOCUMENT_ZERO_BASED}
++        !insertmacro ${ACTION} "FirefoxPDF-$1" ${IDI_DOCUMENT_PDF_ZERO_BASED}
++        !insertmacro ${ACTION} "FirefoxURL-$1" ${IDI_DOCUMENT_ZERO_BASED}
++      ${EndIf}
++    ${EndIf}
++  ${Loop}
++!macroend
++
++; For the installer: a class of another copy opens this one from now on. Those of
++; other browsers built like Firefox have another program in them, and stay.
++!macro LeadClassHere CLASS ICON
++  ReadRegStr $2 HKCU "Software\Classes\${CLASS}\shell\open\command" ""
++  ${GetPathFromString} "$2" $2
++  ${GetFileName} "$2" $3
++  ${If} $3 == "${FileMainEXE}"
++    ${GetLongPath} "$INSTDIR\${FileMainEXE}" $3
++    WriteRegStr HKCU "Software\Classes\${CLASS}\shell\open\command" "" "$\"$3$\" -osint -url $\"%1$\""
++    WriteRegStr HKCU "Software\Classes\${CLASS}\DefaultIcon" "" "$3,${ICON}"
++    ${LogMsg} "Links lead here now: ${CLASS}, from $2"
++  ${EndIf}
++!macroend
++
+ !macro WriteApplicationsSupportedType RegKey Type
+   WriteRegStr ${RegKey} "Software\Classes\Applications\${FileMainEXE}\SupportedTypes" "${Type}" ""
+ !macroend
+--- a/browser/installer/windows/nsis/uninstaller.nsi
++++ b/browser/installer/windows/nsis/uninstaller.nsi
+@@ -132,6 +132,10 @@ VIAddVersionKey "OriginalFilename" "helper.exe"
+ !insertmacro un.SetBrandNameVars
+ 
+ !include shared.nsh
++
++!macro un.CleanClass CLASS ICON
++  ${un.RegCleanAppHandler} "${CLASS}"
++!macroend
+ !include uninstaller_helpers.nsh
+ 
+ ; Helper macros for ui callbacks. Insert these after shared.nsh
+@@ -498,6 +502,16 @@ Section "Uninstall"
+   ${un.RegCleanAppHandler} "FirefoxHTML-$AppUserModelID"
+   ${un.RegCleanAppHandler} "FirefoxPDF-$AppUserModelID"
+   ${un.RegCleanAppHandler} "FirefoxURL-$AppUserModelID"
++  ; Vitre: and those of other copies that open this one (installer.nsi).
++  Push $0
++  Push $1
++  Push $2
++  Push $3
++  !insertmacro EachClassOfOtherCopies un.CleanClass
++  Pop $3
++  Pop $2
++  Pop $1
++  Pop $0
+   ${un.RegCleanProtocolHandler} "http"
+   ${un.RegCleanProtocolHandler} "https"
+   ${un.RegCleanProtocolHandler} "mailto"
