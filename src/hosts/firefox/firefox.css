@@ -108,6 +108,8 @@
 :root[vitre] {
   --vt-ground: var(--vt-bg, var(--vt-window, rgb(22 22 24)));
   background: var(--vt-ground) !important;   /* on Linux: linux-ground.css */
+  /* Firefox has a grey there in dark, and a purple in private windows. */
+  --tabpanel-background-color: var(--vt-page-empty) !important;
 }
 :root[vitre] :is(body, #browser, #tabbrowser-tabbox:not(.vt-page-card)) {
   background: transparent !important;
@@ -359,9 +361,9 @@
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) > #tabbrowser-tabpanels {
   visibility: hidden;
   findbar { visibility: visible; }
-  /* A question of this tab alone, as from a link for another app (issue #416). Firefox does not draw
-     it beside a page that is hidden, so there the page is only clear. */
-  &:has(> .deck-selected > .dialogStack:not([hidden])) {
+  /* A question of this tab alone, as from a link for another app (issue #416), which Firefox does not
+     draw beside a page that is hidden. And a page on its way, which could not take the keys. */
+  &:has(> .deck-selected > .dialogStack:not([hidden])), :root[data-vt-home="leaving"] & {
     visibility: visible;
     &, > .deck-selected, > .deck-selected > .browserContainer { background: transparent !important; }
     .browserStack { opacity: 0; pointer-events: none; }

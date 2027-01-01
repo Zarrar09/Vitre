@@ -2,7 +2,6 @@
 // there is no page to show. Its panel has data-vt-at-home meanwhile, which firefox.css reads.
 
 import { TILES_CHANGED } from './tiles.mjs';
-import { isHome } from '../../core/tabs.mjs';
 
 export class TileHome {
   #win; #tabs; #model; #off;
@@ -20,7 +19,7 @@ export class TileHome {
   #mark = () => {
     for (const tab of this.#tabs.tiles.shown) {
       const panel = this.#win.document.getElementById(tab.linkedPanel);
-      panel?.toggleAttribute('data-vt-at-home', isHome(this.#model.get(this.#tabs.idOf(tab))));
+      panel?.toggleAttribute('data-vt-at-home', this.#model.showsHome(this.#model.get(this.#tabs.idOf(tab))));
     }
   };
 

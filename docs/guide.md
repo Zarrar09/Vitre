@@ -167,7 +167,7 @@ A link opened with **Ctrl** or the middle button waits behind the page. While th
 
 ### Home
 
-A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
+A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back as soon as it is there; until then your background stays. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
 
 ## The top bar
 

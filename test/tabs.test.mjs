@@ -118,6 +118,26 @@ test('the active tab leads the mru even when another tab has the same time', () 
   assert.equal(m.previous().id, a);
 });
 
+test('home stays on the screen until the page it was left for has come', () => {
+  const h = createMockHost({ now: () => 5, platform: 'linux' });
+  const m = new TabModel(h.tabs);
+  const id = h.tabs.open({ url: 'about:newtab' });
+  assert.equal(m.showsHome(), true);
+  h.tabs.patch(id, { loading: true });
+  assert.deepEqual([m.home(), m.showsHome()], [null, true], 'on its way');
+  h.tabs.patch(id, { loading: false });
+  assert.equal(m.home()?.id, id, 'stopped');
+  h.tabs.patch(id, { loading: true });
+  h.tabs.patch(id, { url: 'https://a.example/' });
+  assert.equal(m.showsHome(), false, 'there, and still loading');
+  h.tabs.patch(id, { url: 'about:blank' });
+  assert.equal(m.showsHome(), false, 'between two pages');
+  const other = h.tabs.open({ url: 'about:blank' });
+  h.tabs.patch(other, { loading: true });
+  h.tabs.close(other);
+  assert.equal(m.showsHome(m.get(other) ?? undefined), false);
+});
+
 test('a blank page another page writes into stops being home', () => {
   const page = { id: 'x', url: 'about:blank', title: '', active: true, loading: false, written: false };
   let tell;
