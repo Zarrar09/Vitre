@@ -101,7 +101,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 ### Release builds in CI
 
-`.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions, and runs every check on it twice: headless, and in a window on a desktop. With the number of an earlier run as `build` it checks what that run built, which takes minutes and not an hour. The builds for Windows are made locally: they need MozillaBuild, and one that is optimised for people to install is built twice, which takes longer than the 6 hours a runner has. [releasing.md](releasing.md) has the checklist and the signing setup.
+`.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions, and runs every check on it four times: headless, on a small desktop under X11, and on GNOME and on KDE under Wayland. `.github/desktop.sh` starts those on a screen nobody sees and takes pictures of all of it, for what the checks cannot tell: the window's corners, its shadow and what shows through. `scripts/folder-update-check.mjs` then puts the build over itself the way **Update** does. With the number of an earlier run as `build` it checks what that run built, which takes minutes and not an hour. The builds for Windows are made locally: they need MozillaBuild, and one that is optimised for people to install is built twice, which takes longer than the 6 hours a runner has. [releasing.md](releasing.md) has the checklist and the signing setup.
 
 ## Moving to a new ESR
 

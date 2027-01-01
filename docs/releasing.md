@@ -1,6 +1,6 @@
 # Releasing Vitre
 
-A Vitre release is a Windows installer and a portable zip, built locally from `main` (see [building.md](building.md) for why it is not built in CI yet), with a `SHA256SUMS` file. Releases are tagged `v<version>`, where the version is the Firefox ESR version Vitre is built on, such as `v153.9.0`. A release with Vitre fixes but no new engine counts up a revision: `v153.9.0-1`, `v153.9.0-2`.
+A Vitre release is a Windows installer and a portable zip, built locally from `main` (see [building.md](building.md) for why they are not built in CI yet), with a `SHA256SUMS` file. It can hold an archive for Linux, which GitHub builds. Releases are tagged `v<version>`, where the version is the Firefox ESR version Vitre is built on, such as `v153.9.0`. A release with Vitre fixes but no new engine counts up a revision: `v153.9.0-1`, `v153.9.0-2`.
 
 Every published release reaches users through the release notice (see the user guide), so only publish what has been through this list.
 
@@ -19,8 +19,9 @@ Every published release reaches users through the release notice (see the user g
    ```
    Then install once with its window, into the folder it suggests, which needs the permission of an administrator.
 7. **Memory.** `npm run bench:memory -- --firefox <Firefox ESR folder> --pages local`, with stock Firefox of the same ESR version. Vitre should stay below stock as [memory.md](memory.md) records. A change of more than a few percent needs a reason before release.
-8. **Collect.** `npm run release` copies the installer and zip to `dist/release/v<version>` under release names. The installer has the same name in every release, `Vitre-setup.exe`, since the README links to the one of the latest release and Vitre's own **Update** button looks for it by that name. It also writes `SHA256SUMS`, and says whether the installer is signed.
-9. **Publish.** `npm run release -- --publish` checks that the working tree is clean and on `origin/main`, then opens a **draft** GitHub release with the files, the checksums and short notes. A draft is invisible to users and to the release notice. Read it over on GitHub, add what changed, and publish it there.
+8. **Linux.** Start `.github/workflows/release.yml` on `main` under Actions, and let every check pass. Look at the pictures of GNOME and KDE among its files, and download `vitre-linux`. Once one release had a build for Linux, every later one needs it: **Update** there looks for it in the latest release, and shows only the page of the release when it is missing.
+9. **Collect.** `npm run release` copies the installer and zip to `dist/release/v<version>` under release names. The installer has the same name in every release, `Vitre-setup.exe`, since the README links to the one of the latest release and Vitre's own **Update** button looks for it by that name. With `-- --linux <archive>` it takes the build for Linux along, as `Vitre-linux-x64.tar.xz` for the same reasons. It also writes `SHA256SUMS`, and says whether the installer is signed.
+10. **Publish.** `npm run release -- --publish` checks that the working tree is clean and on `origin/main`, then opens a **draft** GitHub release with the files, the checksums and short notes. A draft is invisible to users and to the release notice. Read it over on GitHub, add what changed, and publish it there.
 
 ## Signing
 
