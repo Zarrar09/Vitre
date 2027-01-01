@@ -10,16 +10,17 @@ const line = (entry, key) => entry.split('\n').find(l => l.startsWith(`${key}=`)
 test('an entry names the program, its windows and the links it opens', () => {
   const entry = of('/home/ada/vitre/vitre');
   assert.ok(entry.startsWith('[Desktop Entry]\n'));
-  assert.equal(line(entry, 'Exec'), '"/home/ada/vitre/vitre" %u');
+  assert.equal(line(entry, 'Exec'), '/home/ada/vitre/vitre %u', 'no quotes, which xdg-open would take for a part of the name');
   assert.equal(line(entry, 'StartupWMClass'), 'vitre');
   assert.match(line(entry, 'MimeType'), /x-scheme-handler\/https;/);
-  assert.match(entry, /\[Desktop Action private\]\nName=.+\nExec="\/home\/ada\/vitre\/vitre" --private-window\n$/);
+  assert.match(entry, /\[Desktop Action private\]\nName=.+\nExec=\/home\/ada\/vitre\/vitre --private-window\n$/);
 });
 
 test('a path with signs of its own stays one word', () => {
   const odd = '/home/a "b"/50% $x\\y/vitre', entry = of(odd);
   // First the quotes of the command, then the backslashes of the file.
-  assert.equal(line(entry, 'Exec'), '"/home/a \\\\"b\\\\"/50%% \\\\$x\\\\\\\\y/vitre" %u');
+  assert.equal(line(entry, 'Exec'), 'env "/home/a \\\\"b\\\\"/50%% \\\\$x\\\\\\\\y/vitre" %u', 'GLib finds no program with a % in its path');
+  assert.equal(line(of('/home/Zo\u00eb M/vitre'), 'Exec'), '"/home/Zo\u00eb M/vitre" %u');
   assert.equal(copyIn(entry).program, odd);
   assert.equal(entry.split('\n').length, of('/a').split('\n').length, 'and no line more');
 });

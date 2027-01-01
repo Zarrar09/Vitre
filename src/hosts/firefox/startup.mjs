@@ -30,7 +30,8 @@ export class FirefoxStartup {
   get canBeDefault() { return !!this.#shell; }
 
   async isDefault() {
-    try { return this.#shell.isDefaultBrowser(false, false); } catch { return false; }
+    try { if (this.#shell.isDefaultBrowser(false, false)) return true; } catch { return false; }
+    try { return await this.#entry?.isDefault() ?? false; } catch { return false; }
   }
 
   // Windows lets nobody but the user choose, so its settings open, at Vitre's own page in Windows 11
@@ -45,6 +46,13 @@ export class FirefoxStartup {
   async makeDefault() {
     await this.settle({ asked: true });
     try { await this.#shell.setDefaultBrowser(false); } catch (e) { console.error('Vitre: making it the default browser', e); }
+    return await this.isDefault() || this.#byEntry();
+  }
+
+  // Where Firefox's own way led nowhere. The desktop notices a little later.
+  async #byEntry() {
+    try { if (!await this.#entry?.makeDefault()) return false; } catch (e) { console.error('Vitre: its entry as the default browser', e); return false; }
+    for (let i = 0; i < 20 && !await this.isDefault(); i++) await new Promise(done => this.#win.setTimeout(done, 150));
     return this.isDefault();
   }
 

@@ -48,6 +48,10 @@ Then close Vitre and open it again. The file gives the program in this one folde
 
 To see whether it worked, open `about:support` and look for **User Namespaces** under Sandbox: it says true.
 
+## Videos that stay blank
+
+Some sites have their videos in H.264 only. Like Firefox, Vitre plays them with FFmpeg, which most systems have. If such a video stays blank, install it: the package is called `ffmpeg` on most systems, and on Fedora it comes from [RPM Fusion](https://rpmfusion.org/Howto/Multimedia). Then close Vitre and open it again.
+
 ## Removing it
 
 **The package:** run `sudo apt remove vitre`.

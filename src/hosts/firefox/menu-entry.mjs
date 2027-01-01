@@ -2,7 +2,8 @@
 // that installs it, so it writes its entry itself, for this user only. A package brings its own
 // (scripts/package-deb.mjs).
 
-import { copyIn, mayRemove, mayWrite, menuEntry } from '../../core/menu-entry.mjs';
+import { copyIn, mayRemove, mayWrite, menuEntry, OPENS } from '../../core/menu-entry.mjs';
+import { outcome } from './run-program.mjs';
 
 export const ID = 'vitre';                       // MOZ_APP_REMOTINGNAME in engine/branding/vitre/configure.sh
 export const ABOUT = 'A browser with nothing in the way';
@@ -56,5 +57,18 @@ export class FirefoxMenuEntry {
     await IOUtils.writeUTF8(path, text, { tmpPath: `${path}.part` });
     this.#prefs.set(WRITTEN, mine.program);
     return true;
+  }
+
+  // Gives links and pages to the entry, as the desktop's own settings do. Firefox looks for the program in the
+  // entries word by word, and finds none whose folder has a space in its name.
+  async makeDefault() {
+    return await outcome(this.#win, '/usr/bin/env', ['xdg-mime', 'default', `${ID}.desktop`, ...OPENS]) === 0;
+  }
+
+  // Whether the desktop gives links to the entry, and the entry leads here.
+  async isDefault() {
+    const { Cc, Ci, IOUtils } = this.#win;
+    const app = Cc['@mozilla.org/gio-service;1'].getService(Ci.nsIGIOService).getAppForURIScheme('https').QueryInterface(Ci.nsIGIOMimeApp);
+    return app.id === `${ID}.desktop` && copyIn(await IOUtils.readUTF8(this.#path))?.program === this.#mine.program;
   }
 }

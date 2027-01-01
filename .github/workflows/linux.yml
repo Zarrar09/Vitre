@@ -1,0 +1,122 @@
+name: Linux as people use it
+
+# Takes a finished build of Vitre for Linux and uses it: with a real mouse on three desktops, beside other
+# programs, on old and new systems (issue #439). release.yml has the checks that look from the inside.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: The run of release.yml that made the build; this branch's src goes into it
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  BUILD: ${{ inputs.build }}
+
+jobs:
+  people:
+    name: ${{ matrix.desktop }}, ${{ matrix.part }}${{ matrix.scale != 1 && format(', at {0}', matrix.scale) || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [xfce, gnome, kde]
+        part: [day, links, corners, first]
+        scale: [1]
+        include:
+          - { desktop: gnome, part: formats, scale: 1 }
+          - { desktop: xfce, part: lasting, scale: 1 }
+          - { desktop: gnome, part: day first, scale: 2 }
+          - { desktop: gnome, part: day first, scale: 1.25 }
+          - { desktop: kde, part: day first, scale: 1.25 }
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/vitre
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+      - name: Unpack, with this branch's src
+        run: |
+          tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
+          .github/own-src.sh "$RUNNER_TEMP/vitre/vitre"
+      - name: Desktop, sound and hands
+        run: |
+          sudo apt-get update -q
+          for_screen=
+          case "${{ matrix.desktop }}" in
+            xfce) for_screen="xvfb xfwm4" ;;
+            gnome) for_screen="gnome-shell gsettings-desktop-schemas python3-gi" ;;
+            kde) for_screen="xvfb kwin-wayland swaybg kde-cli-tools qt6-wayland" ;;
+          esac
+          sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 xdotool xclip wl-clipboard desktop-file-utils libglib2.0-bin xdg-utils ffmpeg $for_screen
+          # KDE finds programs by its menu, and that file comes with the whole desktop only.
+          if [ "${{ matrix.desktop }}" = kde ]; then
+            sudo mkdir -p /etc/xdg/menus
+            echo '<Menu><Name>Applications</Name><DefaultAppDirs/><DefaultDirectoryDirs/><Include><All/></Include></Menu>' | sudo tee /etc/xdg/menus/applications.menu
+          fi
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+      - name: Use it
+        env:
+          PEOPLE_DESKTOP: ${{ matrix.desktop }}
+          DESKTOP_SCALE: ${{ matrix.scale }}
+        run: bash .github/desktop.sh "${{ matrix.desktop }}" "$RUNNER_TEMP/desktop" node scripts/people/run.mjs "$RUNNER_TEMP/vitre/vitre" "$RUNNER_TEMP/seen" ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen-${{ matrix.desktop }}-${{ matrix.part }}-${{ matrix.scale }}
+          path: |
+            ${{ runner.temp }}/seen
+            ${{ runner.temp }}/desktop
+          if-no-files-found: warn
+
+  systems:
+    name: ${{ matrix.system }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ['ubuntu:20.04', 'debian:11', 'fedora:32', 'opensuse/leap:15.6', 'ubuntu:26.04', 'debian:13', 'fedora:latest', 'opensuse/tumbleweed', 'archlinux:latest']
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/vitre
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+      - name: Open a page there
+        run: |
+          tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
+          cp .github/archive-opens.sh "$RUNNER_TEMP/vitre"
+          docker run --rm --shm-size=1g -v "$RUNNER_TEMP/vitre:/in:ro" "${{ matrix.system }}" bash /in/archive-opens.sh /in/vitre

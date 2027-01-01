@@ -230,6 +230,8 @@
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within),
 :root[vitre][data-vt-addressbar="auto"][data-vt-controls="shown"] #nav-bar .titlebar-buttonbox-container { opacity: 1; }
+/* Linux may have them at the left, or in another order. Here they come to one corner, closing last. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(.titlebar-buttonbox-container, .titlebar-button) { order: 0; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
   --vt-face: transparent;
   position: relative;
@@ -247,6 +249,8 @@
     content: ""; position: absolute; inset-block: var(--vt-reach-top) 0; inset-inline: 0;
     background: currentColor; mask: var(--vt-sign) center / 14px no-repeat; forced-color-adjust: none;
   }
+  /* On Linux Firefox has the desktop's own symbol beside it. */
+  > .toolbarbutton-icon { display: none; }
   /* At 14px its line would lie between two rows of pixels, and be half as bright. */
   &.titlebar-min::after { mask-size: 15px; }
   &:hover { --vt-face: var(--toolbarbutton-background-color-hover); }

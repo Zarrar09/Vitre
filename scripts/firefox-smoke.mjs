@@ -79,13 +79,14 @@ const PAGES = {
       for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
       document.title = 'In a call';
     };</script>`,
-  // A voice over a line that stays open once it is silent, as in a call.
+  // A voice over a line that stays open once it is silent, as in a call. It is silent at /voice#silent.
   '/voice': `<!doctype html><title>Voice</title><audio id="line"></audio><script>
     const sound = new AudioContext(), tone = new OscillatorNode(sound), voice = new GainNode(sound, { gain: 0.01 }), out = sound.createMediaStreamDestination();
     tone.connect(voice).connect(out);
     tone.start();
     line.srcObject = out.stream;
-    line.play().then(() => { document.title = 'Speaking'; setTimeout(() => { voice.gain.value = 0; document.title = 'Silent'; }, 1500); }, e => { document.title = 'Failed: ' + e.message; });
+    line.play().then(() => { document.title = 'Speaking'; }, e => { document.title = 'Failed: ' + e.message; });
+    onhashchange = () => { voice.gain.value = 0; document.title = 'Silent'; };
   </script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
@@ -1275,7 +1276,7 @@ async function main() {
       const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
       const principal = Services.scriptSecurityManager.getSystemPrincipal();
       const add = (title, options) => { const tab = win.gBrowser.addTab('data:text/html,<title>' + title + '</title>', { triggeringPrincipal: principal, skipAnimation: true, ...options }); added.push(tab); return tab; };
-      const choose = async tab => { win.gBrowser.selectedTab = tab; await sleep(250); await rest(); };
+      const choose = async (tab, list) => { win.gBrowser.selectedTab = tab; await sleep(250); await until(() => say(list) === 'in view', 4000); await rest(); };
       try {
         if (!docked) { dock.toggle(); await sleep(700); }
         for (let i = 0; i < 40; i++) add('t' + i);
@@ -1291,7 +1292,7 @@ async function main() {
         add('in the background'); await sleep(500); result.byHand = lists.tabs.scrollTop === 0 ? 'left alone' : 'taken back';
         await choose(added[31]); result.next = say();
         for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
-        await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
+        await sleep(600); await choose(added[27], lists.pinned); result.pinned = say(lists.pinned);
       } finally {
         win.gBrowser.selectedTab = was;
         for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });
@@ -1480,14 +1481,14 @@ async function main() {
       const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
       const rest = Math.round(box?.getBoundingClientRect().width ?? 0);
       root.dataset.vtControls = 'shown';
-      const shown = Math.round(box?.getBoundingClientRect().width ?? 0);
+      const shown = Math.round(box?.getBoundingClientRect().width ?? 0), buttons = [...box?.querySelectorAll('.titlebar-button') ?? []].filter(b => b.getClientRects().length).length;
       delete root.dataset.vtControls;
       gb.selectedTab = before;
       gb.removeTab(tab, { animate: false });
       vitre.settings.set('sidebar.autoHide', autoHide);
-      return { points, taken: [...taken].slice(0, 5), rest, shown };`,
-    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown > 60),
-      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
+      return { points, taken: [...taken].slice(0, 5), rest, shown, buttons };`,
+    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown >= v.buttons * 38),   // GNOME has the X alone
+      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, ${v.buttons} window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
 
     // Nothing lies over the buttons of the window while they are seen (issue #355): not the strip that
     // comes in for moving it, and no panel. In a full window the X is pressed in the corner too.
@@ -1541,9 +1542,9 @@ async function main() {
       gb.removeTab(tab, { animate: false });
       vitre.settings.set('sidebar.autoHide', autoHide);
       await sleep(300);
-      return { width: Math.round(width), over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
-    v => [!v.there || (v.over.length === 0 && v.width > 60 && v.apart && v.closes && v.painted),
-      `${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
+      return { width: Math.round(width), buttons: [...box?.querySelectorAll('.titlebar-button') ?? []].filter(seen).length, over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
+    v => [!v.there || (v.over.length === 0 && v.width >= v.buttons * 38 && v.apart && v.closes && v.painted),
+      `${v.buttons} of them, ${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
 
     // The launcher's list (issue #129) opens in one piece and stays where it opened while you
     // type: its rows are inside the panel, in order and never over each other.
@@ -1985,9 +1986,12 @@ async function main() {
       const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}voice');
       try {
         const now = () => model.active();
-        result.heard = !!await until(() => now().audible, 8000);
+        // A machine that plays its first sound takes its time, so the voice goes on until it was heard.
+        let from = Date.now();
+        result.heard = !!await until(() => now().audible, 20000) && Date.now() - from;
+        tab.linkedBrowser.loadURI(Services.io.newURI('${site}voice#silent'), { triggeringPrincipal: tab.linkedBrowser.contentPrincipal });
         result.silent = !!await until(() => tab.label === 'Silent', 4000);
-        const from = Date.now();
+        from = Date.now();
         result.left = !!await until(() => !now().audible, 6000) && Date.now() - from;
       } finally {
         Services.prefs.clearUserPref('media.autoplay.default');
@@ -1995,7 +1999,7 @@ async function main() {
         gBrowser.removeTab(tab);
       }
       return result;`,
-      v => [v.heard && v.silent && v.left, `heard ${v.heard}, silent ${v.silent}, no longer playing after ${v.left} ms`]);
+      v => [v.heard && v.silent && v.left, `heard after ${v.heard} ms, silent ${v.silent}, no longer playing after ${v.left} ms`], 40000);
 
     // The way it is wanted: from another tab, with the film going on behind (issue #230).
     await check('A video that plays goes out into a small window from the notch, and back', `
