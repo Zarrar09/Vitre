@@ -9,15 +9,13 @@ on:
       build:
         description: The run of release.yml that made the build; this branch's src goes into it
         required: true
-  push:
-    branches: [439-linux-as-people-use-it]
 
 permissions:
   actions: read
   contents: read
 
 env:
-  BUILD: ${{ inputs.build || '53127764387' }}
+  BUILD: ${{ inputs.build }}
 
 jobs:
   people:
