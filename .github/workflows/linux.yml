@@ -66,7 +66,7 @@ jobs:
           case "${{ matrix.desktop }}" in
             xfce) for_screen="xvfb xfwm4" ;;
             gnome) for_screen="gnome-shell gsettings-desktop-schemas python3-gi" ;;
-            kde) for_screen="xvfb kwin-wayland swaybg kde-cli-tools" ;;
+            kde) for_screen="xvfb kwin-wayland swaybg kde-cli-tools qt6-wayland" ;;
           esac
           sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 xdotool xclip wl-clipboard desktop-file-utils libglib2.0-bin xdg-utils ffmpeg $for_screen
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"
