@@ -40,7 +40,8 @@ case "$desktop" in
     ;;
   kde)
     export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5
-    KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 kwin_wayland --virtual --no-lockscreen --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
+    # KWin of Ubuntu 26.04 goes down without a word when it looks for the look of its own desktop.
+    KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland --virtual --no-lockscreen --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
     take() { QT_QPA_PLATFORM=wayland timeout 15 spectacle --background --nonotify --fullscreen --output "$1"; }
     ;;
   *) echo "No such desktop: $desktop" >&2; exit 2 ;;

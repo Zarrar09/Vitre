@@ -45,7 +45,9 @@ async function connect() {
 }
 const TELL = `return {
   pid: Services.appinfo.processID, folder: Services.dirsvc.get('GreD', Ci.nsIFile).path, profile: PathUtils.profileDir, byItself: !!vitre.host.release.update,
-  title: (await PlacesUtils.bookmarks.search('kept'))[0]?.title ?? null, tabs: gBrowser.tabs.map(t => t.linkedBrowser.currentURI.spec) };`;
+  title: (await PlacesUtils.bookmarks.search('kept'))[0]?.title ?? null, 
+  // What a tab that waits to be looked at will load is only known to the session.
+  tabs: gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? '') };`;
 
 const first = spawn(join(folder, 'vitre'), [], { env, stdio: 'ignore' });
 let old = null, now = null;

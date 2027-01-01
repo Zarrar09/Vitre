@@ -104,6 +104,13 @@ function isOurs() {
   return canShow || !system();
 }
 
+// For when no window of the browser is in front and it is not the system's: the small window, or the
+// window that was used last.
+function elsewhere() {
+  const last = Services.wm.getMostRecentWindow('navigator:browser');
+  return HAS_CORNER || !windows.size ? 'corner' : windows.has(last) ? last : windows.keys().next().value;
+}
+
 function goTo(wanted) {
   if (wanted === place) return;
   windows.get(place)?.([]);
@@ -141,7 +148,12 @@ const service = {
   suppressForScreenSharing: false,
 
   showAlert(alert, listener) {
-    if (!isOurs()) return system().showAlert(alert, listener);
+    if (!isOurs()) {
+      try { return system().showAlert(alert, listener); } catch (error) {
+        // Not every Linux has something that shows them, and Firefox's own window for it is not Vitre's.
+        if (HAS_CORNER) throw error;
+      }
+    }
     const id = nextId++;
     from.set(id, { alert, listener });
     // For the site it was shown either way: whether somebody wants quiet is not its business.
@@ -151,10 +163,11 @@ const service = {
       from.delete(id);
       return;
     }
-    goTo(frontWindow() ?? 'corner');
+    const front = frontWindow();
+    goTo(front ?? elsewhere());
     stack.add(described(id, alert));
     // As the system's do, and only when you are looking elsewhere.
-    if (place === 'corner' && !alert.silent) chime();
+    if (!front && !alert.silent) chime();
   },
 
   // The site takes it back, or its page is gone. Then it stays to be read.
@@ -186,7 +199,7 @@ export const AlertsService = {
       windows.delete(win);
       // Without a window of the browser there is nothing left to say it for.
       if (!windows.size) stack.clear();
-      else if (place === win) { goTo(HAS_CORNER ? 'corner' : [...windows.keys()][0]); draw(); }
+      else if (place === win) { goTo(elsewhere()); draw(); }
     };
   },
   attachCorner(win, show) {

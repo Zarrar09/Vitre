@@ -2651,8 +2651,13 @@ async function main() {
         const { AlertsService } = win.ChromeUtils.importESModule([...doc.scripts].find(s => s.src.endsWith('/firefox/load.js')).src.replace('load.js', 'AlertsService.sys.mjs'));
         if (AlertsService.isHeldBack) return { heldBack: true };
         say('Away');
-        // Under Wayland it is the system's, which alone can put it at the corner.
-        if (!AlertsService.hasCorner) { await sleep(700); return { systems: !cornerOf() && !rowIn(doc, 'Away') }; }
+        // Under Wayland it is the system's, which alone can put it at the corner. And there a new window
+        // does not have to get to the front.
+        if (!AlertsService.hasCorner) {
+          await sleep(700);
+          const inFront = focus.activeWindow === win;
+          return { inFront, systems: !cornerOf() && Boolean(rowIn(doc, 'Away')) === inFront };
+        }
         const corner = await until(cornerOf, 4000);
         const row = await until(() => rowIn(corner.document, 'Away'), 4000);
         await sleep(700);
