@@ -28,9 +28,20 @@ jobs:
       fail-fast: false
       matrix:
         desktop: [xfce, gnome, kde]
-        part: [day]
+        part: [day, links]
+        include:
+          - { desktop: gnome, part: formats }
+          - { desktop: xfce, part: lasting }
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
@@ -53,7 +64,7 @@ jobs:
             gnome) for_screen="gnome-shell gsettings-desktop-schemas" ;;
             kde) for_screen="xvfb kwin-wayland swaybg" ;;
           esac
-          sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 xdotool xclip wl-clipboard desktop-file-utils libglib2.0-bin $for_screen
+          sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 xdotool xclip wl-clipboard desktop-file-utils libglib2.0-bin xdg-utils ffmpeg $for_screen
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"
           mkdir -m 700 "$XDG_RUNTIME_DIR"
           echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
@@ -71,3 +82,33 @@ jobs:
             ${{ runner.temp }}/seen
             ${{ runner.temp }}/desktop
           if-no-files-found: warn
+
+  systems:
+    name: ${{ matrix.system }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ['ubuntu:20.04', 'debian:11', 'fedora:32', 'opensuse/leap:15.6', 'ubuntu:26.04', 'debian:13', 'fedora:latest', 'opensuse/tumbleweed', 'archlinux:latest']
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/vitre
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+      - name: Open a page there
+        run: |
+          tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
+          cp .github/archive-opens.sh "$RUNNER_TEMP/vitre"
+          docker run --rm --shm-size=1g -v "$RUNNER_TEMP/vitre:/in:ro" "${{ matrix.system }}" bash /in/archive-opens.sh /in/vitre

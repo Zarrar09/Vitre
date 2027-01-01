@@ -1,0 +1,56 @@
+// Vitre among other programs, in a home with a name and folders that are not plain ASCII: its place in
+// the app menu, links that come from elsewhere, and what comes back after it was closed.
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { checksOf, Person, siteOf, sleep, until } from './person.mjs';
+
+export default async function links({ folder }) {
+  const site = await siteOf({ '/': ['text/html', '<title>First</title>'], '/a b/ü': ['text/html', '<title>From elsewhere</title>'], '/kept': ['text/html', '<title>Kept</title>'] });
+  const p = new Person({ folder, name: 'Zoë Müller', apps: "My apps, 100% mine & Zoë's (1)", downloads: 'Téléchargements' }), check = checksOf(p), entry = join(p.home, '.local', 'share', 'applications', 'vitre.desktop');
+  const other = (program, ...args) => { try { return execFileSync(program, args, { env: p.env, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { return `failed: ${(e.stderr || e.message).trim()}`; } };
+  const opened = (url, ms = 12000) => until(async () => (await p.tabs).includes(url), ms);
+  await p.open(`${site}/`);
+
+  await check('It starts from a folder with an odd name, with the page it was given', async () => [await opened(`${site}/`), { tabs: await p.tabs, folder: p.folder }]);
+  await check('Its entry in the app menu is a right one', async () => {
+    const there = await until(() => existsSync(entry), 15000), says = there ? other('desktop-file-validate', entry) : 'no entry';
+    return [there && !/error|failed/.test(says), says || 'nothing to say against it'];
+  });
+  await check('A link opens by way of the app menu, in the window that is there', async () => {
+    const url = `${site}/a%20b/%C3%BC?x=1&y=%25`, says = other('gio', 'launch', entry, url);
+    return [await opened(url) && await p.run('return [...Services.wm.getEnumerator("navigator:browser")].length;') === 1, { says, tabs: await p.tabs }];
+  });
+  await check('It becomes the default browser, and links of other programs come to it', async () => {
+    const made = await p.run('return v.host.startup.makeDefault();'), name = other('xdg-settings', 'get', 'default-web-browser'), url = `${site}/kept?from=outside`, says = other('xdg-open', url);
+    return [made && name === 'vitre.desktop' && await opened(url), { made, name, says }];
+  });
+  await check('A file of the home opens in it', async () => {
+    const file = join(p.home, '.config', 'user-dirs.dirs'); spawn(p.program, [file], { env: p.env, stdio: 'ignore' });
+    return [await until(async () => (await p.tabs).some(t => t.startsWith('file:') && t.endsWith('user-dirs.dirs')), 12000), (await p.tabs).at(-1)];
+  });
+  await check('A second start opens a window of the same Vitre', async () => {
+    spawn(p.program, ['--new-window'], { env: p.env, stdio: 'ignore' });
+    const two = await until(() => p.run('return [...Services.wm.getEnumerator("navigator:browser")].length === 2;'), 12000);
+    await p.run('const all = [...Services.wm.getEnumerator("navigator:browser")]; for (const w of all) if (w !== window) w.close(); await sleep(800);');
+    return [two, `two windows ${two}`];
+  });
+  await check('A private window from the app menu is a private one', async () => {
+    const says = other('gio', 'launch', entry); await sleep(500); spawn(p.program, ['--private-window'], { env: p.env, stdio: 'ignore' });
+    const own = await until(() => p.run('return [...Services.wm.getEnumerator("navigator:browser")].some(w => w.PrivateBrowsingUtils?.isWindowPrivate(w) ?? w.document.documentElement.hasAttribute("privatebrowsingmode"));'), 12000);
+    await p.run('const all = [...Services.wm.getEnumerator("navigator:browser")]; for (const w of all) if (w !== window) w.close(); await sleep(800);');
+    return [own, { own, says }];
+  });
+  await check('Downloads go to the folder the system names', async () => {
+    const to = await p.run(`const { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs'); return Downloads.getPreferredDownloadsDirectory();`);
+    return [to === p.downloads, to];
+  });
+  await check('After closing, the tabs and a bookmark come back', async () => {
+    await p.run(`v.host.startup.setReopens(true); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${site}/kept', title: 'Kept' }); await sleep(500);`);
+    const was = await p.tabs; await p.close(); await sleep(1500); await p.open(); await sleep(3000);
+    const now = await p.run('return gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? "");'), kept = await p.run(`return (await PlacesUtils.bookmarks.search('Kept')).length;`);
+    return [kept === 1 && was.every(t => now.includes(t)), { was, now, kept }];
+  });
+  await check('The profile lies where the guide says', async () => [existsSync(join(p.profileRoot, 'profiles.ini')), readFileSync(join(p.profileRoot, 'profiles.ini'), 'utf8').split('\n').filter(l => /^Path/.test(l)).join()]);
+  await p.close(); p.leave();
+}
