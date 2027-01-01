@@ -4306,8 +4306,9 @@ async function main() {
 
     // What Vitre ships, as the profile of these checks has some of it off by itself.
     if (opts.built) await check('Mozilla cannot change Vitre from afar', `
-      const shipped = Services.prefs.getDefaultBranch('');
-      return ['extensions.systemAddon.update.enabled', 'nimbus.rollouts.enabled', 'app.shield.optoutstudies.enabled', 'app.normandy.enabled'].filter(name => shipped.getBoolPref(name));`,
+      const shipped = Services.prefs.getDefaultBranch(''), { ExperimentAPI } = ChromeUtils.importESModule('resource://nimbus/ExperimentAPI.sys.mjs');
+      const on = ['extensions.systemAddon.update.enabled', 'nimbus.rollouts.enabled', 'app.shield.optoutstudies.enabled', 'app.normandy.enabled'].filter(name => shipped.getBoolPref(name));
+      return ExperimentAPI.enabled ? [...on, 'experiments'] : on;`,
       on => [!on.length, `ways in that are on: ${on.join(', ') || 'none'}`]);
 
     if (opts.built) await check('The extensions page leads to the settings by the name they have in Vitre', `
