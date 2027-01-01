@@ -16,12 +16,14 @@ export default async function lasting({ folder }) {
   // After it closed by accident Vitre asks what to bring back, and Enter is everything.
   const asks = () => until(() => p.run('return gBrowser.selectedBrowser.currentURI.spec === "about:sessionrestore" && !gBrowser.selectedTab.hasAttribute("busy");'), 10000);
   const enter = async () => { await p.findWindow(); await p.hand.press('Return'); return until(async () => (await told()).length >= 5, 10000); };
+  // Firefox writes the session down every 15 seconds, and learns of what is in a tab as often. What is
+  // killed before that finds the page that asks once more, with everything on it.
+  const isWritten = () => until(() => p.run(`const at = PathUtils.join(PathUtils.profileDir, 'sessionstore-backups', 'recovery.jsonlz4'); if (!await IOUtils.exists(at)) return false; const open = (await IOUtils.readJSON(at, { decompress: true })).windows.flatMap(w => w.tabs.map(t => t.entries.at(-1)?.url)); return [1, 2, 3, 4, 5].every(n => open.some(url => url?.endsWith('/p?n=' + n)));`), 60000, 500);
   await check('Killed in the middle of things, it asks, and Enter brings back tabs, settings and bookmarks', async () => {
     for (let n = 1; n <= 5; n++) await open(n);
     await p.run(`v.settings.set('appearance.accent', '#e0559a'); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${url(1)}', title: 'Kept' });`);
     const accent = await p.run(`return v.settings.get('appearance.accent');`);
-    // Firefox writes the session down every 15 seconds, and learns of what is in a tab as often.
-    const from = Date.now(), written = await until(() => p.run(`const at = PathUtils.join(PathUtils.profileDir, 'sessionstore-backups', 'recovery.jsonlz4'); if (!await IOUtils.exists(at)) return false; const text = JSON.stringify(await IOUtils.readJSON(at, { decompress: true })); return [1, 2, 3, 4, 5].every(n => text.includes('/p?n=' + n));`), 60000, 500), after = Math.round((Date.now() - from) / 1000);
+    const from = Date.now(), written = await isWritten(), after = Math.round((Date.now() - from) / 1000);
     await p.kill(); await sleep(1500); await p.open(); const asked = await asks(), before = await p.before; await sleep(1000); p.hand.picture(join(process.env.PEOPLE_PICTURES, 'killed.png')); await enter();
     const now = await told(), kept = await p.run(`return [(await PlacesUtils.bookmarks.search('Kept')).length, v.settings.get('appearance.accent')];`);
     return [asked && [1, 2, 3, 4, 5].every(n => now.includes(url(n))) && kept[0] === 1 && kept[1] === accent, { asked, written, after: `${after} s`, now: now.length, kept, accent, before }];
@@ -36,9 +38,9 @@ export default async function lasting({ folder }) {
   });
 
   await check('With the tabs from last time switched on, they come back without a question', async () => {
-    await p.run('v.host.startup.setReopens(true); await sleep(2000);'); await p.kill(); await sleep(1000); await p.open();
+    await p.run('v.host.startup.setReopens(true); await sleep(1000);'); const written = await isWritten(); await p.kill(); await sleep(1000); await p.open();
     const back = await until(async () => { const now = await told(); return [1, 2, 3, 4, 5].every(n => now.includes(url(n))); }, 10000);
-    return [back, { now: (await told()).length, before: await p.before }];
+    return [written && back, { written, now: (await told()).length, before: await p.before }];
   });
 
   await check('A page that crashes takes nothing with it', async () => {
