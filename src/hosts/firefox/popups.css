@@ -134,6 +134,14 @@
   --focus-outline-color: var(--vt-user-accent, var(--vt-text));
   --link-color: var(--vt-accent-text);
   --link-color-hover: var(--vt-text);
+
+  /* The one that takes back a certificate that was let through is of an older kind. */
+  #identity-popup-remove-cert-exception {
+    appearance: none; min-height: 34px; margin: 10px 0 0; padding: 0 16px; border: 0; border-radius: var(--vt-radius-pill);
+    background: var(--vt-hover); color: var(--vt-text); font: inherit;
+    &:is(:hover, :active) { background: var(--vt-selected); }
+    &:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+  }
 }
 
 /* Where a link goes, at the foot of the page: a small piece of the same glass. */
