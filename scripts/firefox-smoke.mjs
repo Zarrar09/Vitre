@@ -79,13 +79,14 @@ const PAGES = {
       for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
       document.title = 'In a call';
     };</script>`,
-  // A voice over a line that stays open once it is silent, as in a call.
+  // A voice over a line that stays open once it is silent, as in a call. It is silent at /voice#silent.
   '/voice': `<!doctype html><title>Voice</title><audio id="line"></audio><script>
     const sound = new AudioContext(), tone = new OscillatorNode(sound), voice = new GainNode(sound, { gain: 0.01 }), out = sound.createMediaStreamDestination();
     tone.connect(voice).connect(out);
     tone.start();
     line.srcObject = out.stream;
-    line.play().then(() => { document.title = 'Speaking'; setTimeout(() => { voice.gain.value = 0; document.title = 'Silent'; }, 1500); }, e => { document.title = 'Failed: ' + e.message; });
+    line.play().then(() => { document.title = 'Speaking'; }, e => { document.title = 'Failed: ' + e.message; });
+    onhashchange = () => { voice.gain.value = 0; document.title = 'Silent'; };
   </script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
@@ -1985,9 +1986,12 @@ async function main() {
       const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}voice');
       try {
         const now = () => model.active();
-        result.heard = !!await until(() => now().audible, 8000);
+        // A machine that plays its first sound takes its time, so the voice goes on until it was heard.
+        let from = Date.now();
+        result.heard = !!await until(() => now().audible, 20000) && Date.now() - from;
+        tab.linkedBrowser.loadURI(Services.io.newURI('${site}voice#silent'), { triggeringPrincipal: tab.linkedBrowser.contentPrincipal });
         result.silent = !!await until(() => tab.label === 'Silent', 4000);
-        const from = Date.now();
+        from = Date.now();
         result.left = !!await until(() => !now().audible, 6000) && Date.now() - from;
       } finally {
         Services.prefs.clearUserPref('media.autoplay.default');
@@ -1995,7 +1999,7 @@ async function main() {
         gBrowser.removeTab(tab);
       }
       return result;`,
-      v => [v.heard && v.silent && v.left, `heard ${v.heard}, silent ${v.silent}, no longer playing after ${v.left} ms`]);
+      v => [v.heard && v.silent && v.left, `heard after ${v.heard} ms, silent ${v.silent}, no longer playing after ${v.left} ms`], 40000);
 
     // The way it is wanted: from another tab, with the film going on behind (issue #230).
     await check('A video that plays goes out into a small window from the notch, and back', `
