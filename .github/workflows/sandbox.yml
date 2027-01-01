@@ -7,12 +7,8 @@ permissions:
   contents: read
 jobs:
   ubuntu:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - run: |
           git init -q --object-format=sha256 .
@@ -25,17 +21,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: vitre-linux
-          path: ${{ runner.temp }}/v
+          path: ${{ runner.temp }}/vitre
           run-id: 52841218670
           github-token: ${{ github.token }}
       - run: |
-          sudo apt-get update -q > /dev/null; sudo apt-get install -y -q --no-install-recommends libgtk-3-0t64 libdbus-glib-1-2 dbus-x11 > /dev/null
-          mkdir "$RUNNER_TEMP/my apps"; tar -xf "$RUNNER_TEMP"/v/vitre-*.tar.* -C "$RUNNER_TEMP/my apps"; cd "$RUNNER_TEMP/my apps/vitre"
-          sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone || true
-          ask() { node "$GITHUB_WORKSPACE/scripts/spaces.mjs" "$PWD"; }
-          echo "as the machine is:"; ask
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
-          echo "as on a desktop:"; ask
-          awk '/^```sh/{f=1;next} /^```/{f=0} f' "$GITHUB_WORKSPACE/docs/linux.md" > "$RUNNER_TEMP/command.sh"; cat "$RUNNER_TEMP/command.sh"
-          bash "$RUNNER_TEMP/command.sh"; cat /etc/apparmor.d/vitre
-          echo "after the command of the guide:"; ask
+          tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
+          ja="$RUNNER_TEMP/vitre/vitre/browser/omni.ja" all="$RUNNER_TEMP/omni"
+          unzip -q "$ja" -d "$all" || [ $? -le 2 ]
+          own="$all/chrome/browser/content/browser/vitre"; rm -r "$own" "$ja"; cp -r src "$own"
+          cd "$all" && zip -qr9XD "$ja" .
+      - run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q --no-install-recommends dbus-x11 libgtk-3-0t64 libdbus-glib-1-2 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 gnome-shell gsettings-desktop-schemas > /dev/null
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"; mkdir -m 700 "$XDG_RUNTIME_DIR"
+          bash .github/desktop.sh gnome "$RUNNER_TEMP/desktop" node scripts/spaces.mjs "$RUNNER_TEMP/vitre/vitre" "$RUNNER_TEMP/desktop"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sandbox-look
+          path: ${{ runner.temp }}/desktop
