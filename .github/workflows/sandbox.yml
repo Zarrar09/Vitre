@@ -1,4 +1,4 @@
-name: Sandbox
+name: Old systems
 on:
   push:
     branches: [probe-desktops]
@@ -6,37 +6,30 @@ permissions:
   actions: read
   contents: read
 jobs:
-  ubuntu:
+  old:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:20.04', 'ubuntu:22.04', 'debian:11', 'debian:12', 'fedora:38', 'archlinux:latest']
     steps:
-      - run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
-          git fetch -q --depth 1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
       - uses: actions/download-artifact@v4
         with:
           name: vitre-linux
-          path: ${{ runner.temp }}/vitre
+          path: ${{ runner.temp }}/v
           run-id: 52841218670
           github-token: ${{ github.token }}
       - run: |
-          tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
-          ja="$RUNNER_TEMP/vitre/vitre/browser/omni.ja" all="$RUNNER_TEMP/omni"
-          unzip -q "$ja" -d "$all" || [ $? -le 2 ]
-          own="$all/chrome/browser/content/browser/vitre"; rm -r "$own" "$ja"; cp -r src "$own"
-          cd "$all" && zip -qr9XD "$ja" .
-      - run: |
-          sudo apt-get update -q > /dev/null
-          sudo apt-get install -y -q --no-install-recommends dbus-x11 libgtk-3-0t64 libdbus-glib-1-2 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 gnome-shell gsettings-desktop-schemas libgtk-3-bin > /dev/null
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"; mkdir -m 700 "$XDG_RUNTIME_DIR"
-          bash .github/desktop.sh gnome "$RUNNER_TEMP/desktop" bash scripts/person.sh "$RUNNER_TEMP/vitre/vitre" "$RUNNER_TEMP/desktop"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sandbox-look
-          path: ${{ runner.temp }}/desktop
+          mkdir "$RUNNER_TEMP/a"; tar -xf "$RUNNER_TEMP"/v/vitre-*.tar.* -C "$RUNNER_TEMP/a"
+          cat > "$RUNNER_TEMP/a/try.sh" <<'X'
+          if command -v apt-get > /dev/null; then apt-get update -qq > /dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libxt6 libasound2 libpci3 shared-mime-info libglib2.0-bin > /dev/null 2>&1
+          elif command -v dnf > /dev/null; then dnf install -y -q gtk3 dbus-glib libXt alsa-lib shared-mime-info glib2 > /dev/null 2>&1
+          else pacman -Sy --noconfirm gtk3 dbus-glib libxt alsa-lib shared-mime-info glib2 mailcap > /dev/null 2>&1; fi
+          gio info -a standard::content-type /a/vitre/vitre | grep ::
+          ldd /a/vitre/libxul.so | grep "not found"
+          export HOME=/tmp/h; mkdir -p $HOME
+          timeout 60 /a/vitre/vitre --headless --screenshot /tmp/shot.png "data:text/html,<h1>Hello</h1>" 2>&1 | tail -3
+          ls -la /tmp/shot.png; grep "Version" /a/vitre/application.ini
+          X
+          docker run --rm -v "$RUNNER_TEMP/a:/a" ${{ matrix.image }} bash /a/try.sh
