@@ -3,7 +3,8 @@
 // browser, and passes on to the system what is not Vitre's to show. alerts.mjs has it for a window.
 //
 // While a window of Vitre is in front they come out of its notch. With another app in front they
-// are in a small window of their own at the corner of the screen (alert-window).
+// are in a small window of their own at the corner of the screen (alert-window), or the system's where
+// an app cannot put a window there.
 
 import { AlertStack } from '../../core/alerts.mjs';
 
@@ -14,6 +15,8 @@ const WINDOW = new URL('./alert-window/index.html', import.meta.url).href;
 const FEATURES = 'chrome,dialog=yes,alert=yes,titlebar=no,width=380,height=96';
 const PICTURE = 96;                 // of a message, in pixels
 const LONGEST = { title: 120, text: 400 };
+// Under Wayland no app says where its windows go, and the small one would come up in the middle of the screen.
+const HAS_CORNER = Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
 const PREFS = { show: 'vitre.notch.alerts', quietUntil: 'vitre.state.quietUntil' };
 
 const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);
@@ -97,7 +100,7 @@ function frontWindow() {
 // back: it keeps them for later.
 function isOurs() {
   const win = frontWindow();
-  const canShow = setting(PREFS.show, true) && (win ? !win.document.fullscreenElement : !AlertsService.isHeldBack);
+  const canShow = setting(PREFS.show, true) && (win ? !win.document.fullscreenElement : HAS_CORNER && !AlertsService.isHeldBack);
   return canShow || !system();
 }
 
@@ -183,7 +186,7 @@ export const AlertsService = {
       windows.delete(win);
       // Without a window of the browser there is nothing left to say it for.
       if (!windows.size) stack.clear();
-      else if (place === win) { goTo('corner'); draw(); }
+      else if (place === win) { goTo(HAS_CORNER ? 'corner' : [...windows.keys()][0]); draw(); }
     };
   },
   attachCorner(win, show) {
@@ -201,6 +204,8 @@ export const AlertsService = {
     return true;
   },
 
+  // Whether there is a small window of its own while another app is in front.
+  hasCorner: HAS_CORNER,
   hold(on) { stack.hold(on); },
   close(id) { stack.remove(id); },
   // action: one of the site's own, or none for the message itself.

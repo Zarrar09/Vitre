@@ -1,14 +1,22 @@
 // How Firefox starts, and whether links from other apps come to it: the contract's StartupHost.
 
+import { FirefoxMenuEntry } from './menu-entry.mjs';
+
 const WINDOWS_11 = 22000;   // its first build
 const PAGE = 'browser.startup.page', HOME = 1, LAST_TABS = 3;
 
 export class FirefoxStartup {
-  #win; #shell;
+  #win; #shell; #entry;
 
-  constructor(win) {
+  // entry: Vitre's place in the app menu, where the system does not see to that.
+  constructor(win, { entry = null } = {}) {
     this.#win = win;
     this.#shell = win.getShellService?.() ?? null;
+    this.#entry = entry;
+  }
+
+  static of(win, prefs) {
+    return new FirefoxStartup(win, { entry: FirefoxMenuEntry.supportedBy(win) ? new FirefoxMenuEntry(win, prefs) : null });
   }
 
   get first() {
@@ -33,8 +41,14 @@ export class FirefoxStartup {
     return Services.sysinfo.getProperty('build') >= WINDOWS_11 ? 'Press \u201cSet default\u201d in the window that opened' : 'Choose Vitre under \u201cWeb browser\u201d there';
   }
 
+  // Linux finds a browser by its place in the app menu, so that comes first.
   async makeDefault() {
+    await this.settle({ asked: true });
     try { await this.#shell.setDefaultBrowser(false); } catch (e) { console.error('Vitre: making it the default browser', e); }
     return this.isDefault();
+  }
+
+  async settle({ asked = false } = {}) {
+    try { await this.#entry?.write({ asked }); } catch (e) { console.error('Vitre: its entry in the app menu', e); }
   }
 }

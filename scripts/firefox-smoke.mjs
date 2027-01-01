@@ -277,7 +277,8 @@ ${prefs}
     stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
     // Its own process group elsewhere, so the whole group can be stopped.
     detached: process.platform !== 'win32',
-    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
+    // On Linux a built Vitre puts itself into the app menu: not into that of whoever runs this.
+    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1', ...(process.platform === 'linux' ? { XDG_DATA_HOME: join(profile, 'data-home') } : {}) },
   });
   child.once('exit', () => { exited = true; });
   child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
@@ -388,6 +389,18 @@ async function main() {
       };`,
     v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre([\\/]profiles)?$/i.test(v.profiles),
       `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}, bookmarks ${v.bookmarks.join(' ') || 'none'}`]);
+  }
+
+  if (opts.built && process.platform === 'linux') {
+    await check('Vitre is in the app menu of Linux, which finds it there as a browser', `
+      const path = win.PathUtils.join(Services.env.get('XDG_DATA_HOME'), 'applications', 'vitre.desktop'), { startup } = vitre.host;
+      for (let i = 0; i < 50 && !await win.IOUtils.exists(path); i++) await sleep(100);
+      const text = await win.IOUtils.readUTF8(path), at = key => text.split('\\n').find(l => l.startsWith(key + '=')).slice(key.length + 1);
+      const result = { leads: at('X-Vitre-Program') === Services.dirsvc.get('XREExeF', Ci.nsIFile).path, icon: await win.IOUtils.exists(at('Icon')), before: await startup.isDefault() };
+      // Only on a machine that is nobody's: this is a setting of the whole desktop.
+      if (${!!process.env.CI}) { result.made = await startup.makeDefault(); result.after = await startup.isDefault(); }
+      return result;`,
+    v => [v.leads && v.icon && (v.made === undefined || (!v.before && v.made && v.after)), JSON.stringify(v)]);
   }
 
   if (mounted) {
@@ -1120,13 +1133,15 @@ async function main() {
         settings.set('motion.mode', 'full');
         result.first = await opened(300, 200);
         result.again = await opened(300, 200);
+        // Under Wayland the desktop alone knows where the window is, and turns the menu round by itself.
+        result.turns = Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
         const screen = win.screen;
-        result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
+        if (result.turns) result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
         settings.set('motion.mode', 'off');
         result.off = await opened(300, 200);
       } finally { settings.reset('motion.mode'); menu.remove(); }
       return result;`,
-    v => [v.first === 'moves usable left top' && v.again === v.first && v.corner === 'moves usable right bottom' && v.off.startsWith('still usable'), JSON.stringify(v)]);
+    v => [v.first === 'moves usable left top' && v.again === v.first && (!v.turns || v.corner === 'moves usable right bottom') && v.off.startsWith('still usable'), JSON.stringify(v)]);
 
     await check('In the settings the mark slides to the chosen page, which comes in from its side of the list', `
       const { settings, settingsPage } = vitre, result = {};
@@ -2636,6 +2651,8 @@ async function main() {
         const { AlertsService } = win.ChromeUtils.importESModule([...doc.scripts].find(s => s.src.endsWith('/firefox/load.js')).src.replace('load.js', 'AlertsService.sys.mjs'));
         if (AlertsService.isHeldBack) return { heldBack: true };
         say('Away');
+        // Under Wayland it is the system's, which alone can put it at the corner.
+        if (!AlertsService.hasCorner) { await sleep(700); return { systems: !cornerOf() && !rowIn(doc, 'Away') }; }
         const corner = await until(cornerOf, 4000);
         const row = await until(() => rowIn(corner.document, 'Away'), 4000);
         await sleep(700);
@@ -2648,7 +2665,7 @@ async function main() {
         result.gone = Boolean(await until(() => !cornerOf(), 4000));
         return result;
       } finally { other.close(); win.focus(); await until(() => focus.activeWindow === win, 4000); putBack(); }`,
-      v => [v.heldBack || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
+      v => [v.heldBack || v.systems || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
 
     // Whatever moves the window is a title bar to Windows, which opens its own menu there unless the
     // event's default is prevented (issue #330).

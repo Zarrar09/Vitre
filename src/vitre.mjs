@@ -293,7 +293,9 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   // Out of the sidebar while that is there, as there is no notch then.
   if (host.alerts) vitre.alerts = new NotchAlerts({ root, alerts: host.alerts, motion, over: () => (vitre.addressBar?.shown ? vitre.addressBar.bar : null), from: () => (vitre.dock.showsNotch ? vitre.dock.notch : vitre.sidebar.el) });
   vitre.updates.start();
-  if (host.release?.update) root.ownerDocument.defaultView.requestIdleCallback(() => vitre.updateRun.tidy());
+  const whenIdle = fn => root.ownerDocument.defaultView.requestIdleCallback(fn);
+  if (host.release?.update) whenIdle(() => vitre.updateRun.tidy());
+  if (host.startup?.settle) whenIdle(() => host.startup.settle());
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.

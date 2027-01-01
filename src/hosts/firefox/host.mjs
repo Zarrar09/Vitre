@@ -104,6 +104,6 @@ export function createFirefoxHost(win) {
     pointer: () => requestPointer(win),
     notify: note => firefoxNotify(win, alerts, note),
     window: new FirefoxWindow(win),
-    startup: new FirefoxStartup(win),
+    startup: FirefoxStartup.of(win, prefs),
   };
 }
