@@ -67,7 +67,8 @@ const PAGES = {
     <input id=field list=words style="left: 300px; width: 200px"><button id=beside style="left: 500px; width: 90px">Go</button>
     <datalist id=words><option>One of a few longer words<option>Two of a few longer words</datalist>`,
   '/form': `<!doctype html><title>Form</title><style>#coloured { color: rgb(17, 17, 17); background: rgb(255, 255, 255); }</style>
-    <input id="day" type="date" value="2026-12-22"><select id="plain"><option>One<option selected>Two<option disabled>Three</select><select id="coloured"><option>One<option selected>Two</select>`,
+    <input id="day" type="date" value="2026-12-22"><select id="plain"><option>One<option selected>Two<option disabled>Three</select><select id="coloured"><option>One<option selected>Two</select>
+    <input id="town" list="towns"><datalist id="towns"><option>Lahore<option>Lisbon</datalist>`,
   '/story': `<!doctype html><html lang="en"><title>Story</title><article><h1>Story</h1>${`<p>${'Long enough to be read, and so the reader offers itself for it. '.repeat(9)}</p>`.repeat(6)}</article>`,
   // Opens a blank tab and fills it, as shops do.
   '/receipt': '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>',
@@ -4351,7 +4352,7 @@ async function main() {
       const tab = b.addTrustedTab('${site}form');
       const open = async (id, popup) => {
         tab.linkedBrowser.focus();                    // without it the page may not open a picker
-        tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.getElementById('" + id + "').showPicker();"), false);
+        tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); const field = content.document.getElementById('" + id + "'); field.focus(); field.showPicker();"), false);
         const shown = await until(() => { const p = doc.getElementById(popup); return p?.state === 'open' && p; }, 8000);
         if (!shown) throw new Error(popup + ' did not open');
         return shown;
@@ -4370,14 +4371,28 @@ async function main() {
         await close(plain);
         const coloured = await open('coloured', 'ContentSelectDropdownPopup'), lit = rows(coloured);
         await close(coloured);
-        return { day: !!day, body, off, scheme, lit };
+        const offered = await open('town', 'PopupAutoComplete'), { backgroundColor, borderTopWidth } = win.getComputedStyle(offered.querySelector('richlistbox'));
+        await close(offered);
+        return { day: !!day, body, off, scheme, lit, over: backgroundColor + ' ' + borderTopWidth };
       } finally {
         for (const [k, value] of was) settings.set(k, value);
         b.selectedTab = before;
         b.removeTab(tab, { animate: false });
       }`,
-      v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
-        `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}`]);
+      v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.over === 'rgba(0, 0, 0, 0) 0px' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
+        `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}, over the glass of a list under a field ${v.over}`]);
+
+    await check('A tooltip is of the glass that menus are of, and as large as its words', `
+      const style = el => win.getComputedStyle(el), tip = doc.createXULElement('tooltip');
+      tip.textContent = 'What this does';
+      doc.getElementById('mainPopupSet').append(tip);
+      try {
+        tip.openPopupAtScreen(win.mozInnerScreenX + 200, win.mozInnerScreenY + 200, false);
+        const opened = !!await until(() => tip.state === 'open', 4000), { width, height } = tip.getBoundingClientRect();
+        const menu = doc.getElementById('contentAreaContextMenu').shadowRoot.querySelector('[part~="content"]');
+        return { opened, isGlass: style(tip).backgroundImage === style(menu).backgroundImage, image: style(tip).backgroundImage.slice(0, 40), width, height, cut: tip.scrollWidth > tip.clientWidth };
+      } finally { tip.remove(); }`,
+      v => [v.opened && v.isGlass && v.image !== 'none' && v.width > 60 && v.width < 160 && v.height > 20 && v.height < 40 && !v.cut, JSON.stringify(v)]);
 
     // Firefox alone counts the margin that a list has for its shadow as part of the list: this needs a patch.
     if (opts.built) await check('A click on a field reaches it where the shadow of its open list lies', `
