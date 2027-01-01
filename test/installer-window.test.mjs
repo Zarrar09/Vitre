@@ -100,17 +100,17 @@ test('the installer of the build is found, with its version and where the window
   assert.throws(() => builtInstaller(dist), /installer step first/);
   write('install/sea/vitre-153.9.0.en-US.win64.installer.exe', '');
   write('bin/application.ini', '[App]\nVersion=153.9.0\n');
-  write('bin/browser/defaults/preferences/firefox.js', 'pref("vitre.revision", "2");\n');
+  write('bin/browser/defaults/preferences/firefox.js', 'pref("vitre.version", "1.09");\n');
   assert.deepEqual(builtInstaller(dist), {
     payload: join(dist, 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'),
     packaged: join(dist, 'vitre'),
-    version: '153.9.0-2',
+    version: '1.09',
     out: join(dist, 'install', 'vitre-153.9.0.en-US.win64.setup.exe'),
   });
 });
 
 test('Windows gets a version of four numbers', () => {
-  assert.deepEqual(['153.9.0', '153.9.0-2', '154.0'].map(fileVersion), ['153.9.0.0', '153.9.0.2', '154.0.0.0']);
+  assert.deepEqual(['1.09', '1.10', '1.09.2'].map(fileVersion), ['1.9.0.0', '1.10.0.0', '1.9.2.0']);
 });
 
 test('what will be copied is counted, in every folder', () => {

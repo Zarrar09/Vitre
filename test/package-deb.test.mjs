@@ -8,8 +8,8 @@ const PARTS = new URL('../engine/debian/', import.meta.url), part = name => read
 test('a template is filled in, and nothing is forgotten', () => {
   assert.equal(filled('a {{one}} b {{two}}', { one: 1, two: 'x' }), 'a 1 b x');
   assert.throws(() => filled('{{three}}', {}), /three/);
-  const control = filled(part('control'), { version: '153.9.0-9', size: 5 });
-  assert.match(control, /^Version: 153\.9\.0-9$/m);
+  const control = filled(part('control'), { version: '1.09', size: 5 });
+  assert.match(control, /^Version: 1\.09$/m);
   assert.ok(!control.includes('{{') && control.endsWith('\n') && !control.includes('\n\n'));
 });
 

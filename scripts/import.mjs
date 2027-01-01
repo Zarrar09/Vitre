@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ROOT, ENGINE, SRC } from './engine-lib.mjs';
 import { bundledAddons, fetchAddons } from './addons.mjs';
+import { builtVersion } from './release.mjs';
 // The pref that lists the built-in add-ons allowed in private windows.
 import { PRIVATE_ADDONS_PREF } from '../src/hosts/firefox/addons.mjs';
 import { pageOverrides } from './page-overrides.mjs';
@@ -66,6 +67,9 @@ export function setNsisDefines(text, values, file = 'branding.nsi') {
   return text;
 }
 
+// Vitre's version for the installer (engine/patches/0028), after what Firefox's branding defines.
+export const withVersion = (nsi, prefs) => `${nsi.trimEnd()}\n\n!define VitreVersion "${builtVersion(prefs)}"\n`;
+
 function escape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 function listFiles(dir, base = dir) {
@@ -120,7 +124,7 @@ export function importInto(engine, { log = console.log, addons } = {}) {
   cpSync(join(engine, 'browser', 'branding', 'unofficial'), brand, { recursive: true });
   cpSync(join(ENGINE, 'branding', 'vitre'), brand, { recursive: true, filter: src => !src.endsWith('README.md') });
   const nsi = join(brand, 'branding.nsi');
-  writeFileSync(nsi, setNsisDefines(readFileSync(nsi, 'utf8'), INSTALLER_BRANDING, 'browser/branding/vitre/branding.nsi'));
+  writeFileSync(nsi, withVersion(setNsisDefines(readFileSync(nsi, 'utf8'), INSTALLER_BRANDING, 'browser/branding/vitre/branding.nsi'), prefs));
   mkdirSync(join(engine, NSIS_SETUP_ICON, '..'), { recursive: true });
   copyFileSync(join(ENGINE, 'branding', 'vitre', 'setup.ico'), join(engine, NSIS_SETUP_ICON));
   log('branding: browser/branding/vitre, installer icon');

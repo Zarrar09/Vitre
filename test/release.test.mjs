@@ -3,20 +3,21 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { builtVersion, releaseNames, sha256sums, buildOutputs, publishArgs, hashFile } from '../scripts/release.mjs';
+import { parseVersion } from '../src/core/updates.mjs';
+import { builtVersion, tagOf, releaseNames, sha256sums, buildOutputs, publishArgs, hashFile } from '../scripts/release.mjs';
 
-const INI = '[App]\nVendor=Mozilla\nName=Vitre\nVersion=153.9.0\nBuildID=20261212003306\n';
+test('the version comes from the build, and the tag from it and the engine', () => {
+  assert.equal(builtVersion('pref("a", 1);\npref("vitre.version", "1.10");\n'), '1.10');
+  for (const none of ['', 'pref("vitre.version", "153.9.0");', 'pref("vitre.version", "1.09a");']) assert.throws(() => builtVersion(none), /Not a release version/, none);
+  assert.deepEqual([['1.09', '153.9.0'], ['1.10', '153.9.0'], ['2.0', '153.10.0']].map(pair => tagOf(...pair)), ['v153.9.0-9', 'v153.9.0-10', 'v153.10.0-100']);
+});
 
-test('the version comes from the build, with its Vitre revision', () => {
-  assert.equal(builtVersion(INI, 'pref("vitre.revision", "0");\n'), '153.9.0');
-  assert.equal(builtVersion(INI, 'pref("a", 1);\npref("vitre.revision", "2");\n'), '153.9.0-2');
-  assert.equal(builtVersion(INI, ''), '153.9.0');
-  assert.throws(() => builtVersion('[App]\nName=Vitre\n', ''), /no Version/);
-  assert.throws(() => builtVersion('Version=153.9.0a1\n', ''), /Not a release version/);
+test('what this is a version of says a real one', () => {
+  assert.ok(parseVersion(builtVersion(readFileSync(new URL('../engine/prefs/vitre.js', import.meta.url), 'utf8'))));
 });
 
 test('release files have stable names and sha256sum checksums', async () => {
-  assert.deepEqual(releaseNames('153.9.0-1'), { installer: 'Vitre-setup.exe', zip: 'Vitre-153.9.0-1-win64.zip', linux: 'Vitre-linux-x64.tar.xz', deb: 'Vitre-linux-x64.deb' });
+  assert.deepEqual(releaseNames('1.09'), { installer: 'Vitre-setup.exe', zip: 'Vitre-1.09-win64.zip', linux: 'Vitre-linux-x64.tar.xz', deb: 'Vitre-linux-x64.deb' });
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   assert.ok(readme.includes(`/releases/latest/download/${releaseNames('1.0').installer}`), 'the README leads to the newest installer');
   assert.equal(sha256sums([{ name: 'a.zip', hash: 'ab' }, { name: 'b.exe', hash: 'cd' }]), 'ab  a.zip\ncd  b.exe\n');
@@ -41,6 +42,6 @@ test('the build outputs are found for this engine version only', () => {
 });
 
 test('publishing opens a draft for the tag at the given commit', () => {
-  assert.deepEqual(publishArgs('153.9.0', ['a', 'b'], 'notes.md', 'abc123'),
-    ['release', 'create', 'v153.9.0', 'a', 'b', '--draft', '--title', 'Vitre 153.9.0', '--notes-file', 'notes.md', '--target', 'abc123']);
+  assert.deepEqual(publishArgs('1.09', 'v153.9.0-9', ['a', 'b'], 'notes.md', 'abc123'),
+    ['release', 'create', 'v153.9.0-9', 'a', 'b', '--draft', '--title', 'Vitre 1.09', '--notes-file', 'notes.md', '--target', 'abc123']);
 });

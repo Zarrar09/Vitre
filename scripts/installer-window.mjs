@@ -45,11 +45,8 @@ export function nsisArgs(defines) {
   return ['-V2', '-WX', '-INPUTCHARSET', 'UTF8', ...Object.entries(defines).map(([name, value]) => `-D${name}=${value}`), join(WINDOW, 'window.nsi')];
 }
 
-// Windows has four numbers for a version: 153.9.0 is 153.9.0.0, and 153.9.0-1 is 153.9.0.1.
-export function fileVersion(version) {
-  const [numbers, revision = '0'] = version.split('-');
-  return [...numbers.split('.'), '0', '0'].slice(0, 3).concat(revision).join('.');
-}
+// Windows has four numbers for a version: 1.09 is 1.9.0.0.
+export const fileVersion = version => [...version.split('.').map(Number), 0, 0, 0].slice(0, 4).join('.');
 
 // The lines of Mozilla's installer and uninstaller that would send something. Vitre's tell nobody
 // (patch 0021, issue #349), and a new Firefox may come with a new way. The stub is not built.
@@ -60,7 +57,7 @@ export function senders(folder) {
     readFileSync(join(folder, name), 'utf8').split('\n').flatMap((line, i) => (SENDS.test(line) ? [`${name}:${i + 1}`] : [])));
 }
 
-// payload: Mozilla's installer. packaged: the folder of what is in it. version: as in 153.9.0-1.
+// payload: Mozilla's installer. packaged: the folder of what is in it. version: as in 1.09.
 // work: a folder of its own for what is made on the way.
 // defines: more for the script, as a test build gives them.
 export function buildWindow({ payload, packaged, version, out, work, defines = {}, run = spawnSync }) {
@@ -91,7 +88,7 @@ export function builtInstaller(dist) {
   return {
     payload: join(sea, name),
     packaged: join(dist, 'vitre'),
-    version: builtVersion(read('application.ini'), read('browser', 'defaults', 'preferences', 'firefox.js')),
+    version: builtVersion(read('browser', 'defaults', 'preferences', 'firefox.js')),
     out: join(dist, 'install', name.replace(/\.installer\.exe$/, '.setup.exe')),
   };
 }
