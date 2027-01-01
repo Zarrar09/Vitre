@@ -396,7 +396,7 @@ async function main() {
       const path = win.PathUtils.join(Services.env.get('XDG_DATA_HOME'), 'applications', 'vitre.desktop'), { startup } = vitre.host;
       for (let i = 0; i < 50 && !await win.IOUtils.exists(path); i++) await sleep(100);
       const text = await win.IOUtils.readUTF8(path), at = key => text.split('\\n').find(l => l.startsWith(key + '=')).slice(key.length + 1);
-      const result = { leads: at('X-Vitre-Program') === Services.dirsvc.get('XREExeF', Ci.nsIFile).path, icon: await win.IOUtils.exists(at('Icon')), before: await startup.isDefault() };
+      const result = { leads: at('X-Vitre-Program') === win.PathUtils.join(Services.dirsvc.get('GreD', Ci.nsIFile).path, 'vitre'), icon: await win.IOUtils.exists(at('Icon')), before: await startup.isDefault() };
       // Only on a machine that is nobody's: this is a setting of the whole desktop.
       if (${!!process.env.CI}) { result.made = await startup.makeDefault(); result.after = await startup.isDefault(); }
       return result;`,
@@ -1134,7 +1134,7 @@ async function main() {
         result.first = await opened(300, 200);
         result.again = await opened(300, 200);
         // Under Wayland the desktop alone knows where the window is, and turns the menu round by itself.
-        result.turns = Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
+        result.turns = Services.appinfo.OS !== 'Linux' || Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
         const screen = win.screen;
         if (result.turns) result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
         settings.set('motion.mode', 'off');

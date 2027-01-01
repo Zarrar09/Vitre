@@ -36,7 +36,7 @@ test('who may write the entry', () => {
 });
 
 function computer({ os = 'Linux', name = 'Vitre', writable = true, program = '/home/ada/vitre/vitre', data = '', build = '20270101000000', files = new Map() } = {}) {
-  const places = { GreD: { path: program.replace(/\/[^/]+$/, ''), isWritable: () => writable }, XREExeF: { path: program }, Home: { path: '/home/ada' } };
+  const places = { GreD: { path: program.replace(/\/[^/]+$/, ''), isWritable: () => writable }, Home: { path: '/home/ada' } };
   const win = {
     Ci: {}, PathUtils: { join: (...parts) => parts.join('/'), parent: path => path.replace(/\/[^/]+$/, '') },
     Services: { appinfo: { OS: os, name, appBuildID: build }, dirsvc: { get: key => places[key] }, env: { get: () => data } },
