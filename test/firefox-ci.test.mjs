@@ -10,12 +10,14 @@ test('release files match the names in the release folder', () => {
   assert.deepEqual(releaseFile(V, 'win32', 'arm64'), { path: 'win64-aarch64/en-US/Firefox Setup 153.9.0esr.exe', kind: 'exe' });
   assert.deepEqual(releaseFile(V, 'linux', 'x64'), { path: 'linux-x86_64/en-US/firefox-153.9.0esr.tar.xz', kind: 'tar' });
   assert.throws(() => releaseFile(V, 'win32', 'ia32'), /no Firefox build for win32 ia32/);
-  assert.throws(() => releaseFile(V, 'darwin', 'arm64'), /no Firefox build/);
+  assert.deepEqual(releaseFile(V, 'darwin', 'arm64'), { path: 'mac/en-US/Firefox 153.9.0esr.dmg', kind: 'dmg' });
+  assert.throws(() => releaseFile(V, 'freebsd', 'x64'), /no Firefox build/);
 });
 
 test('the Firefox folder inside an unpacked build', () => {
   assert.equal(firefoxFolder('/x', 'exe'), join('/x', 'core'));
   assert.equal(firefoxFolder('/x', 'tar'), join('/x', 'firefox'));
+  assert.equal(firefoxFolder('/x', 'dmg'), join('/x', 'Firefox.app', 'Contents', 'Resources'));
   assert.throws(() => firefoxFolder('/x', 'zip'), /Unknown build kind/);
 });
 
