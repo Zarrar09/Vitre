@@ -3,7 +3,8 @@
 // build itself, so the files can never be named after a version that was not built.
 //
 //   npm run release                       collect, hash and report signatures
-//   npm run release -- --linux <archive>  with the build for Linux, which GitHub makes (release.yml)
+//   npm run release -- --linux <archive> --deb <package>
+//                                         with the build for Linux, which GitHub makes (release.yml)
 //   npm run release -- --publish          also open a draft GitHub release with tag v<version>
 //
 // A draft is invisible to users and to the release notice until it is published on GitHub.
@@ -31,7 +32,7 @@ export function builtVersion(applicationIni, builtPrefs) {
 // What people install is called the same in every release: GitHub's address for a file of the latest release
 // (releases/latest/download/<name>) then always leads to the newest one, and the README links to it.
 export function releaseNames(version) {
-  return { installer: FILES.win, zip: `Vitre-${version}-win64.zip`, linux: FILES.linux };
+  return { installer: FILES.win, zip: `Vitre-${version}-win64.zip`, linux: FILES.linux, deb: FILES.deb };
 }
 
 // The format sha256sum -c reads: hash, two spaces, name.
@@ -74,7 +75,8 @@ function git(...args) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false }, linux: { type: 'string' } } });
+  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false }, linux: { type: 'string' }, deb: { type: 'string' } } });
+  if (!values.linux !== !values.deb) throw new Error('The archive and the package for Linux go together: --linux <archive> --deb <package>');
   const dist = join(SRC, objdir({ release: true }), 'dist');
   const ini = join(dist, 'bin', 'application.ini');
   if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build -- --release first.`);
@@ -87,7 +89,7 @@ async function main() {
   if (values.linux) {
     const its = engineVersionOf(values.linux);
     if (its !== engineVersion) throw new Error(`The build for Linux is ${its}, the one for Windows ${engineVersion}`);
-    wanted.push([values.linux, names.linux]);
+    wanted.push([values.linux, names.linux], [values.deb, names.deb]);
   }
 
   const out = join(ROOT, 'dist', 'release', `v${version}`);

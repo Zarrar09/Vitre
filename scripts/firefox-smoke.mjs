@@ -67,7 +67,8 @@ const PAGES = {
     <input id=field list=words style="left: 300px; width: 200px"><button id=beside style="left: 500px; width: 90px">Go</button>
     <datalist id=words><option>One of a few longer words<option>Two of a few longer words</datalist>`,
   '/form': `<!doctype html><title>Form</title><style>#coloured { color: rgb(17, 17, 17); background: rgb(255, 255, 255); }</style>
-    <input id="day" type="date" value="2026-12-22"><select id="plain"><option>One<option selected>Two<option disabled>Three</select><select id="coloured"><option>One<option selected>Two</select>`,
+    <input id="day" type="date" value="2026-12-22"><select id="plain"><option>One<option selected>Two<option disabled>Three</select><select id="coloured"><option>One<option selected>Two</select>
+    <input id="town" list="towns"><datalist id="towns"><option>Lahore<option>Lisbon</datalist>`,
   '/story': `<!doctype html><html lang="en"><title>Story</title><article><h1>Story</h1>${`<p>${'Long enough to be read, and so the reader offers itself for it. '.repeat(9)}</p>`.repeat(6)}</article>`,
   // Opens a blank tab and fills it, as shops do.
   '/receipt': '<!doctype html><title>Shop</title><script>const page = open("").document; page.title = "Receipt"; page.body.textContent = "Paid";</script>',
@@ -78,13 +79,14 @@ const PAGES = {
       for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
       document.title = 'In a call';
     };</script>`,
-  // A voice over a line that stays open once it is silent, as in a call.
+  // A voice over a line that stays open once it is silent, as in a call. It is silent at /voice#silent.
   '/voice': `<!doctype html><title>Voice</title><audio id="line"></audio><script>
     const sound = new AudioContext(), tone = new OscillatorNode(sound), voice = new GainNode(sound, { gain: 0.01 }), out = sound.createMediaStreamDestination();
     tone.connect(voice).connect(out);
     tone.start();
     line.srcObject = out.stream;
-    line.play().then(() => { document.title = 'Speaking'; setTimeout(() => { voice.gain.value = 0; document.title = 'Silent'; }, 1500); }, e => { document.title = 'Failed: ' + e.message; });
+    line.play().then(() => { document.title = 'Speaking'; }, e => { document.title = 'Failed: ' + e.message; });
+    onhashchange = () => { voice.gain.value = 0; document.title = 'Silent'; };
   </script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
@@ -131,6 +133,7 @@ function sendSlowly(req, res) {
 const pages = createServer((req, res) => {
   if (req.url === '/slow') { sendSlowly(req, res); return; }
   if (req.url === '/endless') { res.writeHead(200, { 'Content-Type': 'text/html' }).write('<!doctype html><title>Endless</title>'); return; }
+  if (req.url === '/late') { setTimeout(() => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Late</title>'), 700); return; }
   const [type, body] = ADD_ONS[req.url.split('?')[0]]?.(req) ?? ['text/html', PAGES[req.url] ?? '<!doctype html><title>Vitre smoke page</title><p>Hello'];
   res.writeHead(200, { 'Content-Type': type }).end(body);
 });
@@ -396,11 +399,18 @@ async function main() {
       const path = win.PathUtils.join(Services.env.get('XDG_DATA_HOME'), 'applications', 'vitre.desktop'), { startup } = vitre.host;
       for (let i = 0; i < 50 && !await win.IOUtils.exists(path); i++) await sleep(100);
       const text = await win.IOUtils.readUTF8(path), at = key => text.split('\\n').find(l => l.startsWith(key + '=')).slice(key.length + 1);
-      const result = { leads: at('X-Vitre-Program') === Services.dirsvc.get('XREExeF', Ci.nsIFile).path, icon: await win.IOUtils.exists(at('Icon')), before: await startup.isDefault() };
+      const result = { leads: at('X-Vitre-Program') === win.PathUtils.join(Services.dirsvc.get('GreD', Ci.nsIFile).path, 'vitre'), icon: await win.IOUtils.exists(at('Icon')), before: await startup.isDefault() };
       // Only on a machine that is nobody's: this is a setting of the whole desktop.
       if (${!!process.env.CI}) { result.made = await startup.makeDefault(); result.after = await startup.isDefault(); }
       return result;`,
     v => [v.leads && v.icon && (v.made === undefined || (!v.before && v.made && v.after)), JSON.stringify(v)]);
+
+    // Older file managers take a program that can lie anywhere in memory for a library, and do not
+    // start it. So what is pressed is a small one of the other kind (MOZ_NO_PIE_COMPAT).
+    await check('A file manager on Linux takes Vitre for a program', `
+      const folder = Services.dirsvc.get('GreD', Ci.nsIFile).path, head = await win.IOUtils.read(win.PathUtils.join(folder, 'vitre'), { maxBytes: 18 });
+      return { magic: String.fromCharCode(...head.slice(1, 4)), type: head[16], browser: await win.IOUtils.exists(win.PathUtils.join(folder, 'vitre-bin')) };`,
+    v => [v.magic === 'ELF' && v.type === 2 && v.browser, `${v.magic} of type ${v.type}, where 2 is a program and 3 may be a library, the browser beside it ${v.browser}`]);
   }
 
   if (mounted) {
@@ -1134,7 +1144,7 @@ async function main() {
         result.first = await opened(300, 200);
         result.again = await opened(300, 200);
         // Under Wayland the desktop alone knows where the window is, and turns the menu round by itself.
-        result.turns = Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
+        result.turns = Services.appinfo.OS !== 'Linux' || Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
         const screen = win.screen;
         if (result.turns) result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
         settings.set('motion.mode', 'off');
@@ -1266,7 +1276,7 @@ async function main() {
       const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
       const principal = Services.scriptSecurityManager.getSystemPrincipal();
       const add = (title, options) => { const tab = win.gBrowser.addTab('data:text/html,<title>' + title + '</title>', { triggeringPrincipal: principal, skipAnimation: true, ...options }); added.push(tab); return tab; };
-      const choose = async tab => { win.gBrowser.selectedTab = tab; await sleep(250); await rest(); };
+      const choose = async (tab, list) => { win.gBrowser.selectedTab = tab; await sleep(250); await until(() => say(list) === 'in view', 4000); await rest(); };
       try {
         if (!docked) { dock.toggle(); await sleep(700); }
         for (let i = 0; i < 40; i++) add('t' + i);
@@ -1282,7 +1292,7 @@ async function main() {
         add('in the background'); await sleep(500); result.byHand = lists.tabs.scrollTop === 0 ? 'left alone' : 'taken back';
         await choose(added[31]); result.next = say();
         for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
-        await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
+        await sleep(600); await choose(added[27], lists.pinned); result.pinned = say(lists.pinned);
       } finally {
         win.gBrowser.selectedTab = was;
         for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });
@@ -1578,16 +1588,19 @@ async function main() {
       `${v.open.rows} rows inside ${v.open.inside}, apart ${v.open.apart}, stays put ${v.still}, last row reached ${v.reached}`]);
 
     // A tab that gets its page changes icon while the one before it is loading. Each has to get its
-    // own symbol, and not the one the tab had (issue #165).
+    // own symbol, and not the one the tab had (issue #165). Firefox decodes them in a process that
+    // closes again when it has nothing to do, so the first ones wait for it to start: seconds on a slow machine.
     await check('An icon that changes fast gets its own symbol', `
       const glass = [...doc.querySelectorAll('link')].find(l => l.href.endsWith('/ui/glass.css')).href;
       const { showSiteIcon } = win.ChromeUtils.importESModule(glass.replace('glass.css', 'site-icon.mjs'), { global: 'current' });
       const icon = (d, n) => 'moz-remote-image://?url=' + encodeURIComponent('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="' + d + '"/><!--' + n + '--></svg>')) + '&height=64&width=64&colorScheme=dark';
+      let slowest = 0;
       const symbol = async (...sources) => {
-        const img = doc.createElementNS('http://www.w3.org/1999/xhtml', 'img');
+        const img = doc.createElementNS('http://www.w3.org/1999/xhtml', 'img'), began = Date.now();
         vitre.root.append(img);
         for (const src of sources) { showSiteIcon(img, { icon: src }); await sleep(1); }
-        await until(() => img.classList.contains('vt-glyph'), 2000);
+        await until(() => img.classList.contains('vt-glyph'), 15000);
+        slowest = Math.max(slowest, Date.now() - began);
         const found = img.style.getPropertyValue('--vt-glyph');
         img.remove();
         return found;
@@ -1595,8 +1608,8 @@ async function main() {
       const first = icon('M2 2h28v6H2z', 0), second = n => icon('M12 2h8v28h-8z', n);
       const old = await symbol(first), right = await symbol(second('alone'));
       const found = await Promise.all(Array.from({ length: 40 }, (_, n) => symbol(first, second(n))));
-      return { differ: old !== right, wrong: found.filter(f => f !== right).length, of: found.length };`,
-    v => [v.differ && v.wrong === 0, `${v.wrong} of ${v.of} wrong`]);
+      return { came: !!old && !!right, differ: old !== right, wrong: found.filter(f => f !== right).length, of: found.length, slowest };`,
+    v => [v.came && v.differ && v.wrong === 0, `both came ${v.came}, ${v.wrong} of ${v.of} wrong, the slowest after ${v.slowest} ms`]);
 
     // Every look of the launcher (issue #165): its tabs are on the panel and apart, an arrow key
     // moves the marker, and a tab closed from it leaves the others in place.
@@ -1710,6 +1723,66 @@ async function main() {
       vitre.settings.set(KEY, was);
       return result;`,
     v => [v.kept === 5 && v.unloaded >= 3 && v.back, `${v.kept} of 5 kept their page, ${v.unloaded} unloaded, one comes back when selected ${v.back}`]);
+
+    // Nobody asked for a tab to be unloaded, so nothing may be lost by it (issue #380). Each page is one
+    // that is to go, or one that is to stay.
+    await check('A tab with something unsaved in it stays loaded, and one that only could have goes', `
+      const g = win.gBrowser, KEY = 'memory.maxLoaded', was = vitre.settings.get(KEY), ASKS = 'addEventListener("beforeunload", e => e.preventDefault());';
+      // With keys, as a page cannot tell a person's from these.
+      const type = (at, text) => "for (const field of [...content.document." + at + "]) { field.focus(); const keys = Components.classes['@mozilla.org/text-input-processor;1'].createInstance(Components.interfaces.nsITextInputProcessor); keys.beginInputTransactionForTests(field.ownerDocument.defaultView); for (const key of '" + text + "') { const press = new content.KeyboardEvent('', { key }); keys.keydown(press); keys.keyup(press); } }";
+      const PAGES = {
+        plain: ['<p>Words</p>', '', false],
+        listens: ['<script>addEventListener("beforeunload", () => {});</script>', '', false],
+        asks: ['<script>' + ASKS + '</script>', '', true],
+        asksLate: ['<script>' + ASKS + '</script>', 'content.setTimeout(() => { const end = Date.now() + 2500; while (Date.now() < end); }, 150);', true],
+        message: ['<div contenteditable></div>', type('querySelectorAll("div")', 'Dear Ada'), true],
+        sent: ['<div contenteditable></div>', type('querySelectorAll("div")', 'Dear Ada') + 'content.document.querySelector("div").textContent = "";', false],
+        given: ['<div contenteditable>Words of the page</div><textarea>And more</textarea>', '', false],
+        // Editors that write every letter themselves, and fields whose page keeps what is in them.
+        editor: ['<div contenteditable></div><script>document.querySelector("div").addEventListener("beforeinput", e => { e.preventDefault(); e.stopImmediatePropagation(); e.target.textContent += e.data; });</script>', type('querySelectorAll("div")', 'Dear Ada'), true],
+        kept: ['<textarea oninput="this.defaultValue = this.value"></textarea>', type('querySelectorAll("textarea")', 'I agree'), true],
+        comment: ['<textarea></textarea>', type('querySelectorAll("textarea")', 'I agree'), true],
+        search: ['<input>', type('querySelectorAll("input")', 'cats'), false],
+        form: ['<input><input>', type('querySelectorAll("input")', 'Ada'), true],
+        filled: ['<input><input>', 'for (const field of content.document.querySelectorAll("input")) field.setUserInput("Ada");', false],
+        frame: ['<iframe srcdoc="<textarea></textarea>"></iframe>', type('querySelector("iframe").contentDocument.querySelectorAll("textarea")', 'I agree'), true],
+        shadow: ['<p></p><script>document.querySelector("p").attachShadow({ mode: "closed" }).innerHTML = "<textarea></textarea>";</script>', type('querySelector("p").openOrClosedShadowRoot.querySelectorAll("textarea")', 'I agree'), true],
+      };
+      const before = g.selectedTab, names = Object.keys(PAGES), tabs = names.map(name => g.addTrustedTab('data:text/html,' + encodeURIComponent('<title>' + name + '</title>' + PAGES[name][0])));
+      const chat = g.addTrustedTab('${site}?tab=chat'), all = [...tabs, chat], loaded = tab => !tab.hasAttribute('pending');
+      let site;
+      try {
+        await until(() => tabs.every((tab, i) => tab.label === names[i] && !tab.hasAttribute('busy')) && chat.label === 'Vitre smoke page', 15000);
+        site = chat.linkedBrowser.contentPrincipal;
+        // Whoever controls the browser from outside has every page let go.
+        Services.prefs.setBoolPref('dom.disable_beforeunload', false);
+        Services.prefs.setBoolPref('dom.require_user_interaction_for_beforeunload', false);
+        Services.perms.addFromPrincipal(site, 'desktop-notification', Services.perms.ALLOW_ACTION);
+        // Typed in the tab in front, as people do.
+        for (const [i, tab] of tabs.entries()) {
+          g.selectedTab = tab;
+          await sleep(120);
+          tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent('content.document.notifyUserGestureActivation();' + PAGES[names[i]][1]), false);
+          await sleep(120);
+        }
+        g.selectedTab = before;
+        vitre.settings.set(KEY, 1);
+        await until(() => tabs.every((tab, i) => loaded(tab) === PAGES[names[i]][2]), 8000);
+        await sleep(1500);
+        const wrong = names.filter((name, i) => loaded(tabs[i]) !== PAGES[name][2]);
+        const result = { wrong, chat: loaded(chat), gone: tabs.filter(tab => !loaded(tab)).length };
+        // Somebody who presses "Unload tab" has seen what is in it. Only the page itself may object.
+        const id = tab => vitre.model.all().find(t => t.title === tab.label).id;
+        result.asked = await vitre.host.tabs.discard(id(tabs[names.indexOf('comment')]));
+        result.objects = await vitre.host.tabs.discard(id(tabs[names.indexOf('asks')]));
+        return result;
+      } finally {
+        if (site) Services.perms.removeFromPrincipal(site, 'desktop-notification');
+        for (const pref of ['disable_beforeunload', 'require_user_interaction_for_beforeunload']) Services.prefs.clearUserPref('dom.' + pref);
+        vitre.settings.set(KEY, was);
+        for (const tab of all) g.removeTab(tab, { animate: false, skipPermitUnload: true });
+      }`,
+    v => [!v.wrong.length && v.chat && v.gone === 6 && v.asked === true && v.objects === false, JSON.stringify(v)], 60000);
 
     // Real key presses, so Firefox's own Ctrl+Tab handling would show up as well. The strip
     // order is first, a, b and the recently used order first, b, a: Firefox's next tab is a,
@@ -1913,9 +1986,12 @@ async function main() {
       const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}voice');
       try {
         const now = () => model.active();
-        result.heard = !!await until(() => now().audible, 8000);
+        // A machine that plays its first sound takes its time, so the voice goes on until it was heard.
+        let from = Date.now();
+        result.heard = !!await until(() => now().audible, 20000) && Date.now() - from;
+        tab.linkedBrowser.loadURI(Services.io.newURI('${site}voice#silent'), { triggeringPrincipal: tab.linkedBrowser.contentPrincipal });
         result.silent = !!await until(() => tab.label === 'Silent', 4000);
-        const from = Date.now();
+        from = Date.now();
         result.left = !!await until(() => !now().audible, 6000) && Date.now() - from;
       } finally {
         Services.prefs.clearUserPref('media.autoplay.default');
@@ -1923,7 +1999,7 @@ async function main() {
         gBrowser.removeTab(tab);
       }
       return result;`,
-      v => [v.heard && v.silent && v.left, `heard ${v.heard}, silent ${v.silent}, no longer playing after ${v.left} ms`]);
+      v => [v.heard && v.silent && v.left, `heard after ${v.heard} ms, silent ${v.silent}, no longer playing after ${v.left} ms`], 40000);
 
     // The way it is wanted: from another tab, with the film going on behind (issue #230).
     await check('A video that plays goes out into a small window from the notch, and back', `
@@ -3149,8 +3225,9 @@ async function main() {
         const back = pins() === pinned && !made[0].splitview;
         const copied = tabs.duplicate(id('One'));
         copy = gb.tabs.find(t => tabs.idOf(t) === copied);
-        await until(() => count('One') === 2, 5000); await sleep(300);
-        return { split, one, notch, back, copies: count('One'), after: inNotch() };
+        // The copy has its title at once, loses it while its page loads, and gets it again.
+        const copies = await until(() => count('One') === 2, 5000) ? 2 : count('One'); await sleep(300);
+        return { split, one, notch, back, copies, after: inNotch() };
       } finally { gb.selectedTab = front; for (const t of [...made, copy]) if (t) gb.removeTab(t); }`,
     v => [v.split && v.one === 1 && v.notch === 1 && v.back && v.copies === 2 && v.after === 1, JSON.stringify(v)]);
     await check('The tick of a finished download goes by itself', `
@@ -4244,8 +4321,9 @@ async function main() {
 
     // What Vitre ships, as the profile of these checks has some of it off by itself.
     if (opts.built) await check('Mozilla cannot change Vitre from afar', `
-      const shipped = Services.prefs.getDefaultBranch('');
-      return ['extensions.systemAddon.update.enabled', 'nimbus.rollouts.enabled', 'app.shield.optoutstudies.enabled', 'app.normandy.enabled'].filter(name => shipped.getBoolPref(name));`,
+      const shipped = Services.prefs.getDefaultBranch(''), { ExperimentAPI } = ChromeUtils.importESModule('resource://nimbus/ExperimentAPI.sys.mjs');
+      const on = ['extensions.systemAddon.update.enabled', 'nimbus.rollouts.enabled', 'app.shield.optoutstudies.enabled', 'app.normandy.enabled'].filter(name => shipped.getBoolPref(name));
+      return ExperimentAPI.enabled ? [...on, 'experiments'] : on;`,
       on => [!on.length, `ways in that are on: ${on.join(', ') || 'none'}`]);
 
     if (opts.built) await check('The extensions page leads to the settings by the name they have in Vitre', `
@@ -4290,7 +4368,7 @@ async function main() {
       const tab = b.addTrustedTab('${site}form');
       const open = async (id, popup) => {
         tab.linkedBrowser.focus();                    // without it the page may not open a picker
-        tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.getElementById('" + id + "').showPicker();"), false);
+        tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); const field = content.document.getElementById('" + id + "'); field.focus(); field.showPicker();"), false);
         const shown = await until(() => { const p = doc.getElementById(popup); return p?.state === 'open' && p; }, 8000);
         if (!shown) throw new Error(popup + ' did not open');
         return shown;
@@ -4309,14 +4387,28 @@ async function main() {
         await close(plain);
         const coloured = await open('coloured', 'ContentSelectDropdownPopup'), lit = rows(coloured);
         await close(coloured);
-        return { day: !!day, body, off, scheme, lit };
+        const offered = await open('town', 'PopupAutoComplete'), { backgroundColor, borderTopWidth } = win.getComputedStyle(offered.querySelector('richlistbox'));
+        await close(offered);
+        return { day: !!day, body, off, scheme, lit, over: backgroundColor + ' ' + borderTopWidth };
       } finally {
         for (const [k, value] of was) settings.set(k, value);
         b.selectedTab = before;
         b.removeTab(tab, { animate: false });
       }`,
-      v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
-        `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}`]);
+      v => [v.day && v.body === 'rgba(0, 0, 0, 0)' && v.over === 'rgba(0, 0, 0, 0) 0px' && v.off.endsWith('on rgba(0, 0, 0, 0)') && v.scheme === 'dark' && v.lit.every(row => row.startsWith('rgb(17, 17, 17)')) && v.lit[0] !== v.lit[1],
+        `the chosen day in the accent ${v.day} on ${v.body}, a choice that is off ${v.off} in a ${v.scheme} list, a site's rows ${v.lit.join(', ')}, over the glass of a list under a field ${v.over}`]);
+
+    await check('A tooltip is of the glass that menus are of, and as large as its words', `
+      const style = el => win.getComputedStyle(el), tip = doc.createXULElement('tooltip');
+      tip.textContent = 'What this does';
+      doc.getElementById('mainPopupSet').append(tip);
+      try {
+        tip.openPopupAtScreen(win.mozInnerScreenX + 200, win.mozInnerScreenY + 200, false);
+        const opened = !!await until(() => tip.state === 'open', 4000), { width, height } = tip.getBoundingClientRect();
+        const menu = doc.getElementById('contentAreaContextMenu').shadowRoot.querySelector('[part~="content"]');
+        return { opened, isGlass: style(tip).backgroundImage === style(menu).backgroundImage, image: style(tip).backgroundImage.slice(0, 40), width, height, cut: tip.scrollWidth > tip.clientWidth };
+      } finally { tip.remove(); }`,
+      v => [v.opened && v.isGlass && v.image !== 'none' && v.width > 60 && v.width < 160 && v.height > 20 && v.height < 40 && !v.cut, JSON.stringify(v)]);
 
     // Firefox alone counts the margin that a list has for its shadow as part of the list: this needs a patch.
     if (opts.built) await check('A click on a field reaches it where the shadow of its open list lies', `
@@ -4874,6 +4966,47 @@ async function main() {
           page: Math.round(opened.gBrowser.selectedBrowser.getBoundingClientRect().top), notch: seen(d.querySelector('.vt-notch')), aside: opened.vitre.dock.aside };
       } finally { opened.close(); win.focus(); }`,
     v => [v.single && v.bar && v.page > 20 && !v.notch && v.aside, `one page ${v.single}, address ${v.bar}, page from ${v.page} px, notch ${v.notch}, sidebar aside ${v.aside}`]);
+
+    // Until a page has drawn something there was Firefox's grey, in private windows a purple, and for a
+    // frame of every link's new tab the home page.
+    await check('Home stays until the page it was left for has come, and a new tab of a link never shows it', `
+      const g = win.gBrowser, root = doc.documentElement, before = g.selectedTab, seen = [], bar = doc.getElementById('urlbar-input');
+      const watch = new win.MutationObserver(() => seen.push(root.dataset.vtHome ?? 'page'));
+      const shown = ['temporary', 'permanent'].map(mode => {
+        const was = root.getAttribute('privatebrowsingmode');
+        root.setAttribute('privatebrowsingmode', mode);
+        const { backgroundImage } = win.getComputedStyle(before.linkedBrowser.closest('.browserContainer'));
+        if (was === null) root.removeAttribute('privatebrowsingmode'); else root.setAttribute('privatebrowsingmode', was);
+        return backgroundImage;
+      });
+      const made = [], result = { shown };
+      try {
+        win.BrowserCommands.openTab(); made.push(g.selectedTab);
+        await until(() => vitre.model.home() && root.dataset.vtHome === '');
+        watch.observe(root, { attributeFilter: ['data-vt-home'] });
+        g.selectedBrowser.fixupAndLoadURIString('${site}late', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+        await until(() => root.dataset.vtHome === 'leaving');
+        g.selectedBrowser.focus();
+        result.hasKeys = doc.activeElement === g.selectedBrowser;
+        result.inTheMiddle = root.dataset.vtAddressbarAt === 'home' && root.dataset.vtUrlbar !== 'away';
+        result.clear = win.getComputedStyle(g.selectedBrowser.closest('.browserStack')).opacity;
+        await until(() => g.selectedTab.label === 'Late');
+        result.left = [...new Set(seen)];
+        seen.length = 0;
+        made.push(g.addTrustedTab('${site}late', { ownerTab: before })); g.selectedTab = made[1];
+        await until(() => g.selectedTab.label === 'Late');
+        win.openTrustedLinkIn('${site}late', 'tab'); made.push(g.selectedTab);
+        await until(() => g.selectedTab.label === 'Late');
+        g.selectedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.body.innerHTML = '<a target=_blank href=/late>Late</a>'; content.document.querySelector('a').click();"), false);
+        await until(() => g.selectedTab !== made[2] && g.selectedTab.label === 'Late'); made.push(g.selectedTab);
+        result.links = seen;
+        return result;
+      } finally {
+        watch.disconnect();
+        g.selectedTab = before;
+        for (const tab of made) if (tab.isConnected) g.removeTab(tab, { animate: false });
+      }`,
+    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
 
     await check('A blank tab a site writes into is a page, and an empty one is home', `
       const gb = win.gBrowser, before = gb.selectedTab;

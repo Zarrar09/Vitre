@@ -10,7 +10,7 @@ import { Emitter } from './emitter.mjs';
 import { isHomePage } from './address.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
-const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked', 'container'];
+const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked', 'container'];
 
 // Whether a tab shows Vitre's home and no page. One that is loading its first page, or that another
 // page writes into, has an empty address too.
@@ -21,6 +21,7 @@ export class TabModel {
   #byId = new Map();
   #order = [];
   #mru = [];
+  #atHome = new Set();   // ids, see showsHome()
   #events = new Emitter('change');
   #unsubs = [];
 
@@ -47,10 +48,10 @@ export class TabModel {
       if (!old || (old.away && !t.away)) { if (!t.away) added.push(t.id); }
       else if (!old.away && t.away) removed.push(t.id);
       else if (FIELDS.some(f => old[f] !== t[f])) changed.push(t.id);
-      this.#byId.set(t.id, Object.freeze({ ...t }));
+      this.#keep(t);
     }
     for (const id of this.#byId.keys()) {
-      if (!seen.has(id)) { this.#byId.delete(id); removed.push(id); }
+      if (!seen.has(id)) { this.#byId.delete(id); this.#atHome.delete(id); removed.push(id); }
     }
     const order = fresh.map(t => t.id);
     const moved = order.length !== this.#order.length || order.some((id, i) => id !== this.#order[i]);
@@ -58,12 +59,18 @@ export class TabModel {
     return { added, removed, changed, moved };
   }
 
+  #keep(tab) {
+    this.#byId.set(tab.id, Object.freeze({ ...tab }));
+    if (isHome(tab)) this.#atHome.add(tab.id);
+    else if (!isHomePage(tab.url) || tab.written) this.#atHome.delete(tab.id);
+  }
+
   // A single tab update that leaves the order alone. Returns null when a full sync is needed.
   #patch(detail) {
     const old = detail?.id != null ? this.#byId.get(detail.id) : null;
     if (!old || old.pinned !== detail.pinned || !old.away !== !detail.away) return null;
     const changed = FIELDS.some(f => old[f] !== detail[f]);
-    if (changed) this.#byId.set(detail.id, Object.freeze({ ...old, ...pick(detail) }));
+    if (changed) this.#keep({ ...old, ...pick(detail) });
     return { added: [], removed: [], changed: changed ? [detail.id] : [], moved: false };
   }
 
@@ -96,6 +103,10 @@ export class TabModel {
 
   // The tab in front when it is Vitre's home, which a page then opens in, or null.
   home() { const tab = this.active(); return isHome(tab) ? tab : null; }
+
+  // Whether a tab has Vitre's home on the screen: one that is sent to a page from there keeps it until
+  // the page has come, which takes as long as its site does. One opened with a page never has it.
+  showsHome(tab = this.active()) { return !!tab && this.#atHome.has(tab.id); }
 
   // What the window has left when a tab leaves it, which takes along all of its split and, when it
   // is one of those that are picked, all of them.

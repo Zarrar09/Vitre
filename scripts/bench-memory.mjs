@@ -1,7 +1,7 @@
 // Memory benchmark: stock Firefox ESR against Vitre, same pages, same profile shape.
 //
 //   npm run bench:memory -- --firefox <Firefox ESR install folder> [--wait 60] [--samples 5]
-//       [--pages live|local] [--breakdown [--speed]] [--port 2851] [--cold]
+//       [--pages live|local] [--tabs 12] [--breakdown [--speed]] [--port 2851] [--cold]
 //       [--variant <label>:<pref>=<value>,...]
 //
 // For each run it starts Firefox with a fresh profile and a fixed list of pages, waits for
@@ -14,6 +14,9 @@
 // serves a fixed set of generated pages from loopback addresses instead. Firefox treats each
 // address as its own site, so site isolation splits them into processes as it would real
 // sites, with shared and unique third party frames, and every run loads the same bytes.
+//
+// --tabs opens only the first so many of them. A browser with a few tabs is what most people have,
+// and there the browser itself weighs more than the pages do.
 //
 // --breakdown starts Firefox with Marionette and, after the samples, asks the browser which
 // process is which (web content per site, GPU, extensions and so on), how many tabs are
@@ -212,6 +215,7 @@ export function benchOptions(argv, env = {}) {
       wait: { type: 'string', default: '60' },
       samples: { type: 'string', default: '5' },
       pages: { type: 'string', default: 'live' },
+      tabs: { type: 'string', default: String(LIVE_PAGES.length) },
       breakdown: { type: 'boolean', default: false },
       speed: { type: 'boolean', default: false },
       port: { type: 'string', default: '2851' },
@@ -227,6 +231,8 @@ export function benchOptions(argv, env = {}) {
   const samples = Number(v.samples);
   if (!(waitS >= 0) || !(samples >= 1) || !Number.isInteger(samples)) throw new Error('--wait must be 0 or more seconds and --samples a whole number of at least 1.');
   if (!['live', 'local'].includes(v.pages)) throw new Error(`--pages must be live or local, not ${v.pages}`);
+  const tabs = Number(v.tabs);
+  if (!Number.isInteger(tabs) || tabs < 2 || tabs > LIVE_PAGES.length) throw new Error(`--tabs must be a number from 2 to ${LIVE_PAGES.length}, not ${v.tabs}`);
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`--port must be a number from 1024 to 65535, not ${v.port}`);
   const variants = v.variant.map(parseVariant);
@@ -234,7 +240,7 @@ export function benchOptions(argv, env = {}) {
   const twice = labels.find((l, i) => labels.indexOf(l) !== i);
   if (twice) throw new Error(`--variant ${twice} is given twice`);
   if (v.speed && !v.breakdown) throw new Error('--speed needs --breakdown: the timings are taken over Marionette.');
-  return { firefox, waitS, samples, pages: v.pages, breakdown: v.breakdown, speed: v.speed, port, variants, cold: v.cold };
+  return { firefox, waitS, samples, pages: v.pages, tabs, breakdown: v.breakdown, speed: v.speed, port, variants, cold: v.cold };
 }
 
 // Local page set ---------------------------------------------------------------------------
@@ -612,7 +618,7 @@ async function run(exe, spec, opts) {
   }
   console.log(`${label}: opening ${opts.pages.length} pages, waiting ${opts.waitS}s`);
   const extra = opts.breakdown ? ['-marionette', '-remote-allow-system-access'] : [];
-  const child = startBrowser(exe, launchArgs(profile, [...extra, ...opts.pages]), { stdio: 'ignore' });
+  const child = startBrowser(exe, launchArgs(profile, [...opts.pages, ...extra]), { stdio: 'ignore' });
   const known = new Map();
   const taken = [];
   let detail = null;
@@ -652,6 +658,7 @@ async function run(exe, spec, opts) {
   if (ran !== spec.vitre) {
     throw new Error(`${label}: Vitre ${ran ? 'started' : 'did not start'} in this run (vitre.schemaVersion ${ran ? 'found' : 'missing'} in ${prefsFile}). The numbers would not compare what they claim to.`);
   }
+  if (detail && detail.tabs.length !== opts.pages.length) throw new Error(`${label}: ${detail.tabs.length} tabs were open, not ${opts.pages.length}.`);
   await removeProfile(profile);
   const mb = taken.map(t => t.bytes / MB);
   const mid = [...taken].sort((a, b) => a.bytes - b.bytes)[Math.floor(taken.length / 2)];
@@ -744,7 +751,7 @@ async function main() {
   const lists = opts.cold ? null : await fetchLists(exe);
   const local = opts.pages === 'local' || opts.speed ? await serveLocal() : null;
   const runs = [];
-  const shared = { ...opts, lists, pages: opts.pages === 'local' ? local.pages : LIVE_PAGES, fresh: local?.fresh ?? null };
+  const shared = { ...opts, lists, pages: (opts.pages === 'local' ? local.pages : LIVE_PAGES).slice(0, opts.tabs), fresh: local?.fresh ?? null };
   try {
     for (const spec of [{ label: 'stock', vitre: false }, { label: 'vitre', vitre: true }, ...opts.variants.map(v => ({ ...v, vitre: true }))]) {
       runs.push(await run(exe, spec, shared));

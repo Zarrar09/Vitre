@@ -41,8 +41,8 @@ test('user prefs and launch arguments', () => {
   // A user.js cannot lock a pref: the file would end at the first that tries.
   assert.match(vitreUserPrefs(), /user_pref\("browser\.urlbar\.quicksuggest\.enabled", false\);/);
   const a = launchArgs('/p', ['https://example.com/']);
-  assert.deepEqual(a.slice(0, 3), ['-profile', '/p', '-no-remote']);
-  assert.equal(a.at(-1), 'https://example.com/');
+  // Before the launcher's option, after which Firefox would leave the first page out.
+  assert.deepEqual(a.slice(0, 4), ['-profile', '/p', '-no-remote', 'https://example.com/']);
   assert.equal(a.includes('-wait-for-browser'), process.platform === 'win32');
 });
 

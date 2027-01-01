@@ -308,9 +308,8 @@ export function mount({ host, root, content = null, styles = true, actions = {},
     const toPage = () => { if (addressBar && model.home()) toBar(); else host.window.focusPage(); };
     unsubs.push(areaKeys({ root, bar: addressBar?.bar ?? null, dock: vitre.dock, go: { bar: toBar, page: toPage } }));
   }
-  // Home (issue #55): a start page is the window itself with the bar in the middle. A tab
-  // still loading its first page passes through about:blank, which is not home.
-  const home = () => vitre.addressBar?.setHome(!!model.home());
+  // Home (issue #55): a start page is the window itself with the bar in the middle.
+  const home = () => vitre.addressBar?.setHome(model.showsHome(), { isLeaving: !model.home() });
   if (vitre.addressBar) { unsubs.push(model.on('change', home)); home(); }
 
   // The top bar (issue #51), made while it is on and no page has the screen to itself.

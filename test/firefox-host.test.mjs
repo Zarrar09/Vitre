@@ -533,10 +533,9 @@ test('a tab that has no page yet does not take the others with it', () => {
   const coming = tabs.open({ url: 'about:blank', background: true });
   const { linkedBrowser } = gBrowser.tabs[1];
   // Like Firefox while a session is being restored.
-  for (const name of ['contentPrincipal', 'hasBeforeUnload']) Object.defineProperty(linkedBrowser, name, { get() { throw new TypeError('this.contentDocument is null'); } });
+  Object.defineProperty(linkedBrowser, 'contentPrincipal', { get() { throw new TypeError('this.contentDocument is null'); } });
   assert.equal(tabs.list().length, 2);
   assert.equal(tabs.get(coming).written, false);
-  assert.equal(tabs.get(coming).hasFormInput, false);
 });
 
 test('a tab that was not loaded since the start has the address of its page', () => {

@@ -4,7 +4,7 @@ the new one said that it is not the default browser.
 
 --- a/browser/installer/windows/nsis/installer.nsi
 +++ b/browser/installer/windows/nsis/installer.nsi
-@@ -527,6 +527,20 @@ Section "-Application" APP_IDX
+@@ -527,6 +527,22 @@ Section "-Application" APP_IDX
      ${FixShellIconHandler} "HKCU"
    ${EndIf}
  
@@ -16,6 +16,8 @@ the new one said that it is not the default browser.
 +    Push $2
 +    Push $3
 +    !insertmacro EachClassOfOtherCopies LeadClassHere
++    ; What "Open with" keeps goes by the name of the program, and is there once for all copies.
++    !insertmacro LeadClassHere "Applications\${FileMainEXE}" ${IDI_DOCUMENT_ZERO_BASED}
 +    Pop $3
 +    Pop $2
 +    Pop $1

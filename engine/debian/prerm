@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ]; then
+  for name in x-www-browser gnome-www-browser; do
+    update-alternatives --remove "$name" /usr/bin/vitre
+  done
+  # The font library of Ubuntu 22.04 puts this here when somebody runs Vitre as root, and the folder would stay.
+  rm -f /opt/vitre/fonts/.uuid
+fi

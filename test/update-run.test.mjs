@@ -87,7 +87,7 @@ test('without a host that can, or an installer, there is only the page', async (
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const bytes = Uint8Array.from([1, 2, 3, 4, 5]);
 
-function fakeWindow({ sends = [bytes.slice(0, 2), bytes.slice(2)], ok = true } = {}) {
+function fakeWindow({ sends = [bytes.slice(0, 2), bytes.slice(2)], ok = true, os = 'WINNT' } = {}) {
   const files = new Map(), log = { fetched: 0 };
   const ages = new Map(), IOUtils = {
     async getChildren(folder) { return [...files.keys()].filter(name => name.startsWith(`${folder}/`)); }, async stat(path) { return { lastModified: Date.now() - (ages.get(path) ?? 0) }; },
@@ -96,7 +96,7 @@ function fakeWindow({ sends = [bytes.slice(0, 2), bytes.slice(2)], ok = true } =
     async makeDirectory() {}, async createUniqueFile(folder, name) { files.set(`${folder}/${name}`, new Uint8Array()); return `${folder}/${name}`; },
     async write(path, data) { files.set(path, Uint8Array.from([...files.get(path), ...data])); }, async move(from, to) { files.set(to, files.get(from)); files.delete(from); },
   };
-  const win = { IOUtils, PathUtils: { tempDir: '/t', join: (...parts) => parts.join('/') }, async fetch() { log.fetched++; return { ok, status: ok ? 200 : 404, body: sends }; } };
+  const win = { IOUtils, Services: { appinfo: { OS: os } }, PathUtils: { tempDir: '/t', localProfileDir: '/home/ada/.cache/profile', join: (...parts) => parts.join('/') }, async fetch() { log.fetched++; return { ok, status: ok ? 200 : 404, body: sends }; } };
   return { files, ages, log, updater: new FirefoxUpdater(win) };
 }
 const installer = { url: 'https://github.com/a/b/releases/download/v1/Vitre-setup.exe', size: bytes.length, sha256: sha(bytes) };
@@ -112,6 +112,11 @@ test('the installer is kept once it is all there, and not fetched a second time'
   assert.deepEqual(parts, [0.4, 1]);
   assert.equal(await updater.get(installer), path);
   assert.equal(log.fetched, 1);
+});
+
+test('on Linux, where everybody shares one folder for such files, it goes to the user\'s own', async () => {
+  assert.match(await fakeWindow().updater.get(installer), /^\/t\/vitre-update\//);
+  assert.match(await fakeWindow({ os: 'Linux' }).updater.get(installer), /^\/home\/ada\/\.cache\/profile\/vitre-update\//);
 });
 
 test('what is not the installer is thrown away', async () => {

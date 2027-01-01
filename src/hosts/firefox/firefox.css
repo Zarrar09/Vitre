@@ -108,6 +108,8 @@
 :root[vitre] {
   --vt-ground: var(--vt-bg, var(--vt-window, rgb(22 22 24)));
   background: var(--vt-ground) !important;   /* on Linux: linux-ground.css */
+  /* Firefox has a grey there in dark, and a purple in private windows. */
+  --tabpanel-background-color: var(--vt-page-empty) !important;
 }
 :root[vitre] :is(body, #browser, #tabbrowser-tabbox:not(.vt-page-card)) {
   background: transparent !important;
@@ -228,6 +230,8 @@
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within),
 :root[vitre][data-vt-addressbar="auto"][data-vt-controls="shown"] #nav-bar .titlebar-buttonbox-container { opacity: 1; }
+/* Linux may have them at the left, or in another order. Here they come to one corner, closing last. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(.titlebar-buttonbox-container, .titlebar-button) { order: 0; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
   --vt-face: transparent;
   position: relative;
@@ -245,6 +249,8 @@
     content: ""; position: absolute; inset-block: var(--vt-reach-top) 0; inset-inline: 0;
     background: currentColor; mask: var(--vt-sign) center / 14px no-repeat; forced-color-adjust: none;
   }
+  /* On Linux Firefox has the desktop's own symbol beside it. */
+  > .toolbarbutton-icon { display: none; }
   /* At 14px its line would lie between two rows of pixels, and be half as bright. */
   &.titlebar-min::after { mask-size: 15px; }
   &:hover { --vt-face: var(--toolbarbutton-background-color-hover); }
@@ -359,9 +365,9 @@
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) > #tabbrowser-tabpanels {
   visibility: hidden;
   findbar { visibility: visible; }
-  /* A question of this tab alone, as from a link for another app (issue #416). Firefox does not draw
-     it beside a page that is hidden, so there the page is only clear. */
-  &:has(> .deck-selected > .dialogStack:not([hidden])) {
+  /* A question of this tab alone, as from a link for another app (issue #416), which Firefox does not
+     draw beside a page that is hidden. And a page on its way, which could not take the keys. */
+  &:has(> .deck-selected > .dialogStack:not([hidden])), :root[data-vt-home="leaving"] & {
     visibility: visible;
     &, > .deck-selected, > .deck-selected > .browserContainer { background: transparent !important; }
     .browserStack { opacity: 0; pointer-events: none; }

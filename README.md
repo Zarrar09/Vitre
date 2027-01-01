@@ -14,7 +14,7 @@ No tab bar. No toolbar. <b>The page gets the whole window</b>, and everything el
 </p>
 
 <p align="center">
-<sub>Windows 10 or 11, 64-bit. Free and open source, built on Firefox. <b>An early trial, not the finished browser.</b></sub><br>
+<sub>Windows 10 or 11, 64-bit. <a href="https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.tar.xz">Download it for Linux</a> instead. Free and open source, built on Firefox. <b>An early trial, not the finished browser.</b></sub><br>
 <a href="docs/trying.md">How to install it</a> · <a href="docs/guide.md">User guide</a> · <a href="https://github.com/Zarrar09/Vitre/releases">All versions</a> · <a href="https://github.com/Zarrar09/Vitre/issues">Issues</a>
 </p>
 
@@ -204,14 +204,16 @@ All of them can be changed in the settings. The [user guide](docs/guide.md#short
 2. Open it. Windows warns you, because Vitre is not signed yet: press **More info**, then **Run anyway**.
 3. Choose a folder, and Vitre shows you around.
 
+On Linux, **[download Vitre-linux-x64.tar.xz](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.tar.xz)**, unpack it to where it should stay, and open `vitre` in its folder. It puts itself into your app menu. [Vitre on Linux](docs/linux.md) has more.
+
 Good to know before you do:
 
 - It is an early trial. Keep your usual browser beside it.
 - **It does not warn about dangerous websites yet**, as Chrome and Firefox do.
 - It tells you when there is a new version, and installs it when you press **Update**.
-- Windows only for now. Linux is next.
+- It runs on Windows and Linux. macOS is next.
 
-There is also a [zip, and a checksum for both](https://github.com/Zarrar09/Vitre/releases/latest). [Trying Vitre](docs/trying.md) has more, and what to do when something goes wrong.
+There is also a [zip for Windows, and a checksum for each file](https://github.com/Zarrar09/Vitre/releases/latest). [Trying Vitre](docs/trying.md) has more, and what to do when something goes wrong.
 
 ## Build it, change it
 
@@ -243,4 +245,4 @@ The same interface runs in the dev harness against a mock browser and inside Fir
 
 ## License
 
-[MPL-2.0](LICENSE), the same license as Firefox. Vitre is not made or endorsed by Mozilla. uBlock Origin, which comes with it, is under the GPL-3.0.
+[MPL-2.0](LICENSE), the same license as Firefox. Vitre is based on Mozilla's open source technology. It is not made or endorsed by Mozilla, and not officially associated with it or its products. Firefox is a trademark of the Mozilla Foundation in the US and other countries. uBlock Origin, which comes with it, is under the GPL-3.0.

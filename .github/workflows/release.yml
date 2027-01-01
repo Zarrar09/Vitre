@@ -70,10 +70,13 @@ jobs:
           (while sleep 60; do free -m | awk '/Mem/ { left = $7 } /Swap/ { swap = $3 } END { print "memory left: " left " MB, swap used: " swap " MB" }'; done) &
           # The machine is given up when it does not answer GitHub, so the build comes last in line.
           nice -n 19 npm run engine:build ${{ inputs.optimised && '-- --release' || '' }}
+      # Below a wildcard its folders would be uploaded too, and the archive is looked for at the top.
+      - name: Put the archive in a folder of its own
+        run: mkdir "$RUNNER_TEMP/archive" && mv engine/src/obj-*/dist/vitre-*.tar.* "$RUNNER_TEMP/archive"
       - uses: actions/upload-artifact@v4
         with:
           name: vitre-linux
-          path: engine/src/obj-*/dist/vitre-*.tar.*
+          path: ${{ runner.temp }}/archive
           if-no-files-found: error
 
   # The finished browser on another machine, as someone would have it.
@@ -111,19 +114,10 @@ jobs:
           run-id: ${{ inputs.build || github.run_id }}
           github-token: ${{ github.token }}
       - name: Unpack
-        run: tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
-      # What is only in src is checked in minutes this way, and not after an hour of building.
+        run: tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
       - name: Put this branch's src in
         if: inputs.build != ''
-        run: |
-          ja="$RUNNER_TEMP/vitre/vitre/browser/omni.ja" all="$RUNNER_TEMP/omni"
-          # Firefox orders the archive for a fast start, which unzip warns about.
-          unzip -q "$ja" -d "$all" || [ $? -le 2 ]
-          own="$all/chrome/browser/content/browser/vitre"
-          test -f "$own/vitre.mjs"
-          rm -r "$own" "$ja"
-          cp -r src "$own"
-          cd "$all" && zip -qr9XD "$ja" .
+        run: .github/own-src.sh "$RUNNER_TEMP/vitre/vitre"
       # The machine has no sound card. Without anything to play to, no page ever counts as playing.
       - name: Sound and desktop
         run: |
@@ -165,16 +159,86 @@ jobs:
             ${{ runner.temp }}/desktop
           if-no-files-found: warn
 
+  # The package for Ubuntu, Mint and Debian, made from the same build.
+  package:
+    name: Package (deb)
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/vitre
+          run-id: ${{ inputs.build || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Put this branch's src in
+        if: inputs.build != ''
+        run: |
+          archive="$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')"
+          tar -xf "$archive" -C "$RUNNER_TEMP/vitre"
+          .github/own-src.sh "$RUNNER_TEMP/vitre/vitre"
+          rm "$archive"
+          tar -cJf "$archive" -C "$RUNNER_TEMP/vitre" vitre
+      - name: Make the package
+        run: |
+          archive="$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')"
+          mkdir "$RUNNER_TEMP/deb"
+          node scripts/package-deb.mjs "$archive" "$RUNNER_TEMP/deb/Vitre-linux-x64.deb"
+          node scripts/package-deb.mjs "$archive" "$RUNNER_TEMP/older.deb" --as 1.0
+          dpkg-deb --info "$RUNNER_TEMP/deb/Vitre-linux-x64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitre-linux-deb
+          path: ${{ runner.temp }}/deb
+          if-no-files-found: error
+      # Ubuntu has the limits on for people, and GitHub's machines may have them off.
+      - name: Install, update and remove
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends polkitd pkexec desktop-file-utils apparmor dbus-x11
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          dbus-run-session -- node scripts/package-check.mjs "$RUNNER_TEMP/older.deb" "$RUNNER_TEMP/deb/Vitre-linux-x64.deb"
+      # Everything it needs has to be there by its name in each of them, and then a page is opened.
+      - name: Other systems
+        if: ${{ !cancelled() }}
+        run: |
+          cp .github/package-opens.sh "$RUNNER_TEMP/deb"
+          failed=0
+          for system in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
+            docker run --rm --shm-size=1g -v "$RUNNER_TEMP/deb:/deb:ro" "$system" bash /deb/package-opens.sh > "$RUNNER_TEMP/${system/:/-}.txt" 2>&1 &
+          done
+          for job in $(jobs -p); do wait "$job" || failed=1; done
+          tail -n 30 "$RUNNER_TEMP"/{ubuntu,debian}-*.txt
+          exit $failed
+
   publish:
     name: Publish release
-    needs: [build, check]
+    needs: [build, check, package]
     if: inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: vitre-linux
+          pattern: '{vitre-linux,vitre-linux-deb}'
           path: dist
+          merge-multiple: true
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}

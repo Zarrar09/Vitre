@@ -4,7 +4,7 @@
 //
 // The host provides release: { version, file, latest() }. version is this build's version, such
 // as "153.9.0", or "153.9.0-1" for a Vitre only release on the same engine. file is the one
-// of FILES for its system. latest()
+// of FILES for how it was installed. latest()
 // resolves to GitHub's "latest release" reply, and rejects when the request fails or is
 // refused. Hosts without release never check. What is done with one that was found is in
 // update-run.mjs.
@@ -14,7 +14,8 @@ export const RELEASES_API = 'https://api.github.com/repos/Zarrar09/Vitre/release
 export const RELEASES_PAGE = 'https://github.com/Zarrar09/Vitre/releases/';
 
 // What people download, called the same in every release (scripts/release.mjs).
-export const FILES = { win: 'Vitre-setup.exe', linux: 'Vitre-linux-x64.tar.xz' };
+// linux: for every system. deb: for Ubuntu, Mint and Debian.
+export const FILES = { win: 'Vitre-setup.exe', linux: 'Vitre-linux-x64.tar.xz', deb: 'Vitre-linux-x64.deb' };
 const TOO_BIG = 2 ** 30;
 
 const CHECKED = 'state.updateCheckedAt';

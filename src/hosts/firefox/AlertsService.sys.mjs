@@ -16,7 +16,8 @@ const FEATURES = 'chrome,dialog=yes,alert=yes,titlebar=no,width=380,height=96';
 const PICTURE = 96;                 // of a message, in pixels
 const LONGEST = { title: 120, text: 400 };
 // Under Wayland no app says where its windows go, and the small one would come up in the middle of the screen.
-const HAS_CORNER = Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
+// Only a Linux answers that question: asked on another system, it throws.
+const HAS_CORNER = Services.appinfo.OS !== 'Linux' || Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
 const PREFS = { show: 'vitre.notch.alerts', quietUntil: 'vitre.state.quietUntil' };
 
 const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);

@@ -167,7 +167,7 @@ A link opened with **Ctrl** or the middle button waits behind the page. While th
 
 ### Home
 
-A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
+A new tab, a blank tab and the home button all bring you home. There is no new tab page: your background fills the window, and the address bar sits in the middle, large and ready to type in. Type an address or a search and the page takes the window back as soon as it is there; until then your background stays. Home loads nothing from the network, and Firefox's new tab page is never loaded in the background, which saves a content process.
 
 ## The top bar
 
@@ -377,7 +377,7 @@ Inside the sidebar, with a tab focused:
 
 ## Memory
 
-Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, or tabs where you have typed into a form. See [memory.md](memory.md) for the details and the prefs behind them.
+Vitre unloads tabs you are not using after 20 minutes. It also keeps no more loaded than there is memory for, ten for each 4 GB your computer has, and lets those go first that you used longest ago; a tab you used in the last five minutes always stays. It never unloads the current tab, pinned tabs, tabs playing audio, tabs using your camera, microphone or screen, tabs with something you typed and have not sent or saved, or tabs of sites you let show messages, such as a chat. See [memory.md](memory.md) for the details and the prefs behind them.
 
 ## New releases
 

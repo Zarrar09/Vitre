@@ -45,7 +45,10 @@ Prefs alone cannot stop memory growing with every open tab. Vitre unloads tabs t
 
 - A tab idle longer than **Unload after** (20 minutes by default) is unloaded.
 - When more tabs are loaded than there is room for, the least recently used ones are unloaded first. The room goes by the computer's memory, ten tabs for each 4 GB, and a tab used in the last five minutes stays in any case. A number of your own for **Most loaded tabs** (`vitre.memory.maxLoaded`) holds to the letter.
-- Never unloaded: the active tab, pinned tabs (unless turned off), tabs playing audio, tabs using the camera, microphone or screen sharing, tabs with unsaved form input, and tabs whose page is still loading (until it has loaded).
+- Never unloaded: the active tab, pinned tabs (unless turned off), tabs playing audio, tabs using the camera, microphone or screen sharing, and tabs whose page is still loading (until it has loaded).
+- When a tab's turn has come, its page is looked at once more, and it stays when somebody would miss it ([src/hosts/firefox/unsaved.mjs](../src/hosts/firefox/unsaved.mjs)): when text somebody typed is still in it, when the page itself objects to being closed, and when its site may show messages, since a chat can only tell of one while its page is there. Another tab goes in its place, and it is not asked again until it has been used again.
+
+Until issue #380 every page that listens for being closed (`beforeunload`) counted as unsaved. Many web apps always listen and hardly ever object, so they stayed loaded for good, while a comment half written on a page that does not listen was lost. Now the page is asked, which nobody sees, and what was typed is known from the typing. One field of one line is not enough to keep a page: that is most often a search that was made.
 
 An unloaded tab keeps its place, title and history and reloads when selected. It is shown dimmed in the sidebar and the launcher.
 
@@ -91,6 +94,7 @@ The Vitre chrome must add under 5 MB over stock Firefox. The rules that keep it 
 Options added in issue #62:
 
 - `--pages local` serves 12 generated pages from loopback addresses instead of 12 live websites. Firefox treats each address as its own site, so site isolation splits them into processes as it would real sites, with shared and unique third party frames, and every run loads the same bytes. Live websites show different ads to each run, so two live runs of the same build differ by more than most prefs save.
+- `--tabs 4` opens only the first four pages, which is how most people use a browser (issue #380). There the browser's own processes weigh more than the pages do, so it shows other things than twelve pages.
 - `--breakdown` asks the running browser, through Marionette, which process is which (web content per site, GPU, extensions and so on), how many tabs are still loaded, how many origins tracking protection blocked, and whether every pref of the run is in effect.
 - `--speed`, with `--breakdown`, times a tab on a new site, a new empty tab and switching back to the second page, after the memory is read.
 - `--variant <label>:<pref>=<value>,...` adds a Vitre run with extra prefs, to measure one lever at a time.
@@ -101,6 +105,19 @@ Two things make runs noisy even on the local page set. The browser process grows
 ## Results
 
 Machine for all results: AMD Ryzen 7 7800X3D (8 cores, 16 threads), 32 GB RAM, Windows 11 Pro 26H2 (build 26300), Firefox ESR 153.9.0.
+
+Until 2027-01-01 the benchmark left out the first page of every run on Windows, in both browsers alike: Firefox ignores what follows an option it does not know, and that was the launcher's. So where the results below say 12 pages, 11 were open. A run with a page missing now fails.
+
+### Four tabs, 2027-01-01
+
+4 local pages, median of 5 samples taken 5 seconds apart after 60 seconds.
+
+| Build | Memory (private working set) | Samples | Processes |
+| --- | --- | --- | --- |
+| Stock Firefox ESR | 737 MB | 722 to 737 MB | 23 |
+| Vitre | 682 MB | 682 to 751 MB | 22 |
+
+All four pages were loaded in both, and took the same: 305 and 302 MB. What Vitre saves here is the process of Firefox's own start page, 39 MB.
 
 ### Issue #39, 2026-12-11
 

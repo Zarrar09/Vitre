@@ -1,0 +1,17 @@
+name: An idea
+description: Something Vitre could do, or do better.
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: moment
+    attributes:
+      label: When did you miss it?
+      description: What you were doing, and what was in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should happen instead?
+    validations:
+      required: true

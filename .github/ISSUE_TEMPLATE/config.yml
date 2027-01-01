@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/Zarrar09/Vitre/blob/main/docs/guide.md
+    about: How things work, and which keys do what.
