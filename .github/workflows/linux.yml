@@ -10,7 +10,7 @@ on:
         description: The run of release.yml that made the build; this branch's src goes into it
         required: true
   push:
-    branches: [439-linux-as-people-use-it]
+    branches: [probe-desktops]
 
 permissions:
   actions: read
@@ -27,15 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [xfce, gnome, kde]
-        part: [day, links, corners, first]
+        desktop: [kde]
+        part: [probe]
         scale: [1]
-        include:
-          - { desktop: gnome, part: formats, scale: 1 }
-          - { desktop: xfce, part: lasting, scale: 1 }
-          - { desktop: gnome, part: day first, scale: 2 }
-          - { desktop: gnome, part: day first, scale: 1.25 }
-          - { desktop: kde, part: day first, scale: 1.25 }
     steps:
       - name: Check out
         env:
@@ -88,32 +82,3 @@ jobs:
             ${{ runner.temp }}/desktop
           if-no-files-found: warn
 
-  systems:
-    name: ${{ matrix.system }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        system: ['ubuntu:20.04', 'debian:11', 'fedora:32', 'opensuse/leap:15.6', 'ubuntu:26.04', 'debian:13', 'fedora:latest', 'opensuse/tumbleweed', 'archlinux:latest']
-    steps:
-      - name: Check out
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init -q --object-format=sha256 .
-          git config core.autocrlf false
-          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
-          git fetch -q --depth=1 origin "${{ github.sha }}"
-          git checkout -q FETCH_HEAD
-      - uses: actions/download-artifact@v4
-        with:
-          name: vitre-linux
-          path: ${{ runner.temp }}/vitre
-          run-id: ${{ env.BUILD }}
-          github-token: ${{ github.token }}
-      - name: Open a page there
-        run: |
-          tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
-          cp .github/archive-opens.sh "$RUNNER_TEMP/vitre"
-          docker run --rm --shm-size=1g -v "$RUNNER_TEMP/vitre:/in:ro" "${{ matrix.system }}" bash /in/archive-opens.sh /in/vitre
