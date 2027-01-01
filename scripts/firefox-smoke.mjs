@@ -1481,14 +1481,14 @@ async function main() {
       const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
       const rest = Math.round(box?.getBoundingClientRect().width ?? 0);
       root.dataset.vtControls = 'shown';
-      const shown = Math.round(box?.getBoundingClientRect().width ?? 0);
+      const shown = Math.round(box?.getBoundingClientRect().width ?? 0), buttons = [...box?.querySelectorAll('.titlebar-button') ?? []].filter(b => b.getClientRects().length).length;
       delete root.dataset.vtControls;
       gb.selectedTab = before;
       gb.removeTab(tab, { animate: false });
       vitre.settings.set('sidebar.autoHide', autoHide);
-      return { points, taken: [...taken].slice(0, 5), rest, shown };`,
-    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown > 60),
-      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
+      return { points, taken: [...taken].slice(0, 5), rest, shown, buttons };`,
+    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown >= v.buttons * 38),   // GNOME has the X alone
+      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, ${v.buttons} window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
 
     // Nothing lies over the buttons of the window while they are seen (issue #355): not the strip that
     // comes in for moving it, and no panel. In a full window the X is pressed in the corner too.
@@ -1542,9 +1542,9 @@ async function main() {
       gb.removeTab(tab, { animate: false });
       vitre.settings.set('sidebar.autoHide', autoHide);
       await sleep(300);
-      return { width: Math.round(width), over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
-    v => [!v.there || (v.over.length === 0 && v.width > 60 && v.apart && v.closes && v.painted),
-      `${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
+      return { width: Math.round(width), buttons: [...box?.querySelectorAll('.titlebar-button') ?? []].filter(seen).length, over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
+    v => [!v.there || (v.over.length === 0 && v.width >= v.buttons * 38 && v.apart && v.closes && v.painted),
+      `${v.buttons} of them, ${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
 
     // The launcher's list (issue #129) opens in one piece and stays where it opened while you
     // type: its rows are inside the panel, in order and never over each other.
