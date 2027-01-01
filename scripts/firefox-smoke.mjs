@@ -1276,7 +1276,7 @@ async function main() {
       const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
       const principal = Services.scriptSecurityManager.getSystemPrincipal();
       const add = (title, options) => { const tab = win.gBrowser.addTab('data:text/html,<title>' + title + '</title>', { triggeringPrincipal: principal, skipAnimation: true, ...options }); added.push(tab); return tab; };
-      const choose = async tab => { win.gBrowser.selectedTab = tab; await sleep(250); await rest(); };
+      const choose = async (tab, list) => { win.gBrowser.selectedTab = tab; await sleep(250); await until(() => say(list) === 'in view', 4000); await rest(); };
       try {
         if (!docked) { dock.toggle(); await sleep(700); }
         for (let i = 0; i < 40; i++) add('t' + i);
@@ -1292,7 +1292,7 @@ async function main() {
         add('in the background'); await sleep(500); result.byHand = lists.tabs.scrollTop === 0 ? 'left alone' : 'taken back';
         await choose(added[31]); result.next = say();
         for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
-        await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
+        await sleep(600); await choose(added[27], lists.pinned); result.pinned = say(lists.pinned);
       } finally {
         win.gBrowser.selectedTab = was;
         for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });
