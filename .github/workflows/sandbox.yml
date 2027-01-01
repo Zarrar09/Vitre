@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['ubuntu:20.04', 'ubuntu:22.04', 'debian:11', 'debian:12', 'fedora:38', 'archlinux:latest']
+        image: ['debian:11', 'fedora:32', 'opensuse/leap:15.6']
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -23,13 +23,15 @@ jobs:
       - run: |
           mkdir "$RUNNER_TEMP/a"; tar -xf "$RUNNER_TEMP"/v/vitre-*.tar.* -C "$RUNNER_TEMP/a"
           cat > "$RUNNER_TEMP/a/try.sh" <<'X'
-          if command -v apt-get > /dev/null; then apt-get update -qq > /dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libxt6 libasound2 libpci3 shared-mime-info libglib2.0-bin > /dev/null 2>&1
-          elif command -v dnf > /dev/null; then dnf install -y -q gtk3 dbus-glib libXt alsa-lib shared-mime-info glib2 > /dev/null 2>&1
+          grep -q bullseye /etc/os-release && printf 'deb [trusted=yes] http://archive.debian.org/debian bullseye main\n' > /etc/apt/sources.list
+          if command -v apt-get > /dev/null; then apt-get -o Acquire::Check-Valid-Until=false update 2>&1 | tail -2; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libxt6 libasound2 libpci3 shared-mime-info libglib2.0-bin 2>&1 | tail -2
+          elif command -v dnf > /dev/null; then dnf install -y -q gtk3 dbus-glib libXt alsa-lib shared-mime-info glib2 2>&1 | tail -2
+          elif command -v zypper > /dev/null; then zypper -q -n install gtk3-tools libgtk-3-0 dbus-1-glib libXt6 alsa shared-mime-info glib2-tools 2>&1 | tail -2
           else pacman -Sy --noconfirm gtk3 dbus-glib libxt alsa-lib shared-mime-info glib2 mailcap > /dev/null 2>&1; fi
           gio info -a standard::content-type /a/vitre/vitre | grep ::
           ldd /a/vitre/libxul.so | grep "not found"
           export HOME=/tmp/h; mkdir -p $HOME
-          timeout 60 /a/vitre/vitre --headless --screenshot /tmp/shot.png "data:text/html,<h1>Hello</h1>" 2>&1 | tail -3
+          timeout 60 /a/vitre/vitre --headless --screenshot /tmp/shot.png "data:text/html,<h1>Hello</h1>" 2>&1 | tail -6
           ls -la /tmp/shot.png; grep "Version" /a/vitre/application.ini
           X
           docker run --rm -v "$RUNNER_TEMP/a:/a" ${{ matrix.image }} bash /a/try.sh
