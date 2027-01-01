@@ -21,6 +21,7 @@ jobs:
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"; mkdir -m 700 "$XDG_RUNTIME_DIR"
           export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5 XDG_SESSION_TYPE=wayland QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES='kwin*.debug=true;*.warning=true' KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
           unset DISPLAY
+          set +e
           try() { # name, command …
             name=$1; shift; echo "=== $name"
             "$@" > $name.log 2>&1 & pid=$!
