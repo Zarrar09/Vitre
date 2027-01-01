@@ -103,6 +103,21 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 `.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions, and runs every check on it four times: headless, on a small desktop under X11, and on GNOME and on KDE under Wayland. `.github/desktop.sh` starts those on a screen nobody sees and takes pictures of all of it, for what the checks cannot tell: the window's corners, its shadow and what shows through. `scripts/folder-update-check.mjs` then puts the build over itself the way **Update** does. With the number of an earlier run as `build` it checks what that run built, which takes minutes and not an hour. With `optimised` it builds twice, as `--release` does, for a build that people install. The builds for Windows are made locally, as they need MozillaBuild. [releasing.md](releasing.md) has the checklist and the signing setup.
 
+### Linux as people use it
+
+Those checks look at Vitre from the inside. `.github/workflows/linux.yml` uses it from the outside, with a mouse and a keyboard that the system cannot tell from real ones. Start it by hand under Actions, with the number of a run of `release.yml` as `build`; the branch's `src` goes into that build. `scripts/people` has a file for each part:
+
+| Part | What happens in it |
+| --- | --- |
+| `day` | Typing an address, menus, the clipboard, downloads, saving and printing a page, F11, moving and sizing the window |
+| `links` | The app menu, the default browser and links from other programs, in folders with spaces and signs in their names, and what comes back after closing |
+| `corners` | The window's buttons wherever a desktop puts them |
+| `first` | The very first start, and the tour from its first page to its last |
+| `formats` | Films and music in the usual formats, with and without the decoders of the system |
+| `lasting` | Vitre and its pages are killed, files in the profile are broken, and thirty tabs stay in use for minutes |
+
+It does so on XFCE, GNOME and KDE, also with the screen at 125 % and 200 %, and opens Vitre on systems from 2020 to today. The pictures of a run are among its artifacts. `scripts/people/run.mjs` takes over the mouse and ends programs, so it refuses to run outside CI unless it is told to.
+
 ## Moving to a new ESR
 
 1. `npm run engine:pin -- <version>` reads that version's `SHA256SUMS` from archive.mozilla.org and rewrites `engine/firefox.json` (version, channel, source URL, SHA-256 and checksum list). It stops without changing anything if the version is not published or its source is not listed.
