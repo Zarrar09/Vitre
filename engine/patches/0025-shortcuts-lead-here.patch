@@ -3,7 +3,7 @@ leaves one that is there as it is, and both names of the brand are Vitre, so it 
 
 --- a/browser/installer/windows/nsis/installer.nsi
 +++ b/browser/installer/windows/nsis/installer.nsi
-@@ -145,6 +145,45 @@ VIAddVersionKey "OriginalFilename" "setup.exe"
+@@ -145,6 +145,56 @@ VIAddVersionKey "OriginalFilename" "setup.exe"
  !define TELEMETRY_FULL_INSTALLER
  !include telemetry.nsh
  
@@ -33,6 +33,17 @@ leaves one that is there as it is, and both names of the brand are Vitre, so it 
 +  ${EndIf}
 +!macroend
 +
++; And the ones in FOLDER, where Windows calls a second one "Vitre (2)". Uses $0 to $3.
++!macro LeadPinnedHere FOLDER
++  FindFirst $2 $3 "${FOLDER}\${BrandShortName}*.lnk"
++  ${DoUntil} $3 == ""
++    !insertmacro LeadShortcutHere "${FOLDER}\$3" "${FileMainEXE}" 0 "$AppUserModelID"
++    !insertmacro LeadShortcutHere "${FOLDER}\$3" "${PrivateBrowsingEXE}" ${IDI_PBICON_PB_EXE_ZERO_BASED} "$AppUserModelID;PrivateBrowsingAUMID"
++    FindNext $2 $3
++  ${Loop}
++  FindClose $2
++!macroend
++
 +; The ones that were not declined, for the shell context that is set.
 +!macro LeadShortcutsHere
 +  ${If} $AddDesktopSC == 1
@@ -41,7 +52,7 @@ leaves one that is there as it is, and both names of the brand are Vitre, so it 
 +  ${If} $AddStartMenuSC == 1
 +    !insertmacro LeadShortcutHere "$SMPROGRAMS\${BrandShortName}.lnk" "${FileMainEXE}" 0 "$AppUserModelID"
 +    !insertmacro LeadShortcutHere "$SMPROGRAMS\$(PRIVATE_BROWSING_SHORTCUT_TITLE).lnk" "${PrivateBrowsingEXE}" ${IDI_PBICON_PB_EXE_ZERO_BASED} "$AppUserModelID;PrivateBrowsingAUMID"
-+    !insertmacro LeadShortcutHere "$QUICKLAUNCH\User Pinned\TaskBar\${BrandShortName}.lnk" "${FileMainEXE}" 0 "$AppUserModelID"
++    !insertmacro LeadPinnedHere "$QUICKLAUNCH\User Pinned\TaskBar"
 +  ${EndIf}
 +!macroend
 +!define LeadShortcutsHere "!insertmacro LeadShortcutsHere"
@@ -49,12 +60,14 @@ leaves one that is there as it is, and both names of the brand are Vitre, so it 
  ; Helper macros for ui callbacks. Insert these after shared.nsh
  !insertmacro CheckCustomCommon
  !insertmacro InstallEndCleanupCommon
-@@ -584,6 +623,17 @@ Section "-Application" APP_IDX
+@@ -584,6 +634,21 @@ Section "-Application" APP_IDX
      UAC::ExecCodeSegment $0
    ${EndUnless}
  
 +  ; Vitre: before those below, which leave a shortcut that is there as it is.
 +  Push $1
++  Push $2
++  Push $3
 +  SetShellVarContext all
 +  ${LeadShortcutsHere}
 +  SetShellVarContext current
@@ -62,6 +75,8 @@ leaves one that is there as it is, and both names of the brand are Vitre, so it 
 +  ${If} $RegHive == "HKLM"
 +    SetShellVarContext all
 +  ${EndIf}
++  Pop $3
++  Pop $2
 +  Pop $1
 +
    ; UAC only allows elevating to an Admin account so there is no need to add

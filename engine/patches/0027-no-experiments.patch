@@ -1,0 +1,16 @@
+Firefox does not go through Mozilla's list of experiments. Studies and rollouts are off by pref, but Firefox still
+reads all of the list at every start, and every few hours, for its page Firefox Labs, which Vitre leaves out. No pref
+is for that. Firefox itself can be without Labs, by policy, and this is what that switches.
+
+--- a/toolkit/components/nimbus/ExperimentAPI.sys.mjs
++++ b/toolkit/components/nimbus/ExperimentAPI.sys.mjs
+@@ -505,7 +505,8 @@
+   }
+ 
+   get labsEnabled() {
+-    return Services.policies.isAllowed("FirefoxLabs");
++    // Vitre has no such page.
++    return false;
+   }
+ 
+   get rolloutsEnabled() {

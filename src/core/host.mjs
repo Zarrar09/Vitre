@@ -128,7 +128,10 @@
 //   move(id, index)
 //   pin(id, pinned)
 //   load(id, url): id | null                opens an address in a tab that is already there
-//   discard(id): Promise<boolean>           save the tab and unload it, keep its entry; false if refused
+//   discard(id, { careful }): Promise<boolean>   save the tab and unload it, keep its entry; false if
+//                                           refused, as by a page that holds something unsaved. careful:
+//                                           nobody asked for it, so also not where something was typed,
+//                                           nor where the site may show messages
 //   preview(id, canvas): Promise<boolean>   optional: draws the tab's page into canvas; false
 //                                           when there is nothing to draw, as for an unloaded tab
 //   on(type, fn): unsubscribe               types: 'open' 'close' 'update' 'move' 'activate'
@@ -284,7 +287,7 @@
 //                                           picture where that is a photo
 //
 // TabInfo
-//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, hasFormInput, lastAccessed, notch, split, beside, space, written, away, picked, container }
+//   { id, url, title, icon, pinned, active, discarded, loading, audible, muted, sharing, lastAccessed, notch, split, beside, space, written, away, picked, container }
 //   container is the { id, name, colour } the tab is in, or null.
 //   picked is true while several tabs are picked and this is one of them; the one in front always is.
 //   space is the id of the tab's space, '' for a pinned one, which is in all of them; away is
@@ -399,7 +402,7 @@ export class MockTabs {
   open({ url = 'about:blank', title, icon = '', background = false, index, pinned = false } = {}) {
     const tab = {
       id: `t${nextId++}`, url, title: title ?? url, icon, pinned,
-      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: '', hasFormInput: false,
+      active: false, discarded: false, loading: false, audible: false, muted: false, sharing: '',
       lastAccessed: this.#now(), notch: 0,
     };
     const firstNormal = this.#tabs.findIndex(t => !t.pinned);
@@ -533,7 +536,7 @@ export class MockTabs {
     for (const [tab, notch] of movedInNotch(this.#tabs, id, before, this.#now())) this.patch(tab, { notch });
   }
 
-  // Test and harness helper: change fields such as title, audible or hasFormInput.
+  // Test and harness helper: change fields such as title, audible or sharing.
   patch(id, fields) {
     const tab = this.#tabs.find(t => t.id === id);
     if (!tab) return;

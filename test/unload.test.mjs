@@ -8,7 +8,7 @@ import { SCHEMA } from '../src/core/schema.mjs';
 
 const MIN = 60_000;
 const tab = (id, lastAccessed, extra = {}) => ({
-  id, lastAccessed, active: false, pinned: false, discarded: false, audible: false, sharing: '', hasFormInput: false, ...extra,
+  id, lastAccessed, active: false, pinned: false, discarded: false, audible: false, sharing: '', ...extra,
 });
 
 test('idle tabs past the limit are unloaded oldest first', () => {
@@ -22,7 +22,6 @@ test('every protection rule holds', () => {
     tab('active', old, { active: true }),
     tab('audio', old, { audible: true }),
     tab('cam', old, { sharing: 'camera' }),
-    tab('form', old, { hasFormInput: true }),
     tab('loading', old, { loading: true }),
     tab('pinned', old, { pinned: true }),
     tab('plain', old),
@@ -145,6 +144,21 @@ test('a tab on its way out is not picked twice, nor another in its place', async
   assert.deepEqual(asked, [a]);
   await new Promise(done => setImmediate(done));
   assert.deepEqual([a, b, c].map(id => model.get(id).discarded), [true, false, false]);
+  sched.dispose();
+});
+
+test('another tab goes in the place of one that has something unsaved', async () => {
+  const host = createMockHost({ now: () => 0, platform: 'linux' });
+  const model = new TabModel(host.tabs);
+  const settings = new Settings(host.prefs, SCHEMA);
+  const [draft, b, c] = ['draft', 'b', 'c'].map(url => host.tabs.open({ url }));
+  settings.set('memory.maxLoaded', 2);
+  const discard = host.tabs.discard.bind(host.tabs), asked = [];
+  host.tabs.discard = async (id, { careful }) => { asked.push([id, careful]); return id === draft ? false : discard(id); };
+  const sched = new UnloadScheduler({ model, settings, now: () => 0 });
+  await new Promise(done => setImmediate(done));
+  assert.deepEqual(asked, [[draft, true], [b, true]], 'each is asked once');
+  assert.deepEqual([draft, b, c].map(id => model.get(id).discarded), [false, true, false]);
   sched.dispose();
 });
 

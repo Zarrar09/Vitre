@@ -7,7 +7,7 @@ const FRESH_MS = 5 * 60_000;
 // an unloaded tab once it has arrived, so unloading a tab still on its way to its first page
 // would leave it blank. When the load ends the tab changes and the policy runs again.
 export function isProtected(tab, { protectPinned = true } = {}) {
-  return tab.active || tab.beside || tab.loading || tab.audible || tab.sharing || tab.hasFormInput || (protectPinned && tab.pinned);
+  return tab.active || tab.beside || tab.loading || tab.audible || tab.sharing || (protectPinned && tab.pinned);
 }
 
 // How many tabs may stay loaded on a computer with that much memory: with a few hundred megabytes
@@ -53,9 +53,10 @@ export function nextCheckDelay(tabs, { now, unloadAfterMs, maxLoaded = 0, freshM
   return soonest === Infinity ? null : Math.max(1000, Math.ceil(soonest));
 }
 
-// Browsers can refuse to unload a tab (Firefox keeps about: pages and tabs with an
-// unload prompt). A refused tab is left alone until it is used again, which is when its
-// lastAccessed changes. Without this the timer would fire every second for that tab.
+// The browser refuses some tabs: Firefox keeps about: pages, and one with something in it that
+// is not saved stays, which only the page can tell, so it is asked when its turn comes. A refused
+// tab is left alone until it is used again, which is when its lastAccessed changes. Without this
+// the timer would fire every second for that tab.
 export class UnloadScheduler {
   #model; #settings; #now; #timers; #room;
   #timer = null;
@@ -119,19 +120,22 @@ export class UnloadScheduler {
     const delay = nextCheckDelay(left, { ...opts, skip: this.#skip(left) });
     if (delay != null) this.#timer = this.#timers.setTimeout(() => this.run(), delay);
     const unloaded = await Promise.all(unloading);
+    // Another one may have to go in the place of one that stays.
+    if (unloaded.includes(false)) this.#soon();
     return ids.filter((_, i) => unloaded[i]);
   }
 
   async #unload(id) {
     const { lastAccessed } = this.#model.get(id);
     this.#leaving.add(id);
-    const unloaded = await Promise.resolve(this.#model.host.discard(id)).catch(() => false);
+    const unloaded = await Promise.resolve(this.#model.host.discard(id, { careful: true })).catch(() => false);
     this.#leaving.delete(id);
     if (!unloaded) this.#refused.set(id, lastAccessed);
     return unloaded;
   }
 
   dispose() {
+    this.#pending = true;   // no pass starts any more
     this.#timers.clearTimeout(this.#timer);
     for (const u of this.#unsubs) u();
   }

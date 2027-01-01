@@ -15,11 +15,21 @@
   appearance: none;
   font-family: var(--vt-font);
 }
-:root[vitre] :is(menupopup, panel)::part(content) {
+:root[vitre] :is(menupopup, panel)::part(content), :root[vitre] tooltip {
   background: linear-gradient(var(--vt-popup-tint), var(--vt-popup-tint)), var(--vt-bg);
 }
 :root[vitre][data-vt-theme="light"] :is(menupopup, panel, tooltip) { color-scheme: light; }
 :root[vitre][data-vt-theme="dark"] :is(menupopup, panel, tooltip) { color-scheme: dark; }
+
+/* What a thing is called, under the pointer. It has no part of its own for the glass, and no room
+   around it for a shadow, so a line sets it off from the page. */
+:root[vitre] tooltip {
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--vt-text) 16%, transparent);
+  border-radius: var(--vt-radius-sm);
+  font: 12px/1.4 var(--vt-font);
+  color: var(--vt-text);
+}
 
 /* Menus: the rows of .vt-menu (sidebar.css). */
 :root[vitre] menupopup {
@@ -52,6 +62,7 @@
    Rows of a menu, and at least as wide as one; what Firefox makes wider stays wider. */
 :where(:root[vitre]) #PopupAutoComplete::part(content) { min-width: 180px; }
 :root[vitre] #PopupAutoComplete > richlistbox {
+  background: none;              /* Firefox's solid grey would cover the glass */
   padding: 6px;
   font-size: 13px;
   > richlistitem { border-radius: var(--vt-radius-sm); padding-inline: 8px; color: var(--vt-text); }
@@ -123,6 +134,14 @@
   --focus-outline-color: var(--vt-user-accent, var(--vt-text));
   --link-color: var(--vt-accent-text);
   --link-color-hover: var(--vt-text);
+
+  /* The one that takes back a certificate that was let through is of an older kind. */
+  #identity-popup-remove-cert-exception {
+    appearance: none; min-height: 34px; margin: 10px 0 0; padding: 0 16px; border: 0; border-radius: var(--vt-radius-pill);
+    background: var(--vt-hover); color: var(--vt-text); font: inherit;
+    &:is(:hover, :active) { background: var(--vt-selected); }
+    &:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+  }
 }
 
 /* Where a link goes, at the foot of the page: a small piece of the same glass. */
@@ -158,6 +177,7 @@
 @media (forced-colors) {
   :root[vitre] :is(.dialogBox.vt-dialog-box, #statuspanel-label) { --vt-glass-tint: Canvas; box-shadow: 0 0 0 1px CanvasText; }
   :root[vitre] :is(menupopup, panel, tooltip) { --vt-popup-tint: Canvas; --panel-border-color: CanvasText; --panel-box-shadow: none; }
+  :root[vitre] tooltip { border-color: CanvasText; }
   :root[vitre] menupopup :is(menu, menuitem)[disabled] { opacity: 1; color: GrayText; }
 }
 

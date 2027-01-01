@@ -70,10 +70,13 @@ jobs:
           (while sleep 60; do free -m | awk '/Mem/ { left = $7 } /Swap/ { swap = $3 } END { print "memory left: " left " MB, swap used: " swap " MB" }'; done) &
           # The machine is given up when it does not answer GitHub, so the build comes last in line.
           nice -n 19 npm run engine:build ${{ inputs.optimised && '-- --release' || '' }}
+      # Below a wildcard its folders would be uploaded too, and the archive is looked for at the top.
+      - name: Put the archive in a folder of its own
+        run: mkdir "$RUNNER_TEMP/archive" && mv engine/src/obj-*/dist/vitre-*.tar.* "$RUNNER_TEMP/archive"
       - uses: actions/upload-artifact@v4
         with:
           name: vitre-linux
-          path: engine/src/obj-*/dist/vitre-*.tar.*
+          path: ${{ runner.temp }}/archive
           if-no-files-found: error
 
   # The finished browser on another machine, as someone would have it.
@@ -111,7 +114,7 @@ jobs:
           run-id: ${{ inputs.build || github.run_id }}
           github-token: ${{ github.token }}
       - name: Unpack
-        run: tar -xf "$RUNNER_TEMP"/vitre/vitre-*.tar.* -C "$RUNNER_TEMP/vitre"
+        run: tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
       # What is only in src is checked in minutes this way, and not after an hour of building.
       - name: Put this branch's src in
         if: inputs.build != ''
