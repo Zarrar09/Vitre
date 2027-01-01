@@ -26,16 +26,26 @@ jobs:
           export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5 XDG_SESSION_TYPE=wayland QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES='kwin*.debug=true;*.warning=true' KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
           unset DISPLAY
           set +e
-          try() { # name, command …
-            name=$1; shift; echo "=== $name"
-            timeout -k 2 25 "$@" > $name.log 2>&1 &
-            for s in $(seq 10); do sleep 1; ls "$XDG_RUNTIME_DIR" | grep -q "wayland-$name$" && { echo "socket after $s s"; break; }; done
-            ps -eo pid,stat,etimes,wchan:20,args | grep -i [k]win | head -5
-            for k in $(pgrep kwin_wayland | head -2); do echo "-- $k"; sudo cat /proc/$k/stack | head -6; ls -l /proc/$k/fd | awk '{print $NF}' | sort | uniq -c | head -20; done
-            pkill -9 kwin_wayland; sleep 1; echo "log:"; head -c 2500 $name.log
-          }
-          try plain dbus-run-session -- kwin_wayland --virtual --no-lockscreen --width 1600 --height 1000 --socket wayland-plain
-          LIBGL_ALWAYS_SOFTWARE=1 KWIN_COMPOSE=Q try paint dbus-run-session -- kwin_wayland --virtual --no-lockscreen --socket wayland-paint
-          which strace gdb
-          echo "=== strace"; timeout -k 2 12 dbus-run-session -- strace -f -o st.txt kwin_wayland --virtual --no-lockscreen --socket wayland-st; pkill -9 kwin_wayland; grep -v ENOENT st.txt | tail -30 | cut -c1-180
+          cat > inner.sh <<'X'
+          name=$1; shift
+          "$@" --virtual --no-lockscreen --width 1600 --height 1000 --socket "wayland-$name" > $name.log 2>&1 &
+          for s in $(seq 10); do sleep 1; [ -S "$XDG_RUNTIME_DIR/wayland-$name" ] && { echo "socket after $s s"; break; }; done
+          export WAYLAND_DISPLAY=wayland-$name QT_QPA_PLATFORM=wayland
+          swaybg -c '#c04080' > bg.log 2>&1 &
+          sleep 2
+          for n in as-is plain; do
+            [ $n = plain ] && { unset XDG_CURRENT_DESKTOP KDE_FULL_SESSION; }
+            time timeout 15 spectacle --background --nonotify --fullscreen --output "$PWD/$name-$n.png" 2>&1 | tail -5
+            ls -l $name-$n.png
+          done
+          pkill -9 kwin_wayland; tail -5 $name.log; tail -3 bg.log
+          X
+          try() { echo "=== $1"; timeout -k 2 70 dbus-run-session -- bash inner.sh "$@"; }
+          try bare env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland
+          try generic env QT_QPA_PLATFORMTHEME=generic kwin_wayland
           exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-${{ matrix.os }}
+          path: "*.png"
