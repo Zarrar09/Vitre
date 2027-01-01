@@ -59,6 +59,8 @@ export const QUIET_PREFS = [
   'user_pref("browser.tabs.warnOnClose", false);',
   // Nor Vitre's own welcome (issue #205).
   'user_pref("vitre.state.welcomed", "true");',
+  // Nor what the system of the test machine does to the sandbox.
+  'user_pref("vitre.state.sandboxSaid", "true");',
   // No release check from test and benchmark profiles.
   'user_pref("vitre.updates.check", "false");',
 ].join('\n');

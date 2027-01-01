@@ -45,6 +45,8 @@
 //                                               active tab
 //   zoom: ZoomHost                              optional: how far the active tab's page is zoomed
 //   startup: StartupHost                        optional: how the browser starts
+//   missingSandbox: { guide }                   optional: the system switches off part of the browser's
+//                                               protection, and the page that says how to get it back
 //   profiles: ProfileHost                       optional: the browser once more for somebody else
 //   processes: ProcessHost                      optional: what the browser runs in
 //

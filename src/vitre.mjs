@@ -38,6 +38,7 @@ import { IconSet } from './ui/icon-set.mjs';
 import { setSymbols } from './ui/site-icon.mjs';
 import { UpdateChecker } from './core/updates.mjs';
 import { UpdateRun } from './core/update-run.mjs';
+import { saySandbox } from './ui/sandbox-notice.mjs';
 import { sayUpdate } from './ui/update-notice.mjs';
 import { updateRow } from './ui/update-row.mjs';
 import { Notice } from './ui/notice.mjs';
@@ -296,6 +297,7 @@ export function mount({ host, root, content = null, styles = true, actions = {},
   const whenIdle = fn => root.ownerDocument.defaultView.requestIdleCallback(fn);
   if (host.release?.update) whenIdle(() => vitre.updateRun.tidy());
   if (host.startup?.settle) whenIdle(() => host.startup.settle());
+  saySandbox({ missing: host.missingSandbox ?? null, notice: vitre.notice, prefs: host.prefs, showPage });
   if (host.extensionAsks) unsubs.push(sayExtensionAsks({ asks: host.extensionAsks, root, notice: vitre.notice }));
 
   // A popup always says whose page it is: it looks like whatever its site wants it to.

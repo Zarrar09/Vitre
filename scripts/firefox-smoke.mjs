@@ -2079,24 +2079,29 @@ async function main() {
       const seen = {};
       const gb = win.gBrowser, before = gb.selectedTab;
       const home = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      const look = (name, wanted = 1, inside = null) => { const { count, bad } = lies(); seen[name] = inside && !vitre.root.querySelector(inside)?.checkVisibility() ? inside + ' never opened' : count < wanted ? 'only ' + count : bad; };
+      const look = async (name, wanted = 1, inside = null) => {
+        const once = () => { const { count, bad } = lies(); return inside && !vitre.root.querySelector(inside)?.checkVisibility() ? inside + ' never opened' : count < wanted ? 'only ' + count : bad; };
+        // A slow machine may still be on its way there.
+        await until(() => Array.isArray(seen[name] = once()), 4000);
+      };
+      const isThere = box => box?.checkVisibility({ visibilityProperty: true }) && box.getBoundingClientRect().height > 100;
       try {
         gb.selectedTab = home;
         await until(() => doc.documentElement.dataset.vtHome === '', 3000);
         const background = lies().moves(win.innerWidth / 2, win.innerHeight - 40);
-        vitre.dock.toggle(); await sleep(700); look('sidebar', 5); vitre.dock.toggle(); await sleep(500);
-        vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
+        vitre.dock.toggle(); await sleep(700); await look('sidebar', 5); vitre.dock.toggle(); await sleep(500);
+        vitre.settingsPage.open('appearance'); await sleep(500); await look('settings', 10); await vitre.settingsPage.close();
         vitre.settingsPage.open('about'); await sleep(300);
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000); await sleep(1200); look('first page', 3);
-        for (const [chapter, wanted] of [['hello', 2], ['look', 10], ['notch', 3], ['edges', 3], ['split', 3], ['notes', 3], ['ready', 5]]) { vitre.welcome.show(chapter); await sleep(600); look('welcome, ' + chapter, wanted); }
+        await until(() => vitre.welcome?.isOpen, 5000); await sleep(1200); await look('first page', 3);
+        for (const [chapter, wanted] of [['hello', 2], ['look', 10], ['notch', 3], ['edges', 3], ['split', 3], ['notes', 3], ['ready', 5]]) { vitre.welcome.show(chapter); await sleep(600); await look('welcome, ' + chapter, wanted); }
         await vitre.welcome.close(); await until(() => !vitre.welcome, 3000); gb.selectedTab = home; await sleep(300);
-        vitre.library.open('history'); await sleep(500); look('library', 1, '.vt-library'); vitre.library.close(); await sleep(400);
-        vitre.launcher.open(); await sleep(500); look('launcher', 1, '.vt-launcher'); vitre.launcher.close(); await sleep(300);
-        vitre.search.open(); await sleep(500); look('search', 1, '.vt-search'); vitre.search.close(); await sleep(300);
-        vitre.pad.open(); await sleep(500); look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
-        vitre.split.open(); await sleep(500); look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
-        vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
+        vitre.library.open('history'); await sleep(500); await look('library', 1, '.vt-library'); vitre.library.close(); await sleep(400);
+        vitre.launcher.open(); await sleep(500); await look('launcher', 1, '.vt-launcher'); vitre.launcher.close(); await sleep(300);
+        vitre.search.open(); await sleep(500); await look('search', 1, '.vt-search'); vitre.search.close(); await sleep(300);
+        vitre.pad.open(); await sleep(500); await look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
+        vitre.split.open(); await sleep(500); await look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
+        vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); await look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
         // Firefox's own boxes lie over the same background (issue #416).
         const free = (name, box) => {
           const r = box?.getBoundingClientRect(), { moves } = lies(), at = [0.04, 0.5, 0.96];
@@ -2104,10 +2109,10 @@ async function main() {
         };
         const layer = doc.getElementById('window-modal-dialog'), WIZARD = 'chrome://browser/content/migration/migration-dialog-window.html';
         const closed = win.gDialogBox.open(WIZARD, { options: {} });
-        await until(() => layer.querySelector('.dialogBox')?.getBoundingClientRect().height > 100, 6000); free('box of the window', layer.querySelector('.dialogBox'));
+        await until(() => isThere(layer.querySelector('.dialogBox')), 6000); free('box of the window', layer.querySelector('.dialogBox'));
         win.gDialogBox.dialog.close(); await closed;
         const { closedPromise, dialog } = gb.getTabDialogBox(home.linkedBrowser).open(WIZARD, {}, { options: {} });
-        await until(() => dialog._box?.getBoundingClientRect().height > 100, 6000); free('box of the tab', dialog._box);
+        await until(() => isThere(dialog._box), 6000); free('box of the tab', dialog._box);
         dialog.close(); await closedPromise;
         const bar = await gb.getFindBar(home); bar.open(); await until(() => bar.getBoundingClientRect().height > 20, 2000); free('find bar', bar); bar.close(true);
         return { background, seen };
@@ -2651,12 +2656,12 @@ async function main() {
         const { AlertsService } = win.ChromeUtils.importESModule([...doc.scripts].find(s => s.src.endsWith('/firefox/load.js')).src.replace('load.js', 'AlertsService.sys.mjs'));
         if (AlertsService.isHeldBack) return { heldBack: true };
         say('Away');
-        // Under Wayland it is the system's, which alone can put it at the corner. And there a new window
-        // does not have to get to the front.
+        // Under Wayland it is the system's, which alone can put it at the corner, or the window's where no
+        // system shows it. And there a new window does not have to get to the front.
         if (!AlertsService.hasCorner) {
           await sleep(700);
           const inFront = focus.activeWindow === win;
-          return { inFront, systems: !cornerOf() && Boolean(rowIn(doc, 'Away')) === inFront };
+          return { inFront, here: Boolean(rowIn(doc, 'Away')), corner: Boolean(cornerOf()) };
         }
         const corner = await until(cornerOf, 4000);
         const row = await until(() => rowIn(corner.document, 'Away'), 4000);
@@ -2670,7 +2675,7 @@ async function main() {
         result.gone = Boolean(await until(() => !cornerOf(), 4000));
         return result;
       } finally { other.close(); win.focus(); await until(() => focus.activeWindow === win, 4000); putBack(); }`,
-      v => [v.heldBack || v.systems || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
+      v => [v.heldBack || (v.corner === false && (v.here || !v.inFront)) || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
 
     // Whatever moves the window is a title bar to Windows, which opens its own menu there unless the
     // event's default is prevented (issue #330).
