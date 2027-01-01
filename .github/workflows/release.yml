@@ -225,7 +225,7 @@ jobs:
             docker run --rm --shm-size=1g -v "$RUNNER_TEMP/deb:/deb:ro" "$system" bash /deb/package-opens.sh > "$RUNNER_TEMP/${system/:/-}.txt" 2>&1 &
           done
           for job in $(jobs -p); do wait "$job" || failed=1; done
-          tail -n 4 "$RUNNER_TEMP"/{ubuntu,debian}-*.txt
+          tail -n 30 "$RUNNER_TEMP"/{ubuntu,debian}-*.txt
           exit $failed
 
   publish:

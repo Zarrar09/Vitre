@@ -13,7 +13,12 @@ cd /tmp
 echo '<body style="background: teal"><h1>Here</h1>' > page.html
 timeout 90 vitre --headless --screenshot /tmp/page.png --window-size 800,600 file:///tmp/page.html
 file page.png
-apt-get purge -y -q vitre > /dev/null
-[ ! -e /opt/vitre ]
+apt-get purge -y -q vitre > purge.txt 2>&1 || { cat purge.txt; exit 1; }
+if [ -e /opt/vitre ]; then
+  cat purge.txt
+  echo 'Left behind:'
+  find /opt/vitre -ls | head -n 20
+  exit 1
+fi
 . /etc/os-release
 echo "$PRETTY_NAME: installed, opened a page, and gone again"
