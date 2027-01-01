@@ -1,0 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { join } from 'node:path'; import { tmpdir } from 'node:os'; import { Marionette } from './marionette.mjs';
+const profile = mkdtempSync(join(tmpdir(), 'sp-')); writeFileSync(join(profile, 'user.js'), 'user_pref("marionette.port", 2829);\n');
+const p = spawn(join(process.argv[2], 'vitre'), ['-headless', '-no-remote', '-profile', profile, '-marionette', '-remote-allow-system-access'], { stdio: 'ignore' });
+const c = await Marionette.connectRetry(2829, { timeout: 60000 }); await c.newSession(); await c.setContext('chrome');
+console.log(JSON.stringify(await c.run(`await new Promise(r => setTimeout(r, 3000)); const g = k => Services.sysinfo.getPropertyAsBool(k); return { spaces: g('hasUserNamespaces'), privileged: g('hasPrivilegedUserNamespaces'), packaged: g('isPackagedApp'), bar: document.querySelector('[value="sandbox-unprivileged-namespaces"]')?.outerHTML.slice(0, 120) ?? null, level: Services.prefs.getIntPref('security.sandbox.content.level', -1) };`)));
+c.run('Services.startup.quit(Ci.nsIAppStartup.eForceQuit)').catch(() => {}); await new Promise(r => p.once('exit', r)); process.exit(0);

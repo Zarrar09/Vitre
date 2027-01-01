@@ -1,0 +1,41 @@
+name: Sandbox
+on:
+  push:
+    branches: [probe-desktops]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04]
+    steps:
+      - run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/v
+          run-id: 52841218670
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update -q > /dev/null; sudo apt-get install -y -q --no-install-recommends libgtk-3-0t64 libdbus-glib-1-2 dbus-x11 > /dev/null
+          mkdir "$RUNNER_TEMP/my apps"; tar -xf "$RUNNER_TEMP"/v/vitre-*.tar.* -C "$RUNNER_TEMP/my apps"; cd "$RUNNER_TEMP/my apps/vitre"
+          sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone || true
+          ask() { node "$GITHUB_WORKSPACE/scripts/spaces.mjs" "$PWD"; }
+          echo "as the machine is:"; ask
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          echo "as on a desktop:"; ask
+          awk '/^```sh/{f=1;next} /^```/{f=0} f' "$GITHUB_WORKSPACE/docs/linux.md" > "$RUNNER_TEMP/command.sh"; cat "$RUNNER_TEMP/command.sh"
+          bash "$RUNNER_TEMP/command.sh"; cat /etc/apparmor.d/vitre
+          echo "after the command of the guide:"; ask
