@@ -50,7 +50,7 @@ export default async function links({ folder }) {
     await p.run(`v.host.startup.setReopens(true); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${site}/kept', title: 'Kept' }); await sleep(500);`);
     const was = await p.tabs; await p.close(); await sleep(1500); await p.open(); await sleep(3000);
     const now = await p.run('return gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? "");'), kept = await p.run(`return (await PlacesUtils.bookmarks.search('Kept')).length;`);
-    return [kept === 1 && was.every(t => now.includes(t)), { was, now, kept }];
+    return [kept === 1 && was.every(t => now.includes(t)), { was, now, kept, before: await p.before }];
   });
   await check('The profile lies where the guide says', async () => [existsSync(join(p.profileRoot, 'profiles.ini')), readFileSync(join(p.profileRoot, 'profiles.ini'), 'utf8').split('\n').filter(l => /^Path/.test(l)).join()]);
   await p.close(); p.leave();

@@ -88,11 +88,15 @@ export class Person {
       await sleep(150);
       return felt && this.run('window.feeling.abort(); return window.felt;');
     };
-    const a = await feel(700, 420), b = await feel(900, 560);
-    if (!a || !b) throw new Error(`The window does not feel the mouse (${JSON.stringify([a, b])})`);
-    this.scale = 200 / (b[0] - a[0]);
-    this.origin = [700 - a[0] * this.scale, 420 - a[1] * this.scale];
-    return { scale: this.scale, origin: this.origin.map(Math.round) };
+    // Desktops put it where they like, so the places lie all over the screen.
+    for (const [x, y] of [[700, 420], [1200, 700], [1700, 1000], [420, 260]]) {
+      const a = await feel(x, y), b = a && (await feel(x + 200, y + 140) ?? await feel(x - 200, y - 140));
+      if (!b) continue;
+      this.scale = 200 / Math.abs(b[0] - a[0]);
+      this.origin = [x - a[0] * this.scale, y - a[1] * this.scale];
+      return { scale: this.scale, origin: this.origin.map(Math.round) };
+    }
+    throw new Error('The window does not feel the mouse');
   }
 
   onScreen([x, y]) { return [this.origin[0] + x * this.scale, this.origin[1] + y * this.scale]; }
@@ -117,6 +121,9 @@ export class Person {
   }
 
   async clickOn(what, options) { await this.hand.click(...await this.middleOf(what), options); }
+
+  // What Firefox makes of the session before this one.
+  get before() { return this.run(`const { SessionStartup: s } = ChromeUtils.importESModule('resource:///modules/sessionstore/SessionStartup.sys.mjs'); const folder = PathUtils.join(PathUtils.profileDir, 'sessionstore-backups'); return { page: Services.prefs.getIntPref('browser.startup.page'), kind: s.sessionType, crashed: s.previousSessionCrashed, files: (await IOUtils.exists(folder) ? await IOUtils.getChildren(folder) : []).map(f => PathUtils.filename(f)) };`); }
 
   get tabs() { return this.run('return gBrowser.tabs.map(t => t.linkedBrowser.currentURI.spec);'); }
 

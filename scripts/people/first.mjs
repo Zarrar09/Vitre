@@ -1,5 +1,5 @@
 // The first minutes of somebody new: the very first start, without anything that looks on, and then the
-// tour, from its first page to its last with the mouse. PEOPLE_SCALE: how large the desktop draws things.
+// tour, from its first page to its last with the mouse.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ export default async function first({ folder }) {
     for (let i = 0; i < 60; i++) {
       const now = await at(); if (now === 'closed') break;
       if (seen.at(-1) !== now) { seen.push(now); await sleep(1200); q.hand.picture(join(shown, `tour-${String(seen.length).padStart(2, '0')}-${now}.png`)); }
-      const goes = `['.vt-tour-next', '.vt-tour-begin', '.vt-tour .vt-tool-primary'].map(s => [...document.querySelectorAll(s)].find(e => e.getBoundingClientRect().width > 4 && !e.closest('[hidden]'))).find(Boolean)`;
+      const goes = `['.vt-tour-next', '.vt-tour-begin', '.vt-tour .vt-tool-primary'].map(s => [...document.querySelectorAll(s)].find(e => { const r = e.getBoundingClientRect(); return r.width > 4 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).find(Boolean)`;
       if (!await q.run(`return !!${goes};`)) { await sleep(400); continue; }
       const step = () => q.run('return v.welcome ? v.welcome.chapter + v.welcome.task : "closed";'), was = await step(); await q.clickOn(goes); await until(async () => await step() !== was, 6000); await sleep(900);
     }

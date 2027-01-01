@@ -21,9 +21,9 @@ export default async function lasting({ folder }) {
     await p.run(`v.host.startup.setReopens(true); v.settings.set('appearance.accent', '#e0559a'); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${url(1)}', title: 'Kept' });`);
     const accent = await p.run(`return v.settings.get('appearance.accent');`);
     await sleep(17000);   // Firefox writes the session down every 15 seconds
-    await p.kill(); await sleep(1500); await p.open(); const asked = await asks(); await sleep(1000); p.hand.picture(join(process.env.PEOPLE_PICTURES, 'killed.png')); await enter();
+    await p.kill(); await sleep(1500); await p.open(); const asked = await asks(), before = await p.before; await sleep(1000); p.hand.picture(join(process.env.PEOPLE_PICTURES, 'killed.png')); await enter();
     const now = await told(), kept = await p.run(`return [(await PlacesUtils.bookmarks.search('Kept')).length, v.settings.get('appearance.accent')];`);
-    return [asked && [1, 2, 3, 4, 5].every(n => now.includes(url(n))) && kept[0] === 1 && kept[1] === accent, { asked, now: now.length, kept, accent }];
+    return [asked && [1, 2, 3, 4, 5].every(n => now.includes(url(n))) && kept[0] === 1 && kept[1] === accent, { asked, now: now.length, kept, accent, before }];
   });
 
   await check('Killed three times in a row, it still asks, and has everything', async () => {

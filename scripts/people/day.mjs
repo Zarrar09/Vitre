@@ -102,7 +102,9 @@ export default async function day({ folder }) {
   await check('The window is made smaller by its button, moved by its top edge and sized by its corner', async () => {
     const seen = {}, corner = async what => { const [w] = (await state()).size; await hand.move(...p.onScreen([w - 60, 2])); await until(() => p.run(`return document.documentElement.dataset.vtControls === 'shown';`), 3000); await sleep(400); await p.clickOn(`[...document.querySelectorAll('#nav-bar .titlebar-button')].find(b => b.matches('${what}') && b.getBoundingClientRect().width > 4)`); await sleep(1200); };
     if ((await state()).state === 1) await corner('.titlebar-restore, .titlebar-max'); seen.normal = (await state()).state === 3; await p.findWindow();
-    const was = p.origin, [w, h] = (await state()).size; await hand.drag(p.onScreen([w / 2, 9]), p.onScreen([w / 2 + 60, 9 + 50])); await sleep(600); await p.findWindow(); seen.moved = [p.origin[0] - was[0], p.origin[1] - was[1]].map(Math.round);
+    // Small, so that no side of it meets the side of the screen, which holds a window back.
+    await p.run('window.resizeTo(900, 600); await sleep(1200);'); await p.findWindow();
+    const was = p.origin, [w, h] = (await state()).size; await hand.drag(p.onScreen([w / 2, 9]), p.onScreen([w / 2 + 60 / p.scale, 9 + 50 / p.scale])); await sleep(600); await p.findWindow(); seen.moved = [p.origin[0] - was[0], p.origin[1] - was[1]].map(Math.round);
     // A window here is sized from just outside of it, where its shadow is.
     await hand.drag(p.onScreen([w + 4, h + 4]), p.onScreen([w - 136, h - 96])); await sleep(900); const now = (await state()).size; seen.sized = [now[0] - w, now[1] - h]; await p.findWindow();
     await corner('.titlebar-max'); seen.large = (await until(async () => (await state()).state === 1, 4000)) && (await state()).size; await p.findWindow();

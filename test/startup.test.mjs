@@ -38,3 +38,15 @@ test('making it the default browser says whether the system went along', async t
   }
   assert.equal(new FirefoxStartup(fakeWindow()).canBeDefault, false, 'and is not offered where there is no way');
 });
+
+test('on Linux the entry in the app menu becomes the default where Firefox\'s own way finds no program', async t => {
+  t.mock.method(console, 'error', () => {});
+  const win = { ...fakeWindow({ shell: { isDefaultBrowser: () => false, async setDefaultBrowser() { throw new Error('no such program'); } } }), setTimeout: done => done() };
+  // takes: how often it is asked before the desktop has noticed.
+  const entry = (works, takes = 0) => ({ asked: null, made: false, async write({ asked }) { this.asked = asked; }, async makeDefault() { this.made = works; return works; }, async isDefault() { return this.made && takes-- <= 0; } });
+  const there = entry(true, 3);
+  assert.equal(await new FirefoxStartup(win, { entry: there }).makeDefault(), true);
+  assert.equal(there.asked, true, 'and it is written first');
+  assert.equal(await new FirefoxStartup(win, { entry: entry(false) }).makeDefault(), false);
+  assert.equal(await new FirefoxStartup(win, { entry: { async write() {}, async makeDefault() { throw new Error('not there'); }, async isDefault() { throw new Error('no service'); } } }).makeDefault(), false);
+});

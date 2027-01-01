@@ -16,7 +16,7 @@ const word = text => NEEDS_QUOTES.test(text) ? `"${String(text).replace(/(["`$\\
 // which is always there, starts one with a % in its path.
 const command = program => `${program.includes('%') ? 'env ' : ''}${word(program)}`;
 
-const OPENS = ['text/html', 'text/xml', 'application/xhtml+xml', 'x-scheme-handler/http', 'x-scheme-handler/https'];
+export const OPENS = ['text/html', 'text/xml', 'application/xhtml+xml', 'x-scheme-handler/http', 'x-scheme-handler/https'];
 const PROGRAM = 'X-Vitre-Program', BUILD = 'X-Vitre-Build';
 
 // id: how its windows are named to the desktop. program, icon: paths. build: the time it was built, as digits.

@@ -1,6 +1,6 @@
 // Films and music in the formats that sites use, with the decoders of the system and without them.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checksOf, Person, siteOf, sleep, until } from './person.mjs';
@@ -43,13 +43,14 @@ export default async function formats({ folder }) {
   // The same on a system where nobody installed them.
   execFileSync('sudo', ['bash', '-c', `mkdir -p /tmp/away && mv ${DECODERS} /tmp/away/`]);
   try {
-    p = new Person({ folder }); check = checksOf(p); await p.open(); await sleep(1500);
+    p = new Person({ folder }); check = checksOf(p); const log = join(made, 'doctor'); Object.assign(p.env, { MOZ_LOG: 'DecoderDoctor:5,FFmpegVideo:4,FFmpegLib:5', MOZ_LOG_FILE: log }); await p.open(); await sleep(1500);
     await check('VP9 plays without any decoder of the system', async () => { const seen = await play(p, 'vp9.webm'); return [seen[0] === 'plays' && seen[2] === 640, seen]; });
     await check('MP3 plays without any decoder of the system', async () => { const seen = await play(p, 'song.mp3'); return [seen[0] === 'plays', seen]; });
     await check('Where H.264 has no decoder, it plays all the same or a message says what to do', async () => {
       const seen = await play(p, 'asks'), says = await until(() => p.run(`return [...document.querySelectorAll('notification-message')].map(n => { const r = n.getBoundingClientRect(); return [n.getAttribute('value'), n.messageText?.textContent?.trim() ?? n.textContent.trim(), [...n.querySelectorAll('button')].map(b => b.textContent.trim() || b.label).join('|'), Math.round(r.top), Math.round(r.width)]; }).filter(n => n[4] > 0)[0] ?? null;`), 5000);
       p.hand.picture(join(process.env.PEOPLE_PICTURES, 'no-decoder.png'));
-      return [seen[0] === 'plays' || !!says, { seen, says }];
+      const heard = readdirSync(made).filter(n => n.startsWith('doctor')).flatMap(n => readFileSync(join(made, n), 'utf8').split('\n')).filter(l => /DecoderDoctor|FFmpegLib/.test(l) && /avc|264|not.found|ispatch|ink/i.test(l)).slice(-14).map(l => l.replace(/^.*?(D|I|W)\//, '').slice(0, 260));
+      return [seen[0] === 'plays' || !!says, { seen, says, heard: says ? undefined : heard }];
     });
     await p.close(); p.leave();
   } finally { execFileSync('sudo', ['bash', '-c', 'mv /tmp/away/* /usr/lib/x86_64-linux-gnu/']); }
