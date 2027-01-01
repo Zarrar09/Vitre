@@ -403,6 +403,13 @@ async function main() {
       if (${!!process.env.CI}) { result.made = await startup.makeDefault(); result.after = await startup.isDefault(); }
       return result;`,
     v => [v.leads && v.icon && (v.made === undefined || (!v.before && v.made && v.after)), JSON.stringify(v)]);
+
+    // Older file managers take a program that can lie anywhere in memory for a library, and do not
+    // start it. So what is pressed is a small one of the other kind (MOZ_NO_PIE_COMPAT).
+    await check('A file manager on Linux takes Vitre for a program', `
+      const folder = Services.dirsvc.get('GreD', Ci.nsIFile).path, head = await win.IOUtils.read(win.PathUtils.join(folder, 'vitre'), { maxBytes: 18 });
+      return { magic: String.fromCharCode(...head.slice(1, 4)), type: head[16], browser: await win.IOUtils.exists(win.PathUtils.join(folder, 'vitre-bin')) };`,
+    v => [v.magic === 'ELF' && v.type === 2 && v.browser, `${v.magic} of type ${v.type}, where 2 is a program and 3 may be a library, the browser beside it ${v.browser}`]);
   }
 
   if (mounted) {
