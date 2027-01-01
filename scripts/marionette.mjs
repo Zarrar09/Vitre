@@ -55,6 +55,7 @@ export class Marionette {
   #waiting = new Map();
   #greeting = null;
   #closed = null;
+  #patience = null;       // how long the browser lets a script run, in ms
 
   // Connects once. Use connectRetry to wait for a starting browser.
   static connect(port, host = '127.0.0.1') {
@@ -148,7 +149,10 @@ export class Marionette {
 (async () => { ${body}\n })().then(
   v => __done({ ok: true, value: v === undefined ? null : v }),
   e => __done({ ok: false, error: String(e), stack: (e && e.stack) || '' }));`;
-    const res = await this.send('WebDriver:ExecuteAsyncScript', { script, args, scriptTimeout: timeout });
+    // The limit is the session's: one that comes with a script is not looked at.
+    if (timeout !== this.#patience) await this.send('WebDriver:SetTimeouts', { script: timeout });
+    this.#patience = timeout;
+    const res = await this.send('WebDriver:ExecuteAsyncScript', { script, args });
     const out = res?.value;
     if (!out || out.ok !== true) throw new Error(`${out?.error ?? 'script failed'}${out?.stack ? `\n${out.stack}` : ''}`);
     return out.value;

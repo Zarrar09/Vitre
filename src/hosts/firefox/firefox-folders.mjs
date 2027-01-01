@@ -8,6 +8,7 @@ const { Sqlite } = ChromeUtils.importESModule('resource://gre/modules/Sqlite.sys
 // A Firefox kept elsewhere, such as a portable one.
 const ELSEWHERE = 'vitre.import.firefoxFolder';
 const PLACES = {
+  Darwin: [['ULibDir', 'Application Support', 'Firefox']],
   WINNT: [['AppData', 'Mozilla', 'Firefox'], ['LocalAppData', 'Packages', 'Mozilla.Firefox_n80bbvh6b1yt2', 'LocalCache', 'Roaming', 'Mozilla', 'Firefox']],
   Linux: [['Home', '.mozilla', 'firefox'], ['Home', '.config', 'mozilla', 'firefox'], ['Home', 'snap', 'firefox', 'common', '.mozilla', 'firefox'], ['Home', '.var', 'app', 'org.mozilla.firefox', '.mozilla', 'firefox']],
 };

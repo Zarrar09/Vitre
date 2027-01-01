@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVersion, isNewer, releaseFrom, UpdateChecker, DAY, RELEASES_PAGE } from '../src/core/updates.mjs';
+import { parseVersion, isNewer, releaseFrom, UpdateChecker, DAY, FILES, RELEASES_PAGE } from '../src/core/updates.mjs';
 import { Settings } from '../src/core/settings.mjs';
 import { MemoryPrefs } from '../src/core/host.mjs';
 import { SCHEMA } from '../src/core/schema.mjs';
@@ -125,6 +125,12 @@ test('a clock moved backwards does not stop checks for days', async () => {
   clock.now -= 5 * DAY;
   await checker.check();
   assert.equal(calls.requests, 2);
+});
+
+test('each system finds its own file in a release', () => {
+  const data = reply('v154.0.0', { assets: Object.values(FILES).map((name, i) => ({ ...setupFile('v154.0.0'), name, size: i + 1, browser_download_url: `${RELEASES_PAGE}download/v154.0.0/${name}` })) });
+  for (const [i, name] of Object.values(FILES).entries()) assert.equal(releaseFrom(data, name).installer.size, i + 1, name);
+  assert.equal(releaseFrom({ ...data, assets: data.assets.slice(0, 1) }, FILES.linux).installer, null, 'one that has none leads to the page');
 });
 
 test('a failed request is tried again on the next round', async () => {

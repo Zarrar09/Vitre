@@ -3,8 +3,7 @@ name: Release
 # Builds Vitre for Linux from the pinned Firefox ESR source. Started by hand only.
 #
 # The builds for Windows that people install are made locally with `npm run engine:build -- --release`
-# (see docs/releasing.md): they need MozillaBuild and are built twice, which takes longer than the
-# 6 hours a runner has.
+# (see docs/releasing.md): they need MozillaBuild.
 
 on:
   workflow_dispatch:
@@ -15,6 +14,10 @@ on:
       build:
         description: Number of an earlier run whose build is checked, with the src of this branch in it. Leave empty to build.
         required: false
+      optimised:
+        description: Build twice, to be as fast as it can, for people to install. Takes hours.
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -56,15 +59,21 @@ jobs:
           sudo mkswap /swap-build
           sudo swapon /swap-build
           free -h
+      # An optimised build runs the first of its two for a while, and records what is used often.
+      - name: What the recorded run needs
+        if: inputs.optimised
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxt6t64 libegl1 libgl1-mesa-dri fonts-dejavu-core dbus-x11
       - name: Build
         run: |
           (while sleep 60; do free -m | awk '/Mem/ { left = $7 } /Swap/ { swap = $3 } END { print "memory left: " left " MB, swap used: " swap " MB" }'; done) &
           # The machine is given up when it does not answer GitHub, so the build comes last in line.
-          nice -n 19 npm run engine:build
+          nice -n 19 npm run engine:build ${{ inputs.optimised && '-- --release' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: vitre-linux
-          path: engine/src/obj-vitre/dist/vitre-*.tar.*
+          path: engine/src/obj-*/dist/vitre-*.tar.*
           if-no-files-found: error
 
   # The finished browser on another machine, as someone would have it.
@@ -123,9 +132,9 @@ jobs:
           case "${{ matrix.screen }}" in
             xfce) for_screen="xvfb xfwm4" ;;
             gnome) for_screen="gnome-shell gsettings-desktop-schemas" ;;
-            kde) for_screen="kwin-wayland kde-spectacle swaybg" ;;
+            kde) for_screen="xvfb kwin-wayland swaybg" ;;
           esac
-          sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libdbus-glib-1-2 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 $for_screen
+          sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libdbus-glib-1-2 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 $for_screen
           # Desktop, sound and browser find each other through this folder.
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"
           mkdir -m 700 "$XDG_RUNTIME_DIR"
@@ -140,6 +149,12 @@ jobs:
           else
             bash .github/desktop.sh "${{ matrix.screen }}" "$RUNNER_TEMP/desktop" "${check[@]}"
           fi
+      # With what was unpacked above, so this branch's src is in the new one as well.
+      - name: Update
+        if: ${{ !cancelled() && matrix.screen == 'headless' && matrix.part == 1 }}
+        run: |
+          tar -cJf "$RUNNER_TEMP/new.tar.xz" --exclude=.purgecaches -C "$RUNNER_TEMP/vitre" vitre
+          node scripts/folder-update-check.mjs "$RUNNER_TEMP/new.tar.xz"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
