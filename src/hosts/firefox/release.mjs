@@ -10,7 +10,9 @@ export function firefoxRelease(win, prefs, { profiles = null } = {}) {
     update: FirefoxUpdater.supportedBy(win) ? new FirefoxUpdater(win, { profiles }) : null,
     async latest() {
       const res = await win.fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit', cache: 'no-store' });
-      return res.ok ? res.json() : null;
+      // GitHub answers a connection that many people share only so many times an hour.
+      if (!res.ok) throw new Error(`GitHub answered with ${res.status}`);
+      return res.json();
     },
   };
 }

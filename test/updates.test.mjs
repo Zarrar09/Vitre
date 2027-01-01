@@ -4,6 +4,7 @@ import { parseVersion, isNewer, releaseFrom, UpdateChecker, DAY, RELEASES_PAGE }
 import { Settings } from '../src/core/settings.mjs';
 import { MemoryPrefs } from '../src/core/host.mjs';
 import { SCHEMA } from '../src/core/schema.mjs';
+import { firefoxRelease } from '../src/hosts/firefox/release.mjs';
 
 const reply = (tag, extra = {}) => ({ tag_name: tag, html_url: `${RELEASES_PAGE}tag/${tag}`, draft: false, prerelease: false, ...extra });
 
@@ -132,6 +133,24 @@ test('a failed request is tried again on the next round', async () => {
   assert.equal(prefs.get('state.updateCheckedAt'), undefined);
   assert.equal(await checker.check(), null);
   assert.equal(calls.requests, 2);
+});
+
+test('a refusal by GitHub is no answer, and what was found before stays', async () => {
+  let status = 200;
+  const fetch = async () => ({ ok: status === 200, status, json: async () => (status === 200 ? reply('v154.0.0') : { message: 'API rate limit exceeded' }) });
+  const host = firefoxRelease({ Services: { appinfo: { version: '153.9.0', OS: 'Linux' } }, fetch }, new MemoryPrefs());
+  const { checker, calls, prefs, clock } = setup({ latest: () => host.latest() });
+  await checker.check();
+  const found = prefs.get('state.updateFound'), at = prefs.get('state.updateCheckedAt');
+  status = 403;
+  clock.now += DAY;
+  assert.equal(await checker.check(), null);
+  await assert.rejects(checker.ask(), /403/);
+  assert.deepEqual(prefs.get('state.updateFound'), found);
+  assert.equal(prefs.get('state.updateCheckedAt'), at);
+  status = 200;
+  assert.ok(await checker.check(), 'and the next round asks again');
+  assert.equal(calls.requests, 4);
 });
 
 test('nothing shows for the same or an older release, or a 404', async () => {
