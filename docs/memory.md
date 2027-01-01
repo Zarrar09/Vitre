@@ -106,6 +106,19 @@ Two things make runs noisy even on the local page set. The browser process grows
 
 Machine for all results: AMD Ryzen 7 7800X3D (8 cores, 16 threads), 32 GB RAM, Windows 11 Pro 26H2 (build 26300), Firefox ESR 153.9.0.
 
+Until 2027-01-01 the benchmark left out the first page of every run on Windows, in both browsers alike: Firefox ignores what follows an option it does not know, and that was the launcher's. So where the results below say 12 pages, 11 were open. A run with a page missing now fails.
+
+### Four tabs, 2027-01-01
+
+4 local pages, median of 5 samples taken 5 seconds apart after 60 seconds.
+
+| Build | Memory (private working set) | Samples | Processes |
+| --- | --- | --- | --- |
+| Stock Firefox ESR | 737 MB | 722 to 737 MB | 23 |
+| Vitre | 682 MB | 682 to 751 MB | 22 |
+
+All four pages were loaded in both, and took the same: 305 and 302 MB. What Vitre saves here is the process of Firefox's own start page, 39 MB.
+
 ### Issue #39, 2026-12-11
 
 12 live pages open, median of 5 samples taken 5 seconds apart after 60 seconds.

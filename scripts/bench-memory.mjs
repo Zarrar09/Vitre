@@ -618,7 +618,7 @@ async function run(exe, spec, opts) {
   }
   console.log(`${label}: opening ${opts.pages.length} pages, waiting ${opts.waitS}s`);
   const extra = opts.breakdown ? ['-marionette', '-remote-allow-system-access'] : [];
-  const child = startBrowser(exe, launchArgs(profile, [...extra, ...opts.pages]), { stdio: 'ignore' });
+  const child = startBrowser(exe, launchArgs(profile, [...opts.pages, ...extra]), { stdio: 'ignore' });
   const known = new Map();
   const taken = [];
   let detail = null;
@@ -658,6 +658,7 @@ async function run(exe, spec, opts) {
   if (ran !== spec.vitre) {
     throw new Error(`${label}: Vitre ${ran ? 'started' : 'did not start'} in this run (vitre.schemaVersion ${ran ? 'found' : 'missing'} in ${prefsFile}). The numbers would not compare what they claim to.`);
   }
+  if (detail && detail.tabs.length !== opts.pages.length) throw new Error(`${label}: ${detail.tabs.length} tabs were open, not ${opts.pages.length}.`);
   await removeProfile(profile);
   const mb = taken.map(t => t.bytes / MB);
   const mid = [...taken].sort((a, b) => a.bytes - b.bytes)[Math.floor(taken.length / 2)];
