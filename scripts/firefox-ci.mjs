@@ -8,16 +8,18 @@ export function releaseFile(version, platform = process.platform, arch = process
   const dirs = {
     win32: { x64: 'win64', arm64: 'win64-aarch64' },
     linux: { x64: 'linux-x86_64', arm64: 'linux-aarch64' },
+    darwin: { x64: 'mac', arm64: 'mac' },
   };
   const dir = dirs[platform]?.[arch];
   if (!dir) throw new Error(`There is no Firefox build for ${platform} ${arch}`);
   if (platform === 'win32') return { path: `${dir}/en-US/Firefox Setup ${version}.exe`, kind: 'exe' };
+  if (platform === 'darwin') return { path: `${dir}/en-US/Firefox ${version}.dmg`, kind: 'dmg' };
   return { path: `${dir}/en-US/firefox-${version}.tar.xz`, kind: 'tar' };
 }
 
 // The folder to pass as --firefox once a build of this kind is unpacked into dir.
 export function firefoxFolder(dir, kind) {
-  const sub = { exe: ['core'], tar: ['firefox'] }[kind];
+  const sub = { exe: ['core'], tar: ['firefox'], dmg: ['Firefox.app', 'Contents', 'Resources'] }[kind];
   if (!sub) throw new Error(`Unknown build kind ${kind}`);
   return join(dir, ...sub);
 }

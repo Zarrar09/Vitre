@@ -1,0 +1,56 @@
+name: macOS
+
+# Vitre's interface in the pinned Firefox, on a Mac of GitHub's. Started by hand: macOS is not a target yet.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [421-first-look-at-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Smoke test (macOS, part ${{ matrix.part }})
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Unit tests
+        if: matrix.part == 1
+        run: npm test
+      - name: Fetch Firefox ESR
+        id: firefox
+        run: echo "dir=$(node scripts/fetch-firefox.mjs --dest "$RUNNER_TEMP/firefox")" >> "$GITHUB_OUTPUT"
+      # In a real window, with a picture of the whole screen now and then.
+      - name: Smoke test
+        run: |
+          mkdir "$RUNNER_TEMP/screen"
+          (for i in $(seq 8); do sleep 15; screencapture -x "$RUNNER_TEMP/screen/mac-$i.png"; done) &
+          node scripts/firefox-smoke.mjs --firefox "${{ steps.firefox.outputs.dir }}" --part "${{ matrix.part }}/4" --shots "$RUNNER_TEMP/shots"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitre-macos-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/screen
+          if-no-files-found: warn
