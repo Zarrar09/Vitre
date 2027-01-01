@@ -25,6 +25,7 @@ import { FirefoxPrefs } from './prefs.mjs';
 import { FirefoxProfiles } from './profiles.mjs';
 import { firefoxRelease } from './release.mjs';
 import { FirefoxSpaces } from './spaces.mjs';
+import { missingSandbox } from './sandbox.mjs';
 import { FirefoxStartup } from './startup.mjs';
 import { FirefoxTabs } from './tabs.mjs';
 import { FirefoxTiles } from './tiles.mjs';
@@ -104,6 +105,7 @@ export function createFirefoxHost(win) {
     pointer: () => requestPointer(win),
     notify: note => firefoxNotify(win, alerts, note),
     window: new FirefoxWindow(win),
-    startup: new FirefoxStartup(win),
+    startup: FirefoxStartup.of(win, prefs),
+    missingSandbox: missingSandbox(win),
   };
 }

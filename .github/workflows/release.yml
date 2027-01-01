@@ -3,8 +3,7 @@ name: Release
 # Builds Vitre for Linux from the pinned Firefox ESR source. Started by hand only.
 #
 # The builds for Windows that people install are made locally with `npm run engine:build -- --release`
-# (see docs/releasing.md): they need MozillaBuild and are built twice, which takes longer than the
-# 6 hours a runner has.
+# (see docs/releasing.md): they need MozillaBuild.
 
 on:
   workflow_dispatch:
@@ -15,6 +14,10 @@ on:
       build:
         description: Number of an earlier run whose build is checked, with the src of this branch in it. Leave empty to build.
         required: false
+      optimised:
+        description: Build twice, to be as fast as it can, for people to install. Takes hours.
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -56,15 +59,21 @@ jobs:
           sudo mkswap /swap-build
           sudo swapon /swap-build
           free -h
+      # An optimised build runs the first of its two for a while, and records what is used often.
+      - name: What the recorded run needs
+        if: inputs.optimised
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1 libxt6t64 libegl1 libgl1-mesa-dri fonts-dejavu-core dbus-x11
       - name: Build
         run: |
           (while sleep 60; do free -m | awk '/Mem/ { left = $7 } /Swap/ { swap = $3 } END { print "memory left: " left " MB, swap used: " swap " MB" }'; done) &
           # The machine is given up when it does not answer GitHub, so the build comes last in line.
-          nice -n 19 npm run engine:build
+          nice -n 19 npm run engine:build ${{ inputs.optimised && '-- --release' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: vitre-linux
-          path: engine/src/obj-vitre/dist/vitre-*.tar.*
+          path: engine/src/obj-*/dist/vitre-*.tar.*
           if-no-files-found: error
 
   # The finished browser on another machine, as someone would have it.
@@ -77,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        screen: [headless, desktop]
+        screen: [headless, xfce, gnome, kde]
         part: [1, 2, 3, 4]
     defaults:
       run:
@@ -119,7 +128,17 @@ jobs:
       - name: Sound and desktop
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q pulseaudio xvfb xfwm4 dbus-x11 adwaita-icon-theme imagemagick fonts-cantarell
+          for_screen=
+          case "${{ matrix.screen }}" in
+            xfce) for_screen="xvfb xfwm4" ;;
+            gnome) for_screen="gnome-shell gsettings-desktop-schemas" ;;
+            kde) for_screen="xvfb kwin-wayland swaybg" ;;
+          esac
+          sudo apt-get install -y -q --no-install-recommends pulseaudio pulseaudio-utils dbus-x11 libgtk-3-0t64 libdbus-glib-1-2 libnotify4 adwaita-icon-theme imagemagick fonts-cantarell fonts-dejavu-core libgl1-mesa-dri libegl1 $for_screen
+          # Desktop, sound and browser find each other through this folder.
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
       - name: Smoke test
@@ -128,10 +147,14 @@ jobs:
           if [ "${{ matrix.screen }}" = headless ]; then
             "${check[@]}" --headless
           else
-            # A screen nobody sees, with a window manager as a desktop has one. The whole of it is looked at now and then: the checks see only the inside of the window.
-            # Every real desktop says its name, and only then does a window draw its own title bar.
-            XDG_CURRENT_DESKTOP=XFCE xvfb-run -s "-screen 0 1600x1000x24" dbus-run-session -- bash -c 'xfwm4 --compositor=on & (for i in 1 2 3 4; do sleep 20; import -window root "$RUNNER_TEMP/desktop-$i.png"; done) & sleep 2; "$@"' desktop "${check[@]}"
+            bash .github/desktop.sh "${{ matrix.screen }}" "$RUNNER_TEMP/desktop" "${check[@]}"
           fi
+      # With what was unpacked above, so this branch's src is in the new one as well.
+      - name: Update
+        if: ${{ !cancelled() && matrix.screen == 'headless' && matrix.part == 1 }}
+        run: |
+          tar -cJf "$RUNNER_TEMP/new.tar.xz" --exclude=.purgecaches -C "$RUNNER_TEMP/vitre" vitre
+          node scripts/folder-update-check.mjs "$RUNNER_TEMP/new.tar.xz"
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -139,7 +162,7 @@ jobs:
           name: vitre-linux-shots-${{ matrix.screen }}-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/vitre-shots
-            ${{ runner.temp }}/desktop-*.png
+            ${{ runner.temp }}/desktop
           if-no-files-found: warn
 
   publish:

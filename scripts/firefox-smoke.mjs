@@ -277,7 +277,8 @@ ${prefs}
     stdio: ['ignore', logFd ?? 'ignore', logFd ?? 'ignore'],
     // Its own process group elsewhere, so the whole group can be stopped.
     detached: process.platform !== 'win32',
-    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' },
+    // On Linux a built Vitre puts itself into the app menu: not into that of whoever runs this.
+    env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1', ...(process.platform === 'linux' ? { XDG_DATA_HOME: join(profile, 'data-home') } : {}) },
   });
   child.once('exit', () => { exited = true; });
   child.once('error', e => { exited = true; note(`could not start Firefox: ${e.message}`); });
@@ -388,6 +389,18 @@ async function main() {
       };`,
     v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre([\\/]profiles)?$/i.test(v.profiles),
       `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}, bookmarks ${v.bookmarks.join(' ') || 'none'}`]);
+  }
+
+  if (opts.built && process.platform === 'linux') {
+    await check('Vitre is in the app menu of Linux, which finds it there as a browser', `
+      const path = win.PathUtils.join(Services.env.get('XDG_DATA_HOME'), 'applications', 'vitre.desktop'), { startup } = vitre.host;
+      for (let i = 0; i < 50 && !await win.IOUtils.exists(path); i++) await sleep(100);
+      const text = await win.IOUtils.readUTF8(path), at = key => text.split('\\n').find(l => l.startsWith(key + '=')).slice(key.length + 1);
+      const result = { leads: at('X-Vitre-Program') === win.PathUtils.join(Services.dirsvc.get('GreD', Ci.nsIFile).path, 'vitre'), icon: await win.IOUtils.exists(at('Icon')), before: await startup.isDefault() };
+      // Only on a machine that is nobody's: this is a setting of the whole desktop.
+      if (${!!process.env.CI}) { result.made = await startup.makeDefault(); result.after = await startup.isDefault(); }
+      return result;`,
+    v => [v.leads && v.icon && (v.made === undefined || (!v.before && v.made && v.after)), JSON.stringify(v)]);
   }
 
   if (mounted) {
@@ -1120,13 +1133,15 @@ async function main() {
         settings.set('motion.mode', 'full');
         result.first = await opened(300, 200);
         result.again = await opened(300, 200);
+        // Under Wayland the desktop alone knows where the window is, and turns the menu round by itself.
+        result.turns = Services.appinfo.OS !== 'Linux' || Cc['@mozilla.org/gfx/info;1'].getService(Ci.nsIGfxInfo).windowProtocol !== 'wayland';
         const screen = win.screen;
-        result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
+        if (result.turns) result.corner = await opened(screen.availLeft + screen.availWidth - win.mozInnerScreenX - 6, screen.availTop + screen.availHeight - win.mozInnerScreenY - 6);
         settings.set('motion.mode', 'off');
         result.off = await opened(300, 200);
       } finally { settings.reset('motion.mode'); menu.remove(); }
       return result;`,
-    v => [v.first === 'moves usable left top' && v.again === v.first && v.corner === 'moves usable right bottom' && v.off.startsWith('still usable'), JSON.stringify(v)]);
+    v => [v.first === 'moves usable left top' && v.again === v.first && (!v.turns || v.corner === 'moves usable right bottom') && v.off.startsWith('still usable'), JSON.stringify(v)]);
 
     await check('In the settings the mark slides to the chosen page, which comes in from its side of the list', `
       const { settings, settingsPage } = vitre, result = {};
@@ -2064,24 +2079,29 @@ async function main() {
       const seen = {};
       const gb = win.gBrowser, before = gb.selectedTab;
       const home = gb.addTab('about:blank', { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-      const look = (name, wanted = 1, inside = null) => { const { count, bad } = lies(); seen[name] = inside && !vitre.root.querySelector(inside)?.checkVisibility() ? inside + ' never opened' : count < wanted ? 'only ' + count : bad; };
+      const look = async (name, wanted = 1, inside = null) => {
+        const once = () => { const { count, bad } = lies(); return inside && !vitre.root.querySelector(inside)?.checkVisibility() ? inside + ' never opened' : count < wanted ? 'only ' + count : bad; };
+        // A slow machine may still be on its way there.
+        await until(() => Array.isArray(seen[name] = once()), 4000);
+      };
+      const isThere = box => box?.checkVisibility({ visibilityProperty: true }) && box.getBoundingClientRect().height > 100;
       try {
         gb.selectedTab = home;
         await until(() => doc.documentElement.dataset.vtHome === '', 3000);
         const background = lies().moves(win.innerWidth / 2, win.innerHeight - 40);
-        vitre.dock.toggle(); await sleep(700); look('sidebar', 5); vitre.dock.toggle(); await sleep(500);
-        vitre.settingsPage.open('appearance'); await sleep(500); look('settings', 10); await vitre.settingsPage.close();
+        vitre.dock.toggle(); await sleep(700); await look('sidebar', 5); vitre.dock.toggle(); await sleep(500);
+        vitre.settingsPage.open('appearance'); await sleep(500); await look('settings', 10); await vitre.settingsPage.close();
         vitre.settingsPage.open('about'); await sleep(300);
         [...vitre.settingsPage.element.querySelectorAll('.vt-st-row')].find(r => r.textContent.startsWith('Welcome')).querySelector('button').click();
-        await until(() => vitre.welcome?.isOpen, 5000); await sleep(1200); look('first page', 3);
-        for (const [chapter, wanted] of [['hello', 2], ['look', 10], ['notch', 3], ['edges', 3], ['split', 3], ['notes', 3], ['ready', 5]]) { vitre.welcome.show(chapter); await sleep(600); look('welcome, ' + chapter, wanted); }
+        await until(() => vitre.welcome?.isOpen, 5000); await sleep(1200); await look('first page', 3);
+        for (const [chapter, wanted] of [['hello', 2], ['look', 10], ['notch', 3], ['edges', 3], ['split', 3], ['notes', 3], ['ready', 5]]) { vitre.welcome.show(chapter); await sleep(600); await look('welcome, ' + chapter, wanted); }
         await vitre.welcome.close(); await until(() => !vitre.welcome, 3000); gb.selectedTab = home; await sleep(300);
-        vitre.library.open('history'); await sleep(500); look('library', 1, '.vt-library'); vitre.library.close(); await sleep(400);
-        vitre.launcher.open(); await sleep(500); look('launcher', 1, '.vt-launcher'); vitre.launcher.close(); await sleep(300);
-        vitre.search.open(); await sleep(500); look('search', 1, '.vt-search'); vitre.search.close(); await sleep(300);
-        vitre.pad.open(); await sleep(500); look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
-        vitre.split.open(); await sleep(500); look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
-        vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
+        vitre.library.open('history'); await sleep(500); await look('library', 1, '.vt-library'); vitre.library.close(); await sleep(400);
+        vitre.launcher.open(); await sleep(500); await look('launcher', 1, '.vt-launcher'); vitre.launcher.close(); await sleep(300);
+        vitre.search.open(); await sleep(500); await look('search', 1, '.vt-search'); vitre.search.close(); await sleep(300);
+        vitre.pad.open(); await sleep(500); await look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
+        vitre.split.open(); await sleep(500); await look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
+        vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); await look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
         // Firefox's own boxes lie over the same background (issue #416).
         const free = (name, box) => {
           const r = box?.getBoundingClientRect(), { moves } = lies(), at = [0.04, 0.5, 0.96];
@@ -2089,10 +2109,10 @@ async function main() {
         };
         const layer = doc.getElementById('window-modal-dialog'), WIZARD = 'chrome://browser/content/migration/migration-dialog-window.html';
         const closed = win.gDialogBox.open(WIZARD, { options: {} });
-        await until(() => layer.querySelector('.dialogBox')?.getBoundingClientRect().height > 100, 6000); free('box of the window', layer.querySelector('.dialogBox'));
+        await until(() => isThere(layer.querySelector('.dialogBox')), 6000); free('box of the window', layer.querySelector('.dialogBox'));
         win.gDialogBox.dialog.close(); await closed;
         const { closedPromise, dialog } = gb.getTabDialogBox(home.linkedBrowser).open(WIZARD, {}, { options: {} });
-        await until(() => dialog._box?.getBoundingClientRect().height > 100, 6000); free('box of the tab', dialog._box);
+        await until(() => isThere(dialog._box), 6000); free('box of the tab', dialog._box);
         dialog.close(); await closedPromise;
         const bar = await gb.getFindBar(home); bar.open(); await until(() => bar.getBoundingClientRect().height > 20, 2000); free('find bar', bar); bar.close(true);
         return { background, seen };
@@ -2636,6 +2656,13 @@ async function main() {
         const { AlertsService } = win.ChromeUtils.importESModule([...doc.scripts].find(s => s.src.endsWith('/firefox/load.js')).src.replace('load.js', 'AlertsService.sys.mjs'));
         if (AlertsService.isHeldBack) return { heldBack: true };
         say('Away');
+        // Under Wayland it is the system's, which alone can put it at the corner, or the window's where no
+        // system shows it. And there a new window does not have to get to the front.
+        if (!AlertsService.hasCorner) {
+          await sleep(700);
+          const inFront = focus.activeWindow === win;
+          return { inFront, here: Boolean(rowIn(doc, 'Away')), corner: Boolean(cornerOf()) };
+        }
         const corner = await until(cornerOf, 4000);
         const row = await until(() => rowIn(corner.document, 'Away'), 4000);
         await sleep(700);
@@ -2648,7 +2675,7 @@ async function main() {
         result.gone = Boolean(await until(() => !cornerOf(), 4000));
         return result;
       } finally { other.close(); win.focus(); await until(() => focus.activeWindow === win, 4000); putBack(); }`,
-      v => [v.heldBack || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
+      v => [v.heldBack || (v.corner === false && (v.here || !v.inFront)) || (v.at === '14 14' && ['fits', 'notHere', 'pressed', 'gone'].every(k => v[k] === true)), JSON.stringify(v)]);
 
     // Whatever moves the window is a title bar to Windows, which opens its own menu there unless the
     // event's default is prevented (issue #330).
