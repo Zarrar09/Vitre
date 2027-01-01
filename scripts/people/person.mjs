@@ -81,12 +81,15 @@ export class Person {
 
   // The system does not tell a program where its window is under Wayland, so the mouse finds out.
   async findWindow() {
+    // Goes there first and listens after that: on its way the mouse is felt at the last place inside a small window.
     const feel = async (x, y) => {
+      await this.hand.move(x - 1, y);
+      await sleep(80);
       await this.run(`window.felt = null; window.addEventListener('mousemove', e => { window.felt = [e.clientX, e.clientY]; }, { capture: true, once: false, signal: (window.feeling = new AbortController()).signal });`);
-      await this.hand.move(x, y);
-      const felt = await until(() => this.run('return window.felt;'), 3000);
+      await this.hand.move(x, y, { steps: 1 });
+      await until(() => this.run('return window.felt;'), 1500);
       await sleep(150);
-      return felt && this.run('window.feeling.abort(); return window.felt;');
+      return this.run('window.feeling.abort(); return window.felt;');
     };
     // Desktops put it where they like, so the places lie all over the screen.
     for (const [x, y] of [[700, 420], [1200, 700], [1700, 1000], [420, 260]]) {

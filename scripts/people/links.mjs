@@ -22,8 +22,10 @@ export default async function links({ folder }) {
     return [await opened(url) && await p.run('return [...Services.wm.getEnumerator("navigator:browser")].length;') === 1, { says, tabs: await p.tabs }];
   });
   await check('It becomes the default browser, and links of other programs come to it', async () => {
-    const made = await p.run('return v.host.startup.makeDefault();'), name = other('xdg-mime', 'query', 'default', 'x-scheme-handler/https'), url = `${site}/kept?from=outside`, says = other('gio', 'open', url);
-    return [made && name === 'vitre.desktop' && await opened(url), { made, name, says }];
+    // xdg-mime finds no program in a folder with a space in its name, so GLib is asked, as the settings of a desktop do.
+    const made = await p.run('return v.host.startup.makeDefault();'), name = other('gio', 'mime', 'x-scheme-handler/https').split('\n')[0], seen = {};
+    for (const [program, ...args] of [['gio', 'open'], ['xdg-open']]) { const url = `${site}/kept?from=${program}`, says = other(program, ...args, url); seen[program] = [await opened(url), says]; }
+    return [made && name.includes('vitre.desktop') && seen.gio[0] && seen['xdg-open'][0], { made, name, ...seen }];
   });
   await check('A file of the home opens in it', async () => {
     const file = join(p.home, '.config', 'user-dirs.dirs'); spawn(p.program, [file], { env: p.env, stdio: 'ignore' });
@@ -48,8 +50,9 @@ export default async function links({ folder }) {
   });
   await check('After closing, the tabs and a bookmark come back', async () => {
     await p.run(`v.host.startup.setReopens(true); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${site}/kept', title: 'Kept' }); await sleep(500);`);
-    const was = await p.tabs; await p.close(); await sleep(1500); await p.open(); await sleep(3000);
-    const now = await p.run('return gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? "");'), kept = await p.run(`return (await PlacesUtils.bookmarks.search('Kept')).length;`);
+    // A window that was closed within the last seconds counts as closed together with the browser, and comes back too.
+    const was = await p.tabs; await sleep(10000); await p.close(); await sleep(1500); await p.open(); await sleep(3000);
+    const now = await p.run('return [...Services.wm.getEnumerator("navigator:browser")].flatMap(w => w.gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? ""));'), kept = await p.run(`return (await PlacesUtils.bookmarks.search('Kept')).length;`);
     return [kept === 1 && was.every(t => now.includes(t)), { was, now, kept, before: await p.before }];
   });
   await check('The profile lies where the guide says', async () => [existsSync(join(p.profileRoot, 'profiles.ini')), readFileSync(join(p.profileRoot, 'profiles.ini'), 'utf8').split('\n').filter(l => /^Path/.test(l)).join()]);

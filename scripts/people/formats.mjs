@@ -1,6 +1,8 @@
-// Films and music in the formats that sites use, with the decoders of the system and without them.
+// Films and music in the formats that sites use, with the decoders of the system and without them. Without
+// them Firefox has no message for H.264: the process of the page never looks for the decoder, and so does not
+// know that it lacks one. Then a site must at least hear a clear no, so that it can offer another format.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checksOf, Person, siteOf, sleep, until } from './person.mjs';
@@ -16,8 +18,9 @@ const FILES = {
   'song.flac': ['FLAC', 'audio/flac', [...SOUND, '-c:a', 'flac']],
   'song.ogg': ['Opus', 'audio/ogg', [...SOUND, '-c:a', 'libopus']],
 };
-// As most sites do it: they ask first whether it can be played.
-const ASKS = ['text/html', `<!doctype html><title>asks</title><video id="v" width="640" height="360" controls><source src="/h264.mp4" type='video/mp4; codecs="avc1.64001E, mp4a.40.2"'></video><script>MediaSource.isTypeSupported('video/mp4; codecs="avc1.64001E"')</script>`];
+// As most sites do it: the format that most can play first, and another one after it.
+const H264 = 'video/mp4; codecs="avc1.64001E, mp4a.40.2"';
+const ASKS = ['text/html', `<!doctype html><title>asks</title><video id="v" width="640" height="360" controls><source src="/h264.mp4" type='${H264}'><source src="/vp9.webm" type="video/webm"></video>`];
 const DECODERS = '/usr/lib/x86_64-linux-gnu/libavcodec.so*';
 const PAGE = name => ['text/html', `<!doctype html><title>${name}</title><body style="background:#223"><video id="v" src="/${name}" width="640" height="360" controls></video>`];
 
@@ -43,14 +46,12 @@ export default async function formats({ folder }) {
   // The same on a system where nobody installed them.
   execFileSync('sudo', ['bash', '-c', `mkdir -p /tmp/away && mv ${DECODERS} /tmp/away/`]);
   try {
-    p = new Person({ folder }); check = checksOf(p); const log = join(made, 'doctor'); Object.assign(p.env, { MOZ_LOG: 'DecoderDoctor:5,FFmpegVideo:4,FFmpegLib:5', MOZ_LOG_FILE: log }); await p.open(); await sleep(1500);
+    p = new Person({ folder }); check = checksOf(p); await p.open(); await sleep(1500);
     await check('VP9 plays without any decoder of the system', async () => { const seen = await play(p, 'vp9.webm'); return [seen[0] === 'plays' && seen[2] === 640, seen]; });
     await check('MP3 plays without any decoder of the system', async () => { const seen = await play(p, 'song.mp3'); return [seen[0] === 'plays', seen]; });
-    await check('Where H.264 has no decoder, it plays all the same or a message says what to do', async () => {
-      const seen = await play(p, 'asks'), says = await until(() => p.run(`return [...document.querySelectorAll('notification-message')].map(n => { const r = n.getBoundingClientRect(); return [n.getAttribute('value'), n.messageText?.textContent?.trim() ?? n.textContent.trim(), [...n.querySelectorAll('button')].map(b => b.textContent.trim() || b.label).join('|'), Math.round(r.top), Math.round(r.width)]; }).filter(n => n[4] > 0)[0] ?? null;`), 5000);
-      p.hand.picture(join(process.env.PEOPLE_PICTURES, 'no-decoder.png'));
-      const heard = readdirSync(made).filter(n => n.startsWith('doctor')).flatMap(n => readFileSync(join(made, n), 'utf8').split('\n')).filter(l => /DecoderDoctor|FFmpegLib/.test(l) && /avc|264|not.found|ispatch|ink/i.test(l)).slice(-14).map(l => l.replace(/^.*?(D|I|W)\//, '').slice(0, 260));
-      return [seen[0] === 'plays' || !!says, { seen, says, heard: says ? undefined : heard }];
+    await check('Where H.264 has no decoder, a site hears so at once, and the next format is taken', async () => {
+      const seen = await play(p, 'asks'), told = await p.page(`return [document.createElement('video').canPlayType('${H264}'), MediaSource.isTypeSupported('${H264}'), document.querySelector('#v').currentSrc.split('/').pop()];`);
+      return [told[0] === '' && told[1] === false && told[2] === 'vp9.webm' && seen[0] === 'plays', { seen, told }];
     });
     await p.close(); p.leave();
   } finally { execFileSync('sudo', ['bash', '-c', 'mv /tmp/away/* /usr/lib/x86_64-linux-gnu/']); }
