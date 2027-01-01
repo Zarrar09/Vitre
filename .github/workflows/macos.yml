@@ -43,6 +43,9 @@ jobs:
       - name: Smoke test
         run: |
           mkdir "$RUNNER_TEMP/screen"
+          # What a script starts stays behind the Finder, and a window behind another gets no keys.
+          front() { osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "firefox") to true'; }
+          (for i in $(seq 40); do front 2> /dev/null && break; sleep 1; done; front) &
           (for i in $(seq 8); do sleep 15; screencapture -x "$RUNNER_TEMP/screen/mac-$i.png"; done) &
           node scripts/firefox-smoke.mjs --firefox "${{ steps.firefox.outputs.dir }}" --part "${{ matrix.part }}/4" --shots "$RUNNER_TEMP/shots"
       - name: Upload screenshots
