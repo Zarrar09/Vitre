@@ -26,8 +26,12 @@ check('The system knows its name', sudo('cat', '/sys/kernel/security/apparmor/pr
 
 // The system would ask for the password, which a machine has nobody for.
 const rule = join(process.env.RUNNER_TEMP ?? '/tmp', 'vitre-check.rules');
-writeFileSync(rule, "polkit.addRule(action => action.id === 'io.github.zarrar09.vitre.update' ? polkit.Result.YES : undefined);\n");
+// The engine that reads it knows no arrow functions.
+writeFileSync(rule, "polkit.addRule(function (action) { if (action.id === 'io.github.zarrar09.vitre.update') return polkit.Result.YES; });\n");
 sudo('install', '-D', '-m', '644', rule, RULE);
+await new Promise(r => setTimeout(r, 2000));
+const other = spawnSync('pkexec', [`${dirname(PROGRAM)}/install-update`, newer, '0'.repeat(64)], { encoding: 'utf8' });
+check('What is not the package it was told about is refused', other.status === 1 && installed() === versionOf(older), `ended with ${other.status} ${other.stderr.trim()}`);
 
 const { home, env, remove } = newHome(), entry = join(home, 'data', 'applications', 'vitre.desktop'), gone = '/home/nobody/vitre/vitre';
 mkdirSync(dirname(entry), { recursive: true });

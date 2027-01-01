@@ -63,9 +63,9 @@ export async function update({ program, env, file, name, look = async () => {} }
     const ended = new Promise(r => first.once('exit', r));
     const got = await client.run(`window.file = await vitre.host.release.update.get(${offer}); return file;`, { timeout: 60000 });
     check('The new one is fetched, to where nobody else can write', got.startsWith(env.HOME) && got.endsWith(name.replace(/^[^.]+/, '')), got);
-    // It does not answer any more once it closes.
-    client.run(`return vitre.host.release.update.run(file, ${offer});`, { timeout: 180000 }).then(stayed => console.log(`note  it stayed: ${stayed}`), e => console.log(`note  ${e.message.split('\n')[0]}`));
-    await ended;
+    // It does not answer any more once it closes, and then there is nothing to wait for.
+    const answered = client.run(`return vitre.host.release.update.run(file, ${offer});`, { timeout: 180000 }).then(stayed => console.log(`note  it stayed: ${stayed}`), e => console.log(`note  ${e.message.split('\n')[0]}`));
+    if (!await Promise.race([ended.then(() => true), answered.then(() => new Promise(r => setTimeout(r, 15000)))])) throw new Error('The old one did not close');
     await client.close();
     client = await connect();
     await client.run('await new Promise(r => setTimeout(r, 2500));');
