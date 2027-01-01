@@ -10,7 +10,7 @@ import { Emitter } from './emitter.mjs';
 import { isHomePage } from './address.mjs';
 import { TAB_EVENTS } from './host.mjs';
 
-const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'hasFormInput', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked', 'container'];
+const FIELDS = ['url', 'title', 'icon', 'pinned', 'active', 'discarded', 'loading', 'audible', 'sharing', 'lastAccessed', 'notch', 'muted', 'split', 'beside', 'space', 'away', 'written', 'picked', 'container'];
 
 // Whether a tab shows Vitre's home and no page. One that is loading its first page, or that another
 // page writes into, has an empty address too.

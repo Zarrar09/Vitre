@@ -68,8 +68,10 @@ export const QUIET_PREFS = [
 // Arguments that keep the launched process alive for as long as the browser runs. On
 // Windows, firefox.exe is a launcher that starts the real browser and exits, unless told
 // to wait; without this the process tree cannot be found or closed.
+// extra begins with the pages to open, if any. Firefox leaves out whatever follows an option that
+// it does not know, and it does not know the launcher's, so that one comes last.
 export function launchArgs(profile, extra = []) {
-  return ['-profile', profile, '-no-remote', ...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...extra];
+  return ['-profile', profile, '-no-remote', ...extra, ...(process.platform === 'win32' ? ['-wait-for-browser'] : [])];
 }
 
 // Starts the browser for a script. A build leaves the file browser/.purgecaches: the first

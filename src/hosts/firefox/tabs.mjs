@@ -10,6 +10,7 @@ import { cornerOnScreen } from './screen.mjs';
 import { pageSays } from './tab-page.mjs';
 import { sharingOf, stopSharing } from './sharing.mjs';
 import { TabMark, moment } from './tab-mark.mjs';
+import { isMissed } from './unsaved.mjs';
 
 // Firefox's tab events, and what each is in the contract.
 const FROM_FIREFOX = {
@@ -148,7 +149,6 @@ export class FirefoxTabs {
       audible: !!tab.soundPlaying,
       muted: !!tab.muted,
       sharing: sharingOf(tab),
-      hasFormInput: pageSays(tab, page => page.hasBeforeUnload),
       lastAccessed: tab.selected ? Date.now() : this.#lastAccessed(tab),
       notch: this.#notch.since(tab),
       split: tab.splitview?.splitViewId || 0,
@@ -410,17 +410,21 @@ export class FirefoxTabs {
     if (pinned) this.#gBrowser.pinTab(tab); else this.#gBrowser.unpinTab(tab);
   }
 
-  // Firefox refuses some tabs (about: pages, tabs with an unload prompt), and one that has yet
-  // to get its page is refused here. The tab's state is saved first: Firefox collects it with
-  // some delay, and a tab unloaded before that comes back blank. Report what happened.
-  async discard(id) {
+  // Firefox refuses some tabs, such as about: pages, and one that has yet to get its page is
+  // refused here. The tab's state is saved first: Firefox collects it with some delay, and a
+  // tab unloaded before that comes back blank. Report what happened.
+  async discard(id, { careful = false } = {}) {
     const unloaded = tab => tab.hasAttribute('pending') || tab.hasAttribute('discarded');
     const watched = tab => this.#video?.placeOf(tab.linkedBrowser) === 'window';
     const free = () => { const tab = this.#tab(id); return tab && !tab.selected && !unloaded(tab) && !this.#awaitsPage(tab) && !watched(tab) ? tab : null; };
-    if (!free()) return false;
-    await this.#gBrowser.prepareDiscardBrowser(free());
-    const tab = free();   // it may have been opened or closed meanwhile
+    const tab = free();
     if (!tab) return false;
+    const { linkedBrowser: page, lastAccessed } = tab;
+    // A page that is gone before it has answered is not free any more either.
+    if (careful && await isMissed(this.#win, page).catch(() => true)) return false;
+    await this.#gBrowser.prepareDiscardBrowser(tab);
+    // It may have been opened, closed or used meanwhile.
+    if (free() !== tab || tab.lastAccessed !== lastAccessed) return false;
     this.#gBrowser.discardBrowser(tab);
     return unloaded(tab);
   }

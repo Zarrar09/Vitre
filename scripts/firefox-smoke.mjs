@@ -1711,6 +1711,66 @@ async function main() {
       return result;`,
     v => [v.kept === 5 && v.unloaded >= 3 && v.back, `${v.kept} of 5 kept their page, ${v.unloaded} unloaded, one comes back when selected ${v.back}`]);
 
+    // Nobody asked for a tab to be unloaded, so nothing may be lost by it (issue #380). Each page is one
+    // that is to go, or one that is to stay.
+    await check('A tab with something unsaved in it stays loaded, and one that only could have goes', `
+      const g = win.gBrowser, KEY = 'memory.maxLoaded', was = vitre.settings.get(KEY), ASKS = 'addEventListener("beforeunload", e => e.preventDefault());';
+      // With keys, as a page cannot tell a person's from these.
+      const type = (at, text) => "for (const field of [...content.document." + at + "]) { field.focus(); const keys = Components.classes['@mozilla.org/text-input-processor;1'].createInstance(Components.interfaces.nsITextInputProcessor); keys.beginInputTransactionForTests(field.ownerDocument.defaultView); for (const key of '" + text + "') { const press = new content.KeyboardEvent('', { key }); keys.keydown(press); keys.keyup(press); } }";
+      const PAGES = {
+        plain: ['<p>Words</p>', '', false],
+        listens: ['<script>addEventListener("beforeunload", () => {});</script>', '', false],
+        asks: ['<script>' + ASKS + '</script>', '', true],
+        asksLate: ['<script>' + ASKS + '</script>', 'content.setTimeout(() => { const end = Date.now() + 2500; while (Date.now() < end); }, 150);', true],
+        message: ['<div contenteditable></div>', type('querySelectorAll("div")', 'Dear Ada'), true],
+        sent: ['<div contenteditable></div>', type('querySelectorAll("div")', 'Dear Ada') + 'content.document.querySelector("div").textContent = "";', false],
+        given: ['<div contenteditable>Words of the page</div><textarea>And more</textarea>', '', false],
+        // Editors that write every letter themselves, and fields whose page keeps what is in them.
+        editor: ['<div contenteditable></div><script>document.querySelector("div").addEventListener("beforeinput", e => { e.preventDefault(); e.stopImmediatePropagation(); e.target.textContent += e.data; });</script>', type('querySelectorAll("div")', 'Dear Ada'), true],
+        kept: ['<textarea oninput="this.defaultValue = this.value"></textarea>', type('querySelectorAll("textarea")', 'I agree'), true],
+        comment: ['<textarea></textarea>', type('querySelectorAll("textarea")', 'I agree'), true],
+        search: ['<input>', type('querySelectorAll("input")', 'cats'), false],
+        form: ['<input><input>', type('querySelectorAll("input")', 'Ada'), true],
+        filled: ['<input><input>', 'for (const field of content.document.querySelectorAll("input")) field.setUserInput("Ada");', false],
+        frame: ['<iframe srcdoc="<textarea></textarea>"></iframe>', type('querySelector("iframe").contentDocument.querySelectorAll("textarea")', 'I agree'), true],
+        shadow: ['<p></p><script>document.querySelector("p").attachShadow({ mode: "closed" }).innerHTML = "<textarea></textarea>";</script>', type('querySelector("p").openOrClosedShadowRoot.querySelectorAll("textarea")', 'I agree'), true],
+      };
+      const before = g.selectedTab, names = Object.keys(PAGES), tabs = names.map(name => g.addTrustedTab('data:text/html,' + encodeURIComponent('<title>' + name + '</title>' + PAGES[name][0])));
+      const chat = g.addTrustedTab('${site}?tab=chat'), all = [...tabs, chat], loaded = tab => !tab.hasAttribute('pending');
+      let site;
+      try {
+        await until(() => tabs.every((tab, i) => tab.label === names[i] && !tab.hasAttribute('busy')) && chat.label === 'Vitre smoke page', 15000);
+        site = chat.linkedBrowser.contentPrincipal;
+        // Whoever controls the browser from outside has every page let go.
+        Services.prefs.setBoolPref('dom.disable_beforeunload', false);
+        Services.prefs.setBoolPref('dom.require_user_interaction_for_beforeunload', false);
+        Services.perms.addFromPrincipal(site, 'desktop-notification', Services.perms.ALLOW_ACTION);
+        // Typed in the tab in front, as people do.
+        for (const [i, tab] of tabs.entries()) {
+          g.selectedTab = tab;
+          await sleep(120);
+          tab.linkedBrowser.messageManager.loadFrameScript('data:,' + encodeURIComponent('content.document.notifyUserGestureActivation();' + PAGES[names[i]][1]), false);
+          await sleep(120);
+        }
+        g.selectedTab = before;
+        vitre.settings.set(KEY, 1);
+        await until(() => tabs.every((tab, i) => loaded(tab) === PAGES[names[i]][2]), 8000);
+        await sleep(1500);
+        const wrong = names.filter((name, i) => loaded(tabs[i]) !== PAGES[name][2]);
+        const result = { wrong, chat: loaded(chat), gone: tabs.filter(tab => !loaded(tab)).length };
+        // Somebody who presses "Unload tab" has seen what is in it. Only the page itself may object.
+        const id = tab => vitre.model.all().find(t => t.title === tab.label).id;
+        result.asked = await vitre.host.tabs.discard(id(tabs[names.indexOf('comment')]));
+        result.objects = await vitre.host.tabs.discard(id(tabs[names.indexOf('asks')]));
+        return result;
+      } finally {
+        if (site) Services.perms.removeFromPrincipal(site, 'desktop-notification');
+        for (const pref of ['disable_beforeunload', 'require_user_interaction_for_beforeunload']) Services.prefs.clearUserPref('dom.' + pref);
+        vitre.settings.set(KEY, was);
+        for (const tab of all) g.removeTab(tab, { animate: false, skipPermitUnload: true });
+      }`,
+    v => [!v.wrong.length && v.chat && v.gone === 6 && v.asked === true && v.objects === false, JSON.stringify(v)], 60000);
+
     // Real key presses, so Firefox's own Ctrl+Tab handling would show up as well. The strip
     // order is first, a, b and the recently used order first, b, a: Firefox's next tab is a,
     // Vitre's is b.
