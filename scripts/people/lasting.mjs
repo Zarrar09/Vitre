@@ -18,7 +18,7 @@ export default async function lasting({ folder }) {
   const enter = async () => { await p.findWindow(); await p.hand.press('Return'); return until(async () => (await told()).length >= 5, 10000); };
   await check('Killed in the middle of things, it asks, and Enter brings back tabs, settings and bookmarks', async () => {
     for (let n = 1; n <= 5; n++) await open(n);
-    await p.run(`v.host.startup.setReopens(true); v.settings.set('appearance.accent', '#e0559a'); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${url(1)}', title: 'Kept' });`);
+    await p.run(`v.settings.set('appearance.accent', '#e0559a'); await PlacesUtils.bookmarks.insert({ parentGuid: PlacesUtils.bookmarks.toolbarGuid, url: '${url(1)}', title: 'Kept' });`);
     const accent = await p.run(`return v.settings.get('appearance.accent');`);
     // Firefox writes the session down every 15 seconds, and learns of what is in a tab as often.
     const from = Date.now(), written = await until(() => p.run(`const at = PathUtils.join(PathUtils.profileDir, 'sessionstore-backups', 'recovery.jsonlz4'); if (!await IOUtils.exists(at)) return false; const text = JSON.stringify(await IOUtils.readJSON(at, { decompress: true })); return [1, 2, 3, 4, 5].every(n => text.includes('/p?n=' + n));`), 60000, 500), after = Math.round((Date.now() - from) / 1000);
@@ -33,6 +33,12 @@ export default async function lasting({ folder }) {
     await sleep(1000); await enter(); const now = (await told()).length;
     const safe = await p.run('return Services.appinfo.inSafeMode;'), windows = await p.run('return [...Services.wm.getEnumerator(null)].length;');
     return [seen.every(Boolean) && now >= 5 && !safe && windows === 1, { asked: seen, now, safe, windows }];
+  });
+
+  await check('With the tabs from last time switched on, they come back without a question', async () => {
+    await p.run('v.host.startup.setReopens(true); await sleep(2000);'); await p.kill(); await sleep(1000); await p.open();
+    const back = await until(async () => { const now = await told(); return [1, 2, 3, 4, 5].every(n => now.includes(url(n))); }, 10000);
+    return [back, { now: (await told()).length, before: await p.before }];
   });
 
   await check('A page that crashes takes nothing with it', async () => {

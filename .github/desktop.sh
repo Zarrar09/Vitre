@@ -45,7 +45,7 @@ case "$desktop" in
     take() { gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot true false "$1"; }
     ;;
   kde)
-    export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=5
+    export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
     # KWin of Ubuntu 26.04 goes down without a word when it looks for the look of its own desktop.
     env -u XDG_CURRENT_DESKTOP -u KDE_FULL_SESSION kwin_wayland --x11-display "$SCREEN_OF_KDE" --no-lockscreen --scale "$scale" --width "${size%x*}" --height "${size#*x}" --socket "$WAYLAND_DISPLAY" > "$pictures/kde.log" 2>&1 &
     take() { DISPLAY=$SCREEN_OF_KDE import -window root "$1"; }
