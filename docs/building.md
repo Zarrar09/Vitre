@@ -88,7 +88,7 @@ The installer also takes Firefox's silent install options, which is handy for ch
 
 ### Identity
 
-A Vitre build is named Vitre everywhere the user sees it: the window, the about dialog, the installer and Add or Remove Programs. Its binary is `vitre.exe`, and its profiles live in `%APPDATA%\Mozilla\Vitre` on Windows and `~/.mozilla/vitre` on Linux, apart from Firefox's, so installing Vitre never touches Firefox or its profiles. The vendor stays `Mozilla` on purpose: Firefox's Windows installer writes about 90 registry paths under `Software\Mozilla`, and a different vendor would split the installer and the browser across two places.
+A Vitre build is named Vitre everywhere the user sees it: the window, the about dialog, the installer and Add or Remove Programs. Its binary is `vitre.exe`, and its profiles live in `%APPDATA%\Mozilla\Vitre` on Windows and `~/.config/mozilla/vitre` on Linux, apart from Firefox's, so installing Vitre never touches Firefox or its profiles. The vendor stays `Mozilla` on purpose: Firefox's Windows installer writes about 90 registry paths under `Software\Mozilla`, and a different vendor would split the installer and the browser across two places.
 
 ### Google keys
 
@@ -101,7 +101,7 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 
 ### Release builds in CI
 
-`.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions. The builds for Windows are made locally: they need MozillaBuild, and one that is optimised for people to install is built twice, which takes longer than the 6 hours a runner has. [releasing.md](releasing.md) has the checklist and the signing setup.
+`.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions, and runs every check on it twice: headless, and in a window on a desktop. With the number of an earlier run as `build` it checks what that run built, which takes minutes and not an hour. The builds for Windows are made locally: they need MozillaBuild, and one that is optimised for people to install is built twice, which takes longer than the 6 hours a runner has. [releasing.md](releasing.md) has the checklist and the signing setup.
 
 ## Moving to a new ESR
 

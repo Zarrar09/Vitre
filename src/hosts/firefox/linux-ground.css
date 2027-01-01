@@ -1,0 +1,15 @@
+/* The window's background on Linux (issue #43). A window there can be see-through, for the round
+   corners the desktop gives it, and Firefox has the system draw the root for that: the root's own
+   colour is then left out, and other apps would show through what lies on it. So the background is
+   on a layer of its own, behind everything in the window and as round as the desktop has it. */
+@media (-moz-gtk-csd-transparency-available) {
+  :root:is([vitre], [data-vt-curtain])[customtitlebar] {
+    background: none !important;
+    &::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--vt-ground); }
+    &[sizemode="normal"]:not([gtktiledwindow])::before {
+      border-top-left-radius: env(-moz-gtk-csd-titlebar-radius);
+      border-top-right-radius: env(-moz-gtk-csd-titlebar-radius);
+      @media -moz-pref("widget.gtk.rounded-bottom-corners.enabled") { border-radius: env(-moz-gtk-csd-titlebar-radius); }
+    }
+  }
+}

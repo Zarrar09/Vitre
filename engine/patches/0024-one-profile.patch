@@ -1,0 +1,71 @@
+A copy of Vitre in another folder goes on with the profile that was used last (issue #414). Firefox gives
+every folder one of its own, to keep its editions apart, and Vitre has one edition.
+
+--- a/toolkit/profile/nsToolkitProfileService.cpp
++++ b/toolkit/profile/nsToolkitProfileService.cpp
+@@ -797,6 +797,37 @@ nsToolkitProfileService::Observe(nsISupports* aSubject, const char* aTopic,
+   return NS_OK;
+ }
+ 
++// Vitre: the profile somebody had last, in a copy of Vitre in any folder, or
++// null when there was none yet. Firefox saves prefs.js whenever it closes.
++already_AddRefed<nsToolkitProfile>
++nsToolkitProfileService::GetLastUsedProfile() {
++  RefPtr<nsToolkitProfile> last;
++  PRTime lastTime = 0;
++
++  for (const nsCString& install : GetKnownInstalls()) {
++    nsCString path;
++    if (NS_FAILED(mProfileDB.GetString(install.get(), "Default", path))) {
++      continue;
++    }
++
++    for (RefPtr<nsToolkitProfile> profile : mProfiles) {
++      nsCString descriptor;
++      nsCOMPtr<nsIFile> prefs;
++      PRTime time;
++      if (NS_SUCCEEDED(GetProfileDescriptor(profile, nullptr, descriptor)) &&
++          descriptor.Equals(path) &&
++          NS_SUCCEEDED(profile->mRootDir->Clone(getter_AddRefs(prefs))) &&
++          NS_SUCCEEDED(prefs->Append(u"prefs.js"_ns)) &&
++          NS_SUCCEEDED(prefs->GetLastModifiedTime(&time)) && time > lastTime) {
++        last = profile;
++        lastTime = time;
++      }
++    }
++  }
++
++  return last.forget();
++}
++
+ // Tests whether the passed profile was last used by this install.
+ bool nsToolkitProfileService::IsProfileForCurrentInstall(
+     nsToolkitProfile* aProfile) {
+@@ -1981,6 +2012,17 @@ nsresult nsToolkitProfileService::SelectStartupProfile(
+     }
+   }
+ 
++  // Vitre: there is one edition of it, so a copy in another folder is not
++  // another browser. It goes on with what the one before it had.
++  if (mIsFirstRun && mUseDedicatedProfile) {
++    if (RefPtr<nsToolkitProfile> last = GetLastUsedProfile()) {
++      rv = SetDefaultProfile(last);
++      NS_ENSURE_SUCCESS(rv, rv);
++      Flush();  // When it cannot be written down, the next start finds it again.
++      mIsFirstRun = false;
++    }
++  }
++
+   // If this is a first run then create a new profile.
+   if (mIsFirstRun) {
+     // If we're configured to always show the profile manager then don't create
+--- a/toolkit/profile/nsToolkitProfileService.h
++++ b/toolkit/profile/nsToolkitProfileService.h
+@@ -120,6 +120,7 @@ class nsToolkitProfileService final : public nsIToolkitProfileService,
+   nsresult GetProfileDescriptor(nsToolkitProfile* aProfile, bool* aIsRelative,
+                                 nsACString& aDescriptor);
+   bool IsProfileForCurrentInstall(nsToolkitProfile* aProfile);
++  already_AddRefed<nsToolkitProfile> GetLastUsedProfile();
+   void ClearProfileFromOtherInstalls(nsToolkitProfile* aProfile);
+   nsresult MaybeMakeDefaultDedicatedProfile(nsToolkitProfile* aProfile,
+                                             bool* aResult);

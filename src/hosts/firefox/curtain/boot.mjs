@@ -11,7 +11,7 @@ import { FirefoxFiles } from '../files.mjs';
 import { FirefoxPrefs } from '../prefs.mjs';
 
 const DRAWN = 'data-vt-curtain';
-const SHEETS = ['../../../ui/glass.css', './curtain.css'].map(path => new URL(path, import.meta.url).href);
+const SHEETS = ['../../../ui/glass.css', './curtain.css', '../linux-ground.css'].map(path => new URL(path, import.meta.url).href);
 const GIVES_UP_MS = 5000;       // should Vitre not come, the window is still one to work with
 const COMES_IN = [{ opacity: 0.4 }, { opacity: 1 }];      // softly, but in sight from the first frame
 

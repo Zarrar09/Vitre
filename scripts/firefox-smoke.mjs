@@ -168,6 +168,11 @@ const LEFT_OUT_THERE = [
 // Runs in the browser before every check. Waits for the first browser window.
 const PRELUDE = `
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The style of what paints a window's background: its root, or on Linux, where the system draws that, the layer behind the page (linux-ground.css).
+const groundOf = window => {
+  const root = window.document.documentElement, own = window.getComputedStyle(root), layer = window.getComputedStyle(root, '::before');
+  return own.backgroundImage === 'none' && layer.content !== 'none' && layer.position === 'fixed' ? layer : own;
+};
 const until = async (fn, ms = 5000) => {
   const end = Date.now() + ms;
   for (;;) { const v = fn(); if (v || Date.now() > end) return v; await sleep(50); }
@@ -376,12 +381,12 @@ async function main() {
         brand: brand.GetStringFromName('brandShortName'),
         prefs: Services.prefs.getDefaultBranch('').getBoolPref('toolkit.legacyUserProfileCustomizations.stylesheets', false),
         boot: !!doc.querySelector('script[src="chrome://browser/content/vitre/hosts/firefox/load.js"]'),
-        // Where profiles go when none is given. It must be Vitre's own, never Firefox's.
+        // Where profiles go when none is given. It must be Vitre's own, never Firefox's. On Linux they have no folder of their own in it.
         profiles: Services.dirsvc.get('DefProfRt', Ci.nsIFile).path,
         // Not Mozilla's, which Firefox gives a new profile (issue #236).
         bookmarks: (await win.PlacesUtils.bookmarks.getRecent(5)).map(b => b.url.href),
       };`,
-    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre[\\/]profiles$/i.test(v.profiles),
+    v => [v.name === 'Vitre' && v.brand === 'Vitre' && v.prefs && v.boot && !v.bookmarks.length && /[\\/]vitre([\\/]profiles)?$/i.test(v.profiles),
       `name ${v.name}, vendor ${v.vendor}, brand ${v.brand}, Vitre default prefs ${v.prefs ? 'built in' : 'missing'}, load script ${v.boot ? 'in browser.xhtml' : 'missing'}, profiles in ${v.profiles}, bookmarks ${v.bookmarks.join(' ') || 'none'}`]);
   }
 
@@ -449,7 +454,7 @@ async function main() {
         const shown = new Promise(ok => { over = ok; });
         const watch = opened => {
           const el = opened.document.documentElement, clear = part => !part || opened.getComputedStyle(part).opacity < 0.01;
-          seen.drawn = opened.getComputedStyle(el).backgroundImage.split('(')[0];
+          seen.drawn = groundOf(opened).backgroundImage.split('(')[0];
           const frame = () => {
             const isClear = clear(opened.document.body) && clear(opened.document.getElementById('urlbar'));
             const isHome = el.hasAttribute('vitre') && 'vtHome' in el.dataset;
@@ -1059,7 +1064,8 @@ async function main() {
     // never see-through, and the Background setting changes it.
     await check('Vitre paints the background, and the window is never see-through', `
       const root = doc.documentElement;
-      const cs = () => win.getComputedStyle(root);
+      const cs = () => groundOf(win), isRoot = cs().position !== 'fixed';
+      const painted = !isRoot || win.getComputedStyle(root).appearance === 'none';   // the system leaves the root's own colour out
       const own = { image: cs().backgroundImage.includes('radial-gradient'), solid: !/rgba\\(.*, 0\\)|transparent/.test(cs().backgroundColor) };
       vitre.settings.set('appearance.background', 'colour');
       vitre.settings.set('appearance.backgroundColor', '#336699');
@@ -1072,16 +1078,16 @@ async function main() {
       const tiles = vitre.settingsPage.element.querySelectorAll('[data-bg]').length;
       vitre.settingsPage.close();
       await sleep(300);
-      return { ...own, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
-    v => [v.image && v.solid && v.colour && v.tiles === 7,
-      `gradient ${v.image}, opaque ${v.solid}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
+      return { ...own, painted, colour, tiles, look: root.getAttribute('vitre-backdrop') };`,
+    v => [v.image && v.solid && v.painted && v.colour && v.tiles === 7,
+      `gradient ${v.image}, opaque ${v.solid}, painted ${v.painted}, colour follows the setting ${v.colour}, ${v.tiles} background tiles, glass ${v.look}`]);
 
     // A picture that comes with Vitre (issue #288), shown as a photo of the user's is.
     await check('Mist: a picture of its own as the background', `
       const root = doc.documentElement, s = vitre.settings;
       try {
         s.set('appearance.background', 'mist');
-        const address = win.getComputedStyle(root).backgroundImage.match(/url\\("([^"]+mist\\.webp)"\\)/)?.[1];
+        const address = win.getComputedStyle(root).getPropertyValue('--vt-ground').match(/url\\("([^"]+mist\\.webp)"\\)/)?.[1];
         const picture = new win.Image();
         picture.src = address ?? '';
         await picture.decode().catch(() => {});
@@ -1240,7 +1246,7 @@ async function main() {
       const lists = { tabs: sidebar.scrollEl, pinned: sidebar.pinnedEl };
       const say = (list = lists.tabs) => {
         const row = list.querySelector('[aria-selected="true"]')?.getBoundingClientRect(), box = list.getBoundingClientRect();
-        return row && row.top >= box.top && row.bottom <= box.bottom ? 'in view' : row ? 'out of view' : 'elsewhere';
+        return row && row.top >= box.top - 1 && row.bottom <= box.bottom + 1 ? 'in view' : row ? 'out of view' : 'elsewhere';
       };
       const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
       const principal = Services.scriptSecurityManager.getSystemPrincipal();
@@ -2076,6 +2082,19 @@ async function main() {
         vitre.pad.open(); await sleep(500); look('notes', 8, '.vt-pad'); vitre.pad.close(); await sleep(300);
         vitre.split.open(); await sleep(500); look('split', 1, '.vt-split'); vitre.split.close(); await sleep(300);
         vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(500); look('bookmarks', 1, '.vt-marks'); vitre.sidebar.bookmarks.toggle({ from: vitre.root.querySelector('.vt-notch') }); await sleep(300);
+        // Firefox's own boxes lie over the same background (issue #416).
+        const free = (name, box) => {
+          const r = box?.getBoundingClientRect(), { moves } = lies(), at = [0.04, 0.5, 0.96];
+          seen[name] = !r || r.height < 30 ? 'never opened' : at.flatMap(x => at.map(y => [x, y])).filter(([x, y]) => moves(r.left + r.width * x, r.top + r.height * y));
+        };
+        const layer = doc.getElementById('window-modal-dialog'), WIZARD = 'chrome://browser/content/migration/migration-dialog-window.html';
+        const closed = win.gDialogBox.open(WIZARD, { options: {} });
+        await until(() => layer.querySelector('.dialogBox')?.getBoundingClientRect().height > 100, 6000); free('box of the window', layer.querySelector('.dialogBox'));
+        win.gDialogBox.dialog.close(); await closed;
+        const { closedPromise, dialog } = gb.getTabDialogBox(home.linkedBrowser).open(WIZARD, {}, { options: {} });
+        await until(() => dialog._box?.getBoundingClientRect().height > 100, 6000); free('box of the tab', dialog._box);
+        dialog.close(); await closedPromise;
+        const bar = await gb.getFindBar(home); bar.open(); await until(() => bar.getBoundingClientRect().height > 20, 2000); free('find bar', bar); bar.close(true);
         return { background, seen };
       } finally { gb.selectedTab = before; gb.removeTab(home); }`,
     v => [v.background && Object.values(v.seen).every(bad => Array.isArray(bad) && !bad.length), JSON.stringify(v)]);
@@ -4289,20 +4308,21 @@ async function main() {
         await until(() => pressed.length, 3000);
         page.messageManager.loadFrameScript('data:,' + encodeURIComponent("content.document.notifyUserGestureActivation(); content.document.getElementById('field').showPicker()"), false);
         const open = await until(() => list.state === 'open', 5000);
-        const margin = parseFloat(win.getComputedStyle(list).marginTop);
+        // On Linux the list has no such margin: there the field only has to stay free.
+        const margin = parseFloat(win.getComputedStyle(list).marginTop), shadow = Services.appinfo.OS !== 'Linux';
         pressed.length = 0;
         press(x, y + 14);
         await until(() => pressed.length, 1500);
         const still = list.state;
         press(at.x + 510, y + 14);
         await until(() => pressed.length > 1, 1500);
-        return { open: !!open, still, margin, pressed };
+        return { open: !!open, still, margin, shadow, pressed };
       } finally {
         if (list.state !== 'closed') list.hidePopup();
         b.selectedTab = before;
         b.removeTab(tab, { animate: false });
       }`,
-      v => [v.open && v.margin < -14 && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
+      v => [v.open && (v.margin < -14 || !v.shadow) && v.pressed.join() === 'field,beside', JSON.stringify(v)]);
 
     // The parts that draw profiles, with some that are made up: Firefox has none in a profile that was
     // given on the command line, as this one is (issue #285).

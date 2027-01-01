@@ -387,4 +387,6 @@ Vitre builds have Firefox's own updater turned off, because Mozilla's update ser
 
 The same button is in the settings under **About**, next to the version you have, and **Check now** there looks for a newer one at once. A Vitre from the zip file, or one you built yourself, shows the release page instead.
 
+The installer finds the folder Vitre is in and puts the new one there. If you choose another folder, nothing is lost either: that Vitre goes on with the tabs, bookmarks and settings you had, and the shortcuts you leave switched on open it from then on. What the old folder holds is only the program; its profile is in a place of its own.
+
 The check is one request to `api.github.com` without cookies. GitHub sees it as it sees any request, with your IP address and browser version, but nothing about your tabs or browsing. To turn it off, open settings with **Mod+,** and switch off **Tell me about new releases** under About. With it off, Vitre only asks when you press **Check now**.

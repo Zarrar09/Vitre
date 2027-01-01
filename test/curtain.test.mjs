@@ -32,7 +32,7 @@ test('the curtain is the background from the settings, there at once', () => {
   assert.ok(classes.has('vitre-tokens'));
   assert.equal(el.getAttribute('data-vt-bg'), 'frost');
   assert.equal(el.getAttribute('data-vt-theme'), 'light');
-  assert.deepEqual([...sheets].map(url => url.split('/').at(-1)), ['glass.css', 'curtain.css']);
+  assert.deepEqual([...sheets].map(url => url.split('/').at(-1)), ['glass.css', 'curtain.css', 'linux-ground.css']);
 });
 
 test('without any it is the one the settings start with', () => {

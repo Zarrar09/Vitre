@@ -257,6 +257,7 @@
 //   canBeDefault: boolean                   whether the system can make it the default browser
 //   isDefault(), makeDefault(): Promise<boolean>   the second asks the system for it, which may
 //                                           leave it to the user; both say whether it is
+//   lastStep?: string                       what the user then has to do there, in a few words
 //
 // ProfileHost (optional, host.profiles; issue #285)
 //   read(): Promise<ProfileInfo[]>          all of them, by name. There is always the one in use
