@@ -39,7 +39,7 @@ export default async function settings({ folder }) {
       const values = new Set();
       for (let i = 0; i < n; i++) {
         const at = `v.root.querySelectorAll(${JSON.stringify(selector)})[${i}]`; if (await p.run(`const e = ${at}; return !e?.getBoundingClientRect().width || /photo/i.test(e.textContent + e.title + e.ariaLabel);`)) continue;
-        await p.run(`${at}.scrollIntoView({ block: 'center' }); await sleep(100);`); await p.clickOn(at); await sleep(350); if (selector === '.vt-st-bg') { await sleep(500); await hand.press('Escape'); await sleep(200); } values.add(JSON.stringify(await p.run(`return ${key};`))); p.see(`look-${selector.replace(/\W+/g, '')}-${i}`);
+        await p.run(`${at}.scrollIntoView({ block: 'center' }); await sleep(100);`); await p.clickOn(at); await sleep(350); if (await p.run(`return ${at}?.textContent.trim() === 'Colour';`)) { await sleep(500); await hand.press('Escape'); await sleep(200); } values.add(JSON.stringify(await p.run(`return ${key};`))); p.see(`look-${selector.replace(/\W+/g, '')}-${i}`);
       }
       return values.size;
     });
