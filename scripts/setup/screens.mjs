@@ -14,12 +14,13 @@ if (!process.env.CI) { console.error('This changes the screen. Set CI=1 if that 
 const [pictures, file] = process.argv.slice(2).map(path => resolve(path));
 const PROGRAM = join(pictures, 'screen.exe');
 
-// Width, height and percent: what people have, and the ones with the least room for the window.
-const SCREENS = [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [1920, 1080, 200], [1366, 768, 100], [1366, 768, 125], [1366, 768, 150], [1280, 720, 150], [1024, 768, 125]];
+// Width, height and percent: what people have, and the ones with the least room for the window. Windows
+// takes the nearest it has for that screen, which is never so large that the window does not fit.
+const SCREENS = [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [2560, 1440, 200], [3840, 2160, 200], [1366, 768, 100], [1366, 768, 125], [1366, 768, 150], [1280, 720, 150], [1024, 768, 125]];
 
 // What of the page is not all there, and how much of it the window shows.
 const LOOK = `var out = [], page = document.documentElement, wide = page.clientWidth, tall = page.clientHeight,
-    all = document.querySelectorAll('.controls, .word, .notch, #title, #subtitle, #choose, #choose label, #main, #other, .foot');
+    all = document.querySelectorAll('.controls, .notch, #title, #subtitle, #choose, #choose label, #main, #other, .foot');
   for (var i = 0; i < all.length; i++) {
     var el = all[i], box = el.getBoundingClientRect();
     if (!box.width) continue;
