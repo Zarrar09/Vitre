@@ -43,18 +43,23 @@ export async function connect() {
 }
 
 const TELL = `return {
-  pid: Services.appinfo.processID, folder: Services.dirsvc.get('GreD', Ci.nsIFile).path, profile: PathUtils.profileDir, byItself: !!vitre.host.release.update,
+  pid: Services.appinfo.processID, version: vitre.host.release.version, folder: Services.dirsvc.get('GreD', Ci.nsIFile).path, profile: PathUtils.profileDir, byItself: !!vitre.host.release.update,
   title: (await PlacesUtils.bookmarks.search('kept'))[0]?.title ?? null,
   // What a tab that waits to be looked at will load is only known to the session.
   tabs: gBrowser.tabs.map(t => JSON.parse(SessionStore.getTabState(t)).entries.at(-1)?.url ?? '') };`;
 
-// Serves the file as a release would, lets the program update itself with it, and resolves to what there was
-// before and after. into: the folder that the new one has to be fetched to. look(client) may ask the old one
-// more. Stops both browsers.
-export async function update({ program, env, file, name, into = env.HOME, look = async () => {} }) {
+// Serves the file as a release would.
+async function serve(file, name) {
   const server = createServer((req, res) => createReadStream(file).pipe(res)).listen(0, '127.0.0.1');
   await new Promise(r => server.once('listening', r));
-  const offer = JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/${name}`, size: statSync(file).size, sha256: await sha256File(file) });
+  return { offer: { url: `http://127.0.0.1:${server.address().port}/${name}`, size: statSync(file).size, sha256: await sha256File(file) }, close: () => server.close() };
+}
+
+// Lets the program update itself with the file, or without one with the newest release on GitHub, and resolves
+// to what there was before and after. into: the folder that the new one has to be fetched to. look(client) may
+// ask the old one more. Stops both browsers.
+export async function update({ program, env, file = null, name, into = env.HOME, look = async () => {} }) {
+  const served = file && await serve(file, name);
   const first = spawn(program, [], { env, stdio: 'ignore' });
   let old = null, now = null;
   try {
@@ -65,7 +70,9 @@ export async function update({ program, env, file, name, into = env.HOME, look =
     await look(client);
     old = await client.run(TELL);
     const ended = new Promise(r => first.once('exit', r));
-    const got = await client.run(`window.file = await vitre.host.release.update.get(${offer}); return file;`, { timeout: 60000 });
+    const offer = JSON.stringify(served?.offer ?? await client.run('return (await vitre.updates.ask())?.installer ?? null;', { timeout: 30000 }));
+    if (!served) check('It finds the newest release', offer !== 'null', offer);
+    const got = await client.run(`window.file = await vitre.host.release.update.get(${offer}); return file;`, { timeout: 120000 });
     check('The new one is fetched, to where nobody else can write', got.startsWith(into) && got.endsWith(name.replace(/^[^.]+/, '')), got);
     // It does not answer any more once it closes, and then there is nothing to wait for.
     const answered = client.run(`return vitre.host.release.update.run(file, ${offer});`, { timeout: 180000 }).then(stayed => console.log(`note  it stayed: ${stayed}`), e => console.log(`note  ${e.message.split('\n')[0]}`));
@@ -83,7 +90,7 @@ export async function update({ program, env, file, name, into = env.HOME, look =
   } finally {
     await new Promise(r => setTimeout(r, 3000));
     for (const pid of [old?.pid, now?.pid]) { try { if (pid) process.kill(pid); } catch { /* gone, as it should be */ } }
-    server.close();
+    served?.close();
   }
   return { old, now };
 }

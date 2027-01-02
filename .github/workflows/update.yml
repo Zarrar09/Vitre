@@ -1,0 +1,49 @@
+name: The update from GitHub
+
+# An older Vitre for Linux finds the release that is public, fetches it from GitHub and comes back as the new
+# one (issue #462). release.yml checks the same with a file that is not public yet, and setup.yml does it on
+# Windows.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/update.yml, scripts/folder-update-check.mjs, scripts/update-check-lib.mjs]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: What Vitre needs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libgtk-3-0t64 libdbus-glib-1-2
+      - name: Update the release before the newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          before=$(gh release list --exclude-drafts --limit 2 --json tagName --jq '.[1].tagName')
+          newest=$(gh release view --json name --jq .name)
+          gh release download "$before" --pattern Vitre-linux-x64.tar.xz --dir "$RUNNER_TEMP"
+          node scripts/folder-update-check.mjs "$RUNNER_TEMP/Vitre-linux-x64.tar.xz" "${newest#Vitre }"
