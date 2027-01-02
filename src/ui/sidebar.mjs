@@ -7,7 +7,7 @@
 import { h, restingBox, setAttr, setHidden } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showContainer, showSiteIcon } from './site-icon.mjs';
-import { siteLabel } from '../core/address.mjs';
+import { brief, siteLabel } from '../core/address.mjs';
 import { edgePush } from '../core/edge-scroll.mjs';
 import { lightsFor, usesOf } from '../core/in-use.mjs';
 import { grouped, Menu } from './menu.mjs';
@@ -168,7 +168,7 @@ export class Sidebar {
       this.addressIcon.replaceChildren(icon(site.icon));
     }
     setAttr(this.addressEl, 'aria-label', `Edit address, ${site.text}${site.secure ? ', secure' : ''}`);
-    setAttr(this.addressEl, 'title', tab?.url ?? '');
+    setAttr(this.addressEl, 'title', brief(tab?.url) ?? '');
     if (this.starBtn) setHidden(this.starBtn, !/^(https?|file):/.test(tab?.url ?? ''));
     this.#web = /^https?:/.test(tab?.url ?? '');
     this.#showShield();
@@ -297,7 +297,7 @@ export class Sidebar {
     const title = el.querySelector('.vt-tab-title');
     if (title.textContent !== text) title.textContent = text;
     const uses = usesOf(tab), inUse = uses.length > 0 && inUseText(uses);
-    setAttr(el, 'title', [tab.title, tab.url, tab.container && `In the container ${tab.container.name}`, inUse].filter(Boolean).join('\n'));
+    setAttr(el, 'title', [tab.title, brief(tab.url), tab.container && `In the container ${tab.container.name}`, inUse].filter(Boolean).join('\n'));
     el.classList.toggle('vt-pinned', tab.pinned);
     el.classList.toggle('vt-active', tab.active);
     el.classList.toggle('vt-discarded', tab.discarded);

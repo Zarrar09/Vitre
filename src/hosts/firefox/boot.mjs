@@ -163,12 +163,15 @@ function boot() {
   // While settings, search, bookmarks, the library, a profile or the launcher is open, Vitre's layer goes over
   // Firefox's toolbar (firefox.css), so the address bar at home is not in front of it. One that only
   // fades is told apart: the bar can have the keyboard again by then.
-  const overlay = () => {
-    const over = [...root.querySelectorAll(':scope > :is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher, .vt-profile-veil):not([hidden])')];
+  // They are children of the root, and what changes deeper in it, as something always does, is not looked at.
+  const OVER = ':is(.vt-settings, .vt-search, .vt-marks, .vt-library, .vt-split, .vt-launcher, .vt-profile-veil):not([hidden])';
+  const overlay = records => {
+    if (!records.some(({ target }) => target === root || target.parentNode === root)) return;
+    const over = [...root.children].filter(el => el.matches(OVER));
     if (over.length) doc.documentElement.dataset.vtOverlay = over.every(el => el.classList.contains('vt-closing')) ? 'leaving' : 'open';
     else delete doc.documentElement.dataset.vtOverlay;
   };
-  new win.MutationObserver(overlay).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  new win.MutationObserver(overlay).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   const { tiles } = host.tabs;
   const parts = [
     blocker, controls, handle,

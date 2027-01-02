@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { siteName, siteLabel, siteOf, shortAddress } from '../src/core/address.mjs';
+import { brief, siteName, siteLabel, siteOf, shortAddress } from '../src/core/address.mjs';
 
 test('the address pill shows the site, with a lock for https', () => {
   assert.deepEqual(siteLabel('https://www.example.com/a/b?c=1'), { text: 'example.com', icon: 'lock', secure: true });
@@ -29,6 +29,15 @@ test('the short address is the site and path, and home has none of its own', () 
   assert.equal(shortAddress(''), 'Start page');
   assert.equal(shortAddress('about:config'), 'Vitre');
   assert.equal(shortAddress('not an address'), 'not an address');
+});
+
+test('nobody reads millions of letters, so nothing shows them', () => {
+  const picture = `data:image/png;base64,${'A'.repeat(3e6)}`, long = `https://www.example.com/${'a'.repeat(9000)}`;
+  for (const shown of [brief(picture), shortAddress(picture), shortAddress(long), siteLabel(picture).text]) assert.ok(shown.length < 500, `${shown.length}`);
+  assert.equal(siteLabel(long).text, 'example.com');
+  assert.ok(brief(picture).startsWith('data:image/png') && brief(picture).endsWith('\u2026'));
+  assert.equal(brief('Short'), 'Short');
+  assert.equal(brief(undefined), undefined);
 });
 
 test('a site goes by its own word, whatever is in front of it or behind', () => {

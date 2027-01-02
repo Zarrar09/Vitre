@@ -1,7 +1,7 @@
 // The tabs of a window, on top of gBrowser: the host contract's TabHost (src/core/host.mjs).
 
 import { Emitter } from '../../core/emitter.mjs';
-import { HOME_NAME, isHomePage, isTourPage, browserPage } from '../../core/address.mjs';
+import { brief, HOME_NAME, isHomePage, isTourPage, browserPage } from '../../core/address.mjs';
 import { pageOf } from '../../core/comeback.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { movedInNotch } from '../../core/notch-tabs.mjs';
@@ -145,7 +145,7 @@ export class FirefoxTabs {
     return {
       id: this.#id(tab),
       url,
-      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : this.#nameOf(tab)),
+      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : brief(this.#nameOf(tab))),
       // Firefox gives about:newtab its logo but the first tab's blank page none, so home
       // tabs go without, and every new tab looks the same (issue #109).
       // The browser's own pages carry Vitre's logo (issue #157).

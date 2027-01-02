@@ -1,6 +1,13 @@
 // What the sidebar's address pill shows for a page: the site, without the scheme and a
 // leading www, and an icon for how it was reached. The full address is in the one bar.
 
+// As much of a title or an address as anybody reads, for all that shows one. The address of a picture
+// opened out of a chat can be the picture, in millions of letters, and with all of them laid out the
+// window stands still (issue #453).
+const READABLE = 400;
+export const brief = text => (text?.length > READABLE ? `${text.slice(0, READABLE)}\u2026` : text);
+const ofAPlace = url => /^(https?|file):/i.test(url);
+
 // With Firefox's new tab page turned off (engine/prefs/vitre.js), a new tab shows blanktab.html.
 const START_PAGES = /^(about:(newtab|home|blank|privatebrowsing)|chrome:\/\/browser\/content\/blanktab\.html)$/i;
 
@@ -37,14 +44,15 @@ export function siteLabel(url) {
   if (own?.title) return { text: own.title, icon: 'globe', secure: false };
   if (isTourPage(url)) return { text: 'Part of Vitre', icon: 'globe', secure: false };
   let u;
-  try { u = new URL(url); } catch { return { text: url, icon: 'globe', secure: false }; }
+  const shown = ofAPlace(url) ? url : brief(url);
+  try { u = new URL(shown); } catch { return { text: shown, icon: 'globe', secure: false }; }
   if (u.protocol === 'https:' || u.protocol === 'http:') {
     const secure = u.protocol === 'https:';
     return { text: u.host.replace(/^www\./i, ''), icon: secure ? 'lock' : 'globe', secure };
   }
   if (u.protocol === 'file:') return { text: decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? url), icon: 'folder', secure: false };
   // about:, moz-extension: and the like: the page's own name is the clearest.
-  return { text: url.replace(/[?#].*$/, ''), icon: 'globe', secure: false };
+  return { text: shown.replace(/[?#].*$/, ''), icon: 'globe', secure: false };
 }
 
 // Just the site of an address, or nothing for one without a site, as the browser's own pages are.
@@ -71,9 +79,9 @@ export const HOME_NAME = 'Home';
 export function shortAddress(url) {
   if (isHomePage(url)) return 'Start page';
   if (browserPage(url) || isTourPage(url)) return 'Vitre';
+  if (!/^https?:/i.test(url)) return brief(url);
   try {
     const address = new URL(url);
-    if (!/^https?:$/.test(address.protocol)) return url;
-    return address.hostname.replace(/^www\./, '') + (address.pathname === '/' ? '' : address.pathname);
-  } catch { return url; }
+    return brief(address.hostname.replace(/^www\./, '') + (address.pathname === '/' ? '' : address.pathname));
+  } catch { return brief(url); }
 }

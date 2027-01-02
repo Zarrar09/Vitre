@@ -1,7 +1,7 @@
 // What is shown after Vitre closed by accident (issue #333): what was open then, to bring back all of
 // it or some, and something to do while you get over it. Enter is enough to have everything back.
 
-import { siteOf } from '../core/address.mjs';
+import { brief, siteOf } from '../core/address.mjs';
 import { wordsOf } from '../core/crash-note.mjs';
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
@@ -68,7 +68,7 @@ export class ComeBack {
   #row(tab, box) {
     const img = h('img', { alt: '', draggable: 'false' });
     showSiteIcon(img, tab);
-    return h('label', { class: 'vt-cb-tab', title: tab.url }, h('span', { class: 'vt-cb-box' }, box, icon('check')), img, h('span', { class: 'vt-cb-title', text: tab.title }), h('span', { class: 'vt-cb-site', text: siteOf(tab.url) }));
+    return h('label', { class: 'vt-cb-tab', title: brief(tab.url) }, h('span', { class: 'vt-cb-box' }, box, icon('check')), img, h('span', { class: 'vt-cb-title', text: tab.title }), h('span', { class: 'vt-cb-site', text: siteOf(tab.url) }));
   }
 
   #all() {
