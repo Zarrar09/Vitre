@@ -7,6 +7,7 @@ import { PET_NAMES } from '../../../core/pet.mjs';
 import { ComeBack } from '../../../ui/comeback.mjs';
 import { NotchRunStrip } from '../../../ui/notch-run.mjs';
 import { dress, loadStyles } from '../../../dress.mjs';
+import { crashNoteFrom } from '../crash-note.mjs';
 import { FirefoxFiles } from '../files.mjs';
 import { pageIcon } from '../icons.mjs';
 import { FirefoxPrefs } from '../prefs.mjs';
@@ -43,8 +44,10 @@ function show(session) {
   // Nothing was open to ask about.
   if (tabs.every(tab => isHomePage(tab.url))) { restore(tabs); return; }
 
+  const again = isAgain(session);
   const page = new ComeBack({
-    tabs: tabs.map(tab => ({ ...tab, icon: icon(tab) })), again: isAgain(session), pet: name?.toLowerCase() ?? '', game: game.el,
+    tabs: tabs.map(tab => ({ ...tab, icon: icon(tab) })), again, pet: name?.toLowerCase() ?? '', game: game.el,
+    report: crashNoteFrom(browserWindow, { tabs: tabs.length, again }),
     does: { restore, fresh: () => browserWindow.BrowserCommands.home() },
   });
   root.append(page.el);

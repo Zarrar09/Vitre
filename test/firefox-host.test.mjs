@@ -262,15 +262,11 @@ test('prefs store JSON under vitre.* and notify', () => {
 test('the release source names this build and asks GitHub without credentials', async () => {
   const requests = [];
   const win = {
-    Services: { appinfo: { version: '153.9.0' } },
+    Services: { appinfo: { version: '153.9.0' }, prefs: { getStringPref: (name, other) => (name === 'vitre.version' ? '1.10' : other) } },
     fetch: async (url, options) => { requests.push({ url, options }); return { ok: url === RELEASES_API, json: async () => ({ tag_name: 'v154.0.0' }) }; },
   };
-  const prefs = rev => ({ get: (k, f) => (k === 'revision' ? rev : f) });
-  assert.equal(firefoxRelease(win, prefs(undefined)).version, '153.9.0');
-  assert.equal(firefoxRelease(win, prefs(2)).version, '153.9.0-2');
-  assert.equal(firefoxRelease(win, prefs('junk')).version, '153.9.0');
-  assert.equal(firefoxRelease(win, prefs(-1)).version, '153.9.0');
-  const source = firefoxRelease(win, prefs(0));
+  const source = firefoxRelease(win);
+  assert.equal(source.version, '1.10', 'its own, and the zero stays');
   assert.deepEqual(await source.latest(), { tag_name: 'v154.0.0' });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].options.credentials, 'omit');

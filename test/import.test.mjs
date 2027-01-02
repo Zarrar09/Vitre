@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { CURTAIN_TAG, importInto, INSTALLER_BRANDING, LOAD_TAG, replaceBlock, setNsisDefines } from '../scripts/import.mjs';
+import { builtVersion } from '../scripts/release.mjs';
 import { ENGINE } from '../scripts/engine-lib.mjs';
 
 const NSI = `${Object.keys(INSTALLER_BRANDING).map(k => `!define ${k} "Mozilla Developer Preview"`).join('\n')}\n!define Channel "unofficial"\n`;
@@ -86,6 +87,7 @@ test('import copies UI, patches browser files and is idempotent', () => {
   assert.ok(nsi.includes('!define CompanyName "Vitre"'));
   assert.ok(nsi.includes('!define Channel "unofficial"'));
   assert.ok(!nsi.includes('Mozilla Developer Preview'));
+  assert.match(nsi, new RegExp(`^!define VitreVersion "${builtVersion(readFileSync(join(ENGINE, 'prefs', 'vitre.js'), 'utf8'))}"$`, 'm'), 'for the list of apps (patch 0028)');
   // The unofficial branding is left as it was.
   assert.equal(readFileSync(join(dir, 'browser/branding/unofficial/branding.nsi'), 'utf8'), NSI);
 });

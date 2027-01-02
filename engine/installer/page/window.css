@@ -58,6 +58,8 @@ label[for] { display: block; font-size: 12px; line-height: 16px; color: rgba(255
 #note.wrong { color: rgb(255, 196, 140); }
 #note button { padding: 0; border: 0; background: none; color: rgb(200, 198, 255); font: inherit; text-decoration: underline; cursor: pointer; }
 .shortcuts { height: 46px; padding: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+/* Nothing is installed over a newer one, so there is nothing to choose either. */
+[data-there="newer"] .shortcuts { display: none; }
 .shortcuts label { flex: 1 1 0%; display: flex; align-items: center; height: 46px; padding: 0 14px 0 16px; }
 .shortcuts label + label { border-left: 1px solid rgba(255, 255, 255, 0.12); }
 

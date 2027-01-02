@@ -130,7 +130,13 @@ function sendSlowly(req, res) {
   }, 50);
   res.on('close', () => clearInterval(timer));
 }
+const crashNotes = [];   // that Vitre crashed, as they came in
 const pages = createServer((req, res) => {
+  if (req.url === '/crash-note') {
+    let note = '';
+    req.on('data', part => { note += part; }).on('end', () => { crashNotes.push({ method: req.method, type: req.headers['content-type'], cookie: req.headers.cookie, from: req.headers.referer, note }); res.writeHead(crashNotes.length > 1 ? 204 : 503).end(); });
+    return;
+  }
   if (req.url === '/slow') { sendSlowly(req, res); return; }
   if (req.url === '/endless') { res.writeHead(200, { 'Content-Type': 'text/html' }).write('<!doctype html><title>Endless</title>'); return; }
   if (req.url === '/late') { setTimeout(() => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Late</title>'), 700); return; }
@@ -5179,6 +5185,7 @@ async function afterACrash() {
   turn++;
   if (!mine) return;
   done++;
+  let told = null;
   const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');
     const page = () => win.gBrowser.selectedBrowser.contentDocument;`;
   const before = await client.run(`${PRELUDE}${SHOWN}
@@ -5193,7 +5200,7 @@ async function afterACrash() {
     await store('SessionSaver').run();
     return shown();`);
   await stopFirefox({ crash: true });
-  await startFirefox('user_pref("browser.sessionstore.resume_from_crash", true);');
+  await startFirefox(`user_pref("browser.sessionstore.resume_from_crash", true);\nuser_pref("vitre.crashNotes", "${site}crash-note");`);
   await always(comesBack, `${SHOWN}
     const strip = await until(() => win.vitre?.model && page()?.querySelector('.vt-run'), 15000);
     const key = (type, name) => page().activeElement.dispatchEvent(new (page().defaultView.KeyboardEvent)(type, { key: name, bubbles: true, cancelable: true }));
@@ -5202,11 +5209,23 @@ async function afterACrash() {
     key('keydown', ' '); key('keyup', ' ');
     // Without another press the pet runs into the first notch.
     const ran = !!await until(notches, 8000) && !!await until(() => strip.textContent.includes('Once more?'), 8000);
+    // Whoever wants to tells us of it. The first answer is that it did not arrive.
+    const line = page().querySelector('.vt-cb-report'), button = line.querySelector('button'), said = line.textContent;
+    button.click();
+    const failed = !!await until(() => button.textContent === 'Try again', 8000);
+    button.click();
+    const sent = !!await until(() => !line.querySelector('button') && line.textContent.startsWith('Sent.'), 8000);
     key('keydown', 'Enter');
     await until(() => shown() === '${before}', 15000);
-    return { listed, waits, ran, back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
-  v => [before === '1 pinned, 2 away, 3, 4' && v.listed >= 4 && v.listed === v.tabs && v.waits && v.ran && v.back === before && v.space.endsWith('Kept'),
+    return { said, failed, sent, listed, waits, ran, back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
+  v => (told = v) && [before === '1 pinned, 2 away, 3, 4' && v.listed >= 4 && v.listed === v.tabs && v.waits && v.ran && v.back === before && v.space.endsWith('Kept'),
     `open before it: ${before}; listed ${v.listed}, waits ${v.waits}, a run to its end ${v.ran}; after it: ${v.back}, ${v.tabs} in all; spaces ${v.space}`], 60000);
+  if (told) await always('A note that Vitre crashed goes out by a press only, and says what stood beside the button', `return '';`, () => {
+    const all = crashNotes.map(({ note }) => JSON.parse(note)), [note] = all;
+    const plain = crashNotes.every(n => n.method === 'POST' && n.type === 'application/json' && !n.cookie && !n.from);
+    return [told.failed && told.sent && all.length === 2 && JSON.stringify(all[0]) === JSON.stringify(all[1]) && plain && Object.keys(note).join() === 'version,system,graphics,tabs,again' && note.tabs === told.listed
+      && [note.system, note.graphics, `${note.tabs} tabs`].every(words => told.said.includes(words)), `"${told.said}"; refused first ${told.failed}, then sent ${told.sent}; ${crashNotes.length} arrived: ${crashNotes[0]?.note}`];
+  });
   if (opts.built) await always(fell, `${SHOWN}
     const browser = win.gBrowser.selectedBrowser, name = () => vitre.model.active().title;
     await until(() => browser.isRemoteBrowser && !vitre.model.active().loading, 10000);

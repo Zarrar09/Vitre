@@ -37,7 +37,7 @@ The [user guide](guide.md) has the rest, with every key.
 ## What is known to be missing
 
 - There is no Vitre for macOS so far.
-- Up to version 153.9.0-3 it does not update by itself: install the new version over the old one, and your tabs and settings stay. From 153.9.0-4 on, the notice about a new version has a button that does it.
+- The notice about a new version has a button that installs it, and your tabs and settings stay. Copies called 153.9.0-3 or lower do not have it yet: install the new version over the old one.
 - Music on Spotify can stop after a few seconds and skip songs. Films that are copy protected, such as those of Netflix, have not been tried yet.
 - There is no syncing with a phone or another computer.
 - **Vitre does not warn you about dangerous websites yet.** Chrome and Firefox do that with a list from Google, which Vitre has no key for so far. Be as careful with links and downloads as you would be without that warning.
@@ -54,7 +54,7 @@ On Linux, see [Vitre on Linux](linux.md#removing-it). On Windows: Settings, Apps
 
 Vitre is built on Firefox ESR and is free software under the [MPL-2.0](../LICENSE), and [uBlock Origin](https://github.com/gorhill/uBlock) comes with it under the GPL-3.0. Mozilla does not make or endorse Vitre.
 
-Firefox's usage and crash reports are switched off, and Vitre has none of its own. Mozilla cannot change Vitre from afar either: the ways it has for that in Firefox are off.
+Firefox's usage and crash reports are switched off, and Vitre sends nothing of the kind by itself. After a crash you can [tell us with one press](guide.md#after-a-crash). Mozilla cannot change Vitre from afar either: the ways it has for that in Firefox are off.
 
 What Vitre does ask the internet for by itself:
 

@@ -23,6 +23,11 @@
 .vt-cb-foot { display: flex; align-items: center; gap: 10px; flex: none; margin-top: 20px; }
 .vitre .vt-cb-foot > .vt-tool-btn { height: 42px; padding: 0 22px; border-radius: 21px; font-size: 13.5px; }
 .vt-cb-count { margin-inline-start: auto; color: var(--vt-text-dim); }
+.vt-cb-report { display: flex; align-items: center; gap: 14px; flex: none; min-height: 30px; margin-top: 18px; padding: 14px 4px 0; border-top: 1px solid var(--vt-separator); color: var(--vt-text-dim); font-size: 12px; line-height: 1.4; }
+.vt-cb-report > span { flex: 1 1 auto; min-width: 0; }
+.vitre .vt-cb-tell { flex: none; height: 30px; padding: 0 14px; border: 0; border-radius: var(--vt-radius-pill); background: var(--vt-group); color: var(--vt-text); cursor: pointer; }
+.vitre .vt-cb-tell:hover { background: var(--vt-hover); }
+.vitre .vt-cb-tell:disabled { opacity: 0.5; cursor: default; }
 .vitre .vt-cb-all { padding: 6px 10px; border: 0; border-radius: var(--vt-radius-pill); background: none; color: var(--vt-text-dim); cursor: pointer; }
 .vitre .vt-cb-all:hover { background: var(--vt-hover); color: var(--vt-text); }
 
@@ -54,4 +59,8 @@
 @media (max-height: 640px) {
   .vitre .vt-run { height: 150px; }
   .vt-comeback > h1 { margin-top: 16px; font-size: 22px; }
+  .vt-cb-report { margin-top: 12px; padding-top: 8px; }
+}
+@media (max-height: 560px) {
+  .vitre .vt-run { height: 120px; }
 }
