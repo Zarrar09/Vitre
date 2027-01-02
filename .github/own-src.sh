@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Puts the src of this branch into a build of Vitre that lies unpacked in a folder. What is only in src is
-# checked in minutes this way, and not after an hour of building.
+# Puts the src and the default settings of this branch into a build of Vitre that lies unpacked in a folder.
+# What is only in those is checked in minutes this way, and not after an hour of building.
 #
 #   .github/own-src.sh FOLDER
 set -eu
@@ -11,5 +11,6 @@ own="$all/chrome/browser/content/browser/vitre"
 test -f "$own/vitre.mjs"
 rm -r "$own" "$ja"
 cp -r src "$own"
+cat engine/prefs/vitre.js >> "$all/defaults/preferences/firefox.js"   # of two for the same setting the later one counts
 ja=$(realpath "$(dirname "$ja")")/omni.ja
 cd "$all" && zip -qr9XD "$ja" .
