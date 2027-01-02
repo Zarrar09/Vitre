@@ -131,7 +131,12 @@ export class Person {
     const place = await this.run(`let was = '';
       for (let i = 0; i < 60; i++) {
         const el = ${what}, r = el?.getBoundingClientRect(), now = r && r.width ? [r.left, r.top, r.width, r.height].map(Math.round).join() : '';
-        if (now && now === was) return [r.left + r.width * ${alongX}, r.top + r.height * ${alongY}];
+        if (now && now === was) {
+          // What is in a dialog is placed within that, and the dialog within the window.
+          let x = r.left + r.width * ${alongX}, y = r.top + r.height * ${alongY};
+          for (let w = el.ownerGlobal; w !== window; ) { const frame = w.browsingContext.embedderElement, f = frame.getBoundingClientRect(); x += f.left; y += f.top; w = frame.ownerGlobal; }
+          return [x, y];
+        }
         was = now; await sleep(60);
       }
       return null;`);

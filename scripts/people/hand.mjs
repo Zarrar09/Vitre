@@ -46,8 +46,8 @@ class XHand extends Hand {
   #do(...args) { return run('xdotool', args.map(String), this.#env); }
   point(x, y) { this.#do('mousemove', '--', Math.round(x), Math.round(y)); }
   button(n, down) { this.#do(down ? 'mousedown' : 'mouseup', n); }
-  // By its name xdotool finds F11 on the layer of Alt, and presses that too: 95 is the key itself.
-  key(name, down) { this.#do(down ? 'keydown' : 'keyup', name === 'F11' ? 95 : name); }
+  // By their names xdotool finds F11 and F12 on the layer of Alt, and presses that too: these are the keys themselves.
+  key(name, down) { this.#do(down ? 'keydown' : 'keyup', { F11: 95, F12: 96 }[name] ?? name); }
   async type(text) { this.#do('type', '--delay', 30, text); await sleep(100); }
   async wheel(notches) { for (let i = 0; i < Math.abs(notches); i++) { this.#do('click', notches > 0 ? 5 : 4); await sleep(40); } }
   picture(path) { run('import', ['-window', 'root', path], this.#env); }
