@@ -193,8 +193,9 @@ const win = await until(() => {
 if (!win) throw new Error('no browser window');
 const doc = win.document;
 const vitre = win.vitre;
-// The notch shows a tab that was opened behind the page for a moment before it is at rest again.
-const quietNotch = () => until(() => vitre.dock.notch.dataset.island !== 'opened', 6000);
+// The notch shows a tab that was opened behind the page for a moment before it is at rest again,
+// and begins with that a little after the tab is there (opened-behind.mjs).
+const quietNotch = async () => { await sleep(150); return until(() => vitre.dock.notch.dataset.island !== 'opened', 6000); };
 `;
 
 const newProfile = () => mkdtempSync(join(tmpdir(), 'vitre-smoke-'));
@@ -3053,7 +3054,7 @@ async function main() {
       const load = async (browser, path) => { browser.fixupAndLoadURIString('${site}' + path, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); await until(() => browser.currentURI.spec.endsWith(path) && !browser.webProgress.isLoadingDocument, 8000); };
       const rows = () => [...library.bodyEl.querySelectorAll('.vt-list-row')], find = text => rows().find(r => r.textContent.includes(text));
       const open = path => { const tab = gBrowser.addTrustedTab('about:blank', { index: gBrowser.tabs.length }); gBrowser.selectedTab = tab; return load(tab.linkedBrowser, path).then(() => tab); };
-      let back = null;
+      let back = null;      // nobody touches these pages, and Firefox's Back may leave such out
       try {
         while (SessionStore.getClosedTabCountForWindow(win)) SessionStore.forgetClosedTab(win, 0);
         const first = await open('closed-one');
@@ -3070,8 +3071,8 @@ async function main() {
         result.removed = !find('closed-three') && rows().length === result.rows - 1;
         find('closed-two').querySelector('.vt-list-name').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, clientX: 500, clientY: 300 }));
         [...doc.querySelectorAll('#vitre-root .vt-menu-item')].find(e => e.textContent === 'Reopen')?.click();
-        await until(() => { back = gBrowser.selectedTab; return back !== before && back.linkedBrowser.currentURI.spec.endsWith('closed-two') && back.linkedBrowser.canGoBack; }, 6000);
-        Object.assign(result, { there: back.linkedBrowser.currentURI.spec.endsWith('closed-two'), past: back.linkedBrowser.canGoBack, place: back._tPos === place, away: !library.isOpen, left: SessionStore.getClosedTabCountForWindow(win) });
+        await until(() => { back = gBrowser.selectedTab; return back !== before && back.linkedBrowser.currentURI.spec.endsWith('closed-two') && back.linkedBrowser.canGoBackIgnoringUserInteraction; }, 6000);
+        Object.assign(result, { there: back.linkedBrowser.currentURI.spec.endsWith('closed-two'), past: back.linkedBrowser.canGoBackIgnoringUserInteraction, place: back._tPos === place, away: !library.isOpen, left: SessionStore.getClosedTabCountForWindow(win) });
       } finally {
         library.close();
         gBrowser.selectedTab = before;
@@ -3422,12 +3423,14 @@ async function main() {
         await picture.whenSucceeded(); await held.whenSucceeded();
         Object.assign(held, { succeeded: false, hasBlockedData: true, error: { becauseBlockedByReputationCheck: true, reputationCheckVerdict: 'Uncommon' } }); held._notifyChange();
         await library.open('downloads');
-        const row = name => rows().find(r => r.textContent.includes(name)), kind = async n => { library.el.querySelectorAll('.vt-kind')[n].click(); await sleep(500); return rows().map(r => r.querySelector('.vt-list-name').textContent).filter(n => names.includes(n)).sort().join(); };
+        const row = name => rows().find(r => r.textContent.includes(name)), listed = () => rows().map(r => r.querySelector('.vt-list-name').textContent).filter(n => names.includes(n)).sort().join();
+        // The first one reads the whole history of downloads.
+        const kind = async (n, want) => { library.el.querySelectorAll('.vt-kind')[n].click(); await until(() => listed() === want, 6000); return listed(); };
         const shown = await until(() => row('Square')?.querySelector('canvas'), 8000), at = (x, y) => [...shown.getContext('2d').getImageData(x, y, 1, 1).data].join();
         result.picture = shown && [shown.width, shown.height, at(3, 42), at(80, 42)].join(' ');
         result.broken = !row('Broken').querySelector('canvas') && !!row('Broken').querySelector('.vt-list-tile svg');
         result.held = row('Held back').querySelector('[title="Decide about it"]') && row('Held back').querySelector('.vt-list-line').textContent;
-        result.kinds = [await kind(1), await kind(4), await kind(3), await kind(0)].join(' | ');
+        result.kinds = [await kind(1, 'Broken.jpg,Square.png'), await kind(4, 'Paper.txt'), await kind(3, ''), await kind(0, 'Broken.jpg,Held back.exe,Paper.txt,Square.png')].join(' | ');
         row('Square').querySelector('.vt-list-name').dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, clientX: 500, clientY: 300 }));
         const entry = text => [...doc.querySelectorAll('.vt-menu-item')].find(e => e.textContent.startsWith(text));
         result.menu = [...doc.querySelectorAll('.vt-menu-item')].map(e => e.textContent).join();
