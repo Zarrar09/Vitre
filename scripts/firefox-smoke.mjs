@@ -504,6 +504,19 @@ async function main() {
     windows => [windows.every(v => v.curtain > 0 && v.frames > v.curtain && !v.bare && v.drawn.endsWith('gradient') && v.focus === 'urlbar-input'),
       windows.map(v => `${v.curtain} of ${v.frames} frames of the background alone (${v.drawn || 'none'}), ${v.bare} of Firefox's own, then the keyboard is in "${v.focus}"`).join('; private: ')], 30000);
 
+    // One with a page, as where the last tabs come back: the bar is away from the start (issue #441).
+    if (opts.built) await check('The address bar does not flash in a window that opens with a page', `
+      let opened = null, most = 0, frames = 0;
+      const watch = one => { opened = one; const frame = () => { const bar = one.document.getElementById('urlbar'); if (bar) { frames++; most = Math.max(most, Number(one.getComputedStyle(bar).opacity)); } one.requestAnimationFrame(frame); }; frame(); };
+      Services.obs.addObserver(watch, 'browser-window-before-show');
+      try {
+        win.openDialog(AppConstants.BROWSER_CHROME_URL, '_blank', 'chrome,all,dialog=no', 'about:license');
+        await until(() => opened?.document.documentElement.hasAttribute('vitre') && !opened.document.documentElement.hasAttribute('data-vt-curtain'), 10000);
+        await sleep(700);
+        return { most, frames, url: opened.gBrowser.currentURI.spec };
+      } finally { Services.obs.removeObserver(watch, 'browser-window-before-show'); opened?.close(); win.focus(); }`,
+    v => [v.frames > 5 && v.most < 0.01 && v.url === 'about:license', `${v.most} at most in ${v.frames} frames, with ${v.url}`], 20000);
+
     // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
     // others (issue #146), and a click on one goes to it without opening the sidebar.
     await check('Notch island: a line at rest, pinned tabs on hover, click to switch', `
@@ -1940,11 +1953,19 @@ async function main() {
         menu.activateItem(items[1]);
         result.pressed = !!await until(() => box.checked !== was, 3000);
         box.click();
+        // What Vitre says at the foot of the page steps above the bar, and down again in a tab without one.
+        const notice = win.vitre.notice, high = () => bar.getBoundingClientRect().top - notice.el.getBoundingClientRect().bottom;
+        notice.show('release', { text: 'A newer one', action: 'See it', run() {} });
+        result.above = !!await until(() => high() > 4, 2000);
+        gBrowser.selectedTab = before;
+        result.below = !!await until(() => win.innerHeight - notice.el.getBoundingClientRect().bottom < 40, 2000);
+        gBrowser.selectedTab = tab;
+        result.again = !!await until(() => high() > 4, 2000);
         bar.close();
-        result.closed = !!await until(() => bar.hidden, 2000);
-      } finally { gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
+        result.closed = !!await until(() => bar.hidden && win.innerHeight - notice.el.getBoundingClientRect().bottom < 40, 2000);
+      } finally { win.vitre.notice.hide('release'); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
       return result;`,
-      v => [v.floats && v.options === 4 && v.pressed && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, closed ${v.closed}`]);
+      v => [v.floats && v.options === 4 && v.pressed && v.above && v.below && v.again && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, a notice is above it ${v.above && v.again}, and down in a tab without it ${v.below}, closed ${v.closed}`]);
 
     // Firefox has these in its toolbar, over the page's heading and in its own colours (issue #229).
     await check('A message about the page is a small card at its top edge', `
@@ -5012,7 +5033,7 @@ async function main() {
         g.selectedTab = before;
         for (const tab of made) if (tab.isConnected) g.removeTab(tab, { animate: false });
       }`,
-    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
+    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.filter(Boolean).join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
 
     await check('A blank tab a site writes into is a page, and an empty one is home', `
       const gb = win.gBrowser, before = gb.selectedTab;
@@ -5064,6 +5085,14 @@ async function main() {
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE03A' }, { type: 'keyUp', value: '\uE03A' }]);
     await check('F10 brings in Firefox\'s menu bar', menuBar, v => [v.shown && v.centred && !v.wide, `height ${v.height}, menus in its middle ${v.centred}, as wide as they are ${!v.wide}`]);
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+    // A build that is not Mozilla's closes and opens itself with these, for those who work on it (issue #441).
+    const stays = 'Ctrl+Alt+R does not start the browser again';
+    if (opts.built && ours(stays)) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE00A' }, { type: 'keyDown', value: 'r' }, { type: 'keyUp', value: 'r' }, { type: 'keyUp', value: '\uE00A' }, { type: 'keyUp', value: '\uE009' }]);
+    if (opts.built) await check(stays, `
+      await sleep(1000);
+      const gone = ['key_quickRestart', 'menu_FileRestartItem', 'cmd_quickRestart'].filter(id => doc.getElementById(id));
+      return { gone, quits: Services.startup.shuttingDown };`,
+    v => [!v.gone.length && !v.quits, v.gone.length ? `still there: ${v.gone.join(', ')}` : 'neither its key nor its entry in the File menu is there']);
 
     const pastNotch = 'Tab goes on from the notch, which is no stop under the open sidebar';
     if (ours(pastNotch)) {

@@ -21,12 +21,12 @@ jobs:
   people:
     name: ${{ matrix.desktop }}, ${{ matrix.part }}${{ matrix.scale != 1 && format(', at {0}', matrix.scale) || '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         desktop: [xfce, gnome, kde]
-        part: [day, links, corners, first]
+        part: [day, links, corners, first, start, notch, settings, panels, tiles, window, sites, things]
         scale: [1]
         include:
           - { desktop: gnome, part: formats, scale: 1 }
@@ -62,7 +62,7 @@ jobs:
           sudo apt-get update -q
           for_screen=
           case "${{ matrix.desktop }}" in
-            xfce) for_screen="xvfb xfwm4" ;;
+            xfce) for_screen="xvfb xfwm4 xfce4-settings xfconf greybird-gtk-theme" ;;
             gnome) for_screen="gnome-shell gsettings-desktop-schemas python3-gi" ;;
             kde) for_screen="xvfb kwin-wayland swaybg kde-cli-tools qt6-wayland" ;;
           esac

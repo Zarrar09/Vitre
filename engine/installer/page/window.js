@@ -12,7 +12,21 @@
     wait: { from: 40, to: 41, says: 'Waiting for Vitre to close' },
     ask: { from: 40, to: 41, says: 'Windows asks for your permission' },
     copy: { from: 40, to: 96, says: 'Copying files' },
-    last: { from: 96, to: 99, says: 'Almost there' }
+    last: { from: 96, to: 99, says: 'Almost there' },
+    check: { from: 96, to: 99, says: 'Looking at every file' }
+  };
+  // What the window says for each Vitre that can be in the folder already.
+  var TITLES = {
+    none: 'The browser made of glass',
+    older: 'Update Vitre',
+    same: 'You have Vitre {version} already',
+    newer: 'You have a newer Vitre'
+  };
+  var SUBTITLES = {
+    none: 'The page gets the whole window.',
+    older: 'Your tabs, bookmarks and settings stay.',
+    same: 'Every file is replaced if you install it again. Your tabs stay.',
+    newer: 'This installer is older, with Vitre {version}. Nothing was changed.'
   };
   // What can be wrong, in the words of the window. {drive} is the drive of the folder.
   var WRONG = {
@@ -26,7 +40,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var folder = $('folder'), note = $('note'), main = $('main'), other = $('other');
   var icons = [$('desktop'), $('start')];
-  var known = {}, version = '', moves = true, updating = false, timer = 0, chosen = false;
+  var known = {}, version = '', files = 0, moves = true, updating = false, timer = 0, chosen = false;
 
   function say(el, text) { el.textContent = text; }
   function close() { external.close(''); }
@@ -42,7 +56,7 @@
 
   function look(path) {
     var is = external.look(path || '').split('|');
-    known = { folder: is[0], update: is[1] === '1', free: Number(is[2]), problem: is[3] };
+    known = { folder: is[0], there: is[1], update: is[1] !== 'none', free: Number(is[2]), problem: is[3] };
     folder.value = known.folder;
     folder.title = known.folder;
     // An update brings back no shortcut that somebody took away.
@@ -50,17 +64,24 @@
     show();
   }
 
+  // The Vitre that is there is this one or a newer one. Then it stays, unless somebody wants this one once more.
+  function stays() { return known.there === 'same' || known.there === 'newer'; }
+
   function show() {
-    var wrong = known.problem;
+    var wrong = stays() ? '' : known.problem;
     note.className = wrong ? 'wrong' : '';
     say(note, wrong ? WRONG[wrong].replace('{drive}', driveOf(known.folder)) :
       known.update ? '' : 'Needs 350 MB, ' + size(known.free) + ' free');
     $('panel').className = note.textContent ? 'glass' : 'glass quiet';
-    say($('title'), known.update ? 'Update Vitre' : 'The browser made of glass');
-    say($('subtitle'), known.update ? 'Your tabs, bookmarks and settings stay.' : 'The page gets the whole window.');
-    say(main, known.update ? 'Update' : 'Install');
+    say($('title'), TITLES[known.there].replace('{version}', version));
+    say($('subtitle'), SUBTITLES[known.there].replace('{version}', version));
+    say(main, stays() ? 'Open Vitre' : known.update ? 'Update' : 'Install');
     main.disabled = wrong === 'path' || wrong === 'room';
-    other.hidden = true;
+    main.onclick = go;
+    say(other, 'Install it again');
+    other.onclick = begin;
+    other.hidden = known.there !== 'same';
+    document.body.setAttribute('data-there', known.there);
   }
 
   function typed() {
@@ -69,6 +90,7 @@
     if (FOLDER.test(path)) { look(path); return; }
     known.folder = path;
     known.problem = 'path';
+    known.there = 'none';
     known.update = false;
     show();
   }
@@ -99,9 +121,15 @@
 
   var shown = 0, goal = 0, limit = 0, walking = 0, telling = 0, told = -1, waits = 0;
 
-  function begin() {
+  function go() {
+    var was = known.there;
     typed();
     if (main.disabled) return;
+    if (!stays()) begin();
+    else if (known.there === was) external.open('');    // or the window has only now said what is there
+  }
+
+  function begin() {
     var wrong = external.install(icons[0].checked + ',' + icons[1].checked);
     if (wrong) { known.problem = wrong; show(); return; }
     shown = 0;
@@ -132,8 +160,8 @@
       goal = part.from + (part.to - part.from) * (part === PARTS.last ? 0 : percent) / 100;
       limit = part.to;
       waits = name === 'wait' ? waits + LOOK_AGAIN : 0;
-      say($('doing'), waits > LONG ? 'Close the other windows of Vitre' : part.says);
-      $('shut').disabled = name === 'copy';             // see .onUserAbort
+      say($('doing'), waits > LONG ? 'Close the other windows of Vitre' : part.says + (part === PARTS.copy ? ', ' + is[2] + ' of ' + files : ''));
+      $('shut').disabled = name === 'copy' || name === 'check'; // see .onUserAbort
     }
     timer = setTimeout(ask, LOOK_AGAIN);
   }
@@ -177,7 +205,7 @@
     draw();
     external.bar('done');
     say($('title'), known.update ? 'Vitre is up to date' : 'Vitre is ready');
-    say($('subtitle'), '');
+    say($('subtitle'), 'All ' + files + ' files are in place.');
     ends('Open Vitre', function () { external.open(''); });
     stage('done');
     Scene.home(true);
@@ -193,7 +221,6 @@
     Scene.home(false);
     external.bar('failed');
     ends('Try again', function () {
-      main.onclick = begin;
       external.bar('0');
       if (updating) { main.disabled = false; begin(); return; }
       stage('choose');
@@ -215,7 +242,7 @@
 
   // Starting
 
-  main.onclick = begin;
+  main.onclick = go;
   $('shut').onclick = close;
   $('minimize').onclick = function () { external.minimize(''); };
   $('grip').onmousedown = function (e) { if (e.button === 0) external.drag(''); };
@@ -225,7 +252,7 @@
   };
   folder.onblur = typed;
   icons.forEach(function (icon) { icon.onchange = function () { chosen = true; }; });
-  $('choose').onsubmit = function () { begin(); return false; };
+  $('choose').onsubmit = function () { go(); return false; };
   // The ring around what has the focus is for the keyboard.
   document.onkeydown = function (e) {
     if (e.keyCode === 9) document.body.classList.add('keys');
@@ -239,6 +266,7 @@
     version = is[0];
     moves = is[1] !== '0';
     updating = is[2] === '1';
+    files = Number(is[3]);
     if (moves) document.body.classList.add('moves');
     look('');
     main.focus();

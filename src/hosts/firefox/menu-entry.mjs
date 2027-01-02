@@ -3,6 +3,7 @@
 // (scripts/package-deb.mjs).
 
 import { copyIn, mayRemove, mayWrite, menuEntry, OPENS } from '../../core/menu-entry.mjs';
+import { homeFolder } from './home-folders.mjs';
 import { outcome } from './run-program.mjs';
 
 export const ID = 'vitre';                       // MOZ_APP_REMOTINGNAME in engine/branding/vitre/configure.sh
@@ -27,12 +28,11 @@ export class FirefoxMenuEntry {
   }
 
   get #path() {
-    const { PathUtils, Services, Ci } = this.#win, own = Services.env.get('XDG_DATA_HOME');
-    const data = own.startsWith('/') ? own : PathUtils.join(Services.dirsvc.get('Home', Ci.nsIFile).path, '.local', 'share');
-    return PathUtils.join(data, 'applications', `${ID}.desktop`);
+    return this.#win.PathUtils.join(homeFolder(this.#win, 'data'), 'applications', `${ID}.desktop`);
   }
 
-  get #mine() {
+  // This copy, as its entry has it.
+  get app() {
     const { PathUtils, Services, Ci } = this.#win, folder = Services.dirsvc.get('GreD', Ci.nsIFile).path;
     return {
       id: ID, name: Services.appinfo.name, about: ABOUT, build: Services.appinfo.appBuildID,
@@ -43,7 +43,7 @@ export class FirefoxMenuEntry {
 
   // asked: somebody wants it now, also when they took it away before. Resolves to whether the entry leads here.
   async write({ asked = false } = {}) {
-    const { IOUtils, PathUtils } = this.#win, path = this.#path, mine = this.#mine, text = menuEntry(mine);
+    const { IOUtils, PathUtils } = this.#win, path = this.#path, mine = this.app, text = menuEntry(mine);
     const there = await IOUtils.exists(path) ? await IOUtils.readUTF8(path) : null;
     const exists = there !== null && await IOUtils.exists(copyIn(there)?.program ?? path);
     if (this.#packaged) {
@@ -69,6 +69,6 @@ export class FirefoxMenuEntry {
   async isDefault() {
     const { Cc, Ci, IOUtils } = this.#win;
     const app = Cc['@mozilla.org/gio-service;1'].getService(Ci.nsIGIOService).getAppForURIScheme('https').QueryInterface(Ci.nsIGIOMimeApp);
-    return app.id === `${ID}.desktop` && copyIn(await IOUtils.readUTF8(this.#path))?.program === this.#mine.program;
+    return app.id === `${ID}.desktop` && copyIn(await IOUtils.readUTF8(this.#path))?.program === this.app.program;
   }
 }

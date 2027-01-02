@@ -589,6 +589,7 @@
 /* Sidebar on the right (sidebar.side, issue #57) */
 .vitre[data-vt-side="right"] > .vt-sidebar { left: auto; right: var(--vt-gap); }
 .vitre[data-vt-side="right"] > .vt-notch { left: auto; right: var(--vt-notch-in); }
+.vitre[data-vt-side="right"]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-notice { right: calc(var(--vt-sidebar-room) + 16px); }
 
 /* Round 6 glass (issues #86 and #100). The page slides aside while the sidebar is open, so
    the panel sits over Vitre's background (glass.css) and never over page text. The notch

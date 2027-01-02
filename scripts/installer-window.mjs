@@ -35,10 +35,21 @@ export function fillIn(page, values) {
   });
 }
 
-// What is in a folder: how many files, and how many kilobytes.
+// What is in a folder: its files with their sizes, and how many kilobytes that is.
 export function contents(folder) {
-  const files = readdirSync(folder, { recursive: true }).map(name => statSync(join(folder, name))).filter(st => st.isFile());
-  return { count: files.length, kilobytes: Math.ceil(files.reduce((sum, st) => sum + st.size, 0) / 1024) };
+  const files = readdirSync(folder, { recursive: true }).map(path => ({ path, st: statSync(join(folder, path)) }))
+    .filter(({ st }) => st.isFile()).map(({ path, st }) => ({ path, size: st.size }));
+  return { files, kilobytes: Math.ceil(files.reduce((sum, { size }) => sum + size, 0) / 1024) };
+}
+
+// The list that the window goes through at the end, in the letters that NSIS reads.
+export const listOf = files => Buffer.from(`\ufeff${files.map(({ size, path }) => `${size}|${path.replaceAll('/', '\\')}\r\n`).join('')}`, 'utf16le');
+
+// When a Vitre was built, as it says itself: 20270101160430.
+export function buildOf(ini) {
+  const build = /^BuildID=(\d{14})\s*$/m.exec(ini)?.[1];
+  if (!build) throw new Error('This Vitre does not say when it was built, and its installer could not tell an older one from a newer one.');
+  return build;
 }
 
 export function nsisArgs(defines) {
@@ -69,10 +80,12 @@ export function buildWindow({ payload, packaged, version, out, work, defines = {
   cpSync(join(WINDOW, 'page'), page, { recursive: true });
   writeFileSync(join(page, 'index.html'), fillIn(readFileSync(join(page, 'index.html'), 'utf8'), pictures()));
 
-  const { count, kilobytes } = contents(packaged);
+  const { files, kilobytes } = contents(packaged), list = join(work, 'files.txt');
+  writeFileSync(list, listOf(files));
   const nsis = join(SRC, 'other-licenses', 'nsis');
   const r = run(makensis(), nsisArgs({
-    OUT: out, PAYLOAD: payload, PAGE: page, VERSION: version, FILE_VERSION: fileVersion(version), FILE_COUNT: count, UNPACKED_KB: kilobytes,
+    OUT: out, PAYLOAD: payload, PAGE: page, VERSION: version, FILE_VERSION: fileVersion(version), BUILD: buildOf(readFileSync(join(packaged, 'application.ini'), 'utf8')),
+    FILES: list, FILE_COUNT: files.length, UNPACKED_KB: kilobytes,
     PLUGINS: join(nsis, 'Plugins'), FRAME: join(nsis, 'nsisui.exe'), ICON: join(BRANDING, 'setup.ico'), ...defines,
   }), { encoding: 'utf8' });
   if (r.error) throw new Error(`NSIS could not start: ${r.error.message}`);

@@ -50,3 +50,12 @@ test('on Linux the entry in the app menu becomes the default where Firefox\'s ow
   assert.equal(await new FirefoxStartup(win, { entry: entry(false) }).makeDefault(), false);
   assert.equal(await new FirefoxStartup(win, { entry: { async write() {}, async makeDefault() { throw new Error('not there'); }, async isDefault() { throw new Error('no service'); } } }).makeDefault(), false);
 });
+
+test('on a desktop with a choice of its own it is the default only when it is chosen there too', async () => {
+  let chosen = false;
+  const win = fakeWindow({ shell: { isDefaultBrowser: () => true, setDefaultBrowser: async () => {} } });
+  const startup = new FirefoxStartup(win, { desktop: { isChosen: async () => chosen, choose: async () => { chosen = true; } } });
+  assert.equal(await startup.isDefault(), false);
+  assert.equal(await startup.makeDefault(), true);
+  assert.equal(await startup.isDefault(), true);
+});

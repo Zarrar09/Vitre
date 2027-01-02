@@ -5,13 +5,15 @@ import { drawCurtain, raiseCurtain } from '../src/hosts/firefox/curtain/boot.mjs
 
 const DRAWN = 'data-vt-curtain';
 
-// A window with only what the curtain uses. saved: Vitre's settings in it.
-function fakeWindow(saved = {}) {
+// A window with only what the curtain uses. saved: Vitre's settings in it. isBarAway: whether the
+// address bar hides itself and is not in.
+function fakeWindow(saved = {}, { isBarAway = false } = {}) {
   const attributes = new Map(), classes = new Set(), sheets = new Set(), timers = [];
   const el = {
     attributes, dataset: {}, classList: { add: name => classes.add(name) },
     style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
     setAttribute: (name, value) => attributes.set(name, value), getAttribute: name => attributes.get(name) ?? null, removeAttribute: name => attributes.delete(name), hasAttribute: name => attributes.has(name),
+    matches: selector => selector.includes('data-vt-addressbar') && isBarAway,
   };
   globalThis.Services = { prefs: {
     PREF_STRING: 32, addObserver() {}, removeObserver() {},
@@ -52,6 +54,13 @@ test('it goes up once, and what was behind it comes in: the window and the addre
   assert.ok(!el.hasAttribute(DRAWN));
   assert.deepEqual(came, [body, urlbar]);
   assert.equal(sheets.size, 0, 'and leaves none of its styles');
+});
+
+test('an address bar that is away stays away', async () => {
+  const { win, body } = fakeWindow({}, { isBarAway: true }), came = [];
+  drawCurtain(win);
+  await raiseCurtain(win, { animate: async part => { came.push(part); } });
+  assert.deepEqual(came, [body]);
 });
 
 test('it goes up by itself should Vitre not come', () => {
