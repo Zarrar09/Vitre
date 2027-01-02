@@ -114,11 +114,20 @@ test('the window knows what to say to every Vitre that can be there', () => {
   assert.equal(buildOf('[App]\r\nVersion=153.9.0\r\nBuildID=20270101160430\r\n'), '20270101160430');
   assert.throws(() => buildOf('[App]\nVersion=153.9.0\n'), /when it was built/);
   const known = [...new Set([...PROGRAM.matchAll(/StrCpy \$There "(\w+)"/g)].map(m => m[1]))].sort();
-  assert.deepEqual(known, ['newer', 'none', 'older', 'same']);
+  assert.deepEqual(known, ['broken', 'newer', 'none', 'older', 'same']);
   for (const table of ['TITLES', 'SUBTITLES']) {
     const words = new RegExp(`var ${table} = \\{([\\s\\S]+?)\\n  \\};`).exec(SCRIPT)[1];
     assert.deepEqual([...words.matchAll(/^\s+(\w+): '/gm)].map(m => m[1]).sort(), known, table);
   }
+});
+
+// After an install that failed it has the age of this one, and must not be opened (issue #457).
+test('a Vitre with a file missing is offered a repair', () => {
+  const weigh = /Function weighThere([\s\S]*?)FunctionEnd/.exec(PROGRAM)[1], after = weigh.slice(weigh.indexOf('StrCpy $There "same"'));
+  assert.match(after, /^StrCpy \$There "same"\s+Call countThere\s+Pop \$0\s+\$\{If\} \$0 <> \$\{FILE_COUNT\}\s+StrCpy \$There "broken"/);
+  assert.ok(PROGRAM.indexOf('files.txt" "${FILES}"') < PROGRAM.indexOf('WebBrowser::ShowPage'), 'the list is there before the page asks');
+  const stays = /function stays\(\) \{([^}]*)\}/.exec(SCRIPT)[1];
+  assert.doesNotMatch(stays, /broken/);
 });
 
 test('it is done only after every file was looked at', () => {
