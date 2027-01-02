@@ -14,8 +14,8 @@ No tab bar. No toolbar. <b>The page gets the whole window</b>, and everything el
 </p>
 
 <p align="center">
-<sub>Windows 10 or 11, 64-bit. <a href="https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.tar.xz">Download it for Linux</a> instead. Free and open source, built on Firefox. <b>An early trial, not the finished browser.</b></sub><br>
-<a href="docs/trying.md">How to install it</a> · <a href="docs/guide.md">User guide</a> · <a href="https://github.com/Zarrar09/Vitre/releases">All versions</a> · <a href="https://github.com/Zarrar09/Vitre/issues">Issues</a>
+<sub>Windows 10 or 11, 64-bit. Or download it for <a href="https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.deb">Ubuntu, Mint and Debian</a>, or for <a href="https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.tar.xz">another Linux</a>. Free and open source, built on Firefox. <b>An early trial, not the finished browser.</b></sub><br>
+<a href="https://vitrebrowser.com">vitrebrowser.com</a> · <a href="docs/trying.md">How to install it</a> · <a href="docs/guide.md">User guide</a> · <a href="https://github.com/Zarrar09/Vitre/releases">All versions</a> · <a href="https://github.com/Zarrar09/Vitre/issues">Issues</a>
 </p>
 
 ## Your page, edge to edge
@@ -204,7 +204,7 @@ All of them can be changed in the settings. The [user guide](docs/guide.md#short
 2. Open it. Windows warns you, because Vitre is not signed yet: press **More info**, then **Run anyway**.
 3. Choose a folder, and Vitre shows you around.
 
-On Linux, **[download Vitre-linux-x64.tar.xz](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.tar.xz)**, unpack it to where it should stay, and open `vitre` in its folder. It puts itself into your app menu. [Vitre on Linux](docs/linux.md) has more.
+On Ubuntu, Mint and Debian, **[download Vitre-linux-x64.deb](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.deb)**, open it and press **Install**. On every other Linux, **[download Vitre-linux-x64.tar.xz](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-linux-x64.tar.xz)**, unpack it to where it should stay, and open `vitre` in its folder. Either way Vitre is in your app menu then. [Vitre on Linux](docs/linux.md) has more.
 
 Good to know before you do:
 
