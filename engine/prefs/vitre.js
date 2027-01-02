@@ -118,9 +118,9 @@ pref("browser.tabs.firefox-view", false);
 pref("browser.tabs.groups.smart.enabled", false);
 // Allow userChrome style overrides for users who customise beyond Vitre settings.
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-// Vitre only releases on the same engine count up from 1 (tag v153.9.0-1). The release
-// notice compares this build's version, with this revision, to the latest release.
-pref("vitre.revision", "8");
+// Which Vitre this is, whatever Firefox it is built on. Each release counts up by one: 1.09, 1.10, 1.11.
+// The release notice compares it to the latest release, and the release gets its name from it.
+pref("vitre.version", "1.09");
 
 // Menus and panels ------------------------------------------------------------------
 // Vitre draws its own glass on them (popups.css). Windows' own backdrop would lie under it.
