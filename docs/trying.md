@@ -8,7 +8,7 @@ Windows 10 or 11, or a Linux of 2020 or later, 64-bit, and about 400 MB of room.
 
 ## Installing it
 
-This is the way on Windows. On Linux you unpack a folder and open it: see [Vitre on Linux](linux.md).
+This is the way on Windows. On Linux you open a package or unpack a folder: see [Vitre on Linux](linux.md).
 
 1. Download [Vitre-setup.exe](https://github.com/Zarrar09/Vitre/releases/latest/download/Vitre-setup.exe). It is always the newest version.
 2. Your browser may say that the file is not often downloaded. Keep it.
