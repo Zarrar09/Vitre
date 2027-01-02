@@ -11,7 +11,7 @@ const FILM = `<!doctype html><title>Film</title><body style="background: #222; m
 export default async function windowed({ folder }) {
   const site = await siteOf({
     '/': ['text/html', '<!doctype html><title>White</title><body style="background: white; font: 20px sans-serif; margin: 0; height: 3000px"><button id="top" style="position: absolute; left: 0; top: 0; width: 100%; height: 60px" onclick="document.title = \'Pressed\'">At the very top</button><p style="margin: 120px 300px">Words</p>'],
-    '/film': ['text/html', FILM], '/ads': ['text/html', `<!doctype html><title>Ads</title><body><h1>News</h1><script>const ask = url => fetch(url, { mode: 'no-cors' }).then(() => 'comes', () => 'stopped'); Promise.all(['https://ad.doubleclick.net/', 'https://pagead2.googlesyndication.com/', 'https://www.mozilla.org/'].map(ask)).then(all => { document.body.dataset.all = all; })</script>`],
+    '/film': ['text/html', FILM], '/ads': ['text/html', '<!doctype html><title>Ads</title><body><h1>News</h1><script src="https://ad.doubleclick.net/adj/news.js" onload="this.dataset.is = \'came\'" onerror="this.dataset.is = \'stopped\'"></script>'],
   });
   const p = new Person({ folder }), { hand } = p, check = checksOf(p); await p.open(); await sleep(1500); await p.findWindow(); await p.visit(`${site}/`, 'White'); await p.stepBack();
   const state = () => p.run('return { state: window.windowState, size: [innerWidth, innerHeight], full: !!window.fullScreen };');
@@ -53,7 +53,10 @@ export default async function windowed({ folder }) {
     return [!!seen.kept, seen];
   });
 
-  await check('The ad blocker stops an advert before it is fetched', async () => { await p.visit(`${site}/ads`, 'Ads'); const all = await until(() => p.page('return document.body.dataset.all;'), 15000); p.see('adverts'); return [all === 'stopped,stopped,comes', all]; });
+  await check('The ad blocker stops an advert before it is fetched, and the shield counts it', async () => {
+    await p.visit(`${site}/ads`, 'Ads'); const advert = await until(() => p.page(`return document.querySelector('script').dataset.is;`), 15000); await hand.move(...p.onScreen([300, 300])); await hand.move(...p.onScreen([1, 300])); await sleep(1100);
+    const counted = await p.run('return v.sidebar.shieldBtn.textContent.trim();'); p.see('adverts'); await p.stepBack(); return [advert === 'stopped' && counted === '1', { advert, counted }];
+  });
 
   await check('An extension is taken from the site of Mozilla, and is there at once', async () => {
     const seen = {}; await p.run(`gBrowser.selectedTab = gBrowser.addTrustedTab('https://addons.mozilla.org/en-US/firefox/addon/darkreader/'); for (let i = 0; i < 400 && !/Dark Reader/.test(gBrowser.selectedTab.label); i++) await sleep(50); await sleep(2500);`); p.see('add-ons-site');

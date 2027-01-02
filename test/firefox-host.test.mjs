@@ -165,6 +165,27 @@ test('a tab opened in the background is loading from the start until its page ar
   tabs.dispose();
 });
 
+test('the first tab of a window is home only where the window opens with that', async () => {
+  const first = async opens => {
+    const gBrowser = fakeGBrowser();
+    gBrowser.selectedTab = gBrowser.addTrustedTab('about:blank');
+    const tabs = new FirefoxTabs({ gBrowser, gBrowserInit: { uriToLoadPromise: opens } }), model = new TabModel(tabs);
+    const atOnce = model.showsHome();
+    await new Promise(done => setTimeout(done));
+    const then = model.showsHome(), browser = gBrowser.selectedTab.linkedBrowser;
+    browser.currentURI = { spec: 'https://a.example/' };
+    gBrowser.progress.onLocationChange(browser, { isTopLevel: true });
+    assert.equal(model.active().loading, false, 'the page is there');
+    tabs.dispose();
+    return [atOnce, then];
+  };
+  assert.deepEqual(await first('about:home'), [true, true]);
+  assert.deepEqual(await first(Promise.resolve('about:home')), [false, true], 'Firefox had to make up its mind');
+  assert.deepEqual(await first('https://a.example/'), [false, false]);
+  assert.deepEqual(await first(null), [false, false], 'the last tabs come back');
+  assert.deepEqual(await first(Promise.resolve(null)), [false, false]);
+});
+
 test('a background tab never selected is not idle since 1970', () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });

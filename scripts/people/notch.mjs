@@ -86,10 +86,10 @@ export default async function notch({ folder }) {
     const seen = {}, pad = `v.root.querySelector('.vt-pad')`, box = () => p.run(`const r = ${pad}.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round);`);
     await p.inNotch('[data-widget="note"]'); await sleep(1200); p.see('notes-new'); await p.clickOn(called('Pen', pad)); const at = (x, y) => p.middleOf(pad, [x, y]);
     await hand.drag(await at(0.2, 0.45), await at(0.6, 0.55)); await hand.drag(await at(0.6, 0.42), await at(0.3, 0.62)); await sleep(500); p.see('notes-ink');
-    await p.clickOn(called('Text', pad)); await hand.click(...await at(0.3, 0.72)); await sleep(300); await hand.type('milk and bread'); await sleep(700); p.see('notes-words');
-    const was = await box(); await hand.drag(await p.middleOf(`${pad}.querySelector('.vt-window-head')`, [0.45, 0.4]), p.onScreen([was[0] + was[2] * 0.45 + 120, was[1] + 80])); await sleep(500); const now = await box(); seen.moved = [now[0] - was[0], now[1] - was[1]];
+    await p.clickOn(called('Text', pad)); await hand.click(...await at(0.3, 0.72)); await sleep(300); await hand.type('milk and bread'); await sleep(700); p.see('notes-words'); seen.words = await p.run(`return ${pad}.querySelector('.vt-pad-write')?.value ?? null;`);
+    const was = await box(); await hand.drag(await p.middleOf(`${pad}.querySelector('.vt-window-head')`, [0.45, 0.4]), p.onScreen([was[0] + was[2] * 0.45 - 120, was[1] + 80])); await sleep(500); const now = await box(); seen.moved = [now[0] - was[0], now[1] - was[1]];
     await p.clickOn(called('Close', pad)); seen.shut = !!await until(() => p.run('return !v.pad.isOpen;'), 3000); await hand.press('Alt_L', 'p'); seen.back = !!await until(() => p.run('return v.pad.isOpen;'), 3000); await sleep(900); p.see('notes-again'); await p.clickOn(called('Close', pad)); await sleep(600); await p.stepBack();
-    return [Math.abs(seen.moved[0]) > 60 && seen.shut && seen.back, seen];
+    return [Math.abs(seen.moved[0]) > 60 && seen.words === 'milk and bread' && seen.shut && seen.back, seen];
   });
 
   await check('The pet is stroked and fed, and its hearts go away again', async () => {

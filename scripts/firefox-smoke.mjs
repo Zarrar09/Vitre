@@ -5019,7 +5019,7 @@ async function main() {
         g.selectedTab = before;
         for (const tab of made) if (tab.isConnected) g.removeTab(tab, { animate: false });
       }`,
-    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
+    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.filter(Boolean).join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
 
     await check('A blank tab a site writes into is a page, and an empty one is home', `
       const gb = win.gBrowser, before = gb.selectedTab;

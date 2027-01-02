@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         desktop: [xfce, gnome, kde]
-        part: [day, links, corners, first, start, notch, settings, panels, tiles, window]
+        part: [day, links, corners, first, start, notch, settings, panels, tiles, window, sites]
         scale: [1]
         include:
           - { desktop: gnome, part: formats, scale: 1 }
