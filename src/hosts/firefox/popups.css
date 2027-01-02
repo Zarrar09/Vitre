@@ -121,8 +121,12 @@
   .popup-notification-bottom-content { margin-top: 4px; gap: 6px; }
   .panel-footer > moz-button { flex: 1; margin: 0; }
 }
-/* The buttons in every panel: pills, the main one in the accent. */
+/* The buttons in every panel: pills, the main one in the accent. And its text fields, as in the
+   dialogs (dialogs.css). */
 :root[vitre] panel {
+  --input-text-background-color: var(--vt-selected);
+  --input-text-color: var(--vt-text);
+  --input-border-color: var(--vt-separator);
   --button-border-radius: var(--vt-radius-pill);
   --button-min-height: 34px;
   --button-background-color: var(--vt-hover);

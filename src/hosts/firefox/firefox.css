@@ -472,6 +472,10 @@
     color-scheme: dark !important;
     color: #fff !important;
   }
+  /* A plain colour has nothing worth seeing through it, and a pale one would make the glass grey. */
+  :root[vitre][data-vt-bg="colour"]:not([data-vt-tint="light"], [data-vt-transparency="reduced"], [data-vt-own~="windows-glass"]) :is(#urlbar, #nav-bar .titlebar-buttonbox-container) {
+    --vt-glass-cover: 0.9; --vt-sheet: rgb(20 20 24 / 0.9);
+  }
 }
 
 /* Several pages at once (issue #49, tiles.mjs), as tiles on Vitre's background: an even gap
