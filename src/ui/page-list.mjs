@@ -2,6 +2,7 @@
 // with the newest first, to go several back at once.
 
 import { swallowClick } from './dom.mjs';
+import { brief } from '../core/address.mjs';
 
 const HOLD_MS = 450;
 const GAP = 6;
@@ -14,7 +15,7 @@ export function listPagesFrom(button, nav, menu) {
     if (pages.length < 2) return false;
     const { left, bottom } = button.getBoundingClientRect();
     menu(pages.map(({ step, title, url, icon }) => ({
-      label: title || url, site: { title, url, icon }, checked: step === 0 || undefined, run: e => nav.go(step, e),
+      label: brief(title || url), site: { title, url, icon }, checked: step === 0 || undefined, run: e => nav.go(step, e),
     })), left, bottom + GAP, { returnFocus: button.ownerDocument.activeElement, label: 'Pages of this tab' });
     return true;
   };

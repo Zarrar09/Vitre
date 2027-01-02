@@ -3,6 +3,7 @@
 import { h } from './dom.mjs';
 import { icon } from './icon.mjs';
 import { showSiteIcon } from './site-icon.mjs';
+import { brief } from '../core/address.mjs';
 
 const EDGE = 8;              // what it keeps from the window's edges, in pixels
 
@@ -57,7 +58,7 @@ export class Menu {
     this.#el.setAttribute('aria-label', label);
     this.#el.replaceChildren(...items.filter(Boolean).map(it => it === 'separator'
       ? h('div', { class: 'vt-menu-sep', role: 'separator' })
-      : Object.assign(h('button', { title: it.site?.url ?? null, class: 'vt-menu-item', role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(it.checked), tabindex: '-1', disabled: it.disabled || null, 'aria-keyshortcuts': it.keys || null },
+      : Object.assign(h('button', { title: brief(it.site?.url) ?? null, class: 'vt-menu-item', role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(it.checked), tabindex: '-1', disabled: it.disabled || null, 'aria-keyshortcuts': it.keys || null },
         it.site ? siteImage(it.site) : null,
         h('span', { class: it.colour ? 'vt-menu-dot' : 'vt-menu-label', dir: it.site ? 'auto' : null, style: { '--vt-container': it.colour ?? '' }, text: it.label }), it.keys ? h('span', { class: 'vt-menu-keys', 'aria-hidden': 'true', text: it.keys }) : null, it.checked ? icon('check') : null), { _run: it.run })));
     const { style } = this.#el;

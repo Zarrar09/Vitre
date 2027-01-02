@@ -16,7 +16,7 @@
 //   glides                 optional: whether rows slide to their new places when some come or go
 
 import { iconTile, siteIcon } from './site-icon.mjs';
-import { shortAddress, siteOf } from '../core/address.mjs';
+import { brief, shortAddress, siteOf } from '../core/address.mjs';
 import { clockText, dayStart } from '../core/days.mjs';
 import { HistoryList, ClosedTabList } from '../core/library.mjs';
 import { DownloadsView } from './downloads-view.mjs';
@@ -48,9 +48,9 @@ function historyView({ history, now, open, copy, leave, clearMore }) {
     id: 'history', name: 'History', glyph: 'history', find: 'Search history', list,
     empty: history.kept ? 'Pages you visit show up here.' : 'This is a private window, which keeps no history.',
     row: item => {
-      const { url, time } = item, short = shortAddress(url), name = item.title || short;
+      const { url, time } = item, short = shortAddress(url), name = brief(item.title) || short;
       return {
-        look: siteIcon(item), tile: () => iconTile(item), name, line: item.title ? short : siteOf(url), aside: clockText(time), title: `${name}\n${url}`,
+        look: siteIcon(item), tile: () => iconTile(item), name, line: item.title ? short : siteOf(url), aside: clockText(time), title: `${name}\n${brief(url)}`,
         run: () => { leave(); open(url); }, aux: () => open(url, { background: true }),
         actions: [{ icon: 'close', label: 'Remove from history', run: () => list.remove(item) }],
       };

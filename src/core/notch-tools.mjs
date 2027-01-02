@@ -49,6 +49,11 @@ export const timerAdd = (t, ms, now) => {
 };
 export const TIMER_OFF = Object.freeze({ end: 0, left: 0, length: 0 });
 
+// A timer's ring runs through in its length. How long it takes for a step that is too small to see:
+// it goes on in these, and nothing has to be drawn in between (issue #453).
+const RING_STEP = 0.25;
+export const ringStep = (length, radius) => length * RING_STEP / (2 * Math.PI * radius);
+
 // Stopwatch state: { start, banked } in ms. Running: start > 0. Time shown: banked plus
 // the time since start.
 export function stopwatchView({ start = 0, banked = 0 } = {}, now) {

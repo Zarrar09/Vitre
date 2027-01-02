@@ -12,6 +12,7 @@ import {
 } from '../core/notch-tools.mjs';
 
 const WIDTH = 320;
+export const DIAL_RADIUS = 86;   // as large as it is drawn (notch-cards.css)
 const SVG = 'http://www.w3.org/2000/svg';
 const SECOND = 1000, MINUTE = 60 * SECOND;
 

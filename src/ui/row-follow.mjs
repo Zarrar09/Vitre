@@ -28,7 +28,9 @@ export class RowFollow {
     this.#motion = motion;
     const win = lists[0].ownerDocument.defaultView;
     this.#show = oncePerFrame(win, () => this.#bring());
-    this.#size = new win.ResizeObserver(() => this.look({ moved: true }));
+    // All is laid out at this moment, so what measures does it now and not in the next frame, by when a
+    // window that someone resizes has another size again (issue #453).
+    this.#size = new win.ResizeObserver(() => { this.look({ moved: true }); this.#show.now(); });
     for (const list of lists) {
       this.#size.observe(list);
       for (const type of BY_HAND) list.addEventListener(type, this.leave, { passive: true });

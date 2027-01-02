@@ -62,11 +62,16 @@ export function matches(e, combo) {
     e.metaKey === combo.meta && keyFromEvent(e) === combo.key;
 }
 
-// Normalised form so "Ctrl+Shift+U" and "Shift+Mod+U" compare equal on the same platform.
+// Normalised form so "Ctrl+Shift+U" and "Shift+Mod+U" compare equal on the same platform. Each is worked
+// out once: the settings compare every shortcut with all the others.
+const normals = new Map();
 export function normalize(str, platform = 'linux') {
-  const parts = parseCombo(str, platform);
-  if (!parts) return '';
-  return [parts.ctrl && 'Ctrl', parts.meta && 'Meta', parts.alt && 'Alt', parts.shift && 'Shift', parts.key].filter(Boolean).join('+');
+  const id = `${platform} ${str}`;
+  if (!normals.has(id)) {
+    const parts = parseCombo(str, platform);
+    normals.set(id, parts ? [parts.ctrl && 'Ctrl', parts.meta && 'Meta', parts.alt && 'Alt', parts.shift && 'Shift', parts.key].filter(Boolean).join('+') : '');
+  }
+  return normals.get(id);
 }
 
 const MAC_SYMBOLS = { Ctrl: '\u2303', Meta: '\u2318', Alt: '\u2325', Shift: '\u21e7', Space: 'Space', Enter: '\u21a9', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192' };
