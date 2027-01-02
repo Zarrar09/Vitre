@@ -1,10 +1,11 @@
 // Collects a Windows release from the local build: the installer and the portable zip under
-// release names, with SHA256SUMS, in dist/release/v<version>. The version is read from the
+// release names, with SHA256SUMS, in dist/release/<version>. The version is read from the
 // build itself, so the files can never be named after a version that was not built.
 //
 //   npm run release                       collect, hash and report signatures
-//   npm run release -- --linux <archive>  with the build for Linux, which GitHub makes (release.yml)
-//   npm run release -- --publish          also open a draft GitHub release with tag v<version>
+//   npm run release -- --linux <archive> --deb <package>
+//                                         with the build for Linux, which GitHub makes (release.yml)
+//   npm run release -- --publish          also open a draft GitHub release, called Vitre <version>
 //
 // A draft is invisible to users and to the release notice until it is published on GitHub.
 // docs/releasing.md has the whole checklist.
@@ -16,22 +17,27 @@ import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { ROOT, SRC, objdir } from './engine-lib.mjs';
 import { signatureStatus } from './sign.mjs';
-import { FILES, parseVersion } from '../src/core/updates.mjs';
+import { FILES, parseVersion, titleOf } from '../src/core/updates.mjs';
 
-// "153.9.0", or "153.9.0-1" when the build's vitre.revision default pref is above 0.
-export function builtVersion(applicationIni, builtPrefs) {
-  const version = /^Version=(.+)$/m.exec(applicationIni)?.[1]?.trim();
-  if (!version) throw new Error('application.ini has no Version line');
-  const revision = Number(/^pref\("vitre\.revision",\s*"(\d+)"\);/m.exec(builtPrefs)?.[1] ?? 0);
-  const full = revision > 0 ? `${version}-${revision}` : version;
-  if (!parseVersion(full)) throw new Error(`Not a release version: ${full}`);
-  return full;
+// "1.09", from the default prefs of a build or from engine/prefs/vitre.js.
+export function builtVersion(builtPrefs) {
+  const version = /^pref\("vitre\.version",\s*"(.*)"\);/m.exec(builtPrefs)?.[1];
+  if (!parseVersion(version)) throw new Error(`Not a release version: ${version}`);
+  return version;
+}
+
+// Up to 153.9.0-8 Vitre was called by its engine, and each of those copies compares the numbers in the tag
+// of the latest release to its own. A tag v1.09 would be older to them for good, so tags go on as they were:
+// 1.09 on Firefox 153.9.0 is v153.9.0-9, 1.10 is v153.9.0-10 and 2.00 is v153.9.0-100.
+export function tagOf(version, engineVersion) {
+  const [major, minor] = parseVersion(version);
+  return `v${engineVersion}-${(major - 1) * 100 + minor}`;
 }
 
 // What people install is called the same in every release: GitHub's address for a file of the latest release
 // (releases/latest/download/<name>) then always leads to the newest one, and the README links to it.
 export function releaseNames(version) {
-  return { installer: FILES.win, zip: `Vitre-${version}-win64.zip`, linux: FILES.linux };
+  return { installer: FILES.win, zip: `Vitre-${version}-win64.zip`, linux: FILES.linux, deb: FILES.deb };
 }
 
 // The format sha256sum -c reads: hash, two spaces, name.
@@ -63,8 +69,8 @@ function engineVersionOf(archive) {
   return /^Version=(.+)$/m.exec(r.stdout)?.[1]?.trim();
 }
 
-export function publishArgs(version, files, notesFile, target) {
-  return ['release', 'create', `v${version}`, ...files, '--draft', '--title', `Vitre ${version}`, '--notes-file', notesFile, '--target', target];
+export function publishArgs(version, tag, files, notesFile, target) {
+  return ['release', 'create', tag, ...files, '--draft', '--title', titleOf(version), '--notes-file', notesFile, '--target', target];
 }
 
 function git(...args) {
@@ -74,12 +80,13 @@ function git(...args) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false }, linux: { type: 'string' } } });
+  const { values } = parseArgs({ options: { publish: { type: 'boolean', default: false }, linux: { type: 'string' }, deb: { type: 'string' } } });
+  if (!values.linux !== !values.deb) throw new Error('The archive and the package for Linux go together: --linux <archive> --deb <package>');
   const dist = join(SRC, objdir({ release: true }), 'dist');
   const ini = join(dist, 'bin', 'application.ini');
   if (!existsSync(ini)) throw new Error(`No build found in ${dist}. Run npm run engine:build -- --release first.`);
   const iniText = readFileSync(ini, 'utf8');
-  const version = builtVersion(iniText, readFileSync(join(dist, 'bin', 'browser', 'defaults', 'preferences', 'firefox.js'), 'utf8'));
+  const version = builtVersion(readFileSync(join(dist, 'bin', 'browser', 'defaults', 'preferences', 'firefox.js'), 'utf8'));
   const engineVersion = /^Version=(.+)$/m.exec(iniText)[1].trim();
   const outputs = buildOutputs(dist, engineVersion);
   const names = releaseNames(version);
@@ -87,10 +94,10 @@ async function main() {
   if (values.linux) {
     const its = engineVersionOf(values.linux);
     if (its !== engineVersion) throw new Error(`The build for Linux is ${its}, the one for Windows ${engineVersion}`);
-    wanted.push([values.linux, names.linux]);
+    wanted.push([values.linux, names.linux], [values.deb, names.deb]);
   }
 
-  const out = join(ROOT, 'dist', 'release', `v${version}`);
+  const out = join(ROOT, 'dist', 'release', version);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const files = wanted.map(([from, name]) => {
@@ -117,12 +124,12 @@ async function main() {
   }
   const notes = join(out, 'NOTES.md');
   writeFileSync(notes, [
-    `Vitre ${version}, on Firefox ESR ${engineVersion}.`, '',
+    `${titleOf(version)}, on Firefox ESR ${engineVersion}.`, '',
     'Download the installer, or the zip to run Vitre without installing it.', '',
     status === 'Valid' ? 'The installer is signed.' : 'This build is not signed yet, so Windows warns about an unknown publisher.', '',
     '```', sha256sums(entries).trimEnd(), '```', '',
   ].join('\n'));
-  const r = spawnSync('gh', publishArgs(version, [...files, join(out, 'SHA256SUMS')], notes, head), { cwd: ROOT, stdio: 'inherit' });
+  const r = spawnSync('gh', publishArgs(version, tagOf(version, engineVersion), [...files, join(out, 'SHA256SUMS')], notes, head), { cwd: ROOT, stdio: 'inherit' });
   if (r.status !== 0) throw new Error('gh release create failed');
   console.log('Draft release created. Review it on GitHub and publish it there.');
 }

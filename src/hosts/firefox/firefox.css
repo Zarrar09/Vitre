@@ -120,6 +120,8 @@
 :root[vitre] #TabsToolbar {
   visibility: collapse !important;
 }
+/* It cannot be seen turning, and yet has the window wake up for every frame (issue #453). */
+:root[vitre] #TabsToolbar .tab-throbber { display: none !important; }
 /* Firefox's own vertical tabs and sidebar launcher are replaced by Vitre's sidebar. */
 :root[vitre] #sidebar-main,
 :root[vitre] #vertical-tabs { display: none !important; }
@@ -230,6 +232,8 @@
 }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-buttonbox-container:is(:hover, :focus-within),
 :root[vitre][data-vt-addressbar="auto"][data-vt-controls="shown"] #nav-bar .titlebar-buttonbox-container { opacity: 1; }
+/* Linux may have them at the left, or in another order. Here they come to one corner, closing last. */
+:root[vitre][data-vt-addressbar="auto"] #nav-bar :is(.titlebar-buttonbox-container, .titlebar-button) { order: 0; }
 :root[vitre][data-vt-addressbar="auto"] #nav-bar .titlebar-button {
   --vt-face: transparent;
   position: relative;
@@ -247,6 +251,8 @@
     content: ""; position: absolute; inset-block: var(--vt-reach-top) 0; inset-inline: 0;
     background: currentColor; mask: var(--vt-sign) center / 14px no-repeat; forced-color-adjust: none;
   }
+  /* On Linux Firefox has the desktop's own symbol beside it. */
+  > .toolbarbutton-icon { display: none; }
   /* At 14px its line would lie between two rows of pixels, and be half as bright. */
   &.titlebar-min::after { mask-size: 15px; }
   &:hover { --vt-face: var(--toolbarbutton-background-color-hover); }
@@ -312,14 +318,16 @@
 #vitre-root > :is(.vt-topstrip, .vt-cornerstrip):not([hidden]) { pointer-events: auto; }
 
 /* In a narrow window it makes way for a sidebar that stays (issue #213) and for an extension's
-   panel on the other side (issue #217), as far as that takes. */
-:root[vitre] { --vt-room-left: 0px; --vt-room-right: 0px; --vt-room-notch: 56px; }
-:root[vitre][data-vt-side-panel]:not([data-vt-side="right"]) { --vt-room-left: var(--vt-room-notch); }
-:root[vitre][data-vt-side-panel][data-vt-side="right"] { --vt-room-right: var(--vt-room-notch); }
-:root[vitre][data-vt-sidebar="docked"]:not([data-vt-side="right"]) { --vt-room-left: var(--vt-sidebar-room, 0px); }
-:root[vitre][data-vt-sidebar="docked"][data-vt-side="right"] { --vt-room-right: var(--vt-sidebar-room, 0px); }
-:root[vitre][data-vt-side-panel]:not([data-vt-side="right"]) { --vt-room-right: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
-:root[vitre][data-vt-side-panel][data-vt-side="right"] { --vt-room-left: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
+   panel on the other side (issue #217), as far as that takes. So do the messages (message-bar.css).
+   What comes and goes like this is never on the root: everything in the window would inherit it, and
+   get a new style each time (issue #453). */
+#urlbar-container, #notifications-toolbar {
+  --vt-room-left: 0px; --vt-room-right: 0px; --vt-room-notch: 56px;
+  :root[data-vt-side-panel]:not([data-vt-side="right"]) & { --vt-room-left: var(--vt-room-notch); --vt-room-right: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); }
+  :root[data-vt-side-panel][data-vt-side="right"] & { --vt-room-left: calc(var(--vt-side-panel-width) + var(--vt-gap) * 2); --vt-room-right: var(--vt-room-notch); }
+  :root[data-vt-sidebar="docked"]:not([data-vt-side="right"]) & { --vt-room-left: var(--vt-sidebar-room, 0px); }
+  :root[data-vt-sidebar="docked"][data-vt-side="right"] & { --vt-room-right: var(--vt-sidebar-room, 0px); }
+}
 :root[vitre]:is([data-vt-sidebar="docked"], [data-vt-side-panel])[data-vt-addressbar="auto"]:not([data-vt-split]) #urlbar-container {
   --vt-bar-fits: min(var(--vt-bar-width), 100vw - var(--vt-room-left) - var(--vt-room-right) - 16px);
   width: var(--vt-bar-fits) !important;
@@ -371,10 +379,14 @@
 }
 :root[vitre][data-vt-home]:has(#tabbrowser-tabpanels > .deck-selected > .dialogStack:not([hidden])) #urlbar { visibility: hidden !important; }
 :root[vitre][data-vt-home] #tabbrowser-tabbox:not([data-vt-tiles]) { background: transparent !important; box-shadow: none !important; }
-:root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] {
-  --urlbar-min-height: 48px;
-}
 :root[vitre][data-vt-addressbar="auto"][data-vt-addressbar-at="home"] #urlbar-container {
+  /* Its height, and what Firefox makes of it on the root (urlbar-searchbar.css, urlbar/view-proton.css). */
+  --urlbar-min-height: 48px;
+  --urlbar-basic-component-size: calc(var(--urlbar-min-height) - 2 * (var(--urlbar-input-container-border-width) + var(--urlbar-input-container-padding)));
+  --urlbar-icon-padding: calc((var(--urlbar-min-height) - 20px) / 2);
+  --urlbarView-row-padding-inline: var(--urlbar-icon-padding);
+  --urlbarView-icon-margin-end: calc(var(--urlbar-icon-padding) + var(--identity-box-margin-inline));
+  --urlbarView-favicon-margin-end: calc(var(--urlbarView-icon-margin-end) + (var(--urlbarView-rich-suggestion-default-icon-size) - var(--urlbarView-favicon-width)) / 2);
   --vt-bar-width: min(640px, 70vw);
   top: calc(46vh - 24px);
 }

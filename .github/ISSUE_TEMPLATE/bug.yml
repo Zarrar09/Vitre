@@ -1,0 +1,46 @@
+name: Something is wrong
+description: It breaks, looks odd, or does not do what you expect.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A picture or a short recording says a lot. Drop it in here. Look first that nothing private is in it.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How can it be made to happen again?
+      placeholder: |
+        1. Open two tabs
+        2. Press Alt + S
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux, GNOME
+        - Linux, KDE Plasma
+        - Linux, something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Vitre
+      description: It is in the settings, under About.
+      placeholder: 1.09
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Extensions you use, more than one screen, a size of text other than 100 %. On Linux also your system's name and version.

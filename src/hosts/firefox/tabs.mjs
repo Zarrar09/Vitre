@@ -1,7 +1,7 @@
 // The tabs of a window, on top of gBrowser: the host contract's TabHost (src/core/host.mjs).
 
 import { Emitter } from '../../core/emitter.mjs';
-import { HOME_NAME, isHomePage, isTourPage, browserPage } from '../../core/address.mjs';
+import { brief, HOME_NAME, isHomePage, isTourPage, browserPage } from '../../core/address.mjs';
 import { pageOf } from '../../core/comeback.mjs';
 import { TAB_EVENTS } from '../../core/host.mjs';
 import { movedInNotch } from '../../core/notch-tabs.mjs';
@@ -30,6 +30,7 @@ const FROM_FIREFOX = {
 const READER = 'about:reader?';
 const START_PAGES = 'privilegedabout';     // the process that Firefox has for them
 const BEGINS_MS = 1000;     // a load that has not begun by then never does, as with a link for another app
+const COMES_BACK_MS = 4000;     // the last tabs take longer
 
 export class FirefoxTabs {
   #win; #gBrowser; #tiles; #spaces; #picks; #containers; #video;
@@ -92,6 +93,7 @@ export class FirefoxTabs {
     };
     this.#gBrowser.addTabsProgressListener(progress);
     this.#listeners.push(() => this.#gBrowser.removeTabsProgressListener(progress));
+    if (win.gBrowserInit) this.#awaitFirst(this.#gBrowser.selectedTab, win.gBrowserInit.uriToLoadPromise);
   }
 
   get tiles() { return this.#tiles; }
@@ -143,7 +145,7 @@ export class FirefoxTabs {
     return {
       id: this.#id(tab),
       url,
-      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : this.#nameOf(tab)),
+      title: own?.title ?? (!written && this.#isBlank(tab, url) ? HOME_NAME : brief(this.#nameOf(tab))),
       // Firefox gives about:newtab its logo but the first tab's blank page none, so home
       // tabs go without, and every new tab looks the same (issue #109).
       // The browser's own pages carry Vitre's logo (issue #157).
@@ -169,12 +171,24 @@ export class FirefoxTabs {
     };
   }
 
+  // The first tab of a window is there before the page the window opens with, and before the last tabs
+  // come back into it. It would pass for home, whose address bar then shows for a moment (issue #441).
+  // opens: an address, or null where tabs come back, or a promise of that while Firefox makes up its mind.
+  async #awaitFirst(tab, opens) {
+    if (tab.linkedBrowser.currentURI?.spec !== 'about:blank' || (opens && isHomePage(opens))) return;
+    this.#opening.add(tab);
+    const url = await opens;
+    if (url && isHomePage(url)) this.#hasBegun(tab); else setTimeout(() => this.#hasBegun(tab), COMES_BACK_MS);
+  }
+
+  #hasBegun(tab) {
+    if (this.#opening.delete(tab) && !tab.closing && tab.isConnected) this.#emit('update', tab);
+  }
+
   // Firefox tells of a new tab just before it starts loading its page (issue #144), so a tab
   // counts as loading until the code that opened it is done and the tab can be asked.
   #opens(tab) {
-    const begun = () => {
-      if (this.#opening.delete(tab) && !tab.closing && tab.isConnected) this.#emit('update', tab);
-    };
+    const begun = () => this.#hasBegun(tab);
     this.#opening.add(tab);
     // What opened it starts the load right after that, or is a page, which does so in its own time.
     // Firefox says so a few frames later, and for those the tab would pass for a start page.

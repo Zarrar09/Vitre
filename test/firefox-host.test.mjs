@@ -165,6 +165,27 @@ test('a tab opened in the background is loading from the start until its page ar
   tabs.dispose();
 });
 
+test('the first tab of a window is home only where the window opens with that', async () => {
+  const first = async opens => {
+    const gBrowser = fakeGBrowser();
+    gBrowser.selectedTab = gBrowser.addTrustedTab('about:blank');
+    const tabs = new FirefoxTabs({ gBrowser, gBrowserInit: { uriToLoadPromise: opens } }), model = new TabModel(tabs);
+    const atOnce = model.showsHome();
+    await new Promise(done => setTimeout(done));
+    const then = model.showsHome(), browser = gBrowser.selectedTab.linkedBrowser;
+    browser.currentURI = { spec: 'https://a.example/' };
+    gBrowser.progress.onLocationChange(browser, { isTopLevel: true });
+    assert.equal(model.active().loading, false, 'the page is there');
+    tabs.dispose();
+    return [atOnce, then];
+  };
+  assert.deepEqual(await first('about:home'), [true, true]);
+  assert.deepEqual(await first(Promise.resolve('about:home')), [false, true], 'Firefox had to make up its mind');
+  assert.deepEqual(await first('https://a.example/'), [false, false]);
+  assert.deepEqual(await first(null), [false, false], 'the last tabs come back');
+  assert.deepEqual(await first(Promise.resolve(null)), [false, false]);
+});
+
 test('a background tab never selected is not idle since 1970', () => {
   const gBrowser = fakeGBrowser();
   const tabs = new FirefoxTabs({ gBrowser });
@@ -241,15 +262,11 @@ test('prefs store JSON under vitre.* and notify', () => {
 test('the release source names this build and asks GitHub without credentials', async () => {
   const requests = [];
   const win = {
-    Services: { appinfo: { version: '153.9.0' } },
+    Services: { appinfo: { version: '153.9.0' }, prefs: { getStringPref: (name, other) => (name === 'vitre.version' ? '1.10' : other) } },
     fetch: async (url, options) => { requests.push({ url, options }); return { ok: url === RELEASES_API, json: async () => ({ tag_name: 'v154.0.0' }) }; },
   };
-  const prefs = rev => ({ get: (k, f) => (k === 'revision' ? rev : f) });
-  assert.equal(firefoxRelease(win, prefs(undefined)).version, '153.9.0');
-  assert.equal(firefoxRelease(win, prefs(2)).version, '153.9.0-2');
-  assert.equal(firefoxRelease(win, prefs('junk')).version, '153.9.0');
-  assert.equal(firefoxRelease(win, prefs(-1)).version, '153.9.0');
-  const source = firefoxRelease(win, prefs(0));
+  const source = firefoxRelease(win);
+  assert.equal(source.version, '1.10', 'its own, and the zero stays');
   assert.deepEqual(await source.latest(), { tag_name: 'v154.0.0' });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].options.credentials, 'omit');

@@ -248,9 +248,20 @@
   x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: calc(min(20px * var(--vt-notch-thick, 1) * var(--vt-notch-round, 1), 50%) - 1.5px); ry: auto;
   fill: none; stroke: color-mix(in oklab, var(--vt-user-accent, #fff) 70%, white); stroke-width: 2; stroke-linecap: round;
   stroke-dasharray: 100 100; stroke-dashoffset: 100;
-  animation: vt-island-fill 9s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+  animation: vt-island-fill 9s forwards;
 }
-@keyframes vt-island-fill { to { stroke-dashoffset: 12; } }
+/* cubic-bezier(0.1, 0.7, 0.3, 1). Once it is slow it goes in steps of half a pixel: each has the window drawn
+   again, and in between there is nothing to see (issue #453). */
+@keyframes vt-island-fill {
+  from { animation-timing-function: cubic-bezier(0.1818, 0.459, 0.4545, 0.7869); }
+  27.5% { stroke-dashoffset: 32.9; animation-timing-function: steps(37); }
+  35% { stroke-dashoffset: 26.8; animation-timing-function: steps(34); }
+  45% { stroke-dashoffset: 21.2; animation-timing-function: steps(22); }
+  55% { stroke-dashoffset: 17.5; animation-timing-function: steps(20); }
+  70% { stroke-dashoffset: 14.1; animation-timing-function: steps(10); }
+  85% { stroke-dashoffset: 12.5; animation-timing-function: steps(3); }
+  to { stroke-dashoffset: 12; }
+}
 .vt-island-fill.vt-island-fill-end { animation: vt-island-fill-end 420ms ease-out forwards; }
 @keyframes vt-island-fill-end { 60% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
 
@@ -286,7 +297,7 @@
 .vt-island-ring { width: 34px; height: 34px; transform: rotate(-90deg); }
 .vt-island-ring circle { fill: none; stroke: currentcolor; stroke-width: 3; }
 .vt-island-track { opacity: 0.2; }
-.vitre .vt-island-arc { stroke: var(--vt-accent-text); stroke-linecap: round; transition: stroke-dasharray 900ms linear; }
+.vitre .vt-island-arc { stroke: var(--vt-accent-text); stroke-linecap: round; }
 
 /* The time, hours over minutes. At rest the pill is as wide as its digits. These are the pill's
    sizes with it, also for the picture of it in the settings. */
@@ -309,7 +320,7 @@
 /* A download: a blue ring around its percent, then green around a tick until it is looked at. */
 .vt-island-body:is([data-kind="download"], [data-kind="done"]) { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: auto; gap: 11px; padding: 6px 0; }
 .vt-island-body:is([data-kind="download"], [data-kind="done"]):has(.vt-island-clock) { padding-bottom: 13px; }
-.vitre .vt-island-load .vt-island-arc { stroke: #0a84ff; transition: stroke-dasharray 400ms var(--vt-ease); }
+.vitre .vt-island-load .vt-island-arc { stroke: #0a84ff; transition: stroke-dasharray 400ms; }
 .vitre .vt-island-loaded .vt-island-arc { stroke: #30d158; }
 .vt-island-loaded > .vt-svg { width: 18px; height: 18px; color: #30d158; }
 .vt-island-part { font-size: 12px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -589,6 +600,7 @@
 /* Sidebar on the right (sidebar.side, issue #57) */
 .vitre[data-vt-side="right"] > .vt-sidebar { left: auto; right: var(--vt-gap); }
 .vitre[data-vt-side="right"] > .vt-notch { left: auto; right: var(--vt-notch-in); }
+.vitre[data-vt-side="right"]:is([data-vt-sidebar="docked"], [data-vt-sidebar="peek"]) > .vt-notice { right: calc(var(--vt-sidebar-room) + 16px); }
 
 /* Round 6 glass (issues #86 and #100). The page slides aside while the sidebar is open, so
    the panel sits over Vitre's background (glass.css) and never over page text. The notch

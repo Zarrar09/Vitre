@@ -18,10 +18,11 @@ export function steadyFrames(win, mostMs) {
 }
 
 // Returns a function that asks for run() in the next frame, however often it is called until then.
-// Its cancel() takes that back.
+// Its cancel() takes that back, and now() does at once what was asked for, if anything was.
 export function oncePerFrame(win, run) {
   let frame = 0;
   const ask = () => { frame ||= win.requestAnimationFrame(() => { frame = 0; run(); }); };
   ask.cancel = () => { win.cancelAnimationFrame(frame); frame = 0; };
+  ask.now = () => { if (!frame) return; ask.cancel(); run(); };
   return ask;
 }

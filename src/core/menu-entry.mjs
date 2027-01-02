@@ -3,19 +3,26 @@
 // links it names.
 
 // A value is one line, in which a backslash begins something.
-const escape = text => String(text).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+export const escape = text => String(text).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
 const unescape = text => text.replace(/\\([\\nrts])/g, (all, sign) => ({ '\\': '\\', n: '\n', r: '\r', t: '\t', s: ' ' })[sign]);
 
-// One word of a command: in quotes, where four signs need a backslash, and with % doubled, which stands
-// for what the desktop puts in.
-const word = text => `"${String(text).replace(/(["`$\\])/g, '\\$1').replace(/%/g, '%%')}"`;
+// One word of a command: in quotes if it has to be, where four signs need a backslash, and with % doubled,
+// which stands for what the desktop puts in. xdg-open takes quotes for a part of the name on desktops it
+// does not know, such as i3 and Sway.
+const NEEDS_QUOTES = /[\s"'`\\<>~|&;$*?#()%]/;
+export const quoted = text => `"${String(text).replace(/(["`$\\])/g, '\\$1')}"`;
+const word = text => NEEDS_QUOTES.test(text) ? quoted(text).replace(/%/g, '%%') : String(text);
 
-const OPENS = ['text/html', 'text/xml', 'application/xhtml+xml', 'x-scheme-handler/http', 'x-scheme-handler/https'];
+// GLib looks for the program before it makes one % of two, finds none, and leaves the entry out. So env,
+// which is always there, starts one with a % in its path.
+const command = program => `${program.includes('%') ? 'env ' : ''}${word(program)}`;
+
+export const OPENS = ['text/html', 'text/xml', 'application/xhtml+xml', 'x-scheme-handler/http', 'x-scheme-handler/https'];
 const PROGRAM = 'X-Vitre-Program', BUILD = 'X-Vitre-Build';
 
 // id: how its windows are named to the desktop. program, icon: paths. build: the time it was built, as digits.
 export function menuEntry({ id, name, about, program, icon, build }) {
-  const starts = (...more) => escape([word(program), ...more].join(' '));
+  const starts = (...more) => escape([command(program), ...more].join(' '));
   return `${[
     '[Desktop Entry]',
     'Version=1.0',
@@ -58,4 +65,11 @@ export function mayWrite({ mine, there, exists, removed = false }) {
   const copy = copyIn(there);
   if (!copy) return false;
   return copy.program === mine.program || !exists || mine.build > copy.build;
+}
+
+// Whether the entry of another copy has to go, for one whose entry came with a package of the system: the
+// user's own entry hides that one.
+export function mayRemove({ mine, there, exists }) {
+  const copy = there === null ? null : copyIn(there);
+  return !!copy && (!exists || mine.build >= copy.build);
 }

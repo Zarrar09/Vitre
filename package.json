@@ -22,6 +22,7 @@
     "engine:check": "node scripts/esr-check.mjs",
     "engine:pin": "node scripts/engine-pin.mjs",
     "firefox:dev": "node scripts/dev-firefox.mjs",
-    "bench:memory": "node scripts/bench-memory.mjs"
+    "bench:memory": "node scripts/bench-memory.mjs",
+    "bench:motion": "node scripts/bench-motion.mjs"
   }
 }

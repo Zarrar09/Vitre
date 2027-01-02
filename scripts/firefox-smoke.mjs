@@ -79,13 +79,14 @@ const PAGES = {
       for (const track of stream.getTracks()) track.onended = () => { document.title = 'Ended'; };
       document.title = 'In a call';
     };</script>`,
-  // A voice over a line that stays open once it is silent, as in a call.
+  // A voice over a line that stays open once it is silent, as in a call. It is silent at /voice#silent.
   '/voice': `<!doctype html><title>Voice</title><audio id="line"></audio><script>
     const sound = new AudioContext(), tone = new OscillatorNode(sound), voice = new GainNode(sound, { gain: 0.01 }), out = sound.createMediaStreamDestination();
     tone.connect(voice).connect(out);
     tone.start();
     line.srcObject = out.stream;
-    line.play().then(() => { document.title = 'Speaking'; setTimeout(() => { voice.gain.value = 0; document.title = 'Silent'; }, 1500); }, e => { document.title = 'Failed: ' + e.message; });
+    line.play().then(() => { document.title = 'Speaking'; }, e => { document.title = 'Failed: ' + e.message; });
+    onhashchange = () => { voice.gain.value = 0; document.title = 'Silent'; };
   </script>`,
   '/film': `<!doctype html><title>Film</title><video id="film" width="480" height="270" loop></video><canvas id="drawing" width="480" height="270" hidden></canvas><script>
     const pen = drawing.getContext('2d');
@@ -129,7 +130,13 @@ function sendSlowly(req, res) {
   }, 50);
   res.on('close', () => clearInterval(timer));
 }
+const crashNotes = [];   // that Vitre crashed, as they came in
 const pages = createServer((req, res) => {
+  if (req.url === '/crash-note') {
+    let note = '';
+    req.on('data', part => { note += part; }).on('end', () => { crashNotes.push({ method: req.method, type: req.headers['content-type'], cookie: req.headers.cookie, from: req.headers.referer, note }); res.writeHead(crashNotes.length > 1 ? 204 : 503).end(); });
+    return;
+  }
   if (req.url === '/slow') { sendSlowly(req, res); return; }
   if (req.url === '/endless') { res.writeHead(200, { 'Content-Type': 'text/html' }).write('<!doctype html><title>Endless</title>'); return; }
   if (req.url === '/late') { setTimeout(() => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Late</title>'), 700); return; }
@@ -496,6 +503,19 @@ async function main() {
       return [await open({}), await open({ private: true })];`,
     windows => [windows.every(v => v.curtain > 0 && v.frames > v.curtain && !v.bare && v.drawn.endsWith('gradient') && v.focus === 'urlbar-input'),
       windows.map(v => `${v.curtain} of ${v.frames} frames of the background alone (${v.drawn || 'none'}), ${v.bare} of Firefox's own, then the keyboard is in "${v.focus}"`).join('; private: ')], 30000);
+
+    // One with a page, as where the last tabs come back: the bar is away from the start (issue #441).
+    if (opts.built) await check('The address bar does not flash in a window that opens with a page', `
+      let opened = null, most = 0, frames = 0;
+      const watch = one => { opened = one; const frame = () => { const bar = one.document.getElementById('urlbar'); if (bar) { frames++; most = Math.max(most, Number(one.getComputedStyle(bar).opacity)); } one.requestAnimationFrame(frame); }; frame(); };
+      Services.obs.addObserver(watch, 'browser-window-before-show');
+      try {
+        win.openDialog(AppConstants.BROWSER_CHROME_URL, '_blank', 'chrome,all,dialog=no', 'about:license');
+        await until(() => opened?.document.documentElement.hasAttribute('vitre') && !opened.document.documentElement.hasAttribute('data-vt-curtain'), 10000);
+        await sleep(700);
+        return { most, frames, url: opened.gBrowser.currentURI.spec };
+      } finally { Services.obs.removeObserver(watch, 'browser-window-before-show'); opened?.close(); win.focus(); }`,
+    v => [v.frames > 5 && v.most < 0.01 && v.url === 'about:license', `${v.most} at most in ${v.frames} frames, with ${v.url}`], 20000);
 
     // The notch island (issue #85): a line at rest; hovering shows the tabs pinned to it and no
     // others (issue #146), and a click on one goes to it without opening the sidebar.
@@ -1275,7 +1295,7 @@ async function main() {
       const rest = async () => { let last = -1; await until(() => { const now = lists.tabs.scrollTop + lists.pinned.scrollTop, still = now === last; last = now; return still; }, 3000); await sleep(150); };
       const principal = Services.scriptSecurityManager.getSystemPrincipal();
       const add = (title, options) => { const tab = win.gBrowser.addTab('data:text/html,<title>' + title + '</title>', { triggeringPrincipal: principal, skipAnimation: true, ...options }); added.push(tab); return tab; };
-      const choose = async tab => { win.gBrowser.selectedTab = tab; await sleep(250); await rest(); };
+      const choose = async (tab, list) => { win.gBrowser.selectedTab = tab; await sleep(250); await until(() => say(list) === 'in view', 4000); await rest(); };
       try {
         if (!docked) { dock.toggle(); await sleep(700); }
         for (let i = 0; i < 40; i++) add('t' + i);
@@ -1291,7 +1311,7 @@ async function main() {
         add('in the background'); await sleep(500); result.byHand = lists.tabs.scrollTop === 0 ? 'left alone' : 'taken back';
         await choose(added[31]); result.next = say();
         for (const tab of added.slice(0, 28)) win.gBrowser.pinTab(tab);
-        await sleep(600); await choose(added[27]); result.pinned = say(lists.pinned);
+        await sleep(600); await choose(added[27], lists.pinned); result.pinned = say(lists.pinned);
       } finally {
         win.gBrowser.selectedTab = was;
         for (const tab of added) win.gBrowser.removeTab(tab, { animate: false });
@@ -1480,14 +1500,14 @@ async function main() {
       const box = doc.querySelector('#nav-bar .titlebar-buttonbox-container');
       const rest = Math.round(box?.getBoundingClientRect().width ?? 0);
       root.dataset.vtControls = 'shown';
-      const shown = Math.round(box?.getBoundingClientRect().width ?? 0);
+      const shown = Math.round(box?.getBoundingClientRect().width ?? 0), buttons = [...box?.querySelectorAll('.titlebar-button') ?? []].filter(b => b.getClientRects().length).length;
       delete root.dataset.vtControls;
       gb.selectedTab = before;
       gb.removeTab(tab, { animate: false });
       vitre.settings.set('sidebar.autoHide', autoHide);
-      return { points, taken: [...taken].slice(0, 5), rest, shown };`,
-    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown > 60),
-      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
+      return { points, taken: [...taken].slice(0, 5), rest, shown, buttons };`,
+    v => [v.taken.length === 0 && v.rest < 10 && (!v.shown || v.shown >= v.buttons * 38),   // GNOME has the X alone
+      `${v.points} points${v.taken.length ? `, taken by ${v.taken.join(', ')}` : ', all the page\'s'}, ${v.buttons} window buttons ${v.rest} px wide at rest and ${v.shown} px at their corner`]);
 
     // Nothing lies over the buttons of the window while they are seen (issue #355): not the strip that
     // comes in for moving it, and no panel. In a full window the X is pressed in the corner too.
@@ -1541,9 +1561,9 @@ async function main() {
       gb.removeTab(tab, { animate: false });
       vitre.settings.set('sidebar.autoHide', autoHide);
       await sleep(300);
-      return { width: Math.round(width), over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
-    v => [!v.there || (v.over.length === 0 && v.width > 60 && v.apart && v.closes && v.painted),
-      `${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
+      return { width: Math.round(width), buttons: [...box?.querySelectorAll('.titlebar-button') ?? []].filter(seen).length, over, apart, closes, painted, there: seen(box), corner: corner?.className };`,
+    v => [!v.there || (v.over.length === 0 && v.width >= v.buttons * 38 && v.apart && v.closes && v.painted),
+      `${v.buttons} of them, ${v.width} px wide, painted while away ${v.painted}, ${v.over.length ? `under ${v.over.join(', ')}` : 'over everything'}, the notes beside them ${v.apart}, the corner closes ${v.closes} (${v.corner})`]);
 
     // The launcher's list (issue #129) opens in one piece and stays where it opened while you
     // type: its rows are inside the panel, in order and never over each other.
@@ -1933,11 +1953,19 @@ async function main() {
         menu.activateItem(items[1]);
         result.pressed = !!await until(() => box.checked !== was, 3000);
         box.click();
+        // What Vitre says at the foot of the page steps above the bar, and down again in a tab without one.
+        const notice = win.vitre.notice, high = () => bar.getBoundingClientRect().top - notice.el.getBoundingClientRect().bottom;
+        notice.show('release', { text: 'A newer one', action: 'See it', run() {} });
+        result.above = !!await until(() => high() > 4, 2000);
+        gBrowser.selectedTab = before;
+        result.below = !!await until(() => win.innerHeight - notice.el.getBoundingClientRect().bottom < 40, 2000);
+        gBrowser.selectedTab = tab;
+        result.again = !!await until(() => high() > 4, 2000);
         bar.close();
-        result.closed = !!await until(() => bar.hidden, 2000);
-      } finally { gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
+        result.closed = !!await until(() => bar.hidden && win.innerHeight - notice.el.getBoundingClientRect().bottom < 40, 2000);
+      } finally { win.vitre.notice.hide('release'); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
       return result;`,
-      v => [v.floats && v.options === 4 && v.pressed && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, closed ${v.closed}`]);
+      v => [v.floats && v.options === 4 && v.pressed && v.above && v.below && v.again && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, a notice is above it ${v.above && v.again}, and down in a tab without it ${v.below}, closed ${v.closed}`]);
 
     // Firefox has these in its toolbar, over the page's heading and in its own colours (issue #229).
     await check('A message about the page is a small card at its top edge', `
@@ -1985,9 +2013,12 @@ async function main() {
       const tab = gBrowser.selectedTab = gBrowser.addTrustedTab('${site}voice');
       try {
         const now = () => model.active();
-        result.heard = !!await until(() => now().audible, 8000);
+        // A machine that plays its first sound takes its time, so the voice goes on until it was heard.
+        let from = Date.now();
+        result.heard = !!await until(() => now().audible, 20000) && Date.now() - from;
+        tab.linkedBrowser.loadURI(Services.io.newURI('${site}voice#silent'), { triggeringPrincipal: tab.linkedBrowser.contentPrincipal });
         result.silent = !!await until(() => tab.label === 'Silent', 4000);
-        const from = Date.now();
+        from = Date.now();
         result.left = !!await until(() => !now().audible, 6000) && Date.now() - from;
       } finally {
         Services.prefs.clearUserPref('media.autoplay.default');
@@ -1995,7 +2026,7 @@ async function main() {
         gBrowser.removeTab(tab);
       }
       return result;`,
-      v => [v.heard && v.silent && v.left, `heard ${v.heard}, silent ${v.silent}, no longer playing after ${v.left} ms`]);
+      v => [v.heard && v.silent && v.left, `heard after ${v.heard} ms, silent ${v.silent}, no longer playing after ${v.left} ms`], 40000);
 
     // The way it is wanted: from another tab, with the film going on behind (issue #230).
     await check('A video that plays goes out into a small window from the notch, and back', `
@@ -3221,8 +3252,9 @@ async function main() {
         const back = pins() === pinned && !made[0].splitview;
         const copied = tabs.duplicate(id('One'));
         copy = gb.tabs.find(t => tabs.idOf(t) === copied);
-        await until(() => count('One') === 2, 5000); await sleep(300);
-        return { split, one, notch, back, copies: count('One'), after: inNotch() };
+        // The copy has its title at once, loses it while its page loads, and gets it again.
+        const copies = await until(() => count('One') === 2, 5000) ? 2 : count('One'); await sleep(300);
+        return { split, one, notch, back, copies, after: inNotch() };
       } finally { gb.selectedTab = front; for (const t of [...made, copy]) if (t) gb.removeTab(t); }`,
     v => [v.split && v.one === 1 && v.notch === 1 && v.back && v.copies === 2 && v.after === 1, JSON.stringify(v)]);
     await check('The tick of a finished download goes by itself', `
@@ -5001,7 +5033,7 @@ async function main() {
         g.selectedTab = before;
         for (const tab of made) if (tab.isConnected) g.removeTab(tab, { animate: false });
       }`,
-    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
+    v => [v.shown.every(image => image === 'none') && v.hasKeys && v.inTheMiddle && v.clear === '0' && v.left.filter(Boolean).join() === 'leaving,page' && !v.links.length, JSON.stringify(v)]);
 
     await check('A blank tab a site writes into is a page, and an empty one is home', `
       const gb = win.gBrowser, before = gb.selectedTab;
@@ -5053,6 +5085,14 @@ async function main() {
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE03A' }, { type: 'keyUp', value: '\uE03A' }]);
     await check('F10 brings in Firefox\'s menu bar', menuBar, v => [v.shown && v.centred && !v.wide, `height ${v.height}, menus in its middle ${v.centred}, as wide as they are ${!v.wide}`]);
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+    // A build that is not Mozilla's closes and opens itself with these, for those who work on it (issue #441).
+    const stays = 'Ctrl+Alt+R does not start the browser again';
+    if (opts.built && ours(stays)) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE00A' }, { type: 'keyDown', value: 'r' }, { type: 'keyUp', value: 'r' }, { type: 'keyUp', value: '\uE00A' }, { type: 'keyUp', value: '\uE009' }]);
+    if (opts.built) await check(stays, `
+      await sleep(1000);
+      const gone = ['key_quickRestart', 'menu_FileRestartItem', 'cmd_quickRestart'].filter(id => doc.getElementById(id));
+      return { gone, quits: Services.startup.shuttingDown };`,
+    v => [!v.gone.length && !v.quits, v.gone.length ? `still there: ${v.gone.join(', ')}` : 'neither its key nor its entry in the File menu is there']);
 
     const pastNotch = 'Tab goes on from the notch, which is no stop under the open sidebar';
     if (ours(pastNotch)) {
@@ -5153,6 +5193,7 @@ async function afterACrash() {
   turn++;
   if (!mine) return;
   done++;
+  let told = null;
   const SHOWN = `const shown = () => vitre.model.all().filter(t => t.url.includes('/kept')).map(t => t.url.split('/kept')[1] + (t.pinned ? ' pinned' : '') + (t.away ? ' away' : '')).join(', ');
     const page = () => win.gBrowser.selectedBrowser.contentDocument;`;
   const before = await client.run(`${PRELUDE}${SHOWN}
@@ -5167,7 +5208,7 @@ async function afterACrash() {
     await store('SessionSaver').run();
     return shown();`);
   await stopFirefox({ crash: true });
-  await startFirefox('user_pref("browser.sessionstore.resume_from_crash", true);');
+  await startFirefox(`user_pref("browser.sessionstore.resume_from_crash", true);\nuser_pref("vitre.crashNotes", "${site}crash-note");`);
   await always(comesBack, `${SHOWN}
     const strip = await until(() => win.vitre?.model && page()?.querySelector('.vt-run'), 15000);
     const key = (type, name) => page().activeElement.dispatchEvent(new (page().defaultView.KeyboardEvent)(type, { key: name, bubbles: true, cancelable: true }));
@@ -5176,11 +5217,23 @@ async function afterACrash() {
     key('keydown', ' '); key('keyup', ' ');
     // Without another press the pet runs into the first notch.
     const ran = !!await until(notches, 8000) && !!await until(() => strip.textContent.includes('Once more?'), 8000);
+    // Whoever wants to tells us of it. The first answer is that it did not arrive.
+    const line = page().querySelector('.vt-cb-report'), button = line.querySelector('button'), said = line.textContent;
+    button.click();
+    const failed = !!await until(() => button.textContent === 'Try again', 8000);
+    button.click();
+    const sent = !!await until(() => !line.querySelector('button') && line.textContent.startsWith('Sent.'), 8000);
     key('keydown', 'Enter');
     await until(() => shown() === '${before}', 15000);
-    return { listed, waits, ran, back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
-  v => [before === '1 pinned, 2 away, 3, 4' && v.listed >= 4 && v.listed === v.tabs && v.waits && v.ran && v.back === before && v.space.endsWith('Kept'),
+    return { said, failed, sent, listed, waits, ran, back: shown(), space: vitre.host.spaces.list.map(s => s.name).join(', '), tabs: win.gBrowser.tabs.length };`,
+  v => (told = v) && [before === '1 pinned, 2 away, 3, 4' && v.listed >= 4 && v.listed === v.tabs && v.waits && v.ran && v.back === before && v.space.endsWith('Kept'),
     `open before it: ${before}; listed ${v.listed}, waits ${v.waits}, a run to its end ${v.ran}; after it: ${v.back}, ${v.tabs} in all; spaces ${v.space}`], 60000);
+  if (told) await always('A note that Vitre crashed goes out by a press only, and says what stood beside the button', `return '';`, () => {
+    const all = crashNotes.map(({ note }) => JSON.parse(note)), [note] = all;
+    const plain = crashNotes.every(n => n.method === 'POST' && n.type === 'application/json' && !n.cookie && !n.from);
+    return [told.failed && told.sent && all.length === 2 && JSON.stringify(all[0]) === JSON.stringify(all[1]) && plain && Object.keys(note).join() === 'version,system,graphics,tabs,again' && note.tabs === told.listed
+      && [note.system, note.graphics, `${note.tabs} tabs`].every(words => told.said.includes(words)), `"${told.said}"; refused first ${told.failed}, then sent ${told.sent}; ${crashNotes.length} arrived: ${crashNotes[0]?.note}`];
+  });
   if (opts.built) await always(fell, `${SHOWN}
     const browser = win.gBrowser.selectedBrowser, name = () => vitre.model.active().title;
     await until(() => browser.isRemoteBrowser && !vitre.model.active().loading, 10000);

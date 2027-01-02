@@ -8,7 +8,7 @@ import { icon } from './icon.mjs';
 import { Sheet } from './sheet.mjs';
 import { softEdges } from './soft-edges.mjs';
 import { showSiteIcon } from './site-icon.mjs';
-import { shortAddress } from '../core/address.mjs';
+import { brief, shortAddress } from '../core/address.mjs';
 import { SEARCH_GROUPS } from '../core/search.mjs';
 
 // The signs that keep to one group (src/core/search.mjs), said once nothing is typed.
@@ -136,7 +136,7 @@ export class SearchLauncher {
     showSiteIcon(img, item);
     return h('div', {
       class: 'vt-sr-item', role: 'option', id: `${this.list.id}-${i}`, 'data-index': String(i), 'data-kind': item.kind,
-      'aria-selected': 'false', title: `${item.title}\n${item.url}`,
+      'aria-selected': 'false', title: `${item.title}\n${brief(item.url)}`,
     },
     img,
     h('span', { class: 'vt-sr-title', dir: 'auto' }, marked(item.title, item.indices)),

@@ -55,7 +55,7 @@ It runs these steps in order and stops at the first one that fails:
 | `build` | `mach build` with `vitre-mozconfigs/<platform>` |
 | `package` | `mach package`: a zip on Windows, a tarball on Linux, in `engine/src/obj-vitre/dist` |
 | `installer` | Windows only: `mach repackage installer` makes the setup program in `obj-vitre/dist/install/sea`, from a copy of Mozilla's self extracting stub with Vitre's icon |
-| `window` | Windows only: packs that setup program into Vitre's own window, `obj-vitre/dist/install/*.setup.exe`, which is the one for people. The window is [a page](../engine/installer/page) and [a small program](../engine/installer/window.nsi) around it. For work on it, `--only window` takes seconds. Its light is drawn by `scripts/render-installer.mjs` |
+| `window` | Windows only: packs that setup program into Vitre's own window, `obj-vitre/dist/install/*.setup.exe`, which is the one for people. The window is [a page](../engine/installer/page) and [a small program](../engine/installer/window.nsi) around it. For work on it, `--only window` takes seconds. Its light is drawn by `scripts/render-installer.mjs` It can tell an older, the same and a newer Vitre in the folder apart by when each was built, never puts an old one over a newer one, and says that it is done only after it looked at every file |
 
 `--release` makes the build that people install: optimised across files at link time, and by a recording of a run of the browser, which takes two builds ([release](../engine/mozconfigs/release)). It goes into a folder of its own, `obj-r`, so the quick build for development stays as it is. `--release --repack` packs that again within minutes when only files changed that are not compiled: Vitre's own, prefs, pictures and patches of scripts, styles and the installer. It is for what turns up while a release is being tried. The build number stays, by which a profile knows whether the interface it has cached is still right, so once anyone has a release, the next one is built in full. `--from <step>` resumes at a step, `--only <step>` repeats one, and `--mozillabuild <folder>` points at another MozillaBuild. On Windows mach runs inside MozillaBuild's shell, so the command works from PowerShell or Git Bash.
 
@@ -102,6 +102,21 @@ Safe Browsing (phishing and malware protection) and Google location lookups need
 ### Release builds in CI
 
 `.github/workflows/release.yml` builds Vitre for Linux on GitHub, started by hand under Actions, and runs every check on it four times: headless, on a small desktop under X11, and on GNOME and on KDE under Wayland. `.github/desktop.sh` starts those on a screen nobody sees and takes pictures of all of it, for what the checks cannot tell: the window's corners, its shadow and what shows through. `scripts/folder-update-check.mjs` then puts the build over itself the way **Update** does. With the number of an earlier run as `build` it checks what that run built, which takes minutes and not an hour. With `optimised` it builds twice, as `--release` does, for a build that people install. The builds for Windows are made locally, as they need MozillaBuild. [releasing.md](releasing.md) has the checklist and the signing setup.
+
+### Linux as people use it
+
+Those checks look at Vitre from the inside. `.github/workflows/linux.yml` uses it from the outside, with a mouse and a keyboard that the system cannot tell from real ones. Start it by hand under Actions, with the number of a run of `release.yml` as `build`; the branch's `src` goes into that build. `scripts/people` has a file for each part:
+
+| Part | What happens in it |
+| --- | --- |
+| `day` | Typing an address, menus, the clipboard, downloads, saving and printing a page, F11, moving and sizing the window |
+| `links` | The app menu, the default browser and links from other programs, in folders with spaces and signs in their names, and what comes back after closing |
+| `corners` | The window's buttons wherever a desktop puts them |
+| `first` | The very first start, and the tour from its first page to its last |
+| `formats` | Films and music in the usual formats, with and without the decoders of the system |
+| `lasting` | Vitre and its pages are killed, files in the profile are broken, and thirty tabs stay in use for minutes |
+
+It does so on XFCE, GNOME and KDE, also with the screen at 125 % and 200 %, and opens Vitre on systems from 2020 to today. The pictures of a run are among its artifacts. `scripts/people/run.mjs` takes over the mouse and ends programs, so it refuses to run outside CI unless it is told to.
 
 ## Moving to a new ESR
 

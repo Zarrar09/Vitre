@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+profile=/etc/apparmor.d/opt.vitre
+
+# Written by postinst, so the system does not know that it belongs to this package.
+case "$1" in
+  remove | purge)
+    if [ -e "$profile" ]; then
+      if aa-enabled --quiet 2> /dev/null; then apparmor_parser --remove "$profile" || true; fi
+      rm -f "$profile"
+    fi
+    ;;
+esac

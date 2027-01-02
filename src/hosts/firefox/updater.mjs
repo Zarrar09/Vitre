@@ -2,6 +2,7 @@
 // it. The installer has a way to start for this (/update= in engine/installer/window.nsi): it waits until
 // Vitre has closed, puts the new one in its place and opens it.
 
+import { FILES } from '../../core/updates.mjs';
 import { mayQuit, quit } from './quitting.mjs';
 import { ReleaseFile, refuse } from './release-file.mjs';
 
@@ -18,7 +19,11 @@ export async function makeRoom(win, profiles) {
   return true;
 }
 
+// Nothing came of it: the next start is one like any other.
+export const keepRoom = win => win.Services.prefs.clearUserPref(RESUMES);
+
 export class FirefoxUpdater {
+  static file = FILES.win;
   #win; #profiles; #file;
 
   // Only where the installer put Vitre, which leaves its log there. A copy out of the zip or out of a

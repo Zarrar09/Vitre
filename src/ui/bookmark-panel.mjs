@@ -16,6 +16,7 @@ import { FloatingPanel } from './floating-panel.mjs';
 import { EmptyNote } from './empty-note.mjs';
 import { softEdges } from './soft-edges.mjs';
 import { UndoPill } from './undo-pill.mjs';
+import { brief } from '../core/address.mjs';
 import { BookmarkFolders, dropSpot } from '../core/bookmark-folders.mjs';
 
 const DRAG_START = 5;       // pixels before a press becomes a drag
@@ -25,7 +26,7 @@ const READ_WAIT_MS = 150;   // how long opening waits for the folders' icons
 const SPRING_MS = 450;      // a tab held over the button this long opens the panel
 const LANDING_MS = 1500;    // how long something dropped may take to show up in its place
 
-const nameOf = node => node.title?.trim() || node.url || (node.type === 'folder' ? 'Untitled folder' : 'Untitled');
+const nameOf = node => brief(node.title?.trim() || node.url) || (node.type === 'folder' ? 'Untitled folder' : 'Untitled');
 
 export class BookmarkPanel {
   #host; #settings; #motion; #hooks;
@@ -237,7 +238,7 @@ export class BookmarkPanel {
     const { el, node } = mark;
     if (node.type === 'separator') return;
     const name = nameOf(node);
-    setAttr(el, 'title', node.url ? `${name}\n${node.url}` : name);
+    setAttr(el, 'title', node.url ? `${name}\n${brief(node.url)}` : name);
     setAttr(el, 'aria-label', name);
     if (el.lastElementChild.textContent !== name) el.lastElementChild.textContent = name;
     const shows = node.type === 'folder' ? this.#model?.pile(node.id) : [node];

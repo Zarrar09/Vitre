@@ -1,0 +1,18 @@
+Windows names who made a program in its firewall question, among the programs that start with it and in the
+properties of the file. For the two that are called Vitre that is not Mozilla. The last line for a name counts
+(config/create_rc.py), so Firefox's own lines stay; copyright and trademark are Mozilla's and true.
+
+--- a/browser/app/module.ver
++++ b/browser/app/module.ver
+@@ -6,3 +6,4 @@
+ WIN32_MODULE_DESCRIPTION=@MOZ_APP_DISPLAYNAME@
+ WIN32_MODULE_PRODUCTNAME=@MOZ_APP_DISPLAYNAME@
+ WIN32_MODULE_NAME=@MOZ_APP_DISPLAYNAME@
++WIN32_MODULE_COMPANYNAME=@MOZ_APP_DISPLAYNAME@
+--- a/browser/app/pbproxy/module.ver
++++ b/browser/app/pbproxy/module.ver
+@@ -6,3 +6,4 @@
+ WIN32_MODULE_DESCRIPTION=@MOZ_APP_DISPLAYNAME@
+ WIN32_MODULE_PRODUCTNAME=@MOZ_APP_DISPLAYNAME@
+ WIN32_MODULE_NAME=@MOZ_APP_DISPLAYNAME@
++WIN32_MODULE_COMPANYNAME=@MOZ_APP_DISPLAYNAME@

@@ -43,9 +43,11 @@
 .vt-tour-light[data-on] { opacity: 1; }
 .vt-tour-light[data-found] { box-shadow: 0 0 0 200vmax rgb(6 8 18 / 0.12); }
 .vt-tour-light[data-ring] { box-shadow: 0 0 0 200vmax transparent; }
-/* Two rings: one that closes in and stays, and one that goes out from it like a call. */
+/* Two rings: one that closes in and stays, and one that goes out from it like a call, for as long as
+   there is a light: this one is painted in every frame. */
 .vt-tour-light > :is(b, i) { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--vt-tour-ring), 0 0 22px 2px color-mix(in srgb, var(--vt-tour-ring) 55%, transparent); transition: opacity 240ms; }
-.vt-tour-light > i { box-shadow: 0 0 0 2px var(--vt-tour-ring); animation: vt-tour-calls 2.2s 900ms cubic-bezier(0.2, 0.6, 0.3, 1) infinite backwards; }
+.vt-tour-light > i { box-shadow: 0 0 0 2px var(--vt-tour-ring); opacity: 0; }
+.vt-tour-light[data-on] > i { animation: vt-tour-calls 2.2s 900ms cubic-bezier(0.2, 0.6, 0.3, 1) infinite backwards; }
 .vt-tour-light[data-found] > i { animation: vt-tour-found 620ms cubic-bezier(0.1, 0.7, 0.3, 1) both; }
 .vt-tour-light[data-found] > b { opacity: 0; }
 @keyframes vt-tour-calls { from { inset: 0; opacity: 0.9; } 70%, to { inset: -16px; opacity: 0; } }
@@ -246,6 +248,7 @@
 
 /* ---- With less motion everything is where it belongs, and what calls stands still. */
 .vitre:not([data-vt-motion="full"]) :is(.vt-tour-light > i, .vt-tour-foot > [data-calls], .vt-cap) { animation: none; }
+.vitre:not([data-vt-motion="full"]) .vt-tour-light > i { opacity: 1; }
 .vitre:not([data-vt-motion="full"]) :is(.vt-tour-begin, .vt-tour-foot > .vt-tool-primary)::after { display: none; }
 .vitre:not([data-vt-motion="full"]) .vt-tour-way > i::before { transition: none; }
 .vitre:not([data-vt-motion="full"]) :is(.vt-cl-top, .vt-cl-apps)::before { transition: none; }

@@ -2,14 +2,14 @@
 // that session again with some of it left out. The session is SessionStore's: windows with tabs, each
 // with the pages it went through; the places in it count from one.
 
-import { HOME_NAME, isHomePage } from './address.mjs';
+import { brief, HOME_NAME, isHomePage } from './address.mjs';
 
 const SOON_MS = 10 * 60 * 1000;
 
 // The page a saved tab was on.
 export function pageOf({ entries, index = entries.length, image }) {
   const { url = 'about:blank', title } = entries[index - 1] ?? {};
-  return { url, title: isHomePage(url) ? HOME_NAME : title || url, icon: image || '' };
+  return { url, title: isHomePage(url) ? HOME_NAME : brief(title || url), icon: image || '' };
 }
 
 // [{ window, index, url, title, icon }], in the order they were in.
