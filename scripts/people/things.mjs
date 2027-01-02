@@ -46,8 +46,10 @@ export default async function things({ folder }) {
 
   await check('A word is found in the page, and the bar goes away again', async () => {
     const seen = {}; await p.visit(`${site}/`, 'Things'); await p.stepBack(); await hand.press('Control_L', 'f'); await sleep(900); await hand.type('river'); await sleep(900); p.see('find');
-    seen.count = await p.run(`return gFindBar?._foundMatches?.textContent ?? '';`); const at = await p.page('return scrollY;'); await hand.press('Return'); await sleep(900); seen.moved = await p.page('return scrollY;') !== at;
-    await hand.press('Escape'); seen.gone = !!await until(() => p.run('return gFindBar.hidden;'), 3000); return [/2/.test(seen.count) && seen.moved && seen.gone, seen];
+    const count = () => p.run(`return gFindBar?._foundMatches?.value ?? '';`); seen.first = await count(); await hand.press('Return'); await sleep(900); seen.second = await count();
+    // A notice at the foot of the page leaves the bar free.
+    seen.free = await p.run(`const a = gFindBar.getBoundingClientRect(), b = v.root.querySelector('.vt-notice').getBoundingClientRect(); return !b.width || b.bottom <= a.top || b.left >= a.right;`);
+    await hand.press('Escape'); seen.gone = !!await until(() => p.run('return gFindBar.hidden;'), 3000); return [/1.*2/.test(seen.first) && /2.*2/.test(seen.second) && seen.free && seen.gone, seen];
   });
 
   await check('The page is made larger and smaller by the keys', async () => {

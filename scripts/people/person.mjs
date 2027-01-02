@@ -134,7 +134,7 @@ export class Person {
         if (now && now === was) {
           // What is in a dialog is placed within that, and the dialog within the window.
           let x = r.left + r.width * ${alongX}, y = r.top + r.height * ${alongY};
-          for (let w = el.ownerGlobal; w !== window; ) { const frame = w.browsingContext.embedderElement, f = frame.getBoundingClientRect(); x += f.left; y += f.top; w = frame.ownerGlobal; }
+          for (let frame = el; (frame = frame.ownerDocument.defaultView.browsingContext.embedderElement); ) { const f = frame.getBoundingClientRect(); x += f.left; y += f.top; }
           return [x, y];
         }
         was = now; await sleep(60);

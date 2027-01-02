@@ -1953,11 +1953,19 @@ async function main() {
         menu.activateItem(items[1]);
         result.pressed = !!await until(() => box.checked !== was, 3000);
         box.click();
+        // What Vitre says at the foot of the page steps above the bar, and down again in a tab without one.
+        const notice = win.vitre.notice, high = () => bar.getBoundingClientRect().top - notice.el.getBoundingClientRect().bottom;
+        notice.show('release', { text: 'A newer one', action: 'See it', run() {} });
+        result.above = !!await until(() => high() > 4, 2000);
+        gBrowser.selectedTab = before;
+        result.below = !!await until(() => win.innerHeight - notice.el.getBoundingClientRect().bottom < 40, 2000);
+        gBrowser.selectedTab = tab;
+        result.again = !!await until(() => high() > 4, 2000);
         bar.close();
-        result.closed = !!await until(() => bar.hidden, 2000);
-      } finally { gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
+        result.closed = !!await until(() => bar.hidden && win.innerHeight - notice.el.getBoundingClientRect().bottom < 40, 2000);
+      } finally { win.vitre.notice.hide('release'); gBrowser.selectedTab = before; gBrowser.removeTab(tab, { animate: false }); }
       return result;`,
-      v => [v.floats && v.options === 4 && v.pressed && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, closed ${v.closed}`]);
+      v => [v.floats && v.options === 4 && v.pressed && v.above && v.below && v.again && v.closed, `the page keeps its size ${v.floats}, ${v.options} options, an option presses Firefox's own box ${v.pressed}, a notice is above it ${v.above && v.again}, and down in a tab without it ${v.below}, closed ${v.closed}`]);
 
     // Firefox has these in its toolbar, over the page's heading and in its own colours (issue #229).
     await check('A message about the page is a small card at its top edge', `
