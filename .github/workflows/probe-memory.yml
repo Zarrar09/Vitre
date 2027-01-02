@@ -1,0 +1,64 @@
+name: Probe, does the graphics memory grow
+
+on:
+  push:
+    branches: [probe-desktops]
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    name: ${{ matrix.kind }}, ${{ matrix.screen }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [vitre, stock]
+        screen: [seen, hidden]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Browsers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/b"
+          if [ "${{ matrix.kind }}" = vitre ]; then
+            gh release download v153.9.0-9 --pattern '*win64.zip' --dir "$RUNNER_TEMP/b"
+            7z x -y -o"$(cygpath -w "$RUNNER_TEMP/b")" "$(cygpath -w "$RUNNER_TEMP"/b/*.zip)" > /dev/null
+            echo "PROGRAM=$(cygpath -m "$(find "$RUNNER_TEMP/b" -name vitre.exe | head -1)")" >> "$GITHUB_ENV"
+          else
+            d=$(node scripts/fetch-firefox.mjs | tail -1)
+            echo "PROGRAM=$(cygpath -m "$(find "$(cygpath -u "$d")" -name firefox.exe | head -1)")" >> "$GITHUB_ENV"
+          fi
+      - name: Use it
+        run: |
+          export SW="$(cygpath -m "$RUNNER_TEMP")/soak"; mkdir -p "$SW"
+          echo "$PROGRAM"
+          more="layers.d3d11.force-warp=true gfx.webrender.software=false gfx.webrender.all=true gfx.blocklist.all=-1 layers.gpu-process.force-enabled=true widget.windows.window_occlusion_tracking.enabled=false"
+          if [ "${{ matrix.screen }}" = seen ]; then
+            node scripts/probe/soak.mjs 3401 out ${{ matrix.kind }} 7 $more
+          else
+            /c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe -nologo -out:look.exe -r:System.Drawing.dll "$(cygpath -w scripts/probe/look.cs)" | tail -3
+            printf 'exit 900000\r\n' > hid.txt; mkdir -p pics
+            printf 'node scripts\\probe\\soak.mjs 3401 out ${{ matrix.kind }} 7 %s > soak.log 2>&1\r\n' "$more" > go.cmd
+            ./look.exe hid.txt "cmd /c go.cmd" pics || true
+            cat soak.log
+          fi
+          cat "$SW/out.txt"
