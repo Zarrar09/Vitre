@@ -61,10 +61,12 @@ function boot() {
   root.id = 'vitre-root';
   doc.body.append(root);
 
+  // By how far its top and bottom are from the window's, which a window that changes its size leaves as
+  // they are: everything in the layer would be laid out twice for each step of it (issue #453).
   const place = () => {
-    const box = doc.getElementById('browser').getBoundingClientRect();
-    root.style.top = `${box.top}px`;
-    root.style.height = `${box.height}px`;
+    const { top, bottom } = doc.getElementById('browser').getBoundingClientRect();
+    const at = { top: `${top}px`, bottom: `${win.innerHeight - bottom}px` };
+    for (const [side, value] of Object.entries(at)) if (root.style[side] !== value) root.style[side] = value;
   };
   hostStyles.then(place);   // Vitre shows after that, so there is no hurry before
   new win.ResizeObserver(place).observe(doc.getElementById('browser'));

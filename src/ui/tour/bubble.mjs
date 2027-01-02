@@ -3,7 +3,7 @@
 // that takes to read. It goes along with its thing, and its tail points there. From one thing to the
 // next it is the same pane of glass that goes there and takes the size of what it says (issue #390).
 
-import { h } from '../dom.mjs';
+import { h, setHidden } from '../dom.mjs';
 import { icon } from '../icon.mjs';
 import { placeGlass } from '../glass-align.mjs';
 import { placeBubble } from '../../core/bubble-place.mjs';
@@ -96,12 +96,13 @@ export class TourBubble {
     this.#at = '';
   }
 
+  // Called in every frame, so it writes only what is another than before.
   say({ line = '', task = '' }) {
     if (this.line.textContent !== line) this.line.textContent = line;
-    this.line.hidden = !line;
+    setHidden(this.line, !line);
     const words = this.task.lastChild;
     if (words?.nodeType === 3) { if (words.data !== task) words.data = task; } else this.task.append(task);
-    this.task.hidden = !task;
+    setHidden(this.task, !task);
   }
 
   // It was done. points: [icon, words] of what else there is to it.

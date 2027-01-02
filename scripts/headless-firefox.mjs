@@ -4,16 +4,21 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { firefoxBinary, QUIET_PREFS, launchArgs, startBrowser } from './dev-profile.mjs';
+import { firefoxBinary, installLoader, installUi, launchArgs, QUIET_PREFS, startBrowser, vitreUserPrefs } from './dev-profile.mjs';
 import { Marionette, portInUse } from './marionette.mjs';
 
-// folder: a Firefox or Vitre build. work(client) gets a connection in the browser's own context.
-export async function inHeadlessFirefox({ folder, port }, work) {
+// folder: a Firefox or Vitre build. withUi: a Firefox that gets Vitre's interface, as it is in src.
+// work(client) gets a connection in the browser's own context.
+export async function inHeadlessFirefox({ folder, port, withUi = false }, work) {
   const exe = folder && firefoxBinary(resolve(folder));
   if (!exe) throw new Error('Pass --firefox <folder> with a Firefox or Vitre build in it.');
   if (await portInUse(port)) throw new Error(`Something already listens on port ${port}. Pick another --port.`);
   const profile = mkdtempSync(join(tmpdir(), 'vitre-render-'));
-  writeFileSync(join(profile, 'user.js'), `${QUIET_PREFS}\nuser_pref("marionette.port", ${port});\n`);
+  writeFileSync(join(profile, 'user.js'), `${QUIET_PREFS}\nuser_pref("marionette.port", ${port});\n${withUi ? vitreUserPrefs() : ''}\n`);
+  if (withUi) {
+    installLoader(resolve(folder));
+    installUi(profile);
+  }
   const child = startBrowser(exe, launchArgs(profile, ['-marionette', '-remote-allow-system-access', '-headless']), { stdio: 'ignore', env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1' } });
   let exited = false;
   child.once('exit', () => { exited = true; });
