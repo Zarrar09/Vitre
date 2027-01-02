@@ -24,6 +24,7 @@ All prefs live in [engine/prefs/vitre.js](../engine/prefs/vitre.js) with a comme
 | `browser.sessionhistory.max_entries` | 25 | 50 | Shorter history per tab |
 | `browser.sessionstore.max_tabs_undo` | 10 | 25 | Fewer closed tabs held for undo |
 | `image.mem.surfacecache.max_size_kb` | 512 MB | 2 GB or a quarter of RAM | Cap on decoded images, only reached on image heavy pages |
+| `widget.windows.window_occlusion_tracking_display_state.enabled` | true | false | Nothing is drawn while the display is off, see below |
 | Speculative connections and prefetch | off | on | Privacy, see below |
 | Telemetry, studies, Pocket, sponsored content | off | on | No background services |
 
@@ -38,6 +39,17 @@ Issue #62 checked every pref in a running Vitre: all of them were in effect. It 
 | `browser.cache.memory.capacity` | 32 MB | sized from RAM, at most 32 MB | The same as Firefox's own size on any machine with about 5 GB of RAM or more, and more than it below that. |
 
 The four speculative prefs (`network.predictor.enabled`, `network.prefetch-next`, `browser.urlbar.speculativeConnect.enabled`, `browser.places.speculativeConnect.enabled`) stop Firefox from connecting to a site before the user asks for it. They save only a few sockets and buffers, so they stay as a privacy default, not a memory one. Their cost is speed: a page opened from the address bar or a bookmark waits for its connection to be set up, typically one round trip and a TLS handshake. The benchmark serves pages from the same machine, so it cannot see that cost. Whether privacy is worth it is a decision for the maintainer.
+
+### While the display is off
+
+Firefox on Windows stops drawing a window that is covered, minimised or behind the lock screen. When only the display goes off, the page in front keeps drawing. Measured for issue #464 with a page that fills the window with one moving canvas, on an NVIDIA RTX 5070: each picture stayed in the card's memory, in stock Firefox as in Vitre, and closing the page did not give it back.
+
+| Display off for 3 seconds | Pictures drawn | Graphics memory |
+| --- | --- | --- |
+| Firefox's default | 283 | 1421 to 4042 MB |
+| Vitre's | 3 | 977 to 977 MB |
+
+With Vitre's default the window counts as hidden until the display is back, as in Chrome. The page learns it the way it does when its window is minimised, and its sound plays on. A page that keeps the display on, such as a film, is not touched.
 
 ## Tab unloading
 
@@ -99,6 +111,8 @@ Options added in issue #62:
 - `--speed`, with `--breakdown`, times a tab on a new site, a new empty tab and switching back to the second page, after the memory is read.
 - `--variant <label>:<pref>=<value>,...` adds a Vitre run with extra prefs, to measure one lever at a time.
 - Before the runs, Firefox downloads its tracking protection and Safe Browsing lists once, and every run's new profile starts with a copy, as a profile in daily use has them. Without this, a new profile fetched them some seconds into the run, so whether a run's pages loaded with tracking protection was down to timing. `--cold` skips it.
+
+Graphics memory has to be read with the display on. With the display asleep the numbers say nothing about a browser in use, and Marionette's recommended settings turn off the tracking of covered windows, so a run needs `remote.prefs.recommended` false to draw as a browser of a person does (issue #464).
 
 Two things make runs noisy even on the local page set. The browser process grows by up to a few hundred MB for some seconds after the pages load and again while Marionette talks to it, so samples taken 30 seconds after start caught it anywhere between 170 and 340 MB; the default wait of 60 seconds avoids most of that, and the lever results below also give the memory of every process except the browser process. And when more than 10 tabs are loaded, Vitre unloads the oldest, so a Vitre run has fewer pages loaded than a stock run with the same pages: that is the saving tab unloading gives, not a difference in how pages are measured.
 

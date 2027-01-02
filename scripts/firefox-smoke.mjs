@@ -5207,6 +5207,7 @@ async function main() {
 
   // The last ones, as they take the browser away under the others' feet.
   await afterACrash();
+  if (process.platform === 'win32' && !opts.headless) await displayOff();
   await firstStarts();
 }
 
@@ -5270,6 +5271,73 @@ async function afterACrash() {
     const loaded = await until(() => browser.isRemoteBrowser && !vitre.model.active().loading && name() === was, 10000);
     return { was, says, named: !!named, loaded: !!loaded, now: name() };`,
   v => [v.was && v.says === 'This tab fell over' && v.named && v.loaded, `${v.was}: "${v.says}", its name kept ${v.named}, loaded again ${v.loaded}, now ${v.now}`]);
+}
+
+// The display goes off and comes back, told the way Windows tells it: a message to the browser's own
+// hidden window. It needs Firefox's tracking of covered windows, which its remote control turns off.
+const DISPLAY = `const { ctypes } = ChromeUtils.importESModule('resource://gre/modules/ctypes.sys.mjs');
+  const user32 = ctypes.open('user32.dll'), handle = ctypes.voidptr_t, abi = ctypes.winapi_abi, text = ctypes.char16_t.ptr;
+  const Setting = new ctypes.StructType('POWERBROADCAST_SETTING', [{ guid: ctypes.uint8_t.array(16) }, { length: ctypes.uint32_t }, { state: ctypes.uint32_t }]);
+  const FindWindowEx = user32.declare('FindWindowExW', abi, handle, handle, handle, text, text);
+  const GetWindowThreadProcessId = user32.declare('GetWindowThreadProcessId', abi, ctypes.uint32_t, handle, ctypes.uint32_t.ptr);
+  const SendMessage = user32.declare('SendMessageW', abi, ctypes.intptr_t, handle, ctypes.uint32_t, ctypes.uintptr_t, Setting.ptr);
+  const WM_POWERBROADCAST = 0x218, PBT_POWERSETTINGCHANGE = 0x8013;
+  const GUID_SESSION_DISPLAY_STATUS = [0x0E, 0xC2, 0x84, 0x2B, 0x23, 0xAD, 0xDF, 0x4D, 0x93, 0xDB, 0x05, 0xFF, 0xBD, 0x7E, 0xFC, 0xA5];
+  const display = on => {
+    for (let found = FindWindowEx(null, null, null, 'WinEventWindow'); !found.isNull(); found = FindWindowEx(null, found, null, 'WinEventWindow')) {
+      const owner = ctypes.uint32_t(0);
+      GetWindowThreadProcessId(found, owner.address());
+      if (owner.value !== Services.appinfo.processID) continue;      // another browser's
+      const setting = new Setting();
+      GUID_SESSION_DISPLAY_STATUS.forEach((byte, i) => { setting.guid[i] = byte; });
+      setting.length = 4;
+      setting.state = on ? 1 : 0;
+      SendMessage(found, WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE, setting.address());
+    }
+  };`;
+
+// A page that counts the pictures it draws and the seconds its sound has played, in its title.
+const MOVING = `data:text/html,${encodeURIComponent(`<!doctype html><audio loop></audio><script>
+  const rate = 8000, wav = new DataView(new ArrayBuffer(44 + rate * 2)), audio = document.querySelector('audio');
+  const word = (at, letters) => [...letters].forEach((letter, i) => wav.setUint8(at + i, letter.charCodeAt(0)));
+  word(0, 'RIFF'); wav.setUint32(4, 36 + rate * 2, true); word(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+  wav.setUint32(24, rate, true); wav.setUint32(28, rate * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); word(36, 'data'); wav.setUint32(40, rate * 2, true);
+  for (let i = 0; i < rate; i++) wav.setInt16(44 + i * 2, Math.sin(i / 3) * 9000, true);
+  audio.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })); audio.play();
+  let drawn = 0, played = 0, at = 0;
+  const draw = () => { drawn++; requestAnimationFrame(draw); };
+  draw();
+  setInterval(() => { if (audio.currentTime !== at) played += 0.25; at = audio.currentTime; document.title = JSON.stringify({ drawn, played, seen: document.visibilityState }); }, 250);
+</script>`)}`;
+
+async function displayOff() {
+  const name = 'A page stops drawing while the display is off, its sound plays on, and it draws again after';
+  const mine = ours(name);
+  turn++;
+  if (!mine) return;
+  done++;
+  await stopFirefox();
+  removeProfile();
+  profile = newProfile();
+  if (!opts.built) installUi(profile);
+  await startFirefox('user_pref("media.autoplay.default", 0);\nuser_pref("media.volume_scale", "0.0");', { quiet: false });
+  await always(name, `await until(() => win.vitre, 15000);
+    await win.vitre.ready;
+    ${DISPLAY}
+    win.gBrowser.selectedTab = win.gBrowser.addTrustedTab(${JSON.stringify(MOVING)});
+    const browser = win.gBrowser.selectedBrowser;
+    const says = () => { try { return JSON.parse(browser.contentTitle); } catch { return { drawn: 0, played: 0 }; } };
+    const during = async ms => { const was = says(); await sleep(ms); const now = says(); return { drawn: now.drawn - was.drawn, played: now.played - was.played, seen: now.seen }; };
+    await until(() => says().played > 0.5, 10000);
+    const before = await during(1500);
+    let off, back;
+    try { display(false); await sleep(700); off = await during(2500); } finally { display(true); }
+    await until(() => says().seen === 'visible', 5000);
+    await sleep(300);
+    back = await during(1500);
+    return { before, off, back };`,
+  v => [v.before.drawn > 20 && v.off.seen === 'hidden' && v.off.drawn <= 6 && v.off.played >= 1.5 && v.back.drawn > 20,
+    `drawn ${v.before.drawn} in 1.5 s, then ${v.off.drawn} in 2.5 s with ${v.off.played} s of sound, then ${v.back.drawn}`]);
 }
 
 // A new profile as a person has it, started twice (issue #207).
