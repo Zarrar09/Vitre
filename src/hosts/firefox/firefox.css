@@ -120,6 +120,8 @@
 :root[vitre] #TabsToolbar {
   visibility: collapse !important;
 }
+/* It cannot be seen turning, and yet has the window wake up for every frame (issue #453). */
+:root[vitre] #TabsToolbar .tab-throbber { display: none !important; }
 /* Firefox's own vertical tabs and sidebar launcher are replaced by Vitre's sidebar. */
 :root[vitre] #sidebar-main,
 :root[vitre] #vertical-tabs { display: none !important; }

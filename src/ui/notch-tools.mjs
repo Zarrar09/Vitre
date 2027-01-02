@@ -1,16 +1,18 @@
 // The notch's tools (issue #105): state shared by every window through prefs, what a running
 // tool shows on the resting island, and the card each tool opens into.
 // Nothing ticks on its own. The island asks next() how long until anything it shows changes
-// and redraws then, so an idle notch costs nothing and a running timer one redraw a second.
+// and redraws then, so an idle notch costs nothing and a running timer a redraw a second, or a few
+// for the ring of a short one.
 
 import { h } from './dom.mjs';
 import { Emitter } from '../core/emitter.mjs';
-import { timerCard, stopwatchCard, clockCard } from './notch-time.mjs';
+import { RADIUS } from './island-parts.mjs';
+import { DIAL_RADIUS, timerCard, stopwatchCard, clockCard } from './notch-time.mjs';
 import { mediaCard } from './notch-media.mjs';
 import { inUseCard } from './notch-in-use.mjs';
 import {
   WIDGETS, TIMER_OFF, STOPWATCH_OFF, WIDGET_LABELS, timerView, timerStart, stopwatchView, clockText, clockFace,
-  nextTick, quickTimes, usedTime,
+  nextTick, quickTimes, ringStep, usedTime,
 } from '../core/notch-tools.mjs';
 
 export const TIMER_KEY = 'state.notchTimer';
@@ -88,13 +90,14 @@ export class NotchTools {
       // hour, h:mm, as the minute does.
       const r = activity.remaining;
       waits.push(r > 3600000 ? r - Math.floor((r - 1) / 60000) * 60000 : r - (Math.ceil(r / 1000) - 1) * 1000);
+      waits.push(ringStep(activity.length, RADIUS));
     }
     if (activity?.kind === 'stopwatch') waits.push(nextTick(activity.elapsed));
     if (activity?.kind === 'alarm') waits.push(Math.max(250, this.timer.end + ALARM_SHOWS_MS - now));
     if (card === 'timer') {
       const view = timerView(this.timer, now);
       // The card shows seconds: until the shown second changes, or the end.
-      if (view.status === 'running') waits.push(view.remaining - (Math.ceil(view.remaining / 1000) - 1) * 1000);
+      if (view.status === 'running') waits.push(view.remaining - (Math.ceil(view.remaining / 1000) - 1) * 1000, ringStep(view.length, DIAL_RADIUS));
     }
     if (card === 'stopwatch' && this.watch.start) waits.push(1000 - (stopwatchView(this.watch, now).elapsed % 1000));
     if (card === 'clock' || this.#settings.get('notch.clock')) waits.push(60000 - (now % 60000));

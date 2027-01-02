@@ -60,7 +60,8 @@ export function meter() {
   return h('span', { class: 'vt-island-meter' }, h('span'), h('span'), h('span'), h('span'));
 }
 
-const RING = 2 * Math.PI * 15;
+export const RADIUS = 15;
+const RING = 2 * Math.PI * RADIUS;
 export const arc = part => `${(Math.max(0, Math.min(1, part)) * RING).toFixed(1)} ${RING.toFixed(1)}`;
 
 // A ring for the progress around a glyph, with a short text under it; with no size known, the
@@ -72,7 +73,7 @@ export function ring(progress, glyph, text) {
   svg.setAttribute('class', progress === null ? 'vt-island-ring vt-island-spin' : 'vt-island-ring');
   const circle = (cls, dash) => {
     const circle = document.createElementNS(NS, 'circle');
-    for (const [k, v] of Object.entries({ cx: 17, cy: 17, r: 15, class: cls })) circle.setAttribute(k, v);
+    for (const [k, v] of Object.entries({ cx: 17, cy: 17, r: RADIUS, class: cls })) circle.setAttribute(k, v);
     if (dash) circle.setAttribute('stroke-dasharray', dash);
     return circle;
   };
@@ -101,12 +102,18 @@ export function downloaded() {
 
 export const percent = part => String(Math.min(99, Math.floor(part * 100)));
 
+// How a ring goes on by that many pixels: in steps too small to see. In each of them the whole window is
+// drawn again, which without them would be in every frame (issue #453).
+const glide = far => `steps(${Math.max(1, Math.ceil(Math.abs(far) * 4))})`;
+
 // Sets a ring and its number to a part done; false when it has no number.
 export function sweep(el, part) {
   const text = el.querySelector('.vt-island-part');
   if (!text) return false;
   text.textContent = percent(part);
-  el.querySelector('.vt-island-arc').setAttribute('stroke-dasharray', arc(part));
+  const line = el.querySelector('.vt-island-arc'), was = parseFloat(line.getAttribute('stroke-dasharray'));
+  line.style.transitionTimingFunction = glide(part * RING - was);
+  line.setAttribute('stroke-dasharray', arc(part));
   return true;
 }
 

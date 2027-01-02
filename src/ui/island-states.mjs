@@ -101,7 +101,7 @@ export const ISLAND_STATES = {
   // The time left, as a clock reads it (4:32), like the island on a phone.
   timer: {
     title: 'Timer running',
-    look: s => islandClock(s.remaining),
+    look: s => `${islandClock(s.remaining)}|${arc(partLeft(s))}`,
     parts: s => [pinsPart(s), ...ring(partLeft(s), icon('hourglass'), islandClock(s.remaining))],
     update(body, s) {
       setTime(body, islandClock(s.remaining));
