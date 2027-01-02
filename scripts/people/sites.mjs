@@ -76,7 +76,7 @@ export default async function sites({ folder }) {
   };
 
   await other('On a dark desktop Vitre is dark from the start', { isDark: true }, async q => {
-    const seen = await q.run(`return { system: matchMedia('(prefers-color-scheme: dark)').matches, theme: v.settings.get('appearance.theme'), dark: getComputedStyle(v.root).colorScheme };`); await tour(q, 'dark'); return [seen.system && seen.dark === 'dark', seen];
+    const seen = await q.run(`return { system: matchMedia('(prefers-color-scheme: dark)').matches, theme: v.settings.get('appearance.theme'), text: getComputedStyle(v.root).getPropertyValue('--vt-text') };`); await tour(q, 'dark'); return [seen.system && seen.theme === 'system' && Number(seen.text.match(/\d+/)) > 200, seen];
   });
 
   await other('With larger writing on the desktop everything still fits', { writing: 1.5 }, async q => {

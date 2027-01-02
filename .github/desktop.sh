@@ -32,6 +32,8 @@ take() { :; }
 case "$desktop" in
   xfce)
     xfwm4 --compositor=on &
+    # Tells every window the settings of this desktop, such as its theme.
+    command -v xfsettingsd > /dev/null && xfsettingsd --no-daemon > "$pictures/xfsettingsd.log" 2>&1 &
     take() { import -window root "$1"; }
     ;;
   gnome)

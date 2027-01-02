@@ -29,6 +29,11 @@ export const keepPicturesIn = folder => { mkdirSync(folder, { recursive: true })
 
 const PORT = 2845;
 
+// XFCE keeps the settings itself and hands them to every window, whatever GTK's own file says.
+function settingsOfXfce(all) {
+  for (const [name, value] of Object.entries(all)) execFileSync('xfconf-query', ['-c', 'xsettings', '-p', name, '-n', '-t', typeof value === 'number' ? 'int' : 'string', '-s', String(value)], { stdio: 'ignore', timeout: 10000 });
+}
+
 // What is called this, as an expression for clickOn: by its name for a reader, its tooltip or its words, where one can see it.
 export const called = (name, within = 'v.root') => `[...${within}.querySelectorAll('button, a, input, select, label, [role], [title]')].find(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && [e.getAttribute('aria-label'), e.title, e.textContent].some(t => t?.trim().replace(/\\s+/g, ' ') === ${JSON.stringify(name)}); })`;
 
@@ -51,6 +56,7 @@ export class Person {
     for (const dir of ['glib-2.0/settings', 'gtk-3.0']) mkdirSync(join(this.home, '.config', dir), { recursive: true });
     writeFileSync(join(this.home, '.config/glib-2.0/settings/keyfile'), `[org/gnome/desktop/wm/preferences]\nbutton-layout='${buttons}'\n\n[org/gnome/desktop/interface]\ncolor-scheme='${isDark ? 'prefer-dark' : 'default'}'\ntext-scaling-factor=${writing.toFixed(2)}\n`);
     writeFileSync(join(this.home, '.config/gtk-3.0/settings.ini'), `[Settings]\ngtk-decoration-layout=${buttons}\ngtk-application-prefer-dark-theme=${isDark}\n${writing === 1 ? '' : `gtk-xft-dpi=${Math.round(96 * 1024 * writing)}\n`}`);
+    if (process.env.PEOPLE_DESKTOP === 'xfce') settingsOfXfce({ '/Net/ThemeName': isDark ? 'Adwaita-dark' : 'Adwaita', '/Xft/DPI': Math.round(96 * writing), '/Gtk/DecorationLayout': buttons });
     this.folder = join(this.home, apps, 'vitre');
     cpSync(folder, this.folder, { recursive: true });
     this.program = join(this.folder, 'vitre');
