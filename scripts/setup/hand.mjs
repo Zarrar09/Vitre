@@ -6,7 +6,7 @@ import { join, win32 } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const COMPILER = join(process.env.SystemRoot ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+export const COMPILER = join(process.env.SystemRoot ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
 const SOURCE = fileURLToPath(new URL('hand.cs', import.meta.url));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -47,6 +47,8 @@ export class Setup {
   run(code) { return this.#order(`js ${code}`); }
   async seen() { return JSON.parse(await this.run(SEEN)); }
   windows() { return this.#order('windows'); }
+  // The window, and the room there is for it: each left, top, right, bottom.
+  async place() { const all = (await this.#order('place')).split(' ').map(Number); return { window: all.slice(0, 4), room: all.slice(4) }; }
   picture(name) { return this.#order(`picture ${join(this.#pictures, `${String(++this.#many).padStart(2, '0')}-${name}.png`)}`); }
 
   // The page waits for nobody, so the press is made after the answer.

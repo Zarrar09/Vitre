@@ -25,6 +25,8 @@ static class Hand {
     [DllImport("user32")] static extern bool EnumChildWindows(IntPtr parent, Seen seen, IntPtr more);
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out Box box);
+    [DllImport("user32")] static extern bool SetProcessDPIAware();
+    [DllImport("user32")] static extern bool SystemParametersInfoW(int what, int size, out Box box, int how);
     [DllImport("user32")] static extern bool PrintWindow(IntPtr window, IntPtr onto, int how);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder text, int room);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int room);
@@ -98,17 +100,27 @@ static class Hand {
         return all.ToString();
     }
 
+    // Where the window is, and the room that the taskbar leaves it.
+    static string Place() {
+        Box box, room;
+        GetWindowRect(Window(), out box);
+        SystemParametersInfoW(0x30, 0, out room, 0);
+        return string.Join(" ", new[] { "ok", "" + box.Left, "" + box.Top, "" + box.Right, "" + box.Bottom, "" + room.Left, "" + room.Top, "" + room.Right, "" + room.Bottom });
+    }
+
     static string Do(string order, string with) {
         switch (order) {
             case "js": return Run(with);
             case "picture": return Picture(with);
             case "windows": return Windows();
+            case "place": return Place();
             default: return "no such order: " + order;
         }
     }
 
     [STAThread]
     static void Main() {
+        SetProcessDPIAware();                            // or Windows tells it sizes of a smaller screen
         Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
         for (string line; (line = Console.ReadLine()) != null;) {
             var at = line.IndexOf(' ');
