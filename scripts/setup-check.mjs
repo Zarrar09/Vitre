@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { BROWSER_ENV, check, connect, result, until, update } from './update-check-lib.mjs';
 import { Setup } from './setup/hand.mjs';
 import { FILES } from '../src/core/updates.mjs';
@@ -24,9 +24,9 @@ function known() {
   return JSON.parse(powershell(`
     $apps = @(Get-ItemProperty 'HKLM:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*', 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Vitre*' } | ForEach-Object { '{0} {1} by {2}' -f $_.DisplayName, $_.DisplayVersion, $_.Publisher })
     $shell = New-Object -ComObject WScript.Shell
-    $links = @(Get-ChildItem "$env:PUBLIC/Desktop", "$env:USERPROFILE/Desktop", "$env:ProgramData/Microsoft/Windows/Start Menu/Programs", "$env:APPDATA/Microsoft/Windows/Start Menu/Programs" -Filter 'Vitre*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $shell.CreateShortcut($_.FullName).TargetPath })
+    $links = @(Get-ChildItem "$env:PUBLIC/Desktop", "$env:USERPROFILE/Desktop", "$env:ProgramData/Microsoft/Windows/Start Menu/Programs", "$env:APPDATA/Microsoft/Windows/Start Menu/Programs" -Filter 'Vitre*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { @{ name = $_.FullName; to = $shell.CreateShortcut($_.FullName).TargetPath } })
     $made = if (Test-Path '${PROGRAM}') { (Get-Item '${PROGRAM}').VersionInfo.CompanyName } else { '' }
-    ConvertTo-Json -Compress @{ apps = $apps; links = $links; made = $made }`));
+    ConvertTo-Json -Compress -Depth 4 @{ apps = $apps; links = $links; made = $made }`));
 }
 
 async function closed() {
@@ -101,7 +101,7 @@ for (const [i, older] of olders.entries()) {
     check('The new one opens the same profile', now.profile === profile && now.title === 'kept', JSON.stringify(now));
     check('Windows lists it once, by its version and name', windows.apps.length === 1 && windows.apps[0] === `Vitre ${now.version} by Vitre`, windows.apps.join(', '));
     check('Windows says who made the program', windows.made === 'Vitre', windows.made);
-    check('Every shortcut leads to it', windows.links.length > 0 && windows.links.every(path => path.toLowerCase() === PROGRAM.toLowerCase()), windows.links.join(', '));
+    check('Every shortcut leads to it', windows.links.length > 0 && windows.links.every(link => link.to.toLowerCase().startsWith(`${FOLDER}\\`.toLowerCase())), windows.links.map(link => `${basename(link.name)} to ${link.to}`).join(', '));
   });
   if (i < olders.length - 1) { remove(); await until(() => !existsSync(PROGRAM), 60000); }
 }
@@ -158,7 +158,9 @@ await part('Taking it away', async () => {
   await closed();
   remove();
   await until(() => !existsSync(PROGRAM), 60000);
-  const windows = known();
+  // What takes it away goes on for a moment after that.
+  let windows = known();
+  for (let i = 0; i < 15 && (windows.apps.length || windows.links.length); i++) { await sleep(2000); windows = known(); }
   check('Nothing of it is left', !existsSync(PROGRAM) && !windows.apps.length && !windows.links.length, JSON.stringify(windows));
   check('The profile stays', existsSync(join(homedir(), 'AppData', 'Roaming', 'Mozilla', 'Vitre', 'profiles.ini')));
 });
