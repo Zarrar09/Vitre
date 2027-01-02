@@ -9,6 +9,7 @@
 // Everything happens in a folder of its own, which is somebody's home for as long as it takes.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { check, newHome, result, until, update } from './update-check-lib.mjs';
 import { BEFORE, NEXT } from '../src/hosts/firefox/folder-updater.mjs';
@@ -21,7 +22,8 @@ execFileSync('tar', ['-xf', archive, '-C', home]);
 renameSync(join(home, 'vitre'), folder);
 writeFileSync(before, '');
 
-const { old, now } = await update({ program: join(folder, 'vitre'), env, file: version ? null : archive, name: FILES.linux });
+// Releases before 1.09 fetched it to where temporary files go.
+const { old, now } = await update({ program: join(folder, 'vitre'), env, file: version ? null : archive, name: FILES.linux, into: version ? tmpdir() : home });
 check('Vitre can do it by itself in a folder of the user', old?.byItself && old.folder === folder, old?.folder);
 check('The new one is in the place of the old one', !existsSync(before));
 if (version) check('It is the new version', now?.version === version && old?.version !== version, `${old?.version} became ${now?.version}`);
