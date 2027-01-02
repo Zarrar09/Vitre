@@ -1,0 +1,70 @@
+name: The setup as people use it
+
+# Puts the newest setup over older ones on a Windows that is nobody's: through its window, and through Vitre's
+# own button Update (issue #446). For a draft of a release as well, before anybody else gets it.
+
+on:
+  push:
+    branches: [446-setup-on-a-fresh-windows]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release whose setup is tried, such as v153.9.0-9. May be a draft.
+        required: true
+      older:
+        description: The releases it is put over
+        default: v153.9.0-3 v153.9.0-8
+        required: true
+
+permissions:
+  contents: write # or the drafts cannot be seen
+
+env:
+  TAG: ${{ inputs.tag || 'v153.9.0-8' }}
+  OLDER: ${{ inputs.older || 'v153.9.0-3 v153.9.0-7' }}
+
+jobs:
+  setup:
+    name: The setup of ${{ inputs.tag }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The repository uses SHA-256 object names, so it is fetched by hand
+      # instead of with actions/checkout.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git -c core.autocrlf=false config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Get the setups
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for tag in $TAG $OLDER; do
+            gh release download "$tag" --pattern Vitre-setup.exe --dir "$RUNNER_TEMP/$tag" &
+          done
+          wait
+          ls -l "$RUNNER_TEMP"/v*/
+      - name: Use it
+        run: |
+          older=()
+          for tag in $OLDER; do older+=("$RUNNER_TEMP/$tag/Vitre-setup.exe"); done
+          node scripts/setup-check.mjs seen "$RUNNER_TEMP/$TAG/Vitre-setup.exe" "${older[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seen
+          path: |
+            seen
+            !seen/**/hand.exe
