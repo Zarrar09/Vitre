@@ -55,6 +55,12 @@ async function serve(file, name) {
   return { offer: { url: `http://127.0.0.1:${server.address().port}/${name}`, size: statSync(file).size, sha256: await sha256File(file) }, close: () => server.close() };
 }
 
+// What Vitre knows of the newest release on GitHub. An address may ask only 60 times an hour without saying who it
+// is, and those that GitHub's own machines share have used that up, so there the token of the run goes along.
+const ASK = token => `const plain = window.fetch, token = ${JSON.stringify(token ?? '')};
+  if (token) window.fetch = (url, how) => plain.call(window, url, { ...how, headers: { ...how?.headers, Authorization: 'Bearer ' + token } });
+  try { return (await vitre.updates.ask())?.installer ?? null; } finally { window.fetch = plain; }`;
+
 // Lets the program update itself with the file, or without one with the newest release on GitHub, and resolves
 // to what there was before and after. into: the folder that the new one has to be fetched to. look(client) may
 // ask the old one more. Stops both browsers.
@@ -70,7 +76,7 @@ export async function update({ program, env, file = null, name, into = env.HOME,
     await look(client);
     old = await client.run(TELL);
     const ended = new Promise(r => first.once('exit', r));
-    const offer = JSON.stringify(served?.offer ?? await client.run('return (await vitre.updates.ask())?.installer ?? null;', { timeout: 30000 }));
+    const offer = JSON.stringify(served?.offer ?? await client.run(ASK(process.env.GH_TOKEN), { timeout: 30000 }));
     if (!served) check('It finds the newest release', offer !== 'null', offer);
     const got = await client.run(`window.file = await vitre.host.release.update.get(${offer}); return file;`, { timeout: 120000 });
     check('The new one is fetched, to where nobody else can write', got.startsWith(into) && got.endsWith(name.replace(/^[^.]+/, '')), got);
