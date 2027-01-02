@@ -56,7 +56,7 @@ export class Person {
     for (const dir of ['glib-2.0/settings', 'gtk-3.0']) mkdirSync(join(this.home, '.config', dir), { recursive: true });
     writeFileSync(join(this.home, '.config/glib-2.0/settings/keyfile'), `[org/gnome/desktop/wm/preferences]\nbutton-layout='${buttons}'\n\n[org/gnome/desktop/interface]\ncolor-scheme='${isDark ? 'prefer-dark' : 'default'}'\ntext-scaling-factor=${writing.toFixed(2)}\n`);
     writeFileSync(join(this.home, '.config/gtk-3.0/settings.ini'), `[Settings]\ngtk-decoration-layout=${buttons}\ngtk-application-prefer-dark-theme=${isDark}\n${writing === 1 ? '' : `gtk-xft-dpi=${Math.round(96 * 1024 * writing)}\n`}`);
-    if (process.env.PEOPLE_DESKTOP === 'xfce') settingsOfXfce({ '/Net/ThemeName': isDark ? 'Adwaita-dark' : 'Adwaita', '/Xft/DPI': Math.round(96 * writing), '/Gtk/DecorationLayout': buttons });
+    if (process.env.PEOPLE_DESKTOP === 'xfce') settingsOfXfce({ '/Net/ThemeName': isDark ? 'Greybird-dark' : 'Adwaita', '/Xft/DPI': Math.round(96 * writing), '/Gtk/DecorationLayout': buttons });
     this.folder = join(this.home, apps, 'vitre');
     cpSync(folder, this.folder, { recursive: true });
     this.program = join(this.folder, 'vitre');
