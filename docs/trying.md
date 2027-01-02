@@ -54,7 +54,7 @@ On Linux, see [Vitre on Linux](linux.md#removing-it). On Windows: Settings, Apps
 
 Vitre is built on Firefox ESR and is free software under the [MPL-2.0](../LICENSE), and [uBlock Origin](https://github.com/gorhill/uBlock) comes with it under the GPL-3.0. Mozilla does not make or endorse Vitre.
 
-Firefox's usage and crash reports are switched off, and Vitre has none of its own. Mozilla cannot change Vitre from afar either: the ways it has for that in Firefox are off.
+Firefox's usage and crash reports are switched off, and Vitre sends nothing of the kind by itself. After a crash you can [tell us with one press](guide.md#after-a-crash). Mozilla cannot change Vitre from afar either: the ways it has for that in Firefox are off.
 
 What Vitre does ask the internet for by itself:
 
