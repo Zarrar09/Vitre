@@ -132,9 +132,12 @@ Speed and security come first and memory right after them. The browser engine do
 | No polling loops | Idle CPU wakeups cost battery and keep pages warm |
 | Keyed DOM updates | Rebuilding lists churns memory and causes jank |
 | Animate only `transform` and `opacity` | Stays on the compositor, no layout or paint. The one exception is the notch, a small box that nothing else is laid out by, which springs its width and height |
+| What comes and goes is set on the parts that read it, never on the root | Everything in the window inherits from the root, so a new value there gives each element a new style, which takes longer than a frame (`test/root-style.test.mjs`) |
 | Lazy surfaces | The settings page and the launcher DOM are created on first use. The tour is shown once, so its code and styles are only loaded then |
 
 Targets (measured by `npm run bench:memory`, issue #39): the Vitre chrome adds under 5 MB over stock Firefox, and with default unloading a 20 tab session uses at least 30 percent less memory than stock Firefox ESR.
+
+`npm run bench:motion` shows what each movement costs: the most work in one frame, and how many elements got a new style in one go. Run it before and after a change to something that moves (issue #453).
 
 ## Decisions
 

@@ -20,7 +20,7 @@ function computer({ os = 'Linux', name = 'Vitre', helper = true, asks = true, en
     Services: {
       appinfo: { OS: os, name, version: '153.9.0' }, dirsvc: { get: () => file('/opt/vitre') }, startup: { quit: how => log.quit.push(how) },
       obs: { notifyObservers: answer => { answer.data = stays; } },
-      prefs: { setBoolPref: (key, value) => log.prefs.set(key, value), clearUserPref: key => log.prefs.delete(key) },
+      prefs: { getStringPref: () => '1.09', setBoolPref: (key, value) => log.prefs.set(key, value), clearUserPref: key => log.prefs.delete(key) },
     },
     IOUtils: { exists: async path => path !== '/usr/bin/pkexec' || asks, computeHexDigest: async () => 'ab' }, PathUtils: {},
   };

@@ -291,9 +291,10 @@
    like any other, not at its beginning, and stays on the side its list is on. */
 [dir="auto"] { text-align: match-parent; }
 
-/* Release notice, bottom right, above the page and below menus. */
+/* Release notice, bottom right, above the page and below all that somebody opens over it: the tools of
+   the notes are in that corner too. */
 .vt-notice {
-  position: absolute; right: 16px; bottom: 16px; z-index: 40;
+  position: absolute; right: 16px; bottom: 16px; z-index: 18;
   display: flex; align-items: center; gap: 8px;
   padding: 6px 6px 6px 14px;
   font-size: 13px;

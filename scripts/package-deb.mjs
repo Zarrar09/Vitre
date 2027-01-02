@@ -47,7 +47,7 @@ function main() {
   try {
     mkdirSync(browser, { recursive: true });
     execFileSync('tar', ['-xf', archive, '-C', browser, '--strip-components=1']);
-    const ini = readFileSync(join(browser, 'application.ini'), 'utf8'), version = values.as ?? builtVersion(ini, prefsIn(browser));
+    const ini = readFileSync(join(browser, 'application.ini'), 'utf8'), version = values.as ?? builtVersion(prefsIn(browser));
     for (const name of ['removed-files', 'precomplete']) rmSync(join(browser, name), { force: true });   // for Mozilla's updater
 
     put(`${HOME}/install-update`, readFileSync(part('install-update')), 0o755);

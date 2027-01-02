@@ -3,13 +3,11 @@ import { FirefoxFolderUpdater } from './folder-updater.mjs';
 import { FirefoxPackageUpdater } from './package-updater.mjs';
 import { FirefoxUpdater } from './updater.mjs';
 
-// This build's version and the latest Vitre release. A Vitre only release on the same engine
-// sets the vitre.revision default pref, which makes the version "153.9.0-1".
-export function firefoxRelease(win, prefs, { profiles = null } = {}) {
-  const revision = Math.max(0, Math.floor(Number(prefs.get('revision', 0)) || 0));
+// This build's version, which engine/prefs/vitre.js has, and the latest Vitre release.
+export function firefoxRelease(win, { profiles = null } = {}) {
   const Updater = [FirefoxUpdater, FirefoxPackageUpdater, FirefoxFolderUpdater].find(one => one.supportedBy(win));
   return {
-    version: `${win.Services.appinfo.version}${revision ? `-${revision}` : ''}`,
+    version: win.Services.prefs.getStringPref('vitre.version', ''),
     file: Updater?.file ?? (win.Services.appinfo.OS === 'Linux' ? FILES.linux : FILES.win),
     update: Updater ? new Updater(win, { profiles }) : null,
     async latest() {

@@ -6,13 +6,15 @@
 ; is asked: it waits until Vitre has closed, puts the new one in its place, and opens it.
 ;
 ; Built by scripts/installer-window.mjs, which gives these: OUT, PAYLOAD, PAGE, PLUGINS, FRAME, ICON,
-; VERSION, FILE_VERSION, FILE_COUNT and UNPACKED_KB. The page calls the functions under "What the page calls".
+; VERSION, FILE_VERSION, BUILD, FILES, FILE_COUNT and UNPACKED_KB. BUILD is when this Vitre was built, and
+; FILES a list of what has to be in the folder at the end, a line for each: its size|its path. The page calls the functions under "What the page calls".
 Unicode true
 !addplugindir "${PLUGINS}"
 
 !include FileFunc.nsh
 !include LogicLib.nsh
 !include WinMessages.nsh
+!include TextFunc.nsh
 !include WordFunc.nsh
 !include x64.nsh
 
@@ -48,11 +50,13 @@ VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 !define /ifndef ADMIN_VERB "runas"
 !define /ifndef ERROR_REFUSED 1223
 !define STILL_RUNNING 258
+!define LOOKS 20                   ; at the files at the end, before one counts as missing
 !define START_FLAGS 0x540          ; keep the process to wait for, start it now, and no box of Windows' own
 
 Var Folder        ; where Vitre goes
 Var Problem       ; why it cannot, or empty: path, room, unpacking
-Var Stage         ; choose, unpack, ask, copy, done, failed
+Var There         ; the Vitre that is there, against this one: none, older, same, broken, newer
+Var Stage         ; choose, unpack, ask, copy, check, done, failed
 Var Updating      ; 1 when Vitre started this for an update
 Var Process       ; what runs for this window: the unpacking, then Mozilla's installer
 Var DesktopIcon   ; true or false, as chosen
@@ -60,6 +64,7 @@ Var StartIcon
 Var Unpacked      ; 1 once Mozilla's installer lies ready
 Var Log           ; its log, read as it grows
 Var Copied        ; files it has written so far
+Var Looked        ; how often the files were looked at
 Var Taskbar       ; Windows' own bar on the button in the taskbar
 
 Page custom openWindow
@@ -194,12 +199,14 @@ Function openWindow
 
   SetOutPath "$PLUGINSDIR\page"
   File "${PAGE}\*.*"
+  File "/oname=$PLUGINSDIR\files.txt" "${FILES}"
   SetOutPath "$TEMP"               ; not in there, or it could not be cleared away at the end
   WebBrowser::ShowPage "$PLUGINSDIR\page\index.html"
 FunctionEnd
 
 Function .onUserAbort
   ${If} $Stage == "copy"
+  ${OrIf} $Stage == "check"
     Abort                          ; half a browser is worse than a moment more
   ${EndIf}
   ${If} $Process != ""
@@ -214,13 +221,13 @@ FunctionEnd
 ################################################################################
 # What the page calls. Each takes one word from the stack and leaves one.
 
-; Gives "version|moves|updating", where moves is 0 for people who turned movement off in Windows, and
-; updating is 1 when Vitre started this.
+; Gives "version|moves|updating|files", where moves is 0 for people who turned movement off in Windows,
+; updating is 1 when Vitre started this, and files is how many there are to install.
 Function begin
   Pop $0
   StrCpy $1 1
   System::Call 'user32::SystemParametersInfoW(i 0x1042, i 0, *i .r1, i 0)'
-  Push "${VERSION}|$1|$Updating"
+  Push "${VERSION}|$1|$Updating|${FILE_COUNT}"
 FunctionEnd
 
 ; The page is drawn. While somebody reads it, the unpacking gets ahead.
@@ -245,7 +252,7 @@ FunctionEnd
 !macroend
 
 ; Takes a folder, or nothing for the one there is. Gives what is to know about it:
-; "folder|update|free MB|problem|desktop|start". desktop and start: Vitre has a shortcut there.
+; "folder|there|free MB|problem|desktop|start". there: as $There. desktop and start: Vitre has a shortcut there.
 Function look
   Pop $0
   ${If} $0 != ""
@@ -323,18 +330,20 @@ Function install
   Push $R0
 FunctionEnd
 
-; Called again and again. Takes it a step further when it can, and gives "stage|percent of the stage".
+; Called again and again. Takes it a step further when it can, and gives "stage|percent of the stage|files",
+; where files is how many are copied.
 ; A no to Windows' question gives "refused" once and is back to choosing.
 Function progress
   Pop $0
   StrCpy $R0 0
+  StrCpy $R1 0
   ${If} $Stage == "unpack"
     Call isUnpacked
     ${If} $Unpacked == 1
       Call isRunning
       Pop $0
       ${If} $0 == 1
-        Push "wait|0"
+        Push "wait|0|0"
         Return
       ${EndIf}
       Push $Folder
@@ -355,26 +364,37 @@ Function progress
     Call startSetup
     ${If} $Stage == "refused"
       StrCpy $Stage "choose"
-      Push "refused|0"
+      Push "refused|0|0"
       Return
     ${EndIf}
   ${ElseIf} $Stage == "copy"
     Call countCopied
+    StrCpy $R1 $Copied
     IntOp $R0 $Copied * 100
     IntOp $R0 $R0 / ${FILE_COUNT}
     Call endOfProcess
     Pop $0
     ${If} $0 == 0
-    ${AndIf} ${FileExists} "$Folder\${MAIN_EXE}"
-      StrCpy $Stage "done"
+      StrCpy $Stage "check"
+      StrCpy $Looked 0
     ${ElseIf} $0 != ""
+      StrCpy $Stage "failed"
+    ${EndIf}
+  ${ElseIf} $Stage == "check"
+    StrCpy $R0 100
+    Call countThere
+    Pop $0
+    IntOp $Looked $Looked + 1
+    ${If} $0 = ${FILE_COUNT}
+      StrCpy $Stage "done"
+    ${ElseIf} $Looked >= ${LOOKS}
       StrCpy $Stage "failed"
     ${EndIf}
   ${EndIf}
   ${If} $R0 > 100
     StrCpy $R0 100
   ${EndIf}
-  Push "$Stage|$R0"
+  Push "$Stage|$R0|$R1"
 FunctionEnd
 
 ; Shows how far it is on the button in the taskbar too. Takes a percent, 0 for no bar, done or failed.
@@ -426,6 +446,7 @@ Function open
   Pop $0
   SetOutPath "$Folder"             ; or this window's own files stay in use
   ${If} $Updating == 1
+  ${OrIf} $Stage == "choose"       ; the one that was there
     Exec '"$Folder\${MAIN_EXE}"'
   ${Else}
     Exec '"$Folder\${MAIN_EXE}" -first-startup'
@@ -492,20 +513,40 @@ Function existingPart
   Exch $0
 FunctionEnd
 
-; Sets $Problem, and $R1 to what look() gives.
+; Sets $There. Every Vitre says when it was built, as year, month, day and time in one number. That says
+; nothing about its other files, so this one again is only the same when they are all there (issue #457).
+Function weighThere
+  StrCpy $There "none"
+  ${If} ${FileExists} "$Folder\${MAIN_EXE}"
+    StrCpy $There "older"
+    ReadINIStr $0 "$Folder\application.ini" "App" "BuildID"
+    ClearErrors
+    System::Int64Op $0 > ${BUILD}
+    Pop $1
+    ${If} $0 == ${BUILD}
+      StrCpy $There "same"
+      Call countThere
+      Pop $0
+      ${If} $0 <> ${FILE_COUNT}
+        StrCpy $There "broken"
+      ${EndIf}
+    ${ElseIf} $1 = 1
+      StrCpy $There "newer"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+; Sets $Problem and $There, and $R1 to what look() gives.
 Function weighFolder
   StrCpy $Problem ""
-  StrCpy $R2 0                     ; update
   StrCpy $R3 0                     ; free
+  Call weighThere
   Push $Folder
   Call existingPart
   Pop $1
   ${If} $1 == ""
     StrCpy $Problem "path"
   ${Else}
-    ${If} ${FileExists} "$Folder\${MAIN_EXE}"
-      StrCpy $R2 1
-    ${EndIf}
     Push $1
     Call freeRoom
     Pop $R3
@@ -521,14 +562,14 @@ Function weighFolder
       IntOp $3 $3 + ${UNPACKING_MB}
     ${EndIf}
     ${If} $R3 < $3
-    ${AndIf} $R2 == 0
+    ${AndIf} $There == "none"
       StrCpy $Problem "room"
     ${ElseIf} $2 < ${UNPACKING_MB}
     ${AndIf} $Unpacked != 1
       StrCpy $Problem "unpacking"
     ${EndIf}
   ${EndIf}
-  StrCpy $R1 "$Folder|$R2|$R3|$Problem"
+  StrCpy $R1 "$Folder|$There|$R3|$Problem"
 FunctionEnd
 
 ; Takes a folder that exists. Gives 1 when files can be made in it without asking Windows.
@@ -697,4 +738,32 @@ Function countCopied
     ${EndIf}
   ${Loop}
   ClearErrors
+FunctionEnd
+
+; Gives how many files of the list are in the folder, each as large as it has to be.
+Function countThere
+  StrCpy $R2 0
+  ClearErrors
+  FileOpen $0 "$PLUGINSDIR\files.txt" r
+  ${Do}
+    FileReadUTF16LE $0 $1
+    ${If} ${Errors}
+      ${ExitDo}
+    ${EndIf}
+    ${WordFind} "$1" "|" "+1" $2
+    ${WordFind} "$1" "|" "+2" $3
+    ${TrimNewLines} "$3" $3
+    FileOpen $4 "$Folder\$3" r
+    ${IfNot} ${Errors}
+      FileSeek $4 0 END $5
+      FileClose $4
+      ${If} $5 = $2
+        IntOp $R2 $R2 + 1
+      ${EndIf}
+    ${EndIf}
+    ClearErrors
+  ${Loop}
+  FileClose $0
+  ClearErrors
+  Push $R2
 FunctionEnd

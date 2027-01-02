@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { builtInstaller, contents, fileVersion, fillIn, nsisArgs, pictures, senders } from '../scripts/installer-window.mjs';
+import { buildOf, builtInstaller, contents, fileVersion, fillIn, listOf, nsisArgs, pictures, senders } from '../scripts/installer-window.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const PROGRAM = read('engine/installer/window.nsi'), PAGE = read('engine/installer/page/index.html');
@@ -100,17 +100,45 @@ test('the installer of the build is found, with its version and where the window
   assert.throws(() => builtInstaller(dist), /installer step first/);
   write('install/sea/vitre-153.9.0.en-US.win64.installer.exe', '');
   write('bin/application.ini', '[App]\nVersion=153.9.0\n');
-  write('bin/browser/defaults/preferences/firefox.js', 'pref("vitre.revision", "2");\n');
+  write('bin/browser/defaults/preferences/firefox.js', 'pref("vitre.version", "1.09");\n');
   assert.deepEqual(builtInstaller(dist), {
     payload: join(dist, 'install', 'sea', 'vitre-153.9.0.en-US.win64.installer.exe'),
     packaged: join(dist, 'vitre'),
-    version: '153.9.0-2',
+    version: '1.09',
     out: join(dist, 'install', 'vitre-153.9.0.en-US.win64.setup.exe'),
   });
 });
 
+// An old installer in the downloads folder must not put an old Vitre over a newer one (issue #446).
+test('the window knows what to say to every Vitre that can be there', () => {
+  assert.equal(buildOf('[App]\r\nVersion=153.9.0\r\nBuildID=20270101160430\r\n'), '20270101160430');
+  assert.throws(() => buildOf('[App]\nVersion=153.9.0\n'), /when it was built/);
+  const known = [...new Set([...PROGRAM.matchAll(/StrCpy \$There "(\w+)"/g)].map(m => m[1]))].sort();
+  assert.deepEqual(known, ['broken', 'newer', 'none', 'older', 'same']);
+  for (const table of ['TITLES', 'SUBTITLES']) {
+    const words = new RegExp(`var ${table} = \\{([\\s\\S]+?)\\n  \\};`).exec(SCRIPT)[1];
+    assert.deepEqual([...words.matchAll(/^\s+(\w+): '/gm)].map(m => m[1]).sort(), known, table);
+  }
+});
+
+// After an install that failed it has the age of this one, and must not be opened (issue #457).
+test('a Vitre with a file missing is offered a repair', () => {
+  const weigh = /Function weighThere([\s\S]*?)FunctionEnd/.exec(PROGRAM)[1], after = weigh.slice(weigh.indexOf('StrCpy $There "same"'));
+  assert.match(after, /^StrCpy \$There "same"\s+Call countThere\s+Pop \$0\s+\$\{If\} \$0 <> \$\{FILE_COUNT\}\s+StrCpy \$There "broken"/);
+  assert.ok(PROGRAM.indexOf('files.txt" "${FILES}"') < PROGRAM.indexOf('WebBrowser::ShowPage'), 'the list is there before the page asks');
+  const stays = /function stays\(\) \{([^}]*)\}/.exec(SCRIPT)[1];
+  assert.doesNotMatch(stays, /broken/);
+});
+
+test('it is done only after every file was looked at', () => {
+  const progress = /Function progress([\s\S]*?)FunctionEnd/.exec(PROGRAM)[1], done = progress.indexOf('StrCpy $Stage "done"');
+  assert.equal(progress.match(/StrCpy \$Stage "done"/g).length, 1);
+  assert.ok(progress.indexOf('Call countThere') > 0 && progress.indexOf('Call countThere') < done);
+  assert.match(progress.slice(0, done), /\$\{If\} \$0 = \$\{FILE_COUNT\}\s+$/);
+});
+
 test('Windows gets a version of four numbers', () => {
-  assert.deepEqual(['153.9.0', '153.9.0-2', '154.0'].map(fileVersion), ['153.9.0.0', '153.9.0.2', '154.0.0.0']);
+  assert.deepEqual(['1.09', '1.10', '1.09.2'].map(fileVersion), ['1.9.0.0', '1.10.0.0', '1.9.2.0']);
 });
 
 test('what will be copied is counted, in every folder', () => {
@@ -118,7 +146,9 @@ test('what will be copied is counted, in every folder', () => {
   mkdirSync(join(dir, 'browser'));
   writeFileSync(join(dir, 'vitre.exe'), 'x'.repeat(1500));
   writeFileSync(join(dir, 'browser', 'omni.ja'), 'x'.repeat(100));
-  assert.deepEqual(contents(dir), { count: 2, kilobytes: 2 });
+  const { files, kilobytes } = contents(dir);
+  assert.equal(kilobytes, 2);
+  assert.deepEqual(listOf(files).toString('utf16le').split('\r\n').sort(), ['', '100|browser\\omni.ja', '\ufeff1500|vitre.exe'].sort(), 'the list that the window goes through at the end');
 });
 
 test('NSIS is told of every value, and that a warning is an error', () => {

@@ -2,7 +2,7 @@
 // same site always gets the same colour. Cached, as tabs update often.
 
 import { drawingOf } from './icon.mjs';
-import { isHomePage, siteName } from '../core/address.mjs';
+import { brief, isHomePage, siteName } from '../core/address.mjs';
 import { svgText } from '../core/svg-icon.mjs';
 
 const KEEP = 500;
@@ -34,7 +34,7 @@ export function letterIcon({ url, title, name: called, written = false }) {
   let name = called || title || '', word = name;
   if (!called) {
     try {
-      const host = new URL(url).hostname.replace(/^www\./, '');
+      const host = new URL(brief(url)).hostname.replace(/^www\./, '');
       // Punycode hosts (xn--) would show an X; the title reads better for those.
       if (host && !(host.includes('xn--') && name)) { name = host; word = siteName(host); }
     } catch { /* not a URL with a host */ }

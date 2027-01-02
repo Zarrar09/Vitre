@@ -1,0 +1,31 @@
+Windows' list of apps shows Vitre by its own name and version (issue #442), not by the version of Firefox
+it is built on, and not as Mozilla's. VitreVersion comes from scripts/import.mjs. The name of the key stays
+Firefox's, so a new version takes the place of the old one in that list.
+
+--- a/browser/installer/windows/nsis/shared.nsh
++++ b/browser/installer/windows/nsis/shared.nsh
+@@ -693,7 +693,7 @@
+   IntOp $R2 $R2 & 0x0000FFFF ; $R2 now contains major version
+   IntOp $R3 $R0 & 0x0000FFFF ; $R3 now contains minor version
+ 
+-  ${WriteRegStr2} $RegHive "$0" "DisplayVersion" "${AppVersion}" 0
++  ${WriteRegStr2} $RegHive "$0" "DisplayVersion" "${VitreVersion}" 0
+   ${WriteRegStr2} $RegHive "$0" "VersionMajor" "$R2" 0
+   ${WriteRegStr2} $RegHive "$0" "VersionMinor" "$R3" 0
+ 
+@@ -736,12 +736,12 @@
+     ${GetLongPath} "$INSTDIR" $8
+ 
+     ; Write the uninstall registry keys
+-    ${WriteRegStr2} $RegHive "$0" "Comments" "${BrandFullNameInternal} ${AppVersion}$3 (${ARCH} ${AB_CD})" 0
++    ${WriteRegStr2} $RegHive "$0" "Comments" "${BrandFullNameInternal} ${VitreVersion}" 0
+     ${WriteRegStr2} $RegHive "$0" "DisplayIcon" "$8\${FileMainEXE},${IDI_APPICON_ZERO_BASED}" 0
+-    ${WriteRegStr2} $RegHive "$0" "DisplayName" "${BrandFullNameInternal}$3 (${ARCH} ${AB_CD})" 0
++    ${WriteRegStr2} $RegHive "$0" "DisplayName" "${BrandFullNameInternal}" 0
+     ${WriteRegStr2} $RegHive "$0" "HelpLink" "${HelpLink}" 0
+     ${WriteRegStr2} $RegHive "$0" "InstallLocation" "$8" 0
+-    ${WriteRegStr2} $RegHive "$0" "Publisher" "Mozilla" 0
++    ${WriteRegStr2} $RegHive "$0" "Publisher" "${CompanyName}" 0
+     ${WriteRegStr2} $RegHive "$0" "UninstallString" "$\"$8\uninstall\helper.exe$\"" 0
+     DeleteRegValue SHCTX "$0" "URLInfoAbout"
+ ; Don't add URLUpdateInfo which is the release notes url except for the release

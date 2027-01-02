@@ -8,6 +8,7 @@
 // A sign in front keeps to one group, with the signs Firefox's address bar has for it:
 // * bookmarks, % open tabs, ^ history. There each page shows, open or not.
 
+import { brief } from './address.mjs';
 import { rankTabs } from './fuzzy.mjs';
 
 export const SEARCH_GROUPS = [['tabs', 'Open tabs'], ['bookmarks', 'Bookmarks'], ['history', 'History']];
@@ -80,7 +81,7 @@ export class Search {
           const key = pageKey(item.url);
           if (!SAFE_URL.test(item.url ?? '') || seen.has(key)) continue;
           seen.add(key);
-          out.push({ kind, id: item.id ?? item.url, title: item.title || item.url, url: item.url, icon: item.icon ?? '', indices: [] });
+          out.push({ kind, id: item.id ?? item.url, title: brief(item.title || item.url), url: item.url, icon: item.icon ?? '', indices: [] });
         }
         return out;
       };

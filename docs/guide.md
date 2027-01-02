@@ -321,6 +321,8 @@ If Vitre closes by accident, or the computer loses power, the next start shows w
 
 Above the list your pet waits to run. **Space** or a click makes it jump over the notches, and longer the longer you hold it. Every notch and every bite it catches is a point, and your best run is remembered. Nothing moves until you press.
 
+**Tell us it crashed** sends one note to vitrebrowser.com, and only when you press it. What it says stands beside the button, word for word: the version of Vitre, your system, your graphics card and how many tabs were open. No addresses, no names and nothing that tells your Vitre from another. `vitre.crashNotes` in `about:config` is the address it goes to; empty it, and the button is gone.
+
 When only one page crashes, its tab says so and the others go on. **Load it again** opens it anew.
 
 ## Shortcuts

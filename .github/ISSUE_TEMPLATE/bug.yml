@@ -36,7 +36,7 @@ body:
     attributes:
       label: Version of Vitre
       description: It is in the settings, under About.
-      placeholder: 153.9.0-8
+      placeholder: 1.09
     validations:
       required: true
   - type: textarea

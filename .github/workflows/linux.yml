@@ -9,27 +9,31 @@ on:
       build:
         description: The run of release.yml that made the build; this branch's src goes into it
         required: true
-  push:
-    branches: [probe-desktops]
 
 permissions:
   actions: read
   contents: read
 
 env:
-  BUILD: ${{ inputs.build || '53127764387' }}
+  BUILD: ${{ inputs.build }}
 
 jobs:
   people:
     name: ${{ matrix.desktop }}, ${{ matrix.part }}${{ matrix.scale != 1 && format(', at {0}', matrix.scale) || '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        desktop: [kde]
-        part: [probe]
+        desktop: [xfce, gnome, kde]
+        part: [day, links, corners, first, start, notch, settings, panels, tiles, window, sites, things]
         scale: [1]
+        include:
+          - { desktop: gnome, part: formats, scale: 1 }
+          - { desktop: xfce, part: lasting, scale: 1 }
+          - { desktop: gnome, part: day first, scale: 2 }
+          - { desktop: gnome, part: day first, scale: 1.25 }
+          - { desktop: kde, part: day first, scale: 1.25 }
     steps:
       - name: Check out
         env:
@@ -58,7 +62,7 @@ jobs:
           sudo apt-get update -q
           for_screen=
           case "${{ matrix.desktop }}" in
-            xfce) for_screen="xvfb xfwm4" ;;
+            xfce) for_screen="xvfb xfwm4 xfce4-settings xfconf greybird-gtk-theme" ;;
             gnome) for_screen="gnome-shell gsettings-desktop-schemas python3-gi" ;;
             kde) for_screen="xvfb kwin-wayland swaybg kde-cli-tools qt6-wayland" ;;
           esac
@@ -87,3 +91,32 @@ jobs:
             ${{ runner.temp }}/desktop
           if-no-files-found: warn
 
+  systems:
+    name: ${{ matrix.system }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ['ubuntu:20.04', 'debian:11', 'fedora:32', 'opensuse/leap:15.6', 'ubuntu:26.04', 'debian:13', 'fedora:latest', 'opensuse/tumbleweed', 'archlinux:latest']
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config core.autocrlf false
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/download-artifact@v4
+        with:
+          name: vitre-linux
+          path: ${{ runner.temp }}/vitre
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+      - name: Open a page there
+        run: |
+          tar -xf "$(find "$RUNNER_TEMP/vitre" -name 'vitre-*.tar.*')" -C "$RUNNER_TEMP/vitre"
+          cp .github/archive-opens.sh "$RUNNER_TEMP/vitre"
+          docker run --rm --shm-size=1g -v "$RUNNER_TEMP/vitre:/in:ro" "${{ matrix.system }}" bash /in/archive-opens.sh /in/vitre
