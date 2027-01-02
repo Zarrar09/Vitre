@@ -29,7 +29,8 @@ function known() {
     ConvertTo-Json -Compress -Depth 4 @{ apps = $apps; links = $links; made = $made }`));
 }
 
-const stop = () => powershell('Get-Process vitre -ErrorAction SilentlyContinue | Stop-Process -Force');
+// That there is none to stop is an error to PowerShell.
+const stop = () => powershell('Get-Process vitre -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0');
 
 async function closed() {
   for (let i = 0; i < 60; i++) {
