@@ -29,6 +29,9 @@ function known() {
     ConvertTo-Json -Compress -Depth 4 @{ apps = $apps; links = $links; made = $made }`));
 }
 
+// That there is none to stop is an error to PowerShell.
+const stop = () => powershell('Get-Process vitre -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0');
+
 async function closed() {
   for (let i = 0; i < 60; i++) {
     if (powershell(`@(Get-Process vitre -ErrorAction SilentlyContinue).Count`) === '0') return true;
@@ -64,7 +67,12 @@ async function part(name, fn) {
   try { await fn(open); } catch (e) {
     check(`${name}: comes to its end`, false, e.message);
     await setup?.picture('stuck').catch(() => {});
-  } finally { await setup?.close(); }
+  } finally {
+    await setup?.close();
+    // One that is still open has the profile, and the next part could not start its own.
+    stop();
+    await closed();
+  }
 }
 
 // Presses a button and watches the files come, until it is over.
@@ -116,8 +124,13 @@ await part('The same Vitre', async open => {
   const opens = await until(() => powershell(`@(Get-Process vitre -ErrorAction SilentlyContinue | Where-Object Path -eq '${PROGRAM}').Count`) !== '0', 20000);
   check('Its last button opens Vitre', opens);
   await sleep(4000);
-  powershell('Get-Process vitre -ErrorAction SilentlyContinue | Stop-Process -Force');
-  await closed();
+});
+
+await part('The same Vitre, in use', async open => {
+  spawn(PROGRAM, [], { env, stdio: 'ignore' });
+  const client = await connect(), setup = await open(newer), seen = await setup.seen();
+  check('It is not taken for a broken one', seen.there === 'same', `${seen.title}: ${seen.main}`);
+  await client.close();
 });
 
 await part('A newer Vitre', async open => {
@@ -139,9 +152,20 @@ await part('A file that gets lost on the way', async open => {
     check('The window does not say that it is done', end.stage === 'failed', `${end.title}, ${end.subtitle}`);
   } finally { clearInterval(taking); }
   await setup.press('main');                          // back to choosing
-  await setup.until(seen => seen.stage === 'choose', 5000);
+  const again = await setup.until(seen => seen.stage === 'choose', 5000);
+  await setup.picture('again');
+  check('It offers a repair, and not to open what is broken', again.there === 'broken' && again.main === 'Repair' && again.other === null, `${again.title}: ${again.main}, ${again.other}`);
   const { end } = await installs(setup, 'main');
   check('Once more, and everything is there', end.stage === 'done' && existsSync(join(FOLDER, 'platform.ini')), `${end.title}, ${end.subtitle}`);
+});
+
+await part('A Vitre that lost a file', async open => {
+  rmSync(join(FOLDER, 'dependentlibs.list'));
+  const setup = await open(newer), seen = await setup.seen();
+  await setup.picture('found');
+  check('The window sees it, and offers a repair', seen.there === 'broken' && seen.main === 'Repair', `${seen.title}: ${seen.main}`);
+  const { end } = await installs(setup, 'main');
+  check('The file is back', end.stage === 'done' && existsSync(join(FOLDER, 'dependentlibs.list')), `${end.title}, ${end.subtitle}`);
 });
 
 await part('The button Update', async () => {

@@ -20,12 +20,14 @@
     none: 'The browser made of glass',
     older: 'Update Vitre',
     same: 'You have Vitre {version} already',
+    broken: 'Repair Vitre',
     newer: 'You have a newer Vitre'
   };
   var SUBTITLES = {
     none: 'The page gets the whole window.',
     older: 'Your tabs, bookmarks and settings stay.',
     same: 'Every file is replaced if you install it again. Your tabs stay.',
+    broken: 'Some of its files are missing. Your tabs, bookmarks and settings stay.',
     newer: 'This installer is older, with Vitre {version}. Nothing was changed.'
   };
   // What can be wrong, in the words of the window. {drive} is the drive of the folder.
@@ -75,7 +77,7 @@
     $('panel').className = note.textContent ? 'glass' : 'glass quiet';
     say($('title'), TITLES[known.there].replace('{version}', version));
     say($('subtitle'), SUBTITLES[known.there].replace('{version}', version));
-    say(main, stays() ? 'Open Vitre' : known.update ? 'Update' : 'Install');
+    say(main, stays() ? 'Open Vitre' : known.there === 'broken' ? 'Repair' : known.update ? 'Update' : 'Install');
     main.disabled = wrong === 'path' || wrong === 'room';
     main.onclick = go;
     say(other, 'Install it again');
