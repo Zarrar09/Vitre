@@ -1,22 +1,26 @@
 // How Firefox starts, and whether links from other apps come to it: the contract's StartupHost.
 
 import { FirefoxMenuEntry } from './menu-entry.mjs';
+import { FirefoxXfceBrowser } from './xfce-browser.mjs';
 
 const WINDOWS_11 = 22000;   // its first build
 const PAGE = 'browser.startup.page', HOME = 1, LAST_TABS = 3;
 
 export class FirefoxStartup {
-  #win; #shell; #entry;
+  #win; #shell; #entry; #desktop;
 
-  // entry: Vitre's place in the app menu, where the system does not see to that.
-  constructor(win, { entry = null } = {}) {
+  // entry: Vitre's place in the app menu, where the system does not see to that. desktop: the choice of a
+  // browser that some desktops have besides.
+  constructor(win, { entry = null, desktop = null } = {}) {
     this.#win = win;
     this.#shell = win.getShellService?.() ?? null;
     this.#entry = entry;
+    this.#desktop = desktop;
   }
 
   static of(win, prefs) {
-    return new FirefoxStartup(win, { entry: FirefoxMenuEntry.supportedBy(win) ? new FirefoxMenuEntry(win, prefs) : null });
+    const entry = FirefoxMenuEntry.supportedBy(win) ? new FirefoxMenuEntry(win, prefs) : null;
+    return new FirefoxStartup(win, { entry, desktop: entry && FirefoxXfceBrowser.supportedBy(win) ? new FirefoxXfceBrowser(win, entry.app) : null });
   }
 
   get first() {
@@ -30,6 +34,7 @@ export class FirefoxStartup {
   get canBeDefault() { return !!this.#shell; }
 
   async isDefault() {
+    try { if (await this.#desktop?.isChosen() === false) return false; } catch { return false; }
     try { if (this.#shell.isDefaultBrowser(false, false)) return true; } catch { return false; }
     try { return await this.#entry?.isDefault() ?? false; } catch { return false; }
   }
@@ -46,6 +51,7 @@ export class FirefoxStartup {
   async makeDefault() {
     await this.settle({ asked: true });
     try { await this.#shell.setDefaultBrowser(false); } catch (e) { console.error('Vitre: making it the default browser', e); }
+    try { await this.#desktop?.choose(); } catch (e) { console.error('Vitre: as the browser of the desktop', e); }
     return await this.isDefault() || this.#byEntry();
   }
 

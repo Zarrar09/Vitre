@@ -13,6 +13,7 @@ import { FirefoxPrefs } from '../prefs.mjs';
 const DRAWN = 'data-vt-curtain';
 const SHEETS = ['../../../ui/glass.css', './curtain.css', '../linux-ground.css'].map(path => new URL(path, import.meta.url).href);
 const GIVES_UP_MS = 5000;       // should Vitre not come, the window is still one to work with
+const BAR_AWAY = '[data-vt-addressbar="auto"]:not([data-vt-urlbar="shown"])';      // as firefox.css has it
 const COMES_IN = [{ opacity: 0.4 }, { opacity: 1 }];      // softly, but in sight from the first frame
 
 export function drawCurtain(win) {
@@ -32,8 +33,9 @@ export async function raiseCurtain(win, motion = null) {
   const { document: doc, windowUtils } = win, el = doc.documentElement;
   if (!el.hasAttribute(DRAWN)) return;
   el.removeAttribute(DRAWN);
-  // The address bar is in Firefox's top layer, and not in what the body fades.
-  const behind = [doc.body, doc.getElementById('urlbar')].filter(Boolean);
+  // The address bar is in Firefox's top layer, and not in what the body fades. Where the last tabs come
+  // back to a page it is away already, and would show for as long as it fades.
+  const behind = [doc.body, el.matches(BAR_AWAY) ? null : doc.getElementById('urlbar')].filter(Boolean);
   await Promise.all(behind.map(part => motion?.animate(part, COMES_IN, { spring: 'snappy' })));
   for (const sheet of SHEETS) windowUtils.removeSheetUsingURIString(sheet, windowUtils.AUTHOR_SHEET);
 }

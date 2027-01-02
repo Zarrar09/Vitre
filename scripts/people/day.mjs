@@ -21,9 +21,11 @@ export default async function day({ folder }) {
   await check('The window feels the mouse', async () => { const at = await p.findWindow(); return [Math.abs(at.scale - 1) < 0.05, { ...at, ...await state() }]; });
 
   await check('An address is typed and opened', async () => {
-    await hand.press('Control_L', 'l'); await sleep(500); await hand.type(`${site.slice(7)}/`); await hand.press('Return');
+    // Who types right away needs the window to have the keyboard by itself.
+    const keyboard = () => p.run(`return { window: Services.focus.activeWindow === window, in: document.activeElement?.id || document.activeElement?.localName };`);
+    const before = await keyboard(); await hand.press('Control_L', 'l'); await sleep(500); await hand.type(`${site.slice(7)}/`); await hand.press('Return');
     const there = await until(async () => (await p.run('return gBrowser.selectedTab.label;')) === 'Long read', 10000);
-    return [there, await p.run('return gBrowser.currentURI.spec;')];
+    return [there, { url: await p.run('return gBrowser.currentURI.spec;'), before, after: await keyboard() }];
   });
 
   await check('The wheel scrolls a page', async () => {

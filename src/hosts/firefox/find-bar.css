@@ -33,10 +33,14 @@
   @starting-style { opacity: 0; translate: 0 14px; }
   &[noanim] { transition-duration: 0s; transition-delay: 0s; }
 }
+/* What Vitre says down there steps above it. */
+#vitre-root > .vt-notice { transition: bottom 260ms var(--vt-ease, ease-out); }
+:root[vitre][data-vt-finding] #vitre-root > :is(.vt-notice, .vt-undo) { bottom: 72px; }
 :root[vitre][data-vt-theme="light"] findbar { color-scheme: light; }
 :root[vitre][data-vt-theme="dark"] findbar { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   :root[vitre] findbar { translate: none !important; }
+  #vitre-root > .vt-notice { transition: none; }
 }
 
 :root[vitre] findbar {

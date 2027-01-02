@@ -3,14 +3,15 @@
 // links it names.
 
 // A value is one line, in which a backslash begins something.
-const escape = text => String(text).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+export const escape = text => String(text).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
 const unescape = text => text.replace(/\\([\\nrts])/g, (all, sign) => ({ '\\': '\\', n: '\n', r: '\r', t: '\t', s: ' ' })[sign]);
 
 // One word of a command: in quotes if it has to be, where four signs need a backslash, and with % doubled,
 // which stands for what the desktop puts in. xdg-open takes quotes for a part of the name on desktops it
 // does not know, such as i3 and Sway.
 const NEEDS_QUOTES = /[\s"'`\\<>~|&;$*?#()%]/;
-const word = text => NEEDS_QUOTES.test(text) ? `"${String(text).replace(/(["`$\\])/g, '\\$1').replace(/%/g, '%%')}"` : String(text);
+export const quoted = text => `"${String(text).replace(/(["`$\\])/g, '\\$1')}"`;
+const word = text => NEEDS_QUOTES.test(text) ? quoted(text).replace(/%/g, '%%') : String(text);
 
 // GLib looks for the program before it makes one % of two, finds none, and leaves the entry out. So env,
 // which is always there, starts one with a % in its path.
