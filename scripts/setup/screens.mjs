@@ -14,9 +14,10 @@ if (!process.env.CI) { console.error('This changes the screen. Set CI=1 if that 
 const [pictures, file] = process.argv.slice(2).map(path => resolve(path));
 const PROGRAM = join(pictures, 'screen.exe');
 
-// Width, height and percent: what people have, and the ones with the least room for the window. Windows
-// takes the nearest it has for that screen, which is never so large that the window does not fit.
-const SCREENS = [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [2560, 1440, 200], [3840, 2160, 200], [1366, 768, 100], [1366, 768, 125], [1366, 768, 150], [1280, 720, 150], [1024, 768, 125]];
+// Width, height and percent: what people have, and the ones with the least room for the window. These
+// are the largest that Windows offers for each size, which is never so large that the window does not fit.
+// GitHub's machine has no screen for 200 percent.
+const SCREENS = [[1920, 1080, 100], [1920, 1080, 125], [1920, 1080, 150], [1920, 1080, 175], [1366, 768, 100], [1366, 768, 125], [1280, 720, 100], [1024, 768, 125]];
 
 // What of the page is not all there, and how much of it the window shows.
 const LOOK = `var out = [], page = document.documentElement, wide = page.clientWidth, tall = page.clientHeight,
@@ -34,6 +35,7 @@ execFileSync(COMPILER, ['/nologo', '/optimize', `/out:${PROGRAM}`, fileURLToPath
 
 async function on(name, screen) {
   const became = execFileSync(PROGRAM, screen.map(String), { encoding: 'utf8' }).trim();
+  check(`${name}: the screen is so`, became.startsWith(`${screen[0]}x${screen[1]}, ${screen[2]} percent`), became);
   let setup = null;
   try {
     setup = await Setup.open(file, join(pictures, name.replaceAll(' ', '-')));
@@ -41,8 +43,8 @@ async function on(name, screen) {
     const { window, room } = await setup.place(), look = JSON.parse(await setup.run(LOOK));
     const fits = window[0] >= room[0] && window[1] >= room[1] && window[2] <= room[2] && window[3] <= room[3];
     check(`${name}: all of the window is on the screen, and all of the page in the window`, fits && !look.out.length,
-      `the screen is ${became}; the window ${window[2] - window[0]}x${window[3] - window[1]} at ${window[0]},${window[1]} in ${room[2] - room[0]}x${room[3] - room[1]}; the page ${look.page.join('x')} at ${look.drawn} percent${look.out.length ? `; outside: ${look.out.join('; ')}` : ''}`);
-  } catch (e) { check(name, false, `${became}: ${e.message}`); } finally { await setup?.close(); }
+      `the window ${window[2] - window[0]}x${window[3] - window[1]} at ${window[0]},${window[1]} in ${room[2] - room[0]}x${room[3] - room[1]}; the page ${look.page.join('x')} at ${look.drawn} percent${look.out.length ? `; outside: ${look.out.join('; ')}` : ''}`);
+  } catch (e) { check(name, false, e.message); } finally { await setup?.close(); }
 }
 
 for (const [wide, tall, percent] of SCREENS) await on(`${wide}x${tall} at ${percent}`, [wide, tall, percent]);
