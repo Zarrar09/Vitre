@@ -42,6 +42,12 @@ pref("browser.sessionstore.max_resumed_crashes", 0);
 // Only reached on image heavy pages; images past the cap are decoded again when shown.
 pref("image.mem.surfacecache.max_size_kb", 524288);
 
+// While the display is off ------------------------------------------------------------
+// Windows that nobody can see count as hidden, as they do while the computer is locked (default
+// false). Without it the page in front keeps drawing, and on some graphics cards every picture of a
+// page that moves stays in the card's memory, hundreds of megabytes a second (issue #464). Sound plays on.
+pref("widget.windows.window_occlusion_tracking_display_state.enabled", true);
+
 // Speculative work ----------------------------------------------------------------
 // Do not open connections or prefetch pages the user has not asked for. A privacy
 // default: the saving in memory is a few sockets and buffers. Trade off: a page opened
