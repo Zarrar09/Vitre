@@ -4,8 +4,6 @@ name: Linux as people use it
 # programs, on old and new systems (issue #439). release.yml has the checks that look from the inside.
 
 on:
-  push:
-    branches: [441-windows-bugs-on-linux]
   workflow_dispatch:
     inputs:
       build:
@@ -17,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  BUILD: ${{ inputs.build || '53127764387' }}
+  BUILD: ${{ inputs.build }}
 
 jobs:
   people:
