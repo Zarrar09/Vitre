@@ -4,8 +4,6 @@ name: The setup as people use it
 # own button Update (issue #446). For a draft of a release as well, before anybody else gets it.
 
 on:
-  push:
-    branches: [446-setup-on-a-fresh-windows]
   workflow_dispatch:
     inputs:
       tag:
@@ -20,8 +18,8 @@ permissions:
   contents: write # or the drafts cannot be seen
 
 env:
-  TAG: ${{ inputs.tag || 'v153.9.0-8' }}
-  OLDER: ${{ inputs.older || 'v153.9.0-3 v153.9.0-7' }}
+  TAG: ${{ inputs.tag }}
+  OLDER: ${{ inputs.older }}
 
 jobs:
   setup:
