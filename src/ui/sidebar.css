@@ -290,7 +290,7 @@
 
 /* A ring around a glyph with a number under it: a download, a timer. */
 .vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]) { width: max(42px, calc(46px * var(--vt-notch-thick, 1))); height: 76px; gap: 6px; padding-top: 2px; }
-.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]):has(.vt-island-pin) { height: auto; padding: 9px 0 13px; }
+.vt-island-body:is([data-kind="timer"], [data-kind="stopwatch"]):has(.vt-island-pin, .vt-island-mask) { height: auto; padding: 9px 0 13px; }
 .vt-island-dial { position: relative; display: grid; place-items: center; width: 34px; height: 34px; }
 .vt-island-dial > * { grid-area: 1 / 1; }
 .vt-island-dial > .vt-svg { width: 16px; height: 16px; }
@@ -311,7 +311,7 @@
 .vt-island-body:is([data-kind="rest"], [data-kind="loading"]) { color: #fff; }
 /* A private window has a mask at the head (issue #225). */
 .vt-island-mask > .vt-svg { display: block; width: 18px; height: 18px; }
-.vt-island-body:not(:has(.vt-island-clock, .vt-island-pin)) > .vt-island-mask > .vt-svg { width: 12px; height: 12px; }   /* the narrow pill */
+.vt-island-body:is([data-kind="rest"], [data-kind="loading"]):not(:has(.vt-island-clock, .vt-island-pin)) > .vt-island-mask > .vt-svg { width: 12px; height: 12px; }   /* the narrow pill */
 .vt-island-clockbtn { display: grid; place-items: center; width: 40px; padding: 5px 0 4px; border-radius: 11px; flex: none; transition: scale var(--vt-pop), background-color 120ms; }
 .vt-island-clockbtn > .vt-island-clock { font-size: 16px; }
 .vt-island-clockbtn:hover { background: var(--vt-tile-lit); scale: 1.08; }

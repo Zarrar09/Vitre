@@ -2682,19 +2682,39 @@ async function main() {
     v => [v.of === 2 && v.held === 0, `${v.held} of ${v.of} still in memory`]);
 
     // A private window (issue #225) says so on every page, and has no containers.
-    await check('A private window has a mask in the notch and the sidebar, and a normal one has not', `
+    await check('A private window has a mask in the notch and the sidebar, also beside a timer, and a normal one has not', `
       const signs = v => [!!v.dock.notch.querySelector('.vt-island-mask'), v.sidebar.menuBtn.title.startsWith('Private window'), !!v.host.isPrivate, !v.host.containers].map(Number).join('');
       const here = signs(vitre), opened = win.OpenBrowserWindow({ private: true });
       try {
         await until(() => opened.vitre?.sidebar && opened.gBrowserInit?.delayedStartupFinished, 15000);
         const page = opened.gBrowser.selectedTab = opened.gBrowser.addTrustedTab('data:text/html,<title>Quiet</title>');
         await until(() => page.label === 'Quiet' && opened.vitre.dock.notch.querySelector('.vt-island-mask'), 5000);
-        return { here, there: signs(opened.vitre) };
+        const there = signs(opened.vitre), { notch } = opened.vitre.dock;
+        opened.vitre.notchTools.startTimer(290000, { quiet: true });
+        const beside = !!await until(() => notch.dataset.island === 'timer' && notch.querySelector('[data-kind="timer"] > .vt-island-mask'), 5000);
+        opened.vitre.notchTools.stopQuietTimer();
+        return { here, there, beside };
       } finally {
         opened.close();
         await until(() => opened.closed, 5000);
       }`,
-      v => [v.here === '0000' && v.there === '1111', JSON.stringify(v)]);
+      v => [v.here === '0000' && v.there === '1111' && v.beside, JSON.stringify(v)]);
+
+    // Firefox has them in a grey of its own (issue #467).
+    await check("The text fields in Firefox's own panels have Vitre's colours, in light and dark", `
+      const b = win.gBrowser, { settings } = vitre, had = settings.get('appearance.theme'), seen = {};
+      const ours = name => { const el = doc.querySelector('.vitre').appendChild(doc.createElement('i')); el.style.color = 'var(' + name + ')'; const { color } = win.getComputedStyle(el); el.remove(); return color; };
+      const field = () => doc.getElementById('tab-group-name'), panel = () => field()?.closest('panel');
+      const group = b.addTabGroup([b.addTrustedTab('about:blank')], { isUserTriggered: true, showCreateUI: true });
+      try {
+        await until(() => panel()?.state === 'open', 5000);
+        for (const tone of ['light', 'dark']) {
+          settings.set('appearance.theme', tone);
+          seen[tone] = !!await until(() => { const is = win.getComputedStyle(field()); return is.backgroundColor === ours('--vt-selected') && is.color === ours('--vt-text'); }, 3000);
+        }
+      } finally { settings.set('appearance.theme', had); panel()?.hidePopup(); await b.removeTabGroup(group, { animate: false }); }
+      return seen;`,
+      v => [v.light && v.dark, JSON.stringify(v)]);
 
     // A page of a site says something with the web's own Notification (issue #332).
     const NOTIFY = `

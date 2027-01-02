@@ -27,14 +27,16 @@ const again = el => { for (const a of el.getAnimations?.() ?? []) a.currentTime 
 const elapsed = s => { const { value, unit } = compactTime(s.elapsed); return `${value}${unit}`; };
 
 const DOWNLOADS = '[data-widget="downloads"]';
-// What lasts has the pinned tabs above it and the time under it.
-const between = (s, ...parts) => [pinsPart(s), ...parts, clockPart(s.clock)];
+// What lasts has the pinned tabs above it and the time under it. A private window has its mask
+// over all of that, whatever else the notch is about.
+const head = s => [s.isPrivate ? span('vt-island-mask', icon('private')) : null, pinsPart(s)];
+const between = (s, ...parts) => [...head(s), ...parts, clockPart(s.clock)];
 const pinned = (s, tab) => s.pins.some(t => t.id === tab.id);
 
 export const ISLAND_STATES = {
   rest: {
     title: s => (s.isPrivate ? 'Private window. Show tabs' : 'Show tabs'),
-    parts: s => [s.isPrivate ? span('vt-island-mask', icon('private')) : null, ...between(s)],
+    parts: s => between(s),
   },
   loading: {
     title: 'Show tabs',
@@ -102,7 +104,7 @@ export const ISLAND_STATES = {
   timer: {
     title: 'Timer running',
     look: s => `${islandClock(s.remaining)}|${arc(partLeft(s))}`,
-    parts: s => [pinsPart(s), ...ring(partLeft(s), icon('hourglass'), islandClock(s.remaining))],
+    parts: s => [...head(s), ...ring(partLeft(s), icon('hourglass'), islandClock(s.remaining))],
     update(body, s) {
       setTime(body, islandClock(s.remaining));
       body.querySelector('.vt-island-arc').setAttribute('stroke-dasharray', arc(partLeft(s)));
@@ -112,7 +114,7 @@ export const ISLAND_STATES = {
   stopwatch: {
     title: 'Stopwatch running',
     look: elapsed,
-    parts: s => [pinsPart(s), span('vt-island-watch', icon('timer')), timePart(elapsed(s))],
+    parts: s => [...head(s), span('vt-island-watch', icon('timer')), timePart(elapsed(s))],
     update(body, s) { setTime(body, elapsed(s)); return true; },
   },
 };
