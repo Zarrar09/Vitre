@@ -55,7 +55,7 @@ VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 
 Var Folder        ; where Vitre goes
 Var Problem       ; why it cannot, or empty: path, room, unpacking
-Var There         ; the Vitre that is there, against this one: none, older, same, newer
+Var There         ; the Vitre that is there, against this one: none, older, same, broken, newer
 Var Stage         ; choose, unpack, ask, copy, check, done, failed
 Var Updating      ; 1 when Vitre started this for an update
 Var Process       ; what runs for this window: the unpacking, then Mozilla's installer
@@ -513,7 +513,8 @@ Function existingPart
   Exch $0
 FunctionEnd
 
-; Sets $There. Every Vitre says when it was built, as year, month, day and time in one number.
+; Sets $There. Every Vitre says when it was built, as year, month, day and time in one number. That says
+; nothing about its other files, so this one again is only the same when they are all there (issue #457).
 Function weighThere
   StrCpy $There "none"
   ${If} ${FileExists} "$Folder\${MAIN_EXE}"
@@ -524,6 +525,11 @@ Function weighThere
     Pop $1
     ${If} $0 == ${BUILD}
       StrCpy $There "same"
+      Call countThere
+      Pop $0
+      ${If} $0 <> ${FILE_COUNT}
+        StrCpy $There "broken"
+      ${EndIf}
     ${ElseIf} $1 = 1
       StrCpy $There "newer"
     ${EndIf}
