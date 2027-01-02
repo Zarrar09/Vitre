@@ -28,7 +28,7 @@ export default async function sites({ folder }) {
     const seen = {}, lights = () => p.run(`return v.root.querySelectorAll('.vt-notch .vt-island-body:not(.vt-island-leaving) .vt-island-lights > span').length;`);
     await press('camera'); seen.asks = !!await until(() => p.run(`return !!${question};`), 8000); await sleep(900); p.see('camera-asks');
     await p.clickOn(`${question}.button`); seen.call = !!await is('In a call', 8000); await p.stepBack(); seen.on = await until(lights, 4000); p.see('camera-on');
-    await p.page('for (const t of window.wrappedJSObject.stream.getTracks()) t.stop();'); seen.off = !!await until(async () => await lights() === 0, 6000); p.see('camera-off');
+    await p.page('for (const t of window.stream.getTracks()) t.stop();'); seen.off = !!await until(async () => await lights() === 0, 6000); p.see('camera-off');
     return [seen.asks && seen.call && seen.on > 0 && seen.off, seen];
   });
 

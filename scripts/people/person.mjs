@@ -148,6 +148,9 @@ export class Person {
   // The notch opened under the mouse, and what: a selector of something in it pressed, or only pointed at.
   // The mouse comes in at its lower end, where the clock is: a tab in its middle would open its card.
   async inNotch(what, { press = true } = {}) {
+    // What was open from it before folds into it first.
+    await until(() => this.run(`return v.island.state !== 'peek' && !v.island.card;`), 4000);
+    await sleep(600);
     await this.hand.move(...await this.middleOf(`v.root.querySelector('.vt-notch')`, [0.5, 0.9]));
     if (!await until(() => this.run(`return v.root.querySelector('.vt-notch .vt-island-body:not(.vt-island-leaving)')?.dataset.kind === 'peek';`), 4000)) throw new Error('The notch does not open');
     await sleep(500);

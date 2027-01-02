@@ -5071,6 +5071,14 @@ async function main() {
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE03A' }, { type: 'keyUp', value: '\uE03A' }]);
     await check('F10 brings in Firefox\'s menu bar', menuBar, v => [v.shown && v.centred && !v.wide, `height ${v.height}, menus in its middle ${v.centred}, as wide as they are ${!v.wide}`]);
     if (ours('F10 brings in Firefox\'s menu bar')) await keys([{ type: 'keyDown', value: '\uE00C' }, { type: 'keyUp', value: '\uE00C' }]);
+    // A build that is not Mozilla's closes and opens itself with these, for those who work on it (issue #441).
+    const stays = 'Ctrl+Alt+R does not start the browser again';
+    if (opts.built && ours(stays)) await keys([{ type: 'keyDown', value: '\uE009' }, { type: 'keyDown', value: '\uE00A' }, { type: 'keyDown', value: 'r' }, { type: 'keyUp', value: 'r' }, { type: 'keyUp', value: '\uE00A' }, { type: 'keyUp', value: '\uE009' }]);
+    if (opts.built) await check(stays, `
+      await sleep(1000);
+      const gone = ['key_quickRestart', 'menu_FileRestartItem', 'cmd_quickRestart'].filter(id => doc.getElementById(id));
+      return { gone, quits: Services.startup.shuttingDown };`,
+    v => [!v.gone.length && !v.quits, v.gone.length ? `still there: ${v.gone.join(', ')}` : 'neither its key nor its entry in the File menu is there']);
 
     const pastNotch = 'Tab goes on from the notch, which is no stop under the open sidebar';
     if (ours(pastNotch)) {
