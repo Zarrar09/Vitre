@@ -12,6 +12,7 @@ import { FirefoxDownloads } from './downloads.mjs';
 import { FirefoxDroppedLinks } from './dropped-links.mjs';
 import { FirefoxExtensionAsks } from './extension-asks.mjs';
 import { FirefoxExtensions } from './extensions.mjs';
+import { FallenTabs } from './fallen-tabs.mjs';
 import { FirefoxFiles } from './files.mjs';
 import { FirefoxHistory } from './history.mjs';
 import { LOGO, LOGO_SYMBOL, logoOf } from './icons.mjs';
@@ -45,6 +46,7 @@ export function createFirefoxHost(win) {
   const isPrivate = win.PrivateBrowsingUtils.isWindowPrivate(win);
   const alerts = new FirefoxAlerts(win);
   const closedTabs = win.SessionStore ? new FirefoxClosedTabs(win, { isPrivate }) : undefined;
+  const fallenTabs = win.SessionStore ? new FallenTabs(win) : undefined;
   const extensionAsks = new FirefoxExtensionAsks(win);
   const profiles = FirefoxProfiles.supportedBy(win) ? new FirefoxProfiles(win) : undefined;
   let downloads, screenshots;
@@ -84,6 +86,7 @@ export function createFirefoxHost(win) {
       this.bookmarks?.dispose();
       downloads?.dispose();
       closedTabs?.dispose();
+      fallenTabs?.dispose();
       alerts.dispose();
       extensionAsks.dispose();
       profiles?.dispose();

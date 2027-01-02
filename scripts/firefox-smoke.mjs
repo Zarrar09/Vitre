@@ -3705,6 +3705,28 @@ async function main() {
       return result;`,
       v => [v.cursor === 'default' && v.scrolled === 80 && Math.abs(v.moved[0] - 100) <= 1 && Math.abs(v.moved[1] - 50) <= 1 && v.items === 1 && v.writes, `cursor ${v.cursor}, paper moved ${v.scrolled} px, a word moved ${v.moved}, ${v.items} thing on the page, a second press writes ${v.writes}`]);
 
+    // Firefox writes down where a tab has been every 15 seconds; a crash can come before that (issue #466).
+    await check('A page that crashes right after it loaded is still in its tab, with the way back', `
+      const b = win.gBrowser, was = b.selectedTab, tab = b.addTrustedTab('${site}first'), browser = tab.linkedBrowser;
+      const at = path => until(() => browser.currentURI.spec.endsWith(path) && !tab.hasAttribute('busy') && browser.contentTitle, 10000);
+      const way = () => JSON.parse(win.SessionStore.getTabState(tab)).entries.map(e => e.url.split('/').pop()).join(', ');
+      try {
+        await at('/first');
+        browser.fixupAndLoadURIString('${site}second', { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
+        await at('/second');
+        const title = browser.contentTitle;
+        Cc['@mozilla.org/processtools-service;1'].getService(Ci.nsIProcessToolsService).kill(browser.frameLoader.remoteTab.osPid);
+        await until(() => tab.hasAttribute('pending'), 10000);
+        const kept = way();
+        b.selectedTab = tab;
+        // It says what happened first, so that a page that always crashes does not go round in circles.
+        const again = await until(() => browser.contentDocument?.querySelector('main button'), 10000);
+        again?.click();
+        const back = !!await until(() => browser.isRemoteBrowser && !tab.hasAttribute('busy') && browser.contentTitle === title, 10000);
+        return { kept, asked: !!again, back, title, goesBack: browser.browsingContext.sessionHistory?.index === 1 };
+      } finally { b.selectedTab = was; b.removeTab(tab); }`,
+      v => [v.kept === 'first, second' && v.back && v.goesBack, `kept "${v.kept}", said so ${v.asked}, "${v.title}" is back: ${v.back}, goes back: ${v.goesBack}`]);
+
     // Every shortcut comes in the way a keyboard sends it, past Windows and what it keeps for itself
     // (issue #351). Made up inside the browser, as elsewhere here, a key always arrives.
     if (process.platform === 'win32' && !opts.headless) await check('Every shortcut arrives from the keyboard', `
